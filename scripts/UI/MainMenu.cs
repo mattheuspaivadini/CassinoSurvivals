@@ -12,6 +12,7 @@ public partial class MainMenu : Control
     ShopPanel shop;
     Label dollars;
     CheckButton hardcoreToggle;
+    CheckButton shakeToggle;
     Button continueButton;
 
     public override void _Ready()
@@ -113,7 +114,7 @@ public partial class MainMenu : Control
         PauseMenu.AddVolumeRow(col, "Geral", "Master");
         PauseMenu.AddVolumeRow(col, "Música", AudioManager.MusicBus);
         PauseMenu.AddVolumeRow(col, "Efeitos", AudioManager.SfxBus);
-        PauseMenu.AddShakeToggle(col);
+        shakeToggle = PauseMenu.AddShakeToggle(col);
         PauseMenu.AddFullscreenToggle(col);
         col.AddChild(MakeButton("VOLTAR  (ESC)", () => ShowPage(mainPage)));
         return col;
@@ -166,6 +167,7 @@ public partial class MainMenu : Control
         mainPage.GetParent<Control>().Visible = page == mainPage;
         shopPage.GetParent<Control>().Visible = page == shopPage;
         settingsPage.GetParent<Control>().Visible = page == settingsPage;
+        if (page == settingsPage) shakeToggle?.SetPressedNoSignal(GameFeel.ShakeEnabled);
         if (page == mainPage) RefreshContinueButton();
     }
 

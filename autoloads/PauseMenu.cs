@@ -9,6 +9,7 @@ public partial class PauseMenu : CanvasLayer
     Control root;
     bool open;
     Label hardcoreTag;
+    CheckButton shakeToggle;
 
     public override void _Ready()
     {
@@ -33,6 +34,7 @@ public partial class PauseMenu : CanvasLayer
     {
         open = true;
         hardcoreTag.Visible = GameManager.Instance?.IsHardcoreMode == true;
+        shakeToggle?.SetPressedNoSignal(GameFeel.ShakeEnabled); // reflete o que está salvo em disco
         root.Visible = true;
         GameManager.Instance.SetPaused(true);
     }
@@ -73,7 +75,7 @@ public partial class PauseMenu : CanvasLayer
         AddVolumeRow(box, "Geral", "Master");
         AddVolumeRow(box, "Música", AudioManager.MusicBus);
         AddVolumeRow(box, "Efeitos", AudioManager.SfxBus);
-        AddShakeToggle(box);
+        shakeToggle = AddShakeToggle(box);
         AddFullscreenToggle(box);
 
         box.AddChild(MakeButton("CONTINUAR  (ESC)", Close));
@@ -92,12 +94,18 @@ public partial class PauseMenu : CanvasLayer
     }
 
     /// <summary>Liga/desliga a tremida de tela (salvo em user://settings.cfg). Também usado no Menu Principal.</summary>
-    public static void AddShakeToggle(Container parent)
+    public static CheckButton AddShakeToggle(Container parent)
     {
         var toggle = new CheckButton { Text = "Tremer a tela", ButtonPressed = GameFeel.ShakeEnabled, FocusMode = Control.FocusModeEnum.None };
         toggle.AddThemeFontSizeOverride("font_size", 30);
         toggle.Toggled += on => GameFeel.ShakeEnabled = on;
         parent.AddChild(toggle);
+
+        var hint = new Label { Text = "Impactos, explosões, 777 e jackpots.", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        hint.AddThemeFontSizeOverride("font_size", 16);
+        hint.AddThemeColorOverride("font_color", new Color(0.72f, 0.66f, 0.82f));
+        parent.AddChild(hint);
+        return toggle;
     }
 
     public static void AddFullscreenToggle(Container parent)

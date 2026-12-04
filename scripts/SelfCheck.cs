@@ -37,6 +37,75 @@ public static class SelfCheck
         ArsenalE2Slots();
         PassivasDaRoleta();
         ModoSandboxDebug();
+        GameFeelSelfCheck();
+    }
+
+    /// <summary>
+    /// Game feel (issue #31): persistência do Screen Shake e disparo seguro das partículas neon.
+    /// Usa arquivos temporários e restaura o settings.cfg real ao final.
+    /// </summary>
+    static void GameFeelSelfCheck()
+    {
+        const string testPath = "user://settings_selfcheck.cfg";
+        const string realPath = "user://settings.cfg";
+        byte[] realBackup = Godot.FileAccess.FileExists(realPath) ? Godot.FileAccess.GetFileAsBytes(realPath) : null;
+
+        try
+        {
+            RemoveUserFile(testPath);
+            Check(GameFeel.LoadShakeSetting(testPath, true) && !GameFeel.LoadShakeSetting(testPath, false),
+                "Screen Shake: padrão ligado e fallback respeitados sem configuração");
+            Check(GameFeel.SaveShakeSetting(testPath, false) && !GameFeel.LoadShakeSetting(testPath, true),
+                "Screen Shake: desligado persiste no disco");
+            Check(GameFeel.SaveShakeSetting(testPath, true) && GameFeel.LoadShakeSetting(testPath, false),
+                "Screen Shake: ligado persiste no disco");
+
+            GameFeel.ShakeEnabled = false;
+            Check(!GameFeel.ShakeEnabled, "Screen Shake: desliga imediatamente");
+            GameFeel.ReloadFromDisk();
+            Check(!GameFeel.ShakeEnabled, "Screen Shake: desligado sobrevive ao reload");
+            GameFeel.ShakeEnabled = true;
+            GameFeel.ReloadFromDisk();
+            Check(GameFeel.ShakeEnabled, "Screen Shake: ligado sobrevive ao reload");
+
+            using (var file = Godot.FileAccess.Open(testPath, Godot.FileAccess.ModeFlags.Write))
+                file?.StoreString("configuracao invalida");
+            Check(GameFeel.LoadShakeSetting(testPath, true) && !GameFeel.LoadShakeSetting(testPath, false),
+                "Screen Shake: arquivo inválido usa o fallback sem travar");
+
+            var host = new Godot.CanvasLayer { Name = "SelfCheckGameFeel" };
+            GameManager.Instance.AddChild(host);
+            try
+            {
+                int before = host.GetChildCount();
+                GameFeel.Burst(host, Godot.Vector2.Zero, GameFeel.Gold, 8, 120f, 0.2f, 6f);
+                Check(host.GetChildCount() == before + 1 && host.GetChild(before) is Godot.CpuParticles2D p && p.OneShot && p.Amount == 8,
+                    "Partículas: burst neon instancia com segurança");
+                GameFeel.Flash(host, GameFeel.Neon, 0.01f);
+                Check(host.GetChildCount() == before + 2, "Partículas: flash neon instancia com segurança");
+            }
+            finally
+            {
+                host.QueueFree();
+            }
+        }
+        finally
+        {
+            RemoveUserFile(testPath);
+            if (realBackup != null)
+            {
+                using var file = Godot.FileAccess.Open(realPath, Godot.FileAccess.ModeFlags.Write);
+                file?.StoreBuffer(realBackup);
+            }
+            else RemoveUserFile(realPath);
+            GameFeel.ReloadFromDisk();
+        }
+    }
+
+    static void RemoveUserFile(string path)
+    {
+        if (!Godot.FileAccess.FileExists(path)) return;
+        Godot.DirAccess.RemoveAbsolute(Godot.ProjectSettings.GlobalizePath(path));
     }
 
     static void ModoSandboxDebug()
