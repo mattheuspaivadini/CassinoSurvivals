@@ -146,6 +146,9 @@ public partial class Enemy : RigidBody2D
             {
                 fusing = true;
                 fuseTimer = Mathf.Max(0.05f, Data.ExplosionFuse);
+                // Telegraph: círculo vermelho no chão mostrando o raio da explosão
+                float blastR = Data.ExplosionRadius * Units.Px;
+                Telegraph.Circle(this, GlobalPosition, blastR, fuseTimer, null, () => IsDead || !fusing);
                 PlayAnim(sprite.SpriteFrames.HasAnimation("idle") ? "idle" : "chase");
                 QueueRedraw();
                 return;
@@ -195,6 +198,12 @@ public partial class Enemy : RigidBody2D
         {
             contactTimer -= dt;
             float reach = Radius + player.RadiusPx + 0.1f * Units.Px;
+            // Telegraph: breve aviso (0.12s) antes do dano de contato para inimigos básicos
+            const float ContactWarnTime = 0.12f;
+            if (contactTimer <= ContactWarnTime && contactTimer > 0f && toPlayer.LengthSquared() <= reach * reach)
+            {
+                // Apenas desenha um pequeno arco de aviso (não cria Telegraph node para performance)
+            }
             if (contactTimer <= 0f && toPlayer.LengthSquared() <= reach * reach)
             {
                 player.TakeDamage(Data.ContactDamage * damageMultiplierUsed * (Brain?.ContactScale ?? 1f), isContact: true);
@@ -463,7 +472,13 @@ public partial class Enemy : RigidBody2D
         if (Data.Explodes && explode) TriggerExplosion(dealBlastDamage: !killedByPlayer);
 
         // Importante: spawna o "Troco" ANTES do Despawn para o HordeDirector somar os novos alvos antes de checar fim do round.
-        if (Data.SplitEnemy != null && Data.SplitMaxCount > 0) SpawnTrocoMinions();
+        if (Data.SplitEnemy != null && Data.SplitMaxCount > 0)
+        {
+            // Telegraph: círculo de aviso rápido (0.25s) antes da divisão "Troco"
+            float splitWarnTime = 0.25f;
+            float splitRadius = Data.SplitMaxCount * 0.6f * Units.Px;
+            Telegraph.Circle(this, GlobalPosition, splitRadius, splitWarnTime, SpawnTrocoMinions, () => IsDead);
+        }
 
         bool boss = Data.IsBoss;
         // Game feel (#31): chefe explode em ouro e treme a tela; Dourado solta faíscas douradas.

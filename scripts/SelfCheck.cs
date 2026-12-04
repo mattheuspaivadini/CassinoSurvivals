@@ -38,6 +38,151 @@ public static class SelfCheck
         PassivasDaRoleta();
         ModoSandboxDebug();
         GameFeelSelfCheck();
+        TelegraphSelfCheck();
+    }
+
+    /// <summary>
+    /// Validação de telegrafia de inimigos, naipes e bosses (Issue #29):
+    /// Instancia todos os tipos de inimigos e verifica que os cérebros executam
+    /// seus estados de telegrafia/ataque sem erros.
+    /// </summary>
+    static void TelegraphSelfCheck()
+    {
+        // Setup básico: cena Main para contexto de jogo
+        var mainPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/Main.tscn");
+        var mainRoot = mainPacked.Instantiate<MainController>();
+        try
+        {
+            // 1. Inimigos base: Ficha, Garrafa (Champanhe), Fichona, variantes Douradas
+            var fichaData = EnemyCatalog.Load(EnemyKind.Ficha);
+            var garrafaData = EnemyCatalog.Load(EnemyKind.Champanhe);
+            var fichonaData = EnemyCatalog.Load(EnemyKind.Fichona);
+            var eliteData = EnemyData.CreateGoldenVariant(fichaData);
+
+            Check(fichaData != null && fichaData.Behavior == EnemyBehavior.Chase, "Ficha carrega (Chase)");
+            Check(garrafaData != null && garrafaData.Explodes && garrafaData.ExplosionFuse > 0f, "Garrafa carrega com explosão");
+            Check(fichonaData != null && fichonaData.SplitEnemy != null && fichonaData.SplitMaxCount > 0, "Fichona carrega com divisão Troco");
+            Check(eliteData != null && eliteData.IsGolden, "Ficha Dourada carrega");
+
+            // 2. 4 Naipes: Espadas, Ouros, Copas, Paus
+            var espadasData = EnemyCatalog.Load(EnemyKind.CartaEspadas);
+            var ourosData = EnemyCatalog.Load(EnemyKind.CartaOuros);
+            var copasData = EnemyCatalog.Load(EnemyKind.CartaCopas);
+            var pausData = EnemyCatalog.Load(EnemyKind.CartaPaus);
+
+            Check(espadasData != null && espadasData.Behavior == EnemyBehavior.Espadas, "Carta de Espadas carrega (EspadasBrain)");
+            Check(ourosData != null && ourosData.Behavior == EnemyBehavior.Ouros, "Carta de Ouros carrega (OurosBrain)");
+            Check(copasData != null && copasData.Behavior == EnemyBehavior.Copas, "Carta de Copas carrega (CopasBrain)");
+            Check(pausData != null && pausData.Behavior == EnemyBehavior.Paus, "Carta de Paus carrega (PausBrain)");
+
+            // Verificar que os cérebros são criados corretamente
+            var espadasBrain = EnemyBrain.Create(EnemyBehavior.Espadas);
+            var ourosBrain = EnemyBrain.Create(EnemyBehavior.Ouros);
+            var copasBrain = EnemyBrain.Create(EnemyBehavior.Copas);
+            var pausBrain = EnemyBrain.Create(EnemyBehavior.Paus);
+
+            Check(espadasBrain is EspadasBrain, "EspadasBrain instanciado");
+            Check(ourosBrain is OurosBrain, "OurosBrain instanciado");
+            Check(copasBrain is CopasBrain, "CopasBrain instanciado");
+            Check(pausBrain is PausBrain, "PausBrain instanciado");
+
+            // 3. 3 Bosses: Rainha, Rei, Máquina de Caça-Níquel
+            var rainhaData = EnemyCatalog.LoadBoss(BossKind.Rainha);
+            var reiData = EnemyCatalog.LoadBoss(BossKind.Rei);
+            var maquinaData = EnemyCatalog.LoadBoss(BossKind.MaquinaCacaNiquel);
+
+            Check(rainhaData != null && rainhaData.Behavior == EnemyBehavior.Rainha, "Rainha carrega (RainhaBrain)");
+            Check(reiData != null && reiData.Behavior == EnemyBehavior.Rei, "Rei carrega (ReiBrain)");
+            Check(maquinaData != null && maquinaData.Behavior == EnemyBehavior.MaquinaCacaNiquel, "Máquina carrega (MaquinaCacaNiquelBrain)");
+
+            var rainhaBrain = EnemyBrain.Create(EnemyBehavior.Rainha);
+            var reiBrain = EnemyBrain.Create(EnemyBehavior.Rei);
+            var maquinaBrain = EnemyBrain.Create(EnemyBehavior.MaquinaCacaNiquel);
+
+            Check(rainhaBrain is RainhaBrain, "RainhaBrain instanciado");
+            Check(reiBrain is ReiBrain, "ReiBrain instanciado");
+            Check(maquinaBrain is MaquinaCacaNiquelBrain, "MaquinaCacaNiquelBrain instanciado");
+
+            // 4. Testar execução dos estados de telegrafia (Think) sem erros
+            var enemyPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/Enemy.tscn");
+            
+            // Testar cada tipo de inimigo/naipe/boss
+            var testData = new (EnemyData data, string name)[]
+            {
+                (fichaData, "Ficha"),
+                (garrafaData, "Garrafa"),
+                (fichonaData, "Fichona"),
+                (eliteData, "Ficha Dourada"),
+                (espadasData, "Espadas"),
+                (ourosData, "Ouros"),
+                (copasData, "Copas"),
+                (pausData, "Paus"),
+                (rainhaData, "Rainha"),
+                (reiData, "Rei"),
+                (maquinaData, "Máquina"),
+            };
+
+            foreach (var (data, name) in testData)
+            {
+                var enemyNode = enemyPacked.Instantiate<Enemy>();
+                try
+                {
+                    enemyNode._Ready();
+                    enemyNode.Init(data, 1f, 1f);
+                    var brain = enemyNode.Brain;
+                    Check(brain != null, $"{name}: cérebro anexado");
+
+                    // Simular alguns frames de Think para validar que não há erros
+                    var playerPos = new Godot.Vector2(10f, 0f) * Units.Px;
+                    enemyNode.GlobalPosition = Godot.Vector2.Zero;
+                    
+                    for (int frame = 0; frame < 10; frame++)
+                    {
+                        var toPlayer = playerPos - enemyNode.GlobalPosition;
+                        var vel = brain.Think(0.016f, toPlayer); // ~60 FPS
+                        // Apenas verificar que não lança exceção e retorna Vector2 válido
+                        Check(!float.IsNaN(vel.X) && !float.IsNaN(vel.Y), $"{name}: Think frame {frame} retorna vetor válido");
+                    }
+
+                    // Verificar OnDeath não lança
+                    brain.OnDeath();
+                    Check(true, $"{name}: OnDeath executa sem erros");
+                }
+                finally
+                {
+                    enemyNode.Free();
+                }
+            }
+
+            // 5. Verificar sistema de Telegraph (Circle, Line, Cone)
+            var telegraphNode = new Telegraph();
+            mainRoot.AddChild(telegraphNode);
+            try
+            {
+                // Circle
+                var circle = Telegraph.Circle(mainRoot, Godot.Vector2.Zero, 100f, 0.5f, () => { }, () => false);
+                Check(circle != null && circle.TelegraphShape == Telegraph.Shape.Circle, "Telegraph.Circle cria nó");
+                circle.QueueFree();
+
+                // Line
+                var line = Telegraph.Line(mainRoot, Godot.Vector2.Zero, new Godot.Vector2(200f, 0f), 20f, 0.5f, () => { }, () => false);
+                Check(line != null && line.TelegraphShape == Telegraph.Shape.Line, "Telegraph.Line cria nó");
+                line.QueueFree();
+
+                // Cone
+                var cone = Telegraph.Cone(mainRoot, Godot.Vector2.Zero, Godot.Vector2.Right, 150f, 45f, 0.5f, () => { }, () => false);
+                Check(cone != null && cone.TelegraphShape == Telegraph.Shape.Cone, "Telegraph.Cone cria nó");
+                cone.QueueFree();
+            }
+            finally
+            {
+                telegraphNode.QueueFree();
+            }
+        }
+        finally
+        {
+            mainRoot?.Free();
+        }
     }
 
     /// <summary>
@@ -682,7 +827,7 @@ public static class SelfCheck
         var expect = new (EnemyKind kind, EnemyBehavior b)[]
         {
             (EnemyKind.CartaEspadas, EnemyBehavior.Espadas), (EnemyKind.CartaOuros, EnemyBehavior.Ouros),
-            (EnemyKind.CartaPaus, EnemyBehavior.Chase), (EnemyKind.CartaCopas, EnemyBehavior.Copas),
+            (EnemyKind.CartaPaus, EnemyBehavior.Paus), (EnemyKind.CartaCopas, EnemyBehavior.Copas),
         };
         foreach (var (kind, b) in expect)
         {

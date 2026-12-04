@@ -12,7 +12,7 @@ public abstract class EnemyBrain
     /// <summary>true: a velocidade retornada é aplicada na hora (investidas), sem a inércia padrão.</summary>
     public bool SnapVelocity { get; protected set; }
     /// <summary>false enquanto o inimigo não deve causar dano de contato (ex.: no ar).</summary>
-    public bool ContactDamage { get; protected set; } = true;
+    public virtual bool ContactDamage { get; protected set; } = true;
     /// <summary>Multiplicador do dano de contato (investidas batem mais forte).</summary>
     public float ContactScale { get; protected set; } = 1f;
     /// <summary>Sprite olha para o jogador mesmo parado (atiradores, bosses).</summary>
@@ -25,6 +25,7 @@ public abstract class EnemyBrain
         EnemyBehavior.Espadas => new EspadasBrain(),
         EnemyBehavior.Ouros => new OurosBrain(),
         EnemyBehavior.Copas => new CopasBrain(),
+        EnemyBehavior.Paus => new PausBrain(),
         EnemyBehavior.Rainha => new RainhaBrain(),
         EnemyBehavior.Rei => new ReiBrain(),
         EnemyBehavior.Tigrinho => new TigrinhoBrain(),
