@@ -36,6 +36,12 @@ public static class MetaProgress
     static readonly int[] levels = new int[Names.Length];
     static bool loaded;
 
+    /// <summary>
+    /// Modo Hardcore (issue #30): quando ativo, a meta-progressão da Loja Externa é ignorada durante a run
+    /// (Status 100% base, Sorte Nv 0 e sem Imortalidade). Ligado/desligado pelo GameManager ao iniciar/terminar a run.
+    /// </summary>
+    public static bool HardcoreRun { get; set; }
+
     public static int Level(Upgrade u) { Load(); return levels[(int)u]; }
 
     /// <summary>Custo do próximo nível; -1 se já está no máximo.</summary>
@@ -49,6 +55,7 @@ public static class MetaProgress
 
     public static bool TryBuy(Upgrade u)
     {
+        if (HardcoreRun) return false; // Loja Externa desativada durante a run Hardcore
         int cost = NextCost(u);
         if (cost < 0 || Dollars < cost) return false;
         Dollars -= cost;
@@ -65,16 +72,16 @@ public static class MetaProgress
         Save();
     }
 
-    public static float HpMultiplier => 1f + 0.06f * Level(Upgrade.Vigor);
-    public static float DamageBonus => 0.05f * Level(Upgrade.Arsenal);
+    public static float HpMultiplier => HardcoreRun ? 1f : 1f + 0.06f * Level(Upgrade.Vigor);
+    public static float DamageBonus => HardcoreRun ? 0f : 0.05f * Level(Upgrade.Arsenal);
     public static float DamageMultiplier => 1f + DamageBonus;
-    public static float ReviveChance => 0.1f * Level(Upgrade.Imortalidade);
+    public static float ReviveChance => HardcoreRun ? 0f : 0.1f * Level(Upgrade.Imortalidade);
     /// <summary>Revive com 25% (Nv 1) até 50% (Nv 5) do HP.</summary>
-    public static float ReviveHpFraction => 0.25f + 0.0625f * Mathf.Max(0, Level(Upgrade.Imortalidade) - 1);
+    public static float ReviveHpFraction => HardcoreRun ? 0f : 0.25f + 0.0625f * Mathf.Max(0, Level(Upgrade.Imortalidade) - 1);
 
     /// <summary>Linha das Tabelas A e B de Sorte (0..5). Único ponto de leitura: o Hardcore força 0 aqui.</summary>
-    public static int LuckLevel => Level(Upgrade.Sorte);
-    public static int BarmanLevel => Level(Upgrade.Barman);
+    public static int LuckLevel => HardcoreRun ? 0 : Level(Upgrade.Sorte);
+    public static int BarmanLevel => HardcoreRun ? 0 : Level(Upgrade.Barman);
 
     static void Load()
     {

@@ -106,6 +106,25 @@ public partial class HUD : CanvasLayer
         if (gm.InLounge && gm.CurrentStage == 14)
             ShowBanner("AS MÁQUINAS DE CAÇA-NÍQUEL SUMIRAM!\nSÓ RESTAM FIOS SOLTOS... O BOSS FINAL TE ESPERA!", new Color(1f, 0.35f, 0.25f), 6.5f);
         BuildBossBar();
+        if (gm.IsHardcoreMode) BuildHardcoreTag();
+    }
+
+    /// <summary>Indicação discreta do Modo Hardcore no canto superior direito do HUD.</summary>
+    void BuildHardcoreTag()
+    {
+        var tag = new Label
+        {
+            Text = "HARDCORE",
+            HorizontalAlignment = HorizontalAlignment.Right,
+            AnchorLeft = 1f, AnchorRight = 1f, AnchorTop = 0f, AnchorBottom = 0f,
+            OffsetLeft = -260f, OffsetRight = -28f, OffsetTop = 16f, OffsetBottom = 44f,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        tag.AddThemeFontSizeOverride("font_size", 20);
+        tag.AddThemeColorOverride("font_color", new Color(1f, 0.35f, 0.4f));
+        tag.AddThemeColorOverride("font_outline_color", Colors.Black);
+        tag.AddThemeConstantOverride("outline_size", 4);
+        AddChild(tag);
     }
 
     void BuildPlayerHpBar()

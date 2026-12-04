@@ -11,6 +11,7 @@ public partial class MainMenu : Control
     Control mainPage, shopPage, settingsPage;
     ShopPanel shop;
     Label dollars;
+    CheckButton hardcoreToggle;
 
     public override void _Ready()
     {
@@ -47,7 +48,7 @@ public partial class MainMenu : Control
 
     Control BuildMainPage()
     {
-        var col = Page(-330f, 330f, -370f, 380f);
+        var col = Page(-350f, 350f, -445f, 470f);
 
         var title = new Label { Text = "CASSINO\nSURVIVALS", HorizontalAlignment = HorizontalAlignment.Center };
         title.AddThemeFontSizeOverride("font_size", 92);
@@ -63,7 +64,21 @@ public partial class MainMenu : Control
         col.AddChild(dollars);
         col.AddChild(new Control { CustomMinimumSize = new Vector2(0f, 16f) });
 
-        col.AddChild(MakeButton("JOGAR", () => GameManager.Instance.StartNewRun(showCutscene: true), true));
+        hardcoreToggle = new CheckButton { Text = "MODO HARDCORE", ButtonPressed = false, FocusMode = FocusModeEnum.None };
+        hardcoreToggle.AddThemeFontSizeOverride("font_size", 30);
+        col.AddChild(hardcoreToggle);
+
+        var hardcoreHint = new Label
+        {
+            Text = "Hardcore: sem bônus da Loja Externa, Sorte Nv 0 e sem Imortalidade.",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        hardcoreHint.AddThemeFontSizeOverride("font_size", 17);
+        hardcoreHint.AddThemeColorOverride("font_color", new Color(0.85f, 0.55f, 0.6f));
+        col.AddChild(hardcoreHint);
+
+        col.AddChild(MakeButton("JOGAR", () => GameManager.Instance.StartNewRun(showCutscene: true, hardcore: hardcoreToggle.ButtonPressed), true));
         col.AddChild(MakeButton("LOJA", () => { shop.Refresh(); ShowPage(shopPage); }));
         col.AddChild(MakeButton("CONFIGURAÇÕES", () => ShowPage(settingsPage)));
         col.AddChild(MakeButton("SANDBOX", () => GameManager.Instance.StartEnemySandbox()));
