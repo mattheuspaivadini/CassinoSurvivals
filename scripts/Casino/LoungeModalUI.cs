@@ -302,6 +302,7 @@ public partial class LoungeModalUI : CanvasLayer
     {
         if (!station.TryPay()) return;
         RunState.Consume(t);
+        GameManager.Instance?.SaveLoungeCheckpoint();
         ShowBar();
         result.Text = $"Bebida de {DrinkRules.Name(t)}! {DrinkRules.Describe(t, RunState.Efficiency)}";
     }
@@ -341,6 +342,7 @@ public partial class LoungeModalUI : CanvasLayer
         ShowUpgradeReels(roll.Target, roll.Stat, roll.Percent);
         AudioManager.Instance?.StopSlotSpin();
         RunState.ApplyUpgrade(roll);
+        GameManager.Instance?.SaveLoungeCheckpoint();
         if (roll.Percent >= 25)
         {
             AudioManager.Instance?.PlayJackpot();
@@ -418,6 +420,7 @@ public partial class LoungeModalUI : CanvasLayer
         busy = true;
         var p = offered[i];
         RunState.AddPassive(p);
+        GameManager.Instance?.SaveLoungeCheckpoint();
         SetOptions(offered.Count, false);
         AudioManager.Instance?.PlayJackpot();
         GameFeel.Flash(this, GameFeel.Neon);

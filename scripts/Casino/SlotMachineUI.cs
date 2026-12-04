@@ -154,6 +154,7 @@ public partial class SlotMachineUI : CanvasLayer
         if (fromStation != null ? !fromStation.CanInteract(gm.Chips) : gm.Chips <= 0) return;
         bool paid = fromStation != null ? fromStation.TryPay() : gm.TrySpendChip();
         if (!paid) return;
+        gm.SaveLoungeCheckpoint(); // giro pago: o gasto fica salvo mesmo se fechar durante a animação
 
         gm.SetPaused(true);
         pendingWeapon = null;
@@ -211,6 +212,7 @@ public partial class SlotMachineUI : CanvasLayer
 
         bool owned = WeaponSystem.Find(chosen) != null;
         WeaponSystem.AddOrUpgrade(chosen, levels);
+        GameManager.Instance?.SaveLoungeCheckpoint();
 
         int now = WeaponSystem.Find(chosen).Level;
         string golden = now >= WeaponInstance.MaxLevel ? " (ARMA DOURADA!)" : "";
@@ -245,6 +247,7 @@ public partial class SlotMachineUI : CanvasLayer
         replaceBox.Visible = false;
 
         WeaponSystem.ReplaceSlot(slotIndex, w, levels);
+        GameManager.Instance?.SaveLoungeCheckpoint();
         resultText.Text = $"Slot {slotIndex + 1} ({oldName}) substituído por {w.WeaponName} x{matches} (Nv {levels})!";
         CloseLater();
     }
