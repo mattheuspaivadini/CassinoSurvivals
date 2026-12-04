@@ -31,6 +31,7 @@ public static class SelfCheck
         TabelasDeSorte();
         BebidasEEstadoDaRun();
         ModoHardcore();
+        CheckpointDaRun();
         MelhoriasEPassivas();
         CamadaDeDificuldade();
         ArsenalE2Slots();
@@ -381,6 +382,93 @@ public static class SelfCheck
         finally
         {
             MetaProgress.HardcoreRun = previous;
+        }
+    }
+
+    /// <summary>
+    /// Checkpoint de run (issue #54): gravação, leitura, restauração em RunState, preservação
+    /// Normal vs Hardcore, fallback para arquivo corrompido e limpeza no fim da run.
+    /// Usa um arquivo de teste para nunca tocar no save real do jogador.
+    /// </summary>
+    static void CheckpointDaRun()
+    {
+        const string path = "user://run_save_selfcheck.cfg";
+        bool previousHardcore = MetaProgress.HardcoreRun;
+        try
+        {
+            RunCheckpoint.Delete(path);
+            Check(!RunCheckpoint.Exists(path) && RunCheckpoint.Load(path) == null, "Checkpoint: save ausente é inválido");
+
+            var data = new RunCheckpointData
+            {
+                CurrentStage = 7,
+                InLounge = false,
+                Hardcore = true,
+                Score = 321,
+                Chips = 4,
+                RunDollars = 170,
+                Elapsed = 42.5f,
+                RouletteUsesInRun = 2,
+                SavedHp = 63.5f,
+                SelectedWeapon = 1,
+                PerfectBluffCooldownLeft = 4.5f,
+                BloodChangeKillCount = 7,
+            };
+            data.Weapons.Add(("res://resources/weapons/PistolaNeon.tres", 3));
+            data.Weapons.Add(("res://resources/weapons/AK47Cassino.tres", 7));
+            data.Passives.Add(Passive.Critico777);
+            data.Passives.Add(Passive.OpenBar);
+            data.Bonuses[(int)UpgradeStat.Damage] = 0.15f;
+            data.Bonuses[(int)UpgradeStat.MaxHp] = 0.30f;
+            data.DrinkTimers[(int)DrinkType.Speed] = 12.5f;
+
+            Check(RunCheckpoint.Save(data, path) && RunCheckpoint.Exists(path), "Checkpoint: grava e valida o arquivo");
+            var loaded = RunCheckpoint.Load(path);
+            Check(loaded != null && loaded.CurrentStage == 7 && !loaded.InLounge && loaded.Hardcore,
+                "Checkpoint: fase e Modo Hardcore preservados");
+            Check(loaded.Score == 321 && loaded.Chips == 4 && loaded.RunDollars == 170 && Near(loaded.Elapsed, 42.5f),
+                "Checkpoint: pontos, fichas, $ e tempo");
+            Check(Near(loaded.SavedHp, 63.5f) && loaded.RouletteUsesInRun == 2, "Checkpoint: HP e usos da Roleta");
+            Check(loaded.Weapons.Count == 2 && loaded.Weapons[1].Path.EndsWith("AK47Cassino.tres") && loaded.Weapons[1].Level == 7,
+                "Checkpoint: 2 armas com tipo e nível");
+            Check(loaded.SelectedWeapon == 1 && loaded.Passives.Count == 2 && loaded.Passives.Contains(Passive.Critico777),
+                "Checkpoint: arma selecionada e passivas");
+            Check(Near(loaded.Bonuses[(int)UpgradeStat.Damage], 0.15f) && Near(loaded.DrinkTimers[(int)DrinkType.Speed], 12.5f),
+                "Checkpoint: melhorias e bebidas");
+            Check(Near(loaded.PerfectBluffCooldownLeft, 4.5f) && loaded.BloodChangeKillCount == 7,
+                "Checkpoint: contadores de Blefe Perfeito e Troco em Sangue");
+
+            RunState.Reset();
+            RunState.Restore(loaded);
+            Check(RunState.Has(Passive.Critico777) && RunState.Has(Passive.OpenBar) && Near(RunState.Bonus(UpgradeStat.Damage), 0.15f),
+                "Checkpoint: RunState restaura passivas e melhorias");
+            Check(Near(RunState.TimeLeft(DrinkType.Speed), 12.5f) && RunState.SavedWeapons.Count == 2,
+                "Checkpoint: RunState restaura bebidas e armas");
+            Check(RunState.SavedHp.HasValue && Near(RunState.SavedHp.Value, 63.5f) && RunState.SavedSelectedWeapon == 1,
+                "Checkpoint: RunState restaura HP e slot selecionado");
+
+            data.Hardcore = false;
+            data.CurrentStage = 3;
+            data.InLounge = true;
+            Check(RunCheckpoint.Save(data, path) && RunCheckpoint.Load(path) is { } normal &&
+                  !normal.Hardcore && normal.InLounge && normal.CurrentStage == 3,
+                "Checkpoint: Modo Normal e Sala de Descanso preservados");
+
+            using (var file = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Write))
+                file?.StoreString("conteudo invalido");
+            Check(RunCheckpoint.Load(path) == null && !RunCheckpoint.Exists(path),
+                "Checkpoint: arquivo corrompido é descartado sem travar");
+
+            Check(RunCheckpoint.Save(new RunCheckpointData { CurrentStage = 1 }, path) && RunCheckpoint.Exists(path),
+                "Checkpoint: regrava após descartar o corrompido");
+            RunCheckpoint.Delete(path);
+            Check(!RunCheckpoint.Exists(path), "Checkpoint: apagado no fim da run");
+        }
+        finally
+        {
+            RunCheckpoint.Delete(path);
+            RunState.Reset();
+            MetaProgress.HardcoreRun = previousHardcore;
         }
     }
 

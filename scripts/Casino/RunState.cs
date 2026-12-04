@@ -44,6 +44,40 @@ public static class RunState
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Restaura um checkpoint de fase (issue #54): melhorias, passivas, bebidas, contadores e build do
+    /// jogador. Não mexe em $, fichas ou fase — isso fica no GameManager. Chamar antes de carregar a cena.
+    /// </summary>
+    public static void Restore(RunCheckpointData data)
+    {
+        Array.Clear(drinkTimers, 0, drinkTimers.Length);
+        Array.Clear(bonuses, 0, bonuses.Length);
+        passives.Clear();
+        SavedWeapons.Clear();
+
+        if (data == null)
+        {
+            SavedHp = null;
+            SavedSelectedWeapon = 0;
+            PerfectBluffCooldownLeft = 0f;
+            BloodChangeKillCount = 0;
+            Changed?.Invoke();
+            return;
+        }
+
+        for (int i = 0; i < bonuses.Length && i < data.Bonuses.Length; i++) bonuses[i] = data.Bonuses[i];
+        for (int i = 0; i < drinkTimers.Length && i < data.DrinkTimers.Length; i++) drinkTimers[i] = data.DrinkTimers[i];
+        foreach (var passive in data.Passives)
+            if (Enum.IsDefined(typeof(Passive), passive)) passives.Add(passive);
+
+        SavedHp = data.SavedHp >= 0f ? data.SavedHp : null;
+        foreach (var (path, level) in data.Weapons) SavedWeapons.Add((path, level));
+        SavedSelectedWeapon = data.SelectedWeapon;
+        PerfectBluffCooldownLeft = Math.Max(0f, data.PerfectBluffCooldownLeft);
+        BloodChangeKillCount = Math.Max(0, data.BloodChangeKillCount);
+        Changed?.Invoke();
+    }
+
     /// <summary>Guarda HP atual e armas equipadas antes de trocar entre Arena e Sala de Descanso.</summary>
     public static void SavePlayerBuild()
     {

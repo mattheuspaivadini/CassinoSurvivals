@@ -135,6 +135,7 @@ public partial class HordeDirector : Node
             Arena.Instance.ApplyActTheme(stageSpec.Act);
 
         AudioManager.Instance?.PlayMainMusic(); // reiniciar no meio de um boss volta à trilha normal
+        gm?.SaveStageCheckpoint(); // checkpoint de entrada da fase; nada do combate é salvo depois
         EnemySpawner.Instance.EnemyRemoved += OnEnemyRemoved;
         EnemySpawner.Instance.ExtraEnemySpawned += OnExtraEnemySpawned;
         timer = 0.5f; // primeira fase começa quase de imediato

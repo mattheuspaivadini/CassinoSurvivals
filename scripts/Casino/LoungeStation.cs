@@ -145,6 +145,7 @@ public partial class LoungeStation : Node2D
         if (gm == null || !CanInteract(gm.Chips)) return false;
         for (int i = 0; i < Cost; i++) gm.TrySpendChip();
         RecordUse();
+        gm.SaveLoungeCheckpoint(); // gasto confirmado: fechar o jogo não devolve a ficha nem permite re-rolar
         return true;
     }
 

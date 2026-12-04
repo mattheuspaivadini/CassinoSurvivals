@@ -117,6 +117,7 @@ public partial class GameManager : Node
     bool End(GameState s)
     {
         if (State == GameState.GameOver || State == GameState.Victory) return false;
+        if (!EnemySandboxActive) RunCheckpoint.Delete(); // fim da run: não há o que continuar
         State = s;
         GetTree().Paused = true;
         // Cash Out (PDF): fichas não gastas viram $ e o total da partida entra no saldo.
@@ -136,6 +137,7 @@ public partial class GameManager : Node
 
     public void StartNewRun(bool showCutscene = true, bool hardcore = false)
     {
+        if (!EnemySandboxActive) RunCheckpoint.Delete(); // Nova Partida descarta o checkpoint anterior
         MetaProgress.HardcoreRun = hardcore;
         Score = Chips = RunDollars = CashedOutChips = 0;
         Elapsed = 0f;
@@ -216,7 +218,7 @@ public partial class GameManager : Node
         {
             CurrentStage = Mathf.Clamp(CurrentStage + 1, 1, CampaignRules.TotalStages);
             InLounge = false;
-            RunState.SavePlayerBuild();
+            SaveStageCheckpoint(); // snapshot exato de entrada da próxima fase
             GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, CampaignRules.ForStage(CurrentStage).ScenePath);
             return;
         }
@@ -225,9 +227,94 @@ public partial class GameManager : Node
             Victory();
             return;
         }
-        RunState.SavePlayerBuild();
         InLounge = true;
+        SaveLoungeCheckpoint(); // checkpoint consolidado ao entrar na Sala de Descanso
         GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, LoungeScenePath);
+    }
+
+    /// <summary>
+    /// Salva o checkpoint de entrada da fase atual. Só vale para a campanha fora do Sandbox e
+    /// nunca durante o combate: chamado no _Ready da arena e ao sair da Sala de Descanso.
+    /// </summary>
+    public void SaveStageCheckpoint()
+    {
+        if (!CampaignActive || EnemySandboxActive || InLounge) return;
+        RunState.SavePlayerBuild();
+        RunCheckpoint.Save(CreateCheckpoint());
+    }
+
+    /// <summary>
+    /// Salva a Sala de Descanso (entrada ou imediatamente após uma compra/giro). O guard de
+    /// InLounge impede que uma interação no combate grave o estado da arena.
+    /// </summary>
+    public void SaveLoungeCheckpoint()
+    {
+        if (!CampaignActive || EnemySandboxActive || !InLounge) return;
+        RunState.SavePlayerBuild();
+        RunCheckpoint.Save(CreateCheckpoint());
+    }
+
+    /// <summary>Retira o snapshot do estado atual; o chamador decide quando persistir.</summary>
+    public RunCheckpointData CreateCheckpoint()
+    {
+        var data = new RunCheckpointData
+        {
+            CurrentStage = CurrentStage,
+            InLounge = InLounge,
+            Hardcore = MetaProgress.HardcoreRun,
+            Score = Score,
+            Chips = Chips,
+            RunDollars = RunDollars,
+            Elapsed = Elapsed,
+            RouletteUsesInRun = LoungeStation.RouletteUsesInRun,
+            SavedHp = RunState.SavedHp ?? -1f,
+            SelectedWeapon = RunState.SavedSelectedWeapon,
+            PerfectBluffCooldownLeft = RunState.PerfectBluffCooldownLeft,
+            BloodChangeKillCount = RunState.BloodChangeKillCount,
+        };
+
+        foreach (UpgradeStat stat in Enum.GetValues(typeof(UpgradeStat)))
+            data.Bonuses[(int)stat] = RunState.Bonus(stat);
+        foreach (var passive in RunState.Passives) data.Passives.Add(passive);
+        foreach (DrinkType drink in Enum.GetValues(typeof(DrinkType)))
+            data.DrinkTimers[(int)drink] = RunState.TimeLeft(drink);
+        foreach (var (path, level) in RunState.SavedWeapons) data.Weapons.Add((path, level));
+        return data;
+    }
+
+    /// <summary>
+    /// Retoma a run a partir de <c>user://run_save.cfg</c>. Restaura fase, modo Hardcore/Normal,
+    /// $, fichas, armas, passivas e melhorias sem recompensar a fase novamente. Retorna false se o
+    /// save não existe/está corrompido (o Menu mantém o botão CONTINUAR oculto nesse caso).
+    /// </summary>
+    public bool ContinueSavedRun()
+    {
+        if (EnemySandboxActive) return false; // Sandbox nunca interfere na campanha
+        RunCheckpointData data = RunCheckpoint.Load();
+        if (data == null) return false;
+
+        MetaProgress.HardcoreRun = data.Hardcore;
+        Score = data.Score;
+        Chips = data.Chips;
+        RunDollars = data.RunDollars;
+        CashedOutChips = 0;
+        Elapsed = data.Elapsed;
+        CurrentStage = Mathf.Clamp(data.CurrentStage, 1, CampaignRules.TotalStages);
+        InLounge = data.InLounge;
+        CampaignActive = true;
+        EnemySandboxActive = false;
+        LoungeStation.RouletteUsesInRun = data.RouletteUsesInRun;
+        RunState.Restore(data);
+        State = GameState.Playing;
+        GetTree().Paused = false;
+
+        EmitSignal(SignalName.ScoreChanged, Score);
+        EmitSignal(SignalName.ChipsChanged, Chips);
+        EmitSignal(SignalName.DollarsChanged, RunDollars);
+
+        string target = InLounge ? LoungeScenePath : CampaignRules.ForStage(CurrentStage).ScenePath;
+        GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, target);
+        return true;
     }
 
     /// <summary>Este nó sobrevive ao reload da cena (autoload), então o estado é zerado à mão.</summary>
