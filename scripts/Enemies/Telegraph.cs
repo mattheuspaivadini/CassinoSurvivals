@@ -7,10 +7,11 @@ using Godot;
 /// </summary>
 public partial class Telegraph : Node2D
 {
-    enum Shape { Circle, Line, Cone }
+    public enum Shape { Circle, Line, Cone }
 
     static readonly Color Warn = new Color(1f, 0.18f, 0.15f);
 
+    public Shape TelegraphShape { get; private set; }
     Shape shape;
     Vector2 a, b;
     float radius, halfWidth, spread, duration, timer;
@@ -32,6 +33,7 @@ public partial class Telegraph : Node2D
         {
             shape = shape, a = a, b = b, radius = radius, halfWidth = halfWidth, spread = spread,
             duration = Mathf.Max(0.05f, seconds), onStrike = onStrike, cancelled = cancelled, ZIndex = 0,
+            TelegraphShape = shape,
         };
         var root = context.GetTree()?.CurrentScene ?? context;
         root.AddChild(t);
