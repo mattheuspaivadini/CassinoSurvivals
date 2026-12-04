@@ -63,6 +63,7 @@ public partial class Projectile : Node2D
                 if (isCritical)
                 {
                     GameFeel.WorldBurst(this, enemy.GlobalPosition, GameFeel.Gold, 14, 240f);
+                    GameFeel.Shake(4f, 0.1f);
                     SpawnCritPopup(enemy.GlobalPosition);
                 }
                 if (IsInstanceValid(enemy) && !enemy.IsDead)

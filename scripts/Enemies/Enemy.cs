@@ -536,6 +536,7 @@ public partial class Enemy : RigidBody2D
         }
 
         AudioManager.Instance?.PlayExplosion();
+        GameFeel.Shake(6f, 0.2f);
 
         var root = GetTree()?.CurrentScene;
         if (root == null) return;

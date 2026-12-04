@@ -7,6 +7,8 @@ using Godot;
 public static class GameFeel
 {
     const string SettingsPath = "user://settings.cfg";
+    const string ShakeSection = "video";
+    const string ShakeKey = "screen_shake";
 
     public static readonly Color Gold = new Color(1f, 0.82f, 0.2f);
     public static readonly Color Neon = new Color(1f, 0.3f, 0.85f);
@@ -21,10 +23,9 @@ public static class GameFeel
         {
             Load();
             shakeEnabled = value;
-            var cfg = new ConfigFile();
-            cfg.Load(SettingsPath);
-            cfg.SetValue("video", "screen_shake", value);
-            cfg.Save(SettingsPath);
+            SaveShakeSetting(SettingsPath, value);
+            // Desligar no meio de uma tremida precisa parar o efeito na hora.
+            if (!value) StopShake();
         }
     }
 
@@ -32,8 +33,33 @@ public static class GameFeel
     {
         if (loaded) return;
         loaded = true;
+        shakeEnabled = LoadShakeSetting(SettingsPath, true);
+    }
+
+    /// <summary>Relê a configuração do disco (usado pelos testes automatizados).</summary>
+    public static void ReloadFromDisk()
+    {
+        loaded = false;
+        shakeEnabled = true;
+        Load();
+    }
+
+    /// <summary>Lê a opção de screen shake de um arquivo de configuração, com fallback seguro.</summary>
+    public static bool LoadShakeSetting(string path, bool fallback)
+    {
         var cfg = new ConfigFile();
-        if (cfg.Load(SettingsPath) == Error.Ok) shakeEnabled = (bool)cfg.GetValue("video", "screen_shake", true);
+        if (cfg.Load(path) != Error.Ok) return fallback;
+        Variant value = cfg.GetValue(ShakeSection, ShakeKey, fallback);
+        return value.VariantType == Variant.Type.Bool ? value.AsBool() : fallback;
+    }
+
+    /// <summary>Grava a opção de screen shake preservando as demais chaves do arquivo.</summary>
+    public static bool SaveShakeSetting(string path, bool value)
+    {
+        var cfg = new ConfigFile();
+        cfg.Load(path);
+        cfg.SetValue(ShakeSection, ShakeKey, value);
+        return cfg.Save(path) == Error.Ok;
     }
 
     /// <summary>Treme a câmera do jogador por <paramref name="seconds"/>, com força em pixels.</summary>
@@ -57,6 +83,16 @@ public static class GameFeel
         shakeTween.TweenProperty(cam, "offset", Vector2.Zero, 0.04f);
     }
 
+    static void StopShake()
+    {
+        if (shakeTween != null && shakeTween.IsValid()) shakeTween.Kill();
+        shakeTween = null;
+        var player = PlayerController.Instance;
+        if (player == null || !GodotObject.IsInstanceValid(player)) return;
+        var cam = player.GetNodeOrNull<Camera2D>("Camera");
+        if (cam != null) cam.Offset = Vector2.Zero;
+    }
+
     /// <summary>Explosão de partículas que se apaga sozinha. Em UI, passe um nó de CanvasLayer como pai.</summary>
     public static void Burst(Node parent, Vector2 position, Color color, int amount = 24, float speed = 260f, float lifetime = 0.7f, float size = 10f)
     {
@@ -67,7 +103,7 @@ public static class GameFeel
             Emitting = false,
             OneShot = true,
             Explosiveness = 0.95f,
-            Amount = Mathf.Max(1, amount),
+            Amount = Mathf.Clamp(amount, 1, 256),
             Lifetime = lifetime,
             Direction = Vector2.Up,
             Spread = 180f,
