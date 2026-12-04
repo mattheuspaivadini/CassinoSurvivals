@@ -22,6 +22,7 @@ ContactDamage = 20.0
 ContactCooldown = 0.7
 MoveSpeed = 2.4
 KnockbackResistant = true
+Behavior = 4
 Points = 40
 GuaranteedChip = false
 Dollars = 1
