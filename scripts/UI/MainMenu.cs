@@ -12,6 +12,7 @@ public partial class MainMenu : Control
     ShopPanel shop;
     Label dollars;
     CheckButton hardcoreToggle;
+    Button continueButton;
 
     public override void _Ready()
     {
@@ -48,7 +49,7 @@ public partial class MainMenu : Control
 
     Control BuildMainPage()
     {
-        var col = Page(-350f, 350f, -445f, 470f);
+        var col = Page(-370f, 370f, -480f, 500f);
 
         var title = new Label { Text = "CASSINO\nSURVIVALS", HorizontalAlignment = HorizontalAlignment.Center };
         title.AddThemeFontSizeOverride("font_size", 92);
@@ -77,6 +78,12 @@ public partial class MainMenu : Control
         hardcoreHint.AddThemeFontSizeOverride("font_size", 17);
         hardcoreHint.AddThemeColorOverride("font_color", new Color(0.85f, 0.55f, 0.6f));
         col.AddChild(hardcoreHint);
+
+        continueButton = MakeButton("CONTINUAR", () =>
+        {
+            if (!GameManager.Instance.ContinueSavedRun()) RefreshContinueButton();
+        }, true);
+        col.AddChild(continueButton);
 
         col.AddChild(MakeButton("JOGAR", () => GameManager.Instance.StartNewRun(showCutscene: true, hardcore: hardcoreToggle.ButtonPressed), true));
         col.AddChild(MakeButton("LOJA", () => { shop.Refresh(); ShowPage(shopPage); }));
@@ -159,5 +166,23 @@ public partial class MainMenu : Control
         mainPage.GetParent<Control>().Visible = page == mainPage;
         shopPage.GetParent<Control>().Visible = page == shopPage;
         settingsPage.GetParent<Control>().Visible = page == settingsPage;
+        if (page == mainPage) RefreshContinueButton();
+    }
+
+    /// <summary>
+    /// Mostra CONTINUAR apenas com checkpoint válido, indicando fase/Sala de Descanso e Modo Hardcore.
+    /// O arquivo é relido a cada volta ao menu, então vencer/morrer/iniciar nova run esconde o botão.
+    /// </summary>
+    void RefreshContinueButton()
+    {
+        if (continueButton == null) return;
+        var save = RunCheckpoint.Load();
+        continueButton.Visible = save != null;
+        if (save == null) return;
+
+        string where = save.InLounge
+            ? $"SALA DE DESCANSO · APÓS FASE {save.CurrentStage}"
+            : $"FASE {save.CurrentStage}/{CampaignRules.TotalStages}";
+        continueButton.Text = $"CONTINUAR — {where}{(save.Hardcore ? " · HARDCORE" : "")}";
     }
 }
