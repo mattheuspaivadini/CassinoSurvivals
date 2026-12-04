@@ -12,9 +12,11 @@ public static class GameFeel
 
     public static readonly Color Gold = new Color(1f, 0.82f, 0.2f);
     public static readonly Color Neon = new Color(1f, 0.3f, 0.85f);
+    public static readonly Color Cyan = new Color(0.35f, 0.95f, 1f);
 
     static bool loaded, shakeEnabled = true;
     static Tween shakeTween;
+    static Texture2D particleTexture;
 
     public static bool ShakeEnabled
     {
@@ -110,10 +112,11 @@ public static class GameFeel
             Gravity = new Vector2(0f, 420f),
             InitialVelocityMin = speed * 0.45f,
             InitialVelocityMax = speed,
-            ScaleAmountMin = size * 0.6f,
-            ScaleAmountMax = size,
+            ScaleAmountMin = size * 0.06f,
+            ScaleAmountMax = size * 0.12f,
             Color = color,
             ColorRamp = Fade(color),
+            Texture = ParticleTexture(),
             ProcessMode = Node.ProcessModeEnum.Always, // aparece também nos modais (jogo pausado)
             ZIndex = 10,
         };
@@ -127,6 +130,21 @@ public static class GameFeel
     {
         var root = context?.GetTree()?.CurrentScene;
         if (root is Node2D) Burst(root, globalPos, color, amount, speed);
+    }
+
+    /// <summary>Estouro neon do Crítico 777: faíscas douradas, magenta e ciano + anel curto.</summary>
+    public static void CritBurst(Node context, Vector2 globalPos)
+    {
+        WorldBurst(context, globalPos, Gold, 18, 330f);
+        WorldBurst(context, globalPos, Neon, 12, 260f);
+        WorldBurst(context, globalPos, Cyan, 8, 210f);
+        PulseRing(context, globalPos, 46f, Gold, 0.2f);
+    }
+
+    /// <summary>Faísca curta de coleta para fichas, cura, pontos e bebidas.</summary>
+    public static void PickupBurst(Node context, Vector2 globalPos, Color color)
+    {
+        WorldBurst(context, globalPos, color, 8, 150f);
     }
 
     /// <summary>Anel expansivo rápido no mundo (Efeito Dominó e Virar a Mesa).</summary>
@@ -146,6 +164,32 @@ public static class GameFeel
         g.AddPoint(0.25f, c);
         g.SetColor(g.GetPointCount() - 1, new Color(c, 0f));
         return g;
+    }
+
+    /// <summary>Textura radial suave compartilhada pelas partículas neon (evita quadradinhos duros).</summary>
+    static Texture2D ParticleTexture()
+    {
+        if (particleTexture != null) return particleTexture;
+        var gradient = new Gradient
+        {
+            Offsets = new[] { 0f, 0.45f, 1f },
+            Colors = new[]
+            {
+                new Color(1f, 1f, 1f, 1f),
+                new Color(1f, 1f, 1f, 0.75f),
+                new Color(1f, 1f, 1f, 0f),
+            },
+        };
+        particleTexture = new GradientTexture2D
+        {
+            Gradient = gradient,
+            Width = 16,
+            Height = 16,
+            Fill = GradientTexture2D.FillEnum.Radial,
+            FillFrom = new Vector2(0.5f, 0.5f),
+            FillTo = new Vector2(0.5f, 0f),
+        };
+        return particleTexture;
     }
 
     /// <summary>Clarão rápido na tela inteira (jackpots). <paramref name="layer"/> é o CanvasLayer do modal.</summary>

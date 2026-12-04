@@ -285,6 +285,7 @@ public partial class SlotMachineUI : CanvasLayer
         GameFeel.Shake(10f, 0.4f);
         for (int i = 0; i < 3; i++)
             GameFeel.Burst(this, buttons[i].GetGlobalRect().GetCenter(), i == 1 ? GameFeel.Gold : GameFeel.Neon, 40, 520f, 1.1f, 16f);
+        GameFeel.Burst(this, buttons[1].GetGlobalRect().GetCenter(), GameFeel.Cyan, 24, 620f, 1.0f, 14f);
     }
 
     WeaponData RandomWeapon() => WeaponPool[RunState.Rng.Next(WeaponPool.Count)];

@@ -62,7 +62,7 @@ public partial class Projectile : Node2D
                 enemy.TakeDamage(damage, isCrit: isCritical);
                 if (isCritical)
                 {
-                    GameFeel.WorldBurst(this, enemy.GlobalPosition, GameFeel.Gold, 14, 240f);
+                    GameFeel.CritBurst(this, enemy.GlobalPosition);
                     GameFeel.Shake(4f, 0.1f);
                     SpawnCritPopup(enemy.GlobalPosition);
                 }
@@ -99,10 +99,13 @@ public partial class Projectile : Node2D
             ZIndex = 12,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        label.AddThemeFontSizeOverride("font_size", 20);
+        label.AddThemeFontSizeOverride("font_size", 24);
         label.AddThemeColorOverride("font_color", GameFeel.Gold);
         label.AddThemeColorOverride("font_outline_color", Colors.Black);
-        label.AddThemeConstantOverride("outline_size", 4);
+        label.AddThemeConstantOverride("outline_size", 6);
+        label.AddThemeColorOverride("font_shadow_color", GameFeel.Neon);
+        label.AddThemeConstantOverride("shadow_offset_x", 3);
+        label.AddThemeConstantOverride("shadow_offset_y", 3);
         root.AddChild(label);
 
         var t = label.CreateTween();
