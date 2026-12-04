@@ -78,6 +78,14 @@ public partial class Drop : Node2D
             case DropType.Points: GameManager.Instance.AddScore((int)value); break;
             case DropType.Drink: RunState.Consume((DrinkType)(int)value); break;
         }
+        Color pickupColor = type switch
+        {
+            DropType.Chip => GameFeel.Gold,
+            DropType.Heal => new Color(0.4f, 1f, 0.55f),
+            DropType.Points => GameFeel.Cyan,
+            _ => GameFeel.Neon,
+        };
+        GameFeel.PickupBurst(this, GlobalPosition, pickupColor);
         if (type != DropType.Heal && type != DropType.Drink) AudioManager.Instance?.PlayPickup(); // cura e bebida têm som próprio
         QueueFree();
     }

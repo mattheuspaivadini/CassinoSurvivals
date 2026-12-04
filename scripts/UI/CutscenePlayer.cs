@@ -119,6 +119,7 @@ public partial class CutscenePlayer : Control
     {
         GameManager.Instance?.ActivateCampaignAt(1);
         GameManager.Instance?.SetPaused(false);
-        GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, NextScene);
+        if (GameManager.Instance != null) GameManager.Instance.TransitionTo(NextScene);
+        else GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, NextScene);
     }
 }

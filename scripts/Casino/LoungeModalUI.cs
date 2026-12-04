@@ -347,7 +347,9 @@ public partial class LoungeModalUI : CanvasLayer
         {
             AudioManager.Instance?.PlayJackpot();
             GameFeel.Flash(this, GameFeel.Gold);
+            GameFeel.Shake(9f, 0.35f);
             GameFeel.Burst(this, options[2].GetGlobalRect().GetCenter(), GameFeel.Gold, 48, 520f, 1.1f, 16f);
+            GameFeel.Burst(this, options[2].GetGlobalRect().GetCenter(), GameFeel.Cyan, 20, 600f, 1.0f, 14f);
         }
         else AudioManager.Instance?.PlaySlotWin();
 
@@ -424,7 +426,9 @@ public partial class LoungeModalUI : CanvasLayer
         SetOptions(offered.Count, false);
         AudioManager.Instance?.PlayJackpot();
         GameFeel.Flash(this, GameFeel.Neon);
+        GameFeel.Shake(10f, 0.4f);
         GameFeel.Burst(this, options[i].GetGlobalRect().GetCenter(), GameFeel.Neon, 56, 560f, 1.2f, 16f);
+        GameFeel.Burst(this, options[i].GetGlobalRect().GetCenter(), GameFeel.Cyan, 22, 620f, 1.0f, 14f);
         result.Text = $"{PassiveCatalog.Name(p)} equipada!";
 
         await ToSignal(GetTree().CreateTimer(CloseDelay), SceneTreeTimer.SignalName.Timeout);

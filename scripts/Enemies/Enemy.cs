@@ -536,6 +536,9 @@ public partial class Enemy : RigidBody2D
         }
 
         AudioManager.Instance?.PlayExplosion();
+        GameFeel.PulseRing(this, GlobalPosition, blastPx, new Color(1f, 0.55f, 0.16f), 0.22f);
+        GameFeel.WorldBurst(this, GlobalPosition, new Color(1f, 0.55f, 0.16f), 26, 320f);
+        GameFeel.Shake(6f, 0.2f);
 
         var root = GetTree()?.CurrentScene;
         if (root == null) return;

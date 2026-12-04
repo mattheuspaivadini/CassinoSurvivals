@@ -13,6 +13,10 @@ public partial class GameManager : Node
 
     public static GameManager Instance { get; private set; }
 
+    CanvasLayer transitionLayer;
+    ColorRect transitionRect;
+    bool transitioning;
+
     /// <summary>Segundos de partida até o Tigrinho aparecer.</summary>
     [Export] public float BossSpawnTime { get; set; } = 300f;
     /// <summary>Pontos que também chamam o Tigrinho antes do tempo (0 = desativado).</summary>
@@ -50,6 +54,7 @@ public partial class GameManager : Node
     {
         Instance = this;
         ProcessMode = ProcessModeEnum.Always; // o jogo pausa via SceneTree.Paused; o manager não
+        BuildTransitionOverlay();
 
         string[] args = OS.GetCmdlineUserArgs();
         if (args.Contains("--selfcheck"))
@@ -150,7 +155,7 @@ public partial class GameManager : Node
         State = GameState.Playing;
         GetTree().Paused = false;
         string target = showCutscene ? CutsceneScenePath : CampaignRules.ForStage(1).ScenePath;
-        GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, target);
+        TransitionTo(target);
     }
 
     /// <summary>Inicia a arena de testes do Modo Sandbox/Debug (--enemy-sandbox).</summary>
@@ -167,7 +172,7 @@ public partial class GameManager : Node
         RunState.Reset();
         State = GameState.Playing;
         GetTree().Paused = false;
-        GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, CampaignRules.BossScenePath);
+        TransitionTo(CampaignRules.BossScenePath);
     }
 
     /// <summary>Sandbox: troca de sala mantendo o modo de testes e a build do jogador
@@ -179,7 +184,7 @@ public partial class GameManager : Node
         InLounge = scenePath == LoungeScenePath;
         State = GameState.Playing;
         GetTree().Paused = false;
-        GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, scenePath);
+        TransitionTo(scenePath);
     }
 
     /// <summary>
@@ -199,7 +204,7 @@ public partial class GameManager : Node
         RunState.Reset();
         State = GameState.Playing;
         GetTree().Paused = false;
-        GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, MainMenuScenePath);
+        TransitionTo(MainMenuScenePath);
     }
 
     public void AdvanceFromExit()
@@ -219,7 +224,7 @@ public partial class GameManager : Node
             CurrentStage = Mathf.Clamp(CurrentStage + 1, 1, CampaignRules.TotalStages);
             InLounge = false;
             SaveStageCheckpoint(); // snapshot exato de entrada da próxima fase
-            GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, CampaignRules.ForStage(CurrentStage).ScenePath);
+            TransitionTo(CampaignRules.ForStage(CurrentStage).ScenePath);
             return;
         }
         if (CurrentStage >= CampaignRules.TotalStages)
@@ -229,7 +234,7 @@ public partial class GameManager : Node
         }
         InLounge = true;
         SaveLoungeCheckpoint(); // checkpoint consolidado ao entrar na Sala de Descanso
-        GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, LoungeScenePath);
+        TransitionTo(LoungeScenePath);
     }
 
     /// <summary>
@@ -313,8 +318,64 @@ public partial class GameManager : Node
         EmitSignal(SignalName.DollarsChanged, RunDollars);
 
         string target = InLounge ? LoungeScenePath : CampaignRules.ForStage(CurrentStage).ScenePath;
-        GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, target);
+        TransitionTo(target);
         return true;
+    }
+
+    void BuildTransitionOverlay()
+    {
+        transitionLayer = new CanvasLayer { Name = "SceneTransition", Layer = 100, ProcessMode = ProcessModeEnum.Always };
+        AddChild(transitionLayer);
+        transitionRect = new ColorRect
+        {
+            Color = new Color(0.02f, 0.01f, 0.04f),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            Modulate = new Color(1f, 1f, 1f, 0f),
+            Visible = false,
+        };
+        transitionRect.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        transitionLayer.AddChild(transitionRect);
+    }
+
+    /// <summary>Troca de sala com um fade neon rápido. Todas as transições da campanha passam por aqui.</summary>
+    public void TransitionTo(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return;
+        if (transitionRect == null || !IsInsideTree())
+        {
+            GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, path);
+            return;
+        }
+        if (transitioning) return;
+        transitioning = true;
+        TransitionAsync(path);
+    }
+
+    async void TransitionAsync(string path)
+    {
+        try
+        {
+            transitionRect.Visible = true;
+            transitionRect.Modulate = new Color(1f, 1f, 1f, 0f);
+            var fadeOut = CreateTween();
+            fadeOut.SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
+            fadeOut.TweenProperty(transitionRect, "modulate:a", 1f, 0.16f);
+            await ToSignal(fadeOut, Tween.SignalName.Finished);
+
+            GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, path);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+            var fadeIn = CreateTween();
+            fadeIn.SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
+            fadeIn.TweenProperty(transitionRect, "modulate:a", 0f, 0.22f);
+            await ToSignal(fadeIn, Tween.SignalName.Finished);
+            transitionRect.Visible = false;
+        }
+        finally
+        {
+            transitioning = false;
+        }
     }
 
     /// <summary>Este nó sobrevive ao reload da cena (autoload), então o estado é zerado à mão.</summary>
