@@ -37,6 +37,8 @@ public partial class GameManager : Node
     public bool CampaignActive { get; private set; }
     /// <summary>Modo Sandbox/Debug (#23): 100% desativado por padrão; só liga com a flag CLI --enemy-sandbox.</summary>
     public bool EnemySandboxActive { get; private set; }
+    /// <summary>Modo Hardcore (issue #30): desativa a Loja Externa, trava a Sorte em Nv 0 e remove a Imortalidade.</summary>
+    public bool IsHardcoreMode => MetaProgress.HardcoreRun;
 
     public static bool HasEnemySandboxFlag(string[] args) =>
         args != null && args.Contains("--enemy-sandbox");
@@ -132,8 +134,9 @@ public partial class GameManager : Node
         CampaignActive = true;
     }
 
-    public void StartNewRun(bool showCutscene = true)
+    public void StartNewRun(bool showCutscene = true, bool hardcore = false)
     {
+        MetaProgress.HardcoreRun = hardcore;
         Score = Chips = RunDollars = CashedOutChips = 0;
         Elapsed = 0f;
         CurrentStage = 1;
@@ -151,6 +154,7 @@ public partial class GameManager : Node
     /// <summary>Inicia a arena de testes do Modo Sandbox/Debug (--enemy-sandbox).</summary>
     public void StartEnemySandbox()
     {
+        MetaProgress.HardcoreRun = false;
         Score = Chips = RunDollars = CashedOutChips = 0;
         Elapsed = 0f;
         CurrentStage = 1;
@@ -182,6 +186,7 @@ public partial class GameManager : Node
     /// </summary>
     public void GoToMainMenu()
     {
+        MetaProgress.HardcoreRun = false;
         Score = Chips = RunDollars = CashedOutChips = 0;
         Elapsed = 0f;
         CurrentStage = 1;
@@ -245,6 +250,6 @@ public partial class GameManager : Node
             GetTree().ReloadCurrentScene();
             return;
         }
-        StartNewRun(showCutscene: false);
+        StartNewRun(showCutscene: false, hardcore: MetaProgress.HardcoreRun);
     }
 }

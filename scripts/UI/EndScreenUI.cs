@@ -60,7 +60,8 @@ public partial class EndScreenUI : CanvasLayer
         string cash = gm.CashedOutChips > 0
             ? $"  (inclui {gm.CashedOutChips} ficha(s) x ${GameManager.CashOutPerChip})"
             : "";
-        stats.Text = $"Pontos: {gm.Score}   Tempo: {t / 60}:{t % 60:00}\nGanhou: ${gm.RunDollars}{cash}";
+        stats.Text = $"Pontos: {gm.Score}   Tempo: {t / 60}:{t % 60:00}\nGanhou: ${gm.RunDollars}{cash}"
+            + (gm.IsHardcoreMode ? "   ·   MODO HARDCORE" : "");
         RefreshShop();
         panel.Visible = true;
     }

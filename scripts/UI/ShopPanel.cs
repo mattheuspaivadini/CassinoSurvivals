@@ -38,14 +38,17 @@ public partial class ShopPanel : VBoxContainer
     public void Refresh()
     {
         if (balance == null) return;
-        balance.Text = string.IsNullOrEmpty(Title) ? $"SALDO: ${MetaProgress.Dollars}" : $"{Title}  -  SALDO: ${MetaProgress.Dollars}";
+        bool hardcore = MetaProgress.HardcoreRun;
+        balance.Text = hardcore
+            ? "LOJA BLOQUEADA NO MODO HARDCORE"
+            : string.IsNullOrEmpty(Title) ? $"SALDO: ${MetaProgress.Dollars}" : $"{Title}  -  SALDO: ${MetaProgress.Dollars}";
         for (int i = 0; i < buyButtons.Length; i++)
         {
             var u = (MetaProgress.Upgrade)i;
             int lvl = MetaProgress.Level(u), cost = MetaProgress.NextCost(u);
             string price = cost < 0 ? "MÁXIMO" : $"${cost}";
             buyButtons[i].Text = $"{MetaProgress.Names[i]}  Nv {lvl}/{MetaProgress.MaxLevel}  -  {MetaProgress.Descriptions[i]}  -  {price}";
-            buyButtons[i].Disabled = cost < 0 || MetaProgress.Dollars < cost;
+            buyButtons[i].Disabled = hardcore || cost < 0 || MetaProgress.Dollars < cost;
         }
     }
 }

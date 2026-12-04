@@ -8,6 +8,7 @@ public partial class PauseMenu : CanvasLayer
 {
     Control root;
     bool open;
+    Label hardcoreTag;
 
     public override void _Ready()
     {
@@ -31,6 +32,7 @@ public partial class PauseMenu : CanvasLayer
     void Open()
     {
         open = true;
+        hardcoreTag.Visible = GameManager.Instance?.IsHardcoreMode == true;
         root.Visible = true;
         GameManager.Instance.SetPaused(true);
     }
@@ -61,6 +63,12 @@ public partial class PauseMenu : CanvasLayer
         title.AddThemeFontSizeOverride("font_size", 64);
         title.AddThemeColorOverride("font_color", new Color(1f, 0.85f, 0.15f));
         box.AddChild(title);
+
+        hardcoreTag = new Label { Text = "MODO HARDCORE", HorizontalAlignment = HorizontalAlignment.Center };
+        hardcoreTag.AddThemeFontSizeOverride("font_size", 22);
+        hardcoreTag.AddThemeColorOverride("font_color", new Color(1f, 0.35f, 0.4f));
+        hardcoreTag.Visible = false;
+        box.AddChild(hardcoreTag);
 
         AddVolumeRow(box, "Geral", "Master");
         AddVolumeRow(box, "Música", AudioManager.MusicBus);

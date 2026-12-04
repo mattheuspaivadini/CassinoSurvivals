@@ -30,6 +30,7 @@ public static class SelfCheck
         LojaExternaCompleta();
         TabelasDeSorte();
         BebidasEEstadoDaRun();
+        ModoHardcore();
         MelhoriasEPassivas();
         CamadaDeDificuldade();
         ArsenalE2Slots();
@@ -359,6 +360,28 @@ public static class SelfCheck
             Check(MetaProgress.CostOf(MetaProgress.Upgrade.Sorte, i) == sorte[i], $"custo Sorte Nv {i + 1}");
         }
         Check(MetaProgress.Names.Length == 5 && MetaProgress.Descriptions.Length == 5, "Loja Externa com 5 upgrades");
+    }
+
+    /// <summary>
+    /// Modo Hardcore (issue #30): sem bônus da Loja Externa, Sorte Nv 0, sem Imortalidade e compra bloqueada.
+    /// </summary>
+    static void ModoHardcore()
+    {
+        bool previous = MetaProgress.HardcoreRun;
+        try
+        {
+            MetaProgress.HardcoreRun = true;
+            Check(MetaProgress.LuckLevel == 0, "Hardcore: Sorte travada em Nv 0");
+            Check(MetaProgress.BarmanLevel == 0, "Hardcore: Barman (Loja Externa) desativado");
+            Check(Near(MetaProgress.HpMultiplier, 1f), "Hardcore: HP máximo 100% base");
+            Check(Near(MetaProgress.DamageBonus, 0f), "Hardcore: dano 100% base");
+            Check(MetaProgress.ReviveChance == 0f && MetaProgress.ReviveHpFraction == 0f, "Hardcore: sem Imortalidade (revive desativado)");
+            Check(!MetaProgress.TryBuy(MetaProgress.Upgrade.Sorte), "Hardcore: compra da Loja Externa bloqueada");
+        }
+        finally
+        {
+            MetaProgress.HardcoreRun = previous;
+        }
     }
 
     static void TabelasDeSorte()
