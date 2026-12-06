@@ -39,3 +39,12 @@ bin/
 obj/
 .mono/
 data_*/
+
+opencode.json
+sons_modificados/
+
+# Segredos locais / ambiente
+.env
+.env.*
+!.env.example
+opencode.local.json

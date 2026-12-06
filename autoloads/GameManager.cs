@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Godot;
 
 public enum GameState { Playing, Paused, GameOver, Victory }
@@ -6,7 +7,15 @@ public enum GameState { Playing, Paused, GameOver, Victory }
 /// <summary>Estado global da partida: pontos, fichas, tempo, pausa e fim de jogo. A UI só escuta os signals.</summary>
 public partial class GameManager : Node
 {
+    public const string CutsceneScenePath = "res://scenes/Cutscene.tscn";
+    public const string MainMenuScenePath = "res://scenes/MainMenu.tscn";
+    public const string LoungeScenePath = "res://scenes/levels/SalaDescanso.tscn";
+
     public static GameManager Instance { get; private set; }
+
+    CanvasLayer transitionLayer;
+    ColorRect transitionRect;
+    bool transitioning;
 
     /// <summary>Segundos de partida até o Tigrinho aparecer.</summary>
     [Export] public float BossSpawnTime { get; set; } = 300f;
@@ -15,12 +24,28 @@ public partial class GameManager : Node
 
     [Signal] public delegate void ScoreChangedEventHandler(int score);
     [Signal] public delegate void ChipsChangedEventHandler(int chips);
+    [Signal] public delegate void DollarsChangedEventHandler(int dollars);
     [Signal] public delegate void StateChangedEventHandler(int state); // GameState
 
     public int Score { get; private set; }
     public int Chips { get; private set; }
+    /// <summary>$ ganhos nesta partida (vão para o saldo da Loja Externa no fim).</summary>
+    public int RunDollars { get; private set; }
+    /// <summary>Fichas convertidas em $ no fim da partida (Cash Out, $10 cada).</summary>
+    public int CashedOutChips { get; private set; }
+    public const int CashOutPerChip = 10;
     public float Elapsed { get; private set; }
     public GameState State { get; private set; }
+    public int CurrentStage { get; private set; } = 1;
+    public bool InLounge { get; private set; }
+    public bool CampaignActive { get; private set; }
+    /// <summary>Modo Sandbox/Debug (#23): 100% desativado por padrão; só liga com a flag CLI --enemy-sandbox.</summary>
+    public bool EnemySandboxActive { get; private set; }
+    /// <summary>Modo Hardcore (issue #30): desativa a Loja Externa, trava a Sorte em Nv 0 e remove a Imortalidade.</summary>
+    public bool IsHardcoreMode => MetaProgress.HardcoreRun;
+
+    public static bool HasEnemySandboxFlag(string[] args) =>
+        args != null && args.Contains("--enemy-sandbox");
 
     public bool IsBossTime =>
         Elapsed >= BossSpawnTime || (BossScoreThreshold > 0 && Score >= BossScoreThreshold);
@@ -29,15 +54,24 @@ public partial class GameManager : Node
     {
         Instance = this;
         ProcessMode = ProcessModeEnum.Always; // o jogo pausa via SceneTree.Paused; o manager não
+        BuildTransitionOverlay();
 
-        if (!OS.GetCmdlineUserArgs().Contains("--selfcheck")) return;
-        try { SelfCheck.Run(); GD.Print("selfcheck OK"); GetTree().Quit(); }
-        catch (Exception e) { GD.PrintErr(e.Message); GetTree().Quit(1); }
+        string[] args = OS.GetCmdlineUserArgs();
+        if (args.Contains("--selfcheck"))
+        {
+            try { SelfCheck.Run(); GD.Print("selfcheck OK"); GetTree().Quit(); }
+            catch (Exception e) { GD.PrintErr(e.Message); GetTree().Quit(1); }
+            return;
+        }
+        if (HasEnemySandboxFlag(args))
+            CallDeferred(nameof(StartEnemySandbox));
     }
 
     public override void _Process(double delta)
     {
-        if (State == GameState.Playing) Elapsed += (float)delta;
+        if (State != GameState.Playing) return;
+        Elapsed += (float)delta;
+        RunState.Tick((float)delta);
     }
 
     public void AddScore(int amount)
@@ -50,6 +84,13 @@ public partial class GameManager : Node
     {
         Chips += amount;
         EmitSignal(SignalName.ChipsChanged, Chips);
+    }
+
+    public void AddDollars(int amount)
+    {
+        if (amount <= 0 || State == GameState.GameOver || State == GameState.Victory) return;
+        RunDollars += amount;
+        EmitSignal(SignalName.DollarsChanged, RunDollars);
     }
 
     public bool TrySpendChip()
@@ -81,19 +122,282 @@ public partial class GameManager : Node
     bool End(GameState s)
     {
         if (State == GameState.GameOver || State == GameState.Victory) return false;
+        if (!EnemySandboxActive) RunCheckpoint.Delete(); // fim da run: não há o que continuar
         State = s;
         GetTree().Paused = true;
+        // Cash Out (PDF): fichas não gastas viram $ e o total da partida entra no saldo.
+        CashedOutChips = Chips;
+        RunDollars += Chips * CashOutPerChip;
+        MetaProgress.Bank(RunDollars);
         EmitSignal(SignalName.StateChanged, (int)State);
         return true;
+    }
+
+    public void ActivateCampaignAt(int stage)
+    {
+        CurrentStage = Mathf.Clamp(stage, 1, CampaignRules.TotalStages);
+        InLounge = false;
+        CampaignActive = true;
+    }
+
+    public void StartNewRun(bool showCutscene = true, bool hardcore = false)
+    {
+        if (!EnemySandboxActive) RunCheckpoint.Delete(); // Nova Partida descarta o checkpoint anterior
+        MetaProgress.HardcoreRun = hardcore;
+        Score = Chips = RunDollars = CashedOutChips = 0;
+        Elapsed = 0f;
+        CurrentStage = 1;
+        InLounge = false;
+        CampaignActive = true;
+        EnemySandboxActive = false;
+        LoungeStation.RouletteUsesInRun = 0;
+        RunState.Reset();
+        State = GameState.Playing;
+        GetTree().Paused = false;
+        string target = showCutscene ? CutsceneScenePath : CampaignRules.ForStage(1).ScenePath;
+        TransitionTo(target);
+    }
+
+    /// <summary>Inicia a arena de testes do Modo Sandbox/Debug (--enemy-sandbox).</summary>
+    public void StartEnemySandbox()
+    {
+        MetaProgress.HardcoreRun = false;
+        Score = Chips = RunDollars = CashedOutChips = 0;
+        Elapsed = 0f;
+        CurrentStage = 1;
+        InLounge = false;
+        CampaignActive = false;
+        EnemySandboxActive = true;
+        LoungeStation.RouletteUsesInRun = 0;
+        RunState.Reset();
+        State = GameState.Playing;
+        GetTree().Paused = false;
+        TransitionTo(CampaignRules.BossScenePath);
+    }
+
+    /// <summary>Sandbox: troca de sala mantendo o modo de testes e a build do jogador
+    /// (armas e HP salvos; passivas e atributos já vivem no RunState).</summary>
+    public void SandboxGoTo(string scenePath)
+    {
+        if (!EnemySandboxActive) return;
+        RunState.SavePlayerBuild();
+        InLounge = scenePath == LoungeScenePath;
+        State = GameState.Playing;
+        GetTree().Paused = false;
+        TransitionTo(scenePath);
+    }
+
+    /// <summary>
+    /// Volta ao Menu Principal. Da tela final os $ já foram pagos; da pausa a run é abandonada
+    /// sem pagar os $ dela (o PDF só paga no resumo de fim de partida).
+    /// </summary>
+    public void GoToMainMenu()
+    {
+        MetaProgress.HardcoreRun = false;
+        Score = Chips = RunDollars = CashedOutChips = 0;
+        Elapsed = 0f;
+        CurrentStage = 1;
+        InLounge = false;
+        CampaignActive = false;
+        EnemySandboxActive = false;
+        LoungeStation.RouletteUsesInRun = 0;
+        RunState.Reset();
+        State = GameState.Playing;
+        GetTree().Paused = false;
+        TransitionTo(MainMenuScenePath);
+    }
+
+    public void AdvanceFromExit()
+    {
+        if (EnemySandboxActive)
+        {
+            SandboxGoTo(CampaignRules.BossScenePath);
+            return;
+        }
+        if (!CampaignActive)
+        {
+            Victory();
+            return;
+        }
+        if (InLounge)
+        {
+            CurrentStage = Mathf.Clamp(CurrentStage + 1, 1, CampaignRules.TotalStages);
+            InLounge = false;
+            SaveStageCheckpoint(); // snapshot exato de entrada da próxima fase
+            TransitionTo(CampaignRules.ForStage(CurrentStage).ScenePath);
+            return;
+        }
+        if (CurrentStage >= CampaignRules.TotalStages)
+        {
+            Victory();
+            return;
+        }
+        InLounge = true;
+        SaveLoungeCheckpoint(); // checkpoint consolidado ao entrar na Sala de Descanso
+        TransitionTo(LoungeScenePath);
+    }
+
+    /// <summary>
+    /// Salva o checkpoint de entrada da fase atual. Só vale para a campanha fora do Sandbox e
+    /// nunca durante o combate: chamado no _Ready da arena e ao sair da Sala de Descanso.
+    /// </summary>
+    public void SaveStageCheckpoint()
+    {
+        if (!CampaignActive || EnemySandboxActive || InLounge) return;
+        RunState.SavePlayerBuild();
+        RunCheckpoint.Save(CreateCheckpoint());
+    }
+
+    /// <summary>
+    /// Salva a Sala de Descanso (entrada ou imediatamente após uma compra/giro). O guard de
+    /// InLounge impede que uma interação no combate grave o estado da arena.
+    /// </summary>
+    public void SaveLoungeCheckpoint()
+    {
+        if (!CampaignActive || EnemySandboxActive || !InLounge) return;
+        RunState.SavePlayerBuild();
+        RunCheckpoint.Save(CreateCheckpoint());
+    }
+
+    /// <summary>Retira o snapshot do estado atual; o chamador decide quando persistir.</summary>
+    public RunCheckpointData CreateCheckpoint()
+    {
+        var data = new RunCheckpointData
+        {
+            CurrentStage = CurrentStage,
+            InLounge = InLounge,
+            Hardcore = MetaProgress.HardcoreRun,
+            Score = Score,
+            Chips = Chips,
+            RunDollars = RunDollars,
+            Elapsed = Elapsed,
+            RouletteUsesInRun = LoungeStation.RouletteUsesInRun,
+            SavedHp = RunState.SavedHp ?? -1f,
+            SelectedWeapon = RunState.SavedSelectedWeapon,
+            PerfectBluffCooldownLeft = RunState.PerfectBluffCooldownLeft,
+            BloodChangeKillCount = RunState.BloodChangeKillCount,
+        };
+
+        foreach (UpgradeStat stat in Enum.GetValues(typeof(UpgradeStat)))
+            data.Bonuses[(int)stat] = RunState.Bonus(stat);
+        foreach (var passive in RunState.Passives) data.Passives.Add(passive);
+        foreach (DrinkType drink in Enum.GetValues(typeof(DrinkType)))
+            data.DrinkTimers[(int)drink] = RunState.TimeLeft(drink);
+        foreach (var (path, level) in RunState.SavedWeapons) data.Weapons.Add((path, level));
+        return data;
+    }
+
+    /// <summary>
+    /// Retoma a run a partir de <c>user://run_save.cfg</c>. Restaura fase, modo Hardcore/Normal,
+    /// $, fichas, armas, passivas e melhorias sem recompensar a fase novamente. Retorna false se o
+    /// save não existe/está corrompido (o Menu mantém o botão CONTINUAR oculto nesse caso).
+    /// </summary>
+    public bool ContinueSavedRun()
+    {
+        if (EnemySandboxActive) return false; // Sandbox nunca interfere na campanha
+        RunCheckpointData data = RunCheckpoint.Load();
+        if (data == null) return false;
+
+        MetaProgress.HardcoreRun = data.Hardcore;
+        Score = data.Score;
+        Chips = data.Chips;
+        RunDollars = data.RunDollars;
+        CashedOutChips = 0;
+        Elapsed = data.Elapsed;
+        CurrentStage = Mathf.Clamp(data.CurrentStage, 1, CampaignRules.TotalStages);
+        InLounge = data.InLounge;
+        CampaignActive = true;
+        EnemySandboxActive = false;
+        LoungeStation.RouletteUsesInRun = data.RouletteUsesInRun;
+        RunState.Restore(data);
+        State = GameState.Playing;
+        GetTree().Paused = false;
+
+        EmitSignal(SignalName.ScoreChanged, Score);
+        EmitSignal(SignalName.ChipsChanged, Chips);
+        EmitSignal(SignalName.DollarsChanged, RunDollars);
+
+        string target = InLounge ? LoungeScenePath : CampaignRules.ForStage(CurrentStage).ScenePath;
+        TransitionTo(target);
+        return true;
+    }
+
+    void BuildTransitionOverlay()
+    {
+        transitionLayer = new CanvasLayer { Name = "SceneTransition", Layer = 100, ProcessMode = ProcessModeEnum.Always };
+        AddChild(transitionLayer);
+        transitionRect = new ColorRect
+        {
+            Color = new Color(0.02f, 0.01f, 0.04f),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            Modulate = new Color(1f, 1f, 1f, 0f),
+            Visible = false,
+        };
+        transitionRect.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        transitionLayer.AddChild(transitionRect);
+    }
+
+    /// <summary>Troca de sala com um fade neon rápido. Todas as transições da campanha passam por aqui.</summary>
+    public void TransitionTo(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return;
+        if (transitionRect == null || !IsInsideTree())
+        {
+            GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, path);
+            return;
+        }
+        if (transitioning) return;
+        transitioning = true;
+        TransitionAsync(path);
+    }
+
+    async void TransitionAsync(string path)
+    {
+        try
+        {
+            transitionRect.Visible = true;
+            transitionRect.Modulate = new Color(1f, 1f, 1f, 0f);
+            var fadeOut = CreateTween();
+            fadeOut.SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
+            fadeOut.TweenProperty(transitionRect, "modulate:a", 1f, 0.16f);
+            await ToSignal(fadeOut, Tween.SignalName.Finished);
+
+            GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, path);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+            var fadeIn = CreateTween();
+            fadeIn.SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
+            fadeIn.TweenProperty(transitionRect, "modulate:a", 0f, 0.22f);
+            await ToSignal(fadeIn, Tween.SignalName.Finished);
+            transitionRect.Visible = false;
+        }
+        finally
+        {
+            transitioning = false;
+        }
     }
 
     /// <summary>Este nó sobrevive ao reload da cena (autoload), então o estado é zerado à mão.</summary>
     public void Restart()
     {
-        Score = Chips = 0;
-        Elapsed = 0f;
-        State = GameState.Playing;
-        GetTree().Paused = false;
-        GetTree().ReloadCurrentScene();
+        if (EnemySandboxActive)
+        {
+            StartEnemySandbox();
+            return;
+        }
+        string scene = GetTree().CurrentScene?.SceneFilePath;
+        if (!CampaignActive && scene == "res://scenes/Main.tscn")
+        {
+            Score = Chips = 0;
+            RunDollars = CashedOutChips = 0;
+            Elapsed = 0f;
+            RunState.Reset();
+            State = GameState.Playing;
+            GetTree().Paused = false;
+            GetTree().ReloadCurrentScene();
+            return;
+        }
+        StartNewRun(showCutscene: false, hardcore: MetaProgress.HardcoreRun);
     }
 }
