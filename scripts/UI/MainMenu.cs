@@ -14,6 +14,8 @@ public partial class MainMenu : Control
     CheckButton shakeToggle;
     Button continueButton;
     Button playButton;
+    Button codexButton;
+    NotificationBadge codexBadge;
 
     public override void _Ready()
     {
@@ -46,6 +48,7 @@ public partial class MainMenu : Control
     public override void _UnhandledInput(InputEvent e)
     {
         if (!e.IsActionPressed("ui_cancel")) return;
+        if (CodexUI.IsOpen) return; // deixa o Almanaque consumir o ESC primeiro
         if (hardcoreModal != null && hardcoreModal.Visible)
         {
             hardcoreModal.Visible = false;
@@ -96,7 +99,11 @@ public partial class MainMenu : Control
         col.AddChild(MakeSectionDivider());
 
         // Nível 3 (Progressão e Apoio): botões médios bem organizados
-        col.AddChild(MakeButton("LOJA EXTERNA", () => { shop.Refresh(); ShowPage(shopPage); }, UiTone.Purple, fontSize: 20, height: 48f));
+        codexButton = MakeButton("ALMANAQUE", () => CodexUI.Open(this, pauseWhileOpen: false, onClosed: RefreshCodexButton), UiTone.Purple, fontSize: 19, height: 48f);
+        codexBadge = CasinoUiTheme.AttachNotificationBadge(codexButton);
+        col.AddChild(MakeButtonRow(
+            MakeButton("LOJA EXTERNA", () => { shop.Refresh(); ShowPage(shopPage); }, UiTone.Purple, fontSize: 19, height: 48f),
+            codexButton));
         col.AddChild(MakeButtonRow(
             MakeButton("TUTORIAL (FASE 0)", () => GameManager.Instance.StartTutorial(returnToMenuOnFinish: true), UiTone.Emerald, fontSize: 18, height: 44f),
             MakeButton("MANUAL", () => ShowPage(howToPlayPage), UiTone.Cyan, fontSize: 18, height: 44f)));
@@ -113,7 +120,6 @@ public partial class MainMenu : Control
         utilRow.AddChild(cfgBtn);
         utilRow.AddChild(quitBtn);
         col.AddChild(utilRow);
-
         return col;
     }
 
@@ -324,7 +330,17 @@ public partial class MainMenu : Control
         shopPage.GetParent<Control>().Visible = page == shopPage;
         settingsPage.GetParent<Control>().Visible = page == settingsPage;
         if (page == settingsPage) shakeToggle?.SetPressedNoSignal(GameFeel.ShakeEnabled);
-        if (page == mainPage) RefreshContinueButton();
+        if (page == mainPage)
+        {
+            RefreshContinueButton();
+            RefreshCodexButton();
+        }
+    }
+
+    void RefreshCodexButton()
+    {
+        if (codexBadge != null) codexBadge.SetCount(CodexProgress.UnreadCount);
+        if (dollars != null) dollars.Text = $"SALDO: ${MetaProgress.Dollars}";
     }
 
     /// <summary>

@@ -102,6 +102,7 @@ public partial class EnemySpawner : Node
         e.Position = pos; // antes do AddChild: o corpo já nasce no lugar certo
         AddChild(e);
         e.Init(data, hpMultiplier, damageMultiplier);
+        CodexProgress.RecordEnemyEncounter(data);
         e.ActiveIndex = active.Count;
         active.Add(e);
         if (precountedSplit) EmitSignal(SignalName.PrecountedEnemySpawned);

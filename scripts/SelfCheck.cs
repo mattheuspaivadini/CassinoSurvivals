@@ -41,6 +41,162 @@ public static class SelfCheck
         TelegraphSelfCheck();
         GameFeelCombate59();
         OnboardingUx60();
+        AlmanaqueCassino61();
+    }
+
+    /// <summary>
+    /// Validação do Almanaque do Cassino (Issue #61): catálogo completo, progressão Locked → Seen → Unlocked,
+    /// limpeza de alertas, persistência em disco e isolamento do Modo Sandbox.
+    /// </summary>
+    static void AlmanaqueCassino61()
+    {
+        // 1. Integridade do catálogo (43 entradas em 6 categorias + 36 combos na aba COMBOS = 79 itens).
+        Check(CodexCatalog.TotalCount == 43, $"Almanaque: catálogo com 43 entradas (atual={CodexCatalog.TotalCount})");
+        Check(CodexCatalog.ByCategory(CodexCategory.EnemiesAndBosses).Count == 11, "Almanaque: 11 inimigos/bosses");
+        Check(CodexCatalog.ByCategory(CodexCategory.Weapons).Count == 8, "Almanaque: 8 armas oficiais");
+        Check(CodexCatalog.ByCategory(CodexCategory.Passives).Count == 12, "Almanaque: 12 passivas");
+        Check(CodexCatalog.ByCategory(CodexCategory.Drinks).Count == 3, "Almanaque: 3 bebidas na aba BEBIDAS");
+        Check(CodexCatalog.ByCategory(CodexCategory.ExternalShop).Count == 5, "Almanaque: 5 habilidades na aba LOJA");
+        Check(CodexCatalog.ByCategory(CodexCategory.Stations).Count == 4, "Almanaque: 4 locais na aba ESTAÇÕES");
+        Check(CodexProgress.TotalAllItems == 79, "Almanaque: total unificado de 79 itens (43 + 36 combos)");
+
+        // Recompensas em $ válidas apenas para monstros, armas, passivas e combos (0 para bebidas/estações/loja).
+        Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get("enemy_ficha")) == 8, "Almanaque: inimigo comum dá $8");
+        Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get("boss_rainha")) == 25, "Almanaque: boss dá $25");
+        Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get("weapon_sniper")) == 10, "Almanaque: arma dá $10");
+        Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get(CodexCatalog.PassiveIdFor(Passive.Critico777))) == 12, "Almanaque: passiva dá $12");
+        Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get("casino_drink_heal")) == 0, "Almanaque: bebida não dá bônus $");
+        Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get("casino_station_bar")) == 0, "Almanaque: estação não dá bônus $");
+        Check(CodexProgress.RewardDollarsForCombo(10) == 5 && CodexProgress.RewardDollarsForCombo(25) == 10 && CodexProgress.RewardDollarsForCombo(30) == 15,
+            "Almanaque: combos de melhoria pagam $5 / $10 (25%) / $15 (30%)");
+
+        var seenIds = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+        foreach (var e in CodexCatalog.All)
+        {
+            Check(seenIds.Add(e.Id), $"Almanaque: ID único ({e.Id})");
+            Check(!string.IsNullOrWhiteSpace(e.Name) && !string.IsNullOrWhiteSpace(e.Description), $"Almanaque: nome/descrição válidos ({e.Id})");
+            string iconPath = e.IconPathProvider?.Invoke() ?? e.IconPath;
+            Check(!string.IsNullOrWhiteSpace(iconPath) && (Godot.ResourceLoader.Exists(iconPath) || System.IO.File.Exists(Godot.ProjectSettings.GlobalizePath(iconPath))),
+                $"Almanaque: asset de retrato existe ({e.Id} -> {iconPath})");
+            string st = e.StatsProvider?.Invoke() ?? string.Empty;
+            Check(!string.IsNullOrWhiteSpace(st), $"Almanaque: stats dinâmicos preenchidos ({e.Id})");
+        }
+
+        // Mapeamento de todos os recursos reais do jogo
+        foreach (EnemyKind k in Enum.GetValues(typeof(EnemyKind)))
+            Check(CodexCatalog.EnemyIdFor(EnemyCatalog.Load(k)) != null, $"Almanaque: mapeia EnemyKind.{k}");
+        Check(CodexCatalog.EnemyIdFor(EnemyCatalog.LoadBoss(BossKind.Rainha)) == "boss_rainha", "Almanaque: mapeia Rainha");
+        Check(CodexCatalog.EnemyIdFor(EnemyCatalog.LoadBoss(BossKind.Rei)) == "boss_rei", "Almanaque: mapeia Rei Tigre");
+        Check(CodexCatalog.EnemyIdFor(EnemyCatalog.LoadBoss(BossKind.MaquinaCacaNiquel)) == "boss_maquina", "Almanaque: mapeia Máquina");
+        var coracaozinho = Godot.GD.Load<EnemyData>("res://resources/enemies/Coracaozinho.tres");
+        Check(CodexCatalog.EnemyIdFor(coracaozinho) == null, "Almanaque: Coraçãozinho (invocado) não cria entrada duplicada");
+        foreach (string wp in WeaponSystem.OfficialWeaponPaths)
+            Check(CodexCatalog.WeaponIdFor(Godot.GD.Load<WeaponData>(wp)) != null, $"Almanaque: mapeia arma {wp}");
+
+        // 2. Progressão Locked -> Seen (silhueta) -> Unlocked (completo), alertas e persistência isolada.
+        const string codexTestPath = "user://codex_selfcheck.cfg";
+        try
+        {
+            RemoveUserFile(codexTestPath);
+            CodexProgress.ResetMemoryForTest();
+
+            // Itens da aba Cassino já iniciam desbloqueados (7); inimigos/armas/passivas iniciam bloqueados.
+            Check(CodexProgress.GetState("casino_station_bar") == CodexUnlockState.Unlocked, "Almanaque: estações do cassino já iniciam desbloqueadas");
+            Check(CodexProgress.GetState("enemy_espadas") == CodexUnlockState.Locked, "Almanaque: inimigo inicia bloqueado");
+            Check(CodexProgress.UnreadCount == 0, "Almanaque: sem novidades inicialmente");
+
+            var espadas = EnemyCatalog.Load(EnemyKind.CartaEspadas);
+            Check(CodexProgress.RecordEnemyEncounter(espadas, codexTestPath), "Almanaque: 1º encontro registra silhueta");
+            Check(CodexProgress.GetState("enemy_espadas") == CodexUnlockState.Seen && CodexProgress.IsUnread("enemy_espadas"),
+                "Almanaque: 1º encontro coloca em Seen + Unread");
+            Check(!CodexProgress.RecordEnemyEncounter(espadas, codexTestPath), "Almanaque: 2º encontro não duplica alerta");
+
+            CodexProgress.MarkRead("enemy_espadas", codexTestPath);
+            Check(!CodexProgress.IsUnread("enemy_espadas") && CodexProgress.GetState("enemy_espadas") == CodexUnlockState.Seen,
+                "Almanaque: MarkRead limpa badge mantendo silhueta");
+
+            Check(CodexProgress.RecordEnemyKill(espadas, codexTestPath), "Almanaque: 1º abate promove para ficha completa");
+            Check(CodexProgress.GetState("enemy_espadas") == CodexUnlockState.Unlocked && CodexProgress.IsUnread("enemy_espadas"),
+                "Almanaque: 1º abate coloca em Unlocked + Unread");
+            Check(CodexProgress.HasPendingReward("enemy_espadas") && CodexProgress.GetPendingReward("enemy_espadas") == 8,
+                "Almanaque: recompensa fica pendente até o jogador clicar no elemento (não é creditada automaticamente)");
+            Check(!CodexProgress.RecordEnemyEncounter(espadas, codexTestPath), "Almanaque: encontro posterior nunca regride Unlocked para Seen");
+
+            // Variante Dourada registra tanto o arquétipo quanto a entrada Variante Dourada.
+            var goldenFicha = EnemyData.CreateGoldenVariant(EnemyCatalog.Load(EnemyKind.Ficha));
+            Check(CodexProgress.RecordEnemyEncounter(goldenFicha, codexTestPath), "Almanaque: Dourado registra encontro");
+            Check(CodexProgress.GetState("enemy_ficha") == CodexUnlockState.Seen && CodexProgress.GetState(CodexCatalog.GoldenVariantId) == CodexUnlockState.Seen,
+                "Almanaque: Dourado libera silhueta do arquétipo e da Variante Dourada");
+            Check(!CodexProgress.HasPendingReward("enemy_ficha"), "Almanaque: silhueta (Seen) não cria recompensa pendente");
+
+            // Arma, passiva e combo de melhoria (Quem/O quê/Quanto).
+            var sniper = Godot.GD.Load<WeaponData>("res://resources/weapons/SniperVip.tres");
+            Check(CodexProgress.RecordWeapon(sniper, codexTestPath) && CodexProgress.GetState("weapon_sniper") == CodexUnlockState.Unlocked,
+                "Almanaque: arma desbloqueia ao equipar");
+            Check(CodexProgress.HasPendingReward("weapon_sniper") && CodexProgress.GetPendingReward("weapon_sniper") == 10,
+                "Almanaque: arma cria recompensa pendente de $10 até clique");
+            Check(CodexProgress.RecordPassive(Passive.Critico777, codexTestPath) && CodexProgress.GetState(CodexCatalog.PassiveIdFor(Passive.Critico777)) == CodexUnlockState.Unlocked,
+                "Almanaque: passiva desbloqueia ao escolher na Roleta");
+            var jackpotRoll = new UpgradeResult(UpgradeTarget.Weapon, UpgradeStat.Damage, 30);
+            Check(CodexProgress.RecordUpgradeCombo(jackpotRoll, codexTestPath)
+                && CodexProgress.HasUpgradeCombo(UpgradeStat.Damage, 30)
+                && CodexProgress.UnlockedUpgradeComboCount == 1
+                && CodexProgress.HasPendingComboReward(UpgradeStat.Damage, 30),
+                "Almanaque: combo de melhoria (Quem/O quê/Quanto) registra com recompensa pendente");
+            Check(!CodexProgress.RecordUpgradeCombo(jackpotRoll, codexTestPath),
+                "Almanaque: combo repetido não duplica alerta");
+
+            // MarkAllRead limpa silhuetas não lidas, mas NUNCA descarta recompensas pendentes.
+            CodexProgress.MarkAllRead(codexTestPath);
+            Check(CodexProgress.HasPendingReward("enemy_espadas") && CodexProgress.HasPendingComboReward(UpgradeStat.Damage, 30),
+                "Almanaque: MarkAllRead preserva todas as recompensas pendentes");
+
+            // 3. Persistência em disco (incluindo recompensas pendentes) + resgate manual ao clicar
+            CodexProgress.ReloadFromDisk(codexTestPath);
+            Check(CodexProgress.GetState("enemy_espadas") == CodexUnlockState.Unlocked, "Almanaque: persiste Unlocked em disco");
+            Check(CodexProgress.GetState(CodexCatalog.GoldenVariantId) == CodexUnlockState.Seen, "Almanaque: persiste Seen (silhueta) em disco");
+            Check(CodexProgress.GetState("weapon_sniper") == CodexUnlockState.Unlocked, "Almanaque: persiste arma em disco");
+            Check(CodexProgress.HasPendingReward("enemy_espadas") && CodexProgress.HasPendingReward("weapon_sniper"),
+                "Almanaque: persiste recompensas pendentes de entradas em disco");
+            Check(CodexProgress.HasUpgradeCombo(UpgradeStat.Damage, 30) && CodexProgress.HasPendingComboReward(UpgradeStat.Damage, 30),
+                "Almanaque: persiste combos de melhoria e recompensas pendentes em disco");
+
+            // Resgate explícito ao clicar paga 1 única vez e limpa destaque pendente
+            Check(CodexProgress.ClaimEntryReward("enemy_espadas", codexTestPath) == 8 && !CodexProgress.HasPendingReward("enemy_espadas"),
+                "Almanaque: ClaimEntryReward paga $8 no 1º clique e remove destaque");
+            Check(CodexProgress.ClaimEntryReward("enemy_espadas", codexTestPath) == 0,
+                "Almanaque: ClaimEntryReward não paga duas vezes");
+            Check(CodexProgress.ClaimComboReward(UpgradeStat.Damage, 30, codexTestPath) == 15 && !CodexProgress.HasPendingComboReward(UpgradeStat.Damage, 30),
+                "Almanaque: ClaimComboReward paga $15 no 1º clique e remove destaque");
+            Check(CodexProgress.ClaimComboReward(UpgradeStat.Damage, 30, codexTestPath) == 0,
+                "Almanaque: ClaimComboReward não paga duas vezes");
+
+            // 4. Isolamento do Modo Sandbox e da Fase 0 (Tutorial)
+            Check(!CodexProgress.CanRecord(enemySandboxActive: true), "Almanaque: bloqueado no Modo Sandbox");
+            Check(!CodexProgress.CanRecord(enemySandboxActive: false, tutorialActive: true), "Almanaque: bloqueado na Fase 0 (Tutorial)");
+            Check(CodexProgress.CanRecord(enemySandboxActive: false, tutorialActive: false), "Almanaque: liberado na campanha normal");
+
+            // 5. Palco animado (CodexPreviewStage): configura todas as 43 entradas sem erros.
+            var stage = new CodexPreviewStage();
+            try
+            {
+                stage._Ready();
+                foreach (var e in CodexCatalog.All)
+                {
+                    stage.Configure(e, CodexUnlockState.Seen, null);
+                    stage.Configure(e, CodexUnlockState.Unlocked, null);
+                }
+            }
+            finally
+            {
+                stage.Free();
+            }
+        }
+        finally
+        {
+            RemoveUserFile(codexTestPath);
+            CodexProgress.ResetMemoryForTest();
+        }
     }
 
     /// <summary>

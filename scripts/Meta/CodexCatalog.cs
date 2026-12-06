@@ -1,0 +1,440 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+/// <summary>Abas do Almanaque do Cassino (issue #61).</summary>
+public enum CodexCategory
+{
+    EnemiesAndBosses = 0,
+    Weapons = 1,
+    Passives = 2,
+    Drinks = 3,
+    ExternalShop = 4,
+    Stations = 5,
+    UpgradeCombos = 6,
+}
+
+/// <summary>
+/// Estado de descoberta de uma entrada no Almanaque:
+/// Locked = nunca visto (???), Seen = 1º encontro de inimigo/boss (silhueta + nome), Unlocked = ficha completa.
+/// </summary>
+public enum CodexUnlockState
+{
+    Locked = 0,
+    Seen = 1,
+    Unlocked = 2,
+}
+
+/// <summary>Definição imutável de uma entrada do Almanaque do Cassino.</summary>
+public sealed class CodexEntry
+{
+    public string Id { get; init; }
+    public CodexCategory Category { get; init; }
+    public string Name { get; init; }
+    public string Subtitle { get; init; }
+    public string IconPath { get; init; }
+    /// <summary>Caminho dinâmico opcional (ex.: molduras evolutivas da Loja Externa conforme o nível atual).</summary>
+    public Func<string> IconPathProvider { get; init; }
+    /// <summary>Se > 0, recorta o 1º frame (FrameW x FrameH) da spritesheet como retrato em pixel art.</summary>
+    public int FrameW { get; init; }
+    public int FrameH { get; init; }
+    public Color IconTint { get; init; } = Colors.White;
+    public bool StartsUnlocked { get; init; }
+    public bool SupportsSilhouette { get; init; }
+    public EnemyKind? PreviewEnemyKind { get; init; }
+    public BossKind? PreviewBossKind { get; init; }
+    public string PreviewWeaponPath { get; init; }
+    public Func<string> StatsProvider { get; init; }
+    public string Description { get; init; }
+}
+
+/// <summary>
+/// Catálogo oficial do Almanaque do Cassino (43 entradas: 11 inimigos/bosses, 8 armas, 12 passivas e 12 itens do cassino).
+/// Estatísticas de armas, inimigos, bosses, bebidas, estações e Loja Externa são lidas dinamicamente dos recursos e regras atuais.
+/// </summary>
+public static class CodexCatalog
+{
+    public const string GoldenVariantId = "enemy_golden";
+
+    static readonly List<CodexEntry> all = BuildAll();
+    static readonly Dictionary<string, CodexEntry> byId = BuildIndex(all);
+
+    public static IReadOnlyList<CodexEntry> All => all;
+    public static int TotalCount => all.Count;
+
+    public static CodexEntry Get(string id) =>
+        !string.IsNullOrEmpty(id) && byId.TryGetValue(id, out var e) ? e : null;
+
+    public static List<CodexEntry> ByCategory(CodexCategory category)
+    {
+        var list = new List<CodexEntry>(16);
+        for (int i = 0; i < all.Count; i++)
+            if (all[i].Category == category) list.Add(all[i]);
+        return list;
+    }
+
+    public static string CategoryName(CodexCategory category) => category switch
+    {
+        CodexCategory.EnemiesAndBosses => "INIMIGOS",
+        CodexCategory.Weapons => "ARMAS",
+        CodexCategory.Passives => "PASSIVAS",
+        CodexCategory.Drinks => "BEBIDAS",
+        CodexCategory.ExternalShop => "LOJA",
+        CodexCategory.Stations => "ESTAÇÕES",
+        _ => "COMBOS",
+    };
+
+    /// <summary>Mapeia qualquer EnemyData de runtime (incluindo clones Dourados) ao seu ID no Almanaque.</summary>
+    public static string EnemyIdFor(EnemyData data)
+    {
+        if (data == null) return null;
+        return data.Behavior switch
+        {
+            EnemyBehavior.Rainha => "boss_rainha",
+            EnemyBehavior.Rei => "boss_rei",
+            EnemyBehavior.MaquinaCacaNiquel => "boss_maquina",
+            EnemyBehavior.Espadas => "enemy_espadas",
+            EnemyBehavior.Ouros => "enemy_ouros",
+            EnemyBehavior.Copas => "enemy_copas",
+            EnemyBehavior.Paus => "enemy_paus",
+            EnemyBehavior.Chase when data.Explodes => "enemy_garrafa",
+            EnemyBehavior.Chase when data.SplitEnemy != null => "enemy_fichona",
+            EnemyBehavior.Chase when data.EnemyName != null && data.EnemyName.Contains("Coraçãozinho", StringComparison.OrdinalIgnoreCase) => null,
+            EnemyBehavior.Chase => "enemy_ficha",
+            _ => null,
+        };
+    }
+
+    /// <summary>Mapeia qualquer WeaponData oficial ao seu ID no Almanaque.</summary>
+    public static string WeaponIdFor(WeaponData data)
+    {
+        if (data == null) return null;
+        string key = ((data.WeaponName ?? string.Empty) + " " + (data.ResourcePath ?? string.Empty)).ToLowerInvariant();
+        if (key.Contains("revolver") || key.Contains("revólver")) return "weapon_revolver";
+        if (key.Contains("escopeta") || key.Contains("shotgun")) return "weapon_escopeta";
+        if (key.Contains("m4")) return "weapon_m4";
+        if (key.Contains("ak47") || key.Contains("ak-47")) return "weapon_ak47";
+        if (key.Contains("metralhadora") || key.Contains("machine") || key.Contains("smg")) return "weapon_machinegun";
+        if (key.Contains("sniper")) return "weapon_sniper";
+        if (key.Contains("rifle") || key.Contains("lancadados") || key.Contains("fuzil")) return "weapon_rifle";
+        if (key.Contains("pistola")) return "weapon_pistola";
+        return null;
+    }
+
+    public static string PassiveIdFor(Passive p) => $"passive_{(int)p}";
+
+    static Dictionary<string, CodexEntry> BuildIndex(List<CodexEntry> entries)
+    {
+        var map = new Dictionary<string, CodexEntry>(entries.Count, StringComparer.Ordinal);
+        for (int i = 0; i < entries.Count; i++) map[entries[i].Id] = entries[i];
+        return map;
+    }
+
+    static List<CodexEntry> BuildAll()
+    {
+        var list = new List<CodexEntry>(40);
+
+        // ---------- 1. Inimigos & Bosses (11 entradas) ----------
+        list.Add(MakeEnemyEntry(
+            "enemy_ficha", "Ficha", "Inimigo Comum · Ato 1+",
+            EnemyKind.Ficha,
+            "res://assets/Dicehead and Casino Asset Pack/Enemies/Poker_Chip/Poker_Chip_Chase.png", 32, 32,
+            "Inimigo padrão ágil. Usa flanqueamento para cercar o jogador em vez de marchar em fila única.\n\nRecompensa: $1 ao abater (pode dropar cura, pontos ou bebidas)."));
+
+        list.Add(MakeEnemyEntry(
+            "enemy_fichona", "Fichona", "Tanque · Ato 1+",
+            EnemyKind.Fichona,
+            "res://assets/Dicehead and Casino Asset Pack/Enemies/Poker_Chip_Boss/Boss_Chase.png", 64, 64,
+            "Tanque lento de alto HP. Ao morrer ativa o Troco e se divide em 3–4 Fichas comuns (que valem $0 e não soltam drop).\n\nDica: mantenha distância ao finalizar para não ser cercado pelo Troco."));
+
+        list.Add(MakeEnemyEntry(
+            "enemy_garrafa", "Garrafa de Champanhe", "Explosivo · Ato 1+",
+            EnemyKind.Champanhe,
+            "res://assets/Dicehead and Casino Asset Pack/Enemies/Bottle/Bottle_Chase.png", 32, 32,
+            "Corre direto no jogador; ao chegar perto, telegrafa por 0,5s e explode deixando uma poça ácida de dano contínuo por 4s (6s na versão Dourada).\n\nDica: abata à distância antes que acione o pavio."));
+
+        list.Add(MakeEnemyEntry(
+            "enemy_espadas", "Carta de Espadas (♠)", "Naipe · Investida",
+            EnemyKind.CartaEspadas,
+            "res://assets/sprites/spritesheet_encapuzado_frente.png", 40, 40,
+            "Acompanha o jogador e telegrafa uma faixa vermelha reta (0,6s) antes de disparar em investida veloz.\n\nDica: dê um passo lateral ou Dash perpendicular à faixa vermelha."));
+
+        list.Add(MakeEnemyEntry(
+            "enemy_ouros", "Carta de Ouros (♦)", "Naipe · Atirador",
+            EnemyKind.CartaOuros,
+            "res://assets/sprites/spritesheet_losango_frente.png", 40, 40,
+            "Mantém distância segura e dispara projéteis periodicamente contra o jogador.\n\nDica: use obstáculos da arena para quebrar a linha de tiro enquanto se aproxima."));
+
+        list.Add(MakeEnemyEntry(
+            "enemy_paus", "Carta de Paus (♣)", "Naipe · Pesado",
+            EnemyKind.CartaPaus,
+            "res://assets/sprites/spritesheet_chefe_paus_frente.png", 32, 51,
+            "Tanque pesado resistente a empurrão (knockback). Carrega uma investida telegrafada em cone (1,0s) e esmaga o chão com os punhos causando dano em área.\n\nDica: recue para fora do círculo vermelho antes do impacto e use armas de alto dano ou lentidão."));
+
+        list.Add(MakeEnemyEntry(
+            "enemy_copas", "Carta de Copas (♥)", "Naipe · Invocadora",
+            EnemyKind.CartaCopas,
+            "res://assets/sprites/spritesheet_coracao_grande_frente.png", 40, 40,
+            "Invoca Coraçõezinhos velozes (HP base 12, até 6 ativos simultaneamente; valem $0). Todos os Coraçõezinhos morrem junto com ela.\n\nDica: priorize eliminar a invocadora para limpar os lacaios de uma vez."));
+
+        list.Add(new CodexEntry
+        {
+            Id = GoldenVariantId,
+            Category = CodexCategory.EnemiesAndBosses,
+            Name = "Variante Dourada (VIP)",
+            Subtitle = "Elite de qualquer arquétipo",
+            IconPath = "res://assets/sprites/ficha_dourada.png",
+            IconTint = Colors.White,
+            SupportsSilhouette = true,
+            StatsProvider = () => "1,8× HP  ·  1,3× Dano  ·  +12% Tamanho  ·  Drop garantido: 1 Ficha + $5",
+            Description = "Versão elite com aura dourada e mini-barra de HP acima da cabeça quando ferida. Pode surgir em qualquer um dos 7 arquétipos (a Garrafa Dourada deixa poça ácida de 6s).\n\nÉ a principal fonte de Fichas de Cassino durante as fases normais.",
+        });
+
+        list.Add(MakeBossEntry(
+            "boss_rainha", "A Rainha", "Boss do Ato 1 · Fase 5",
+            BossKind.Rainha, 5,
+            "res://assets/sprites/spritesheet_rainha_frente.png", 32, 51,
+            "Ágil em média distância: alterna Leque de Cartas, Espiral Real e Guarda da Corte (invoca reforços). Possui Armadura de Boss e Trava de Fase aos 50% de HP (escudo invulnerável + espiral intensa + Espadas), entrando em Fúria com HP baixo."));
+
+        list.Add(MakeBossEntry(
+            "boss_rei", "Rei Tigre", "Boss do Ato 2 · Fase 10",
+            BossKind.Rei, 10,
+            "res://assets/sprites/spritesheet_tigre_frente.png", 32, 51,
+            "Combate pesado e agressivo: golpe/salto de Cetro em área, Avanço Soberano (investida até bater e ficar vulnerável) e Decreto (reforços). Possui Armadura de Boss, Trava de Fase aos 50% de HP e onda extra durante a Fúria."));
+
+        list.Add(MakeBossEntry(
+            "boss_maquina", "Máquina de Caça-Níquel", "Boss Final do Ato 3 · Fase 15",
+            BossKind.MaquinaCacaNiquel, 15,
+            "res://assets/sprites/spritesheet_niquel_frente.png", 32, 61,
+            "A grande reviravolta após a Fase 14: gira os próprios rolos para atacar — 3 Espadas (rajadas em 8 direções), 3 Bombas (chuva explosiva + poças) ou 3 Fichas (invoca Naipes/Garrafas). Possui 2 Travas de Fase (65% e 35% HP) com grade metálica e Fúria JACKPOT 777."));
+
+        // ---------- 2. Armas Oficiais (8 entradas) ----------
+        list.Add(MakeWeaponEntry("weapon_pistola", "res://resources/weapons/PistolaNeon.tres",
+            "Arma inicial equilibrada, ágil e com recarga muito rápida. Confiável enquanto você monta sua build nos primeiros rounds."));
+        list.Add(MakeWeaponEntry("weapon_revolver", "res://resources/weapons/RevolverHighRoller.tres",
+            "Alto impacto em curto/médio alcance com recarga rápida. Excelente para abater Fichas em um único tiro."));
+        list.Add(MakeWeaponEntry("weapon_escopeta", "res://resources/weapons/EscopetaRoyalFlush.tres",
+            "Dispara um cone de 5 projéteis em curto alcance. Limpa enxames de Fichas e Coraçõezinhos com facilidade."));
+        list.Add(MakeWeaponEntry("weapon_m4", "res://resources/weapons/M4Tatica.tres",
+            "Automática precisa e constante; ótima cadência e controle enquanto você se movimenta pela arena."));
+        list.Add(MakeWeaponEntry("weapon_ak47", "res://resources/weapons/AK47Cassino.tres",
+            "Automática pesada com leve dispersão e alto dano por projétil. Forte contra alvos de HP médio/alto."));
+        list.Add(MakeWeaponEntry("weapon_machinegun", "res://resources/weapons/SMGViceCity.tres",
+            "Cadência altíssima e pente gigante para segurar corredores. A recarga longa incentiva alternar para o Slot 2 (ou combinar com Saque Rápido)."));
+        list.Add(MakeWeaponEntry("weapon_rifle", "res://resources/weapons/LancaDados.tres",
+            "Precisão pesada de longo alcance. Abate Garrafas de Champanhe e Cartas de Ouros à distância antes de se aproximarem."));
+        list.Add(MakeWeaponEntry("weapon_sniper", "res://resources/weapons/SniperVip.tres",
+            "Dano altíssimo com perfuração nativa de 2 inimigos (atinge até 3 em linha nos corredores — ou 4 com Calibre Pesado)."));
+
+        // ---------- 3. Passivas da Roleta (12 entradas) ----------
+        string[] passiveCategories =
+        {
+            "Projéteis", "Projéteis", "Status", "Status", "Projéteis", "Armas / Slots",
+            "Sobrevivência", "Dash", "Bebidas", "Sobrevivência", "Sorte / Dano", "Risco",
+        };
+        for (int i = 0; i < PassiveCatalog.Count; i++)
+        {
+            var p = (Passive)i;
+            list.Add(new CodexEntry
+            {
+                Id = PassiveIdFor(p),
+                Category = CodexCategory.Passives,
+                Name = PassiveCatalog.Name(p),
+                Subtitle = $"Passiva Única · {passiveCategories[i]}",
+                IconPath = LoungeModalUI.PassiveFramePath(p),
+                StatsProvider = () => "Fonte: Mesa de Roleta (Sala de Descanso) · Única por run (sem repetição)",
+                Description = PassiveCatalog.Description(p) + ".",
+            });
+        }
+
+        // ---------- 4. Bebidas (3 entradas) ----------
+        list.Add(new CodexEntry
+        {
+            Id = "casino_drink_heal",
+            Category = CodexCategory.Drinks,
+            Name = "Bebida de Cura",
+            Subtitle = "Bebida · Balcão do Bar ou Drop (2%)",
+            IconPath = "res://assets/molduras/bar/cura.png",
+            StartsUnlocked = true,
+            StatsProvider = () => $"Efeito base: {DrinkRules.Describe(DrinkType.Heal, 1f)}  ·  Bar: {LoungeRules.BarCost} Ficha",
+            Description = "Recupera HP imediatamente. Sua eficiência aumenta com Barman (+8%/nível na Loja Externa) e com a passiva Open Bar (+50%).",
+        });
+        list.Add(new CodexEntry
+        {
+            Id = "casino_drink_damage",
+            Category = CodexCategory.Drinks,
+            Name = "Bebida de Dano",
+            Subtitle = "Bebida · Balcão do Bar ou Drop (2%)",
+            IconPath = "res://assets/molduras/bar/dano.png",
+            StartsUnlocked = true,
+            StatsProvider = () => $"Efeito base: {DrinkRules.Describe(DrinkType.Damage, 1f)}  ·  Bar: {LoungeRules.BarCost} Ficha",
+            Description = "Soma bônus aditivo de dano a todas as armas durante 30s. Acumula com Bebida de Velocidade; repetir a mesma bebida reinicia os 30s.",
+        });
+        list.Add(new CodexEntry
+        {
+            Id = "casino_drink_speed",
+            Category = CodexCategory.Drinks,
+            Name = "Bebida de Velocidade",
+            Subtitle = "Bebida · Balcão do Bar ou Drop (2%)",
+            IconPath = "res://assets/molduras/bar/velocidade.png",
+            StartsUnlocked = true,
+            StatsProvider = () => $"Efeito base: {DrinkRules.Describe(DrinkType.Speed, 1f)}  ·  Bar: {LoungeRules.BarCost} Ficha",
+            Description = "Aumenta velocidade de movimento (respeitando o teto de +60%) e cadência de tiro por 30s. Eficiência ampliada por Barman e Open Bar.",
+        });
+
+        // ---------- 5. Estações da Sala de Descanso (4 entradas) ----------
+        list.Add(new CodexEntry
+        {
+            Id = "casino_station_bar",
+            Category = CodexCategory.Stations,
+            Name = "Balcão do Bar",
+            Subtitle = "Estação da Sala de Descanso",
+            IconPath = "res://assets/molduras/bar/dano.png",
+            StartsUnlocked = true,
+            StatsProvider = () => $"Custo: {LoungeRules.BarCost} Ficha  ·  Uso livre na sala",
+            Description = "Permite escolher diretamente entre Bebida de Cura, Bebida de Dano (30s) ou Bebida de Velocidade (30s). Sair antes de comprar não cobra ficha.",
+        });
+        list.Add(new CodexEntry
+        {
+            Id = "casino_station_upgrades",
+            Category = CodexCategory.Stations,
+            Name = "Caça-níquel de Melhorias",
+            Subtitle = "Estação da Sala de Descanso",
+            IconPath = "res://assets/molduras/o_que/dano.png",
+            StartsUnlocked = true,
+            StatsProvider = () => $"Custo: {LoungeRules.UpgradeSlotCost} Ficha  ·  3 rolos (5% a 30% permanentes na run)",
+            Description = "Sorteia 3 rolos: QUEM? (Jogador ou Arma), O QUÊ? (HP Máx., Velocidade, Recarga do Dash, Dano, Balas no Pente ou Vel. de Recarga) e QUANTO? (5% a 30%). Veja todos os 36 combos na aba COMBOS!",
+        });
+        list.Add(new CodexEntry
+        {
+            Id = "casino_station_weapons",
+            Category = CodexCategory.Stations,
+            Name = "Caça-níquel de Armas",
+            Subtitle = "Estação da Sala de Descanso",
+            IconPath = "res://assets/molduras/armas/pistola.png",
+            StartsUnlocked = true,
+            StatsProvider = () => $"Custo: {LoungeRules.WeaponSlotCost} Fichas  ·  1x = +1 nv · 2x = +2 nv · 3x Jackpot = +3 nv",
+            Description = "Sorteia 3 rolos entre as 8 armas oficiais. Você escolhe 1 resultado ou recusa o giro (a ficha não volta). Com os 2 slots cheios, pode substituir o Slot 1, o Slot 2 ou descartar. Sorte (Loja Externa) aumenta as chances de 2x e 3x.",
+        });
+        list.Add(new CodexEntry
+        {
+            Id = "casino_station_roulette",
+            Category = CodexCategory.Stations,
+            Name = "Mesa de Roleta",
+            Subtitle = "Estação da Sala de Descanso",
+            IconPath = "res://assets/molduras/roleta/777.png",
+            StartsUnlocked = true,
+            StatsProvider = () => $"Custo: {LoungeRules.RouletteMinCost}–{LoungeRules.RouletteMaxCost} Fichas  ·  Máx. {LoungeRules.RouletteMaxPerRoom}/sala ({LoungeRules.RouletteMinRunLimit}–{LoungeRules.RouletteMaxRunLimit}/run)",
+            Description = "Sorteia 2 Passivas Únicas distintas que você ainda não possui e permite escolher 1 para o resto da run. Cada passiva só aparece uma vez por run.",
+        });
+
+        // ---------- 6. Habilidades da Loja Externa (5 entradas com molduras evolutivas) ----------
+        string[] metaDetails =
+        {
+            "Aumenta permanentemente seu HP máximo em todas as runs normais (+6% por nível, até +30% no Nv 5). Desativado no Modo Hardcore.",
+            "Soma +5% de dano aditivo por nível em todas as armas (até +25% no Nv 5). Desativado no Modo Hardcore.",
+            "Concede +10% de chance por nível de reviver 1 vez ao zerar o HP (até 50% de chance no Nv 5, voltando com 25%–50% de HP). Desativado no Modo Hardcore.",
+            "Amplia em +8% por nível a eficiência de todas as Bebidas (até +40% no Nv 5; acumula com Open Bar até +90%). Desativado no Modo Hardcore.",
+            "Eleva sua linha nas Tabelas A e B de Sorte (Nv 0 → Nv 5), aumentando chances de 2x/3x no Caça-níquel de Armas e faixas altas (25%–30%) no de Melhorias. Travada no Nv 0 no Modo Hardcore.",
+        };
+        for (int i = 0; i < MetaProgress.Names.Length; i++)
+        {
+            var upg = (MetaProgress.Upgrade)i;
+            int idx = i;
+            list.Add(new CodexEntry
+            {
+                Id = $"casino_meta_{upg.ToString().ToLowerInvariant()}",
+                Category = CodexCategory.ExternalShop,
+                Name = MetaProgress.Names[idx],
+                Subtitle = "Loja Externa · Upgrade Permanente ($) · Nv 0 → Nv 5",
+                IconPath = ShopPanel.UpgradeFramePath(upg, 1),
+                IconPathProvider = () => ShopPanel.UpgradeFramePath(upg, Mathf.Max(1, MetaProgress.Level(upg))),
+                StartsUnlocked = true,
+                StatsProvider = () =>
+                {
+                    int lvl = MetaProgress.Level(upg);
+                    int nextCost = MetaProgress.NextCost(upg);
+                    string costStr = nextCost < 0 ? "NÍVEL MÁXIMO" : $"Próximo nível: ${nextCost}";
+                    return $"Seu nível: Nv {lvl}/{MetaProgress.MaxLevel}  ·  {MetaProgress.Descriptions[idx]}  ·  {costStr}";
+                },
+                Description = metaDetails[idx],
+            });
+        }
+
+        return list;
+    }
+
+    static CodexEntry MakeEnemyEntry(string id, string name, string subtitle, EnemyKind kind, string iconPath, int frameW, int frameH, string description)
+    {
+        return new CodexEntry
+        {
+            Id = id,
+            Category = CodexCategory.EnemiesAndBosses,
+            Name = name,
+            Subtitle = subtitle,
+            IconPath = iconPath,
+            FrameW = frameW,
+            FrameH = frameH,
+            SupportsSilhouette = true,
+            PreviewEnemyKind = kind,
+            StatsProvider = () =>
+            {
+                var d = EnemyCatalog.Load(kind);
+                if (d == null) return string.Empty;
+                return $"HP base: {d.MaxHp:0}  ·  Dano contato: {d.ContactDamage:0}  ·  Vel.: {d.MoveSpeed:0.0} u/s  ·  Recompensa: ${d.Dollars}";
+            },
+            Description = description,
+        };
+    }
+
+    static CodexEntry MakeBossEntry(string id, string name, string subtitle, BossKind boss, int stage, string iconPath, int frameW, int frameH, string description)
+    {
+        return new CodexEntry
+        {
+            Id = id,
+            Category = CodexCategory.EnemiesAndBosses,
+            Name = name,
+            Subtitle = subtitle,
+            IconPath = iconPath,
+            FrameW = frameW,
+            FrameH = frameH,
+            SupportsSilhouette = true,
+            PreviewBossKind = boss,
+            StatsProvider = () =>
+            {
+                var s = CampaignRules.ForStage(stage);
+                float effectiveHp = s.BossHp * DifficultyRules.BossHpScale;
+                string reward = s.BossChips > 0
+                    ? $"{s.BossChips} Fichas + ${s.BossDollars}"
+                    : $"${s.BossDollars} + Vitória";
+                return $"HP campanha: {effectiveHp:N0}  ·  Teto DPS: {s.BossDpsCap:0}/s  ·  Recompensa: {reward}";
+            },
+            Description = description,
+        };
+    }
+
+    static CodexEntry MakeWeaponEntry(string id, string weaponTresPath, string roleDescription)
+    {
+        var loaded = ResourceLoader.Exists(weaponTresPath) ? GD.Load<WeaponData>(weaponTresPath) : null;
+        string weaponName = loaded?.WeaponName ?? id;
+        string baseStats = string.Empty;
+        if (loaded != null)
+        {
+            float rate = 1f / Mathf.Max(0.01f, loaded.FireInterval);
+            string dmg = loaded.ProjectilesPerShot > 1 ? $"{loaded.ProjectilesPerShot}×{loaded.BaseDamage:0}" : $"{loaded.BaseDamage:0}";
+            string pierce = loaded.PierceCount > 0 ? $"  ·  Perfuração: {loaded.PierceCount}" : string.Empty;
+            baseStats = $"Base Nv 1: Dano {dmg}  ·  Pente {loaded.BaseMagazine}  ·  {rate:0.0}/s  ·  Recarga {loaded.BaseReloadTime:0.0}s{pierce}";
+        }
+        return new CodexEntry
+        {
+            Id = id,
+            Category = CodexCategory.Weapons,
+            Name = weaponName,
+            Subtitle = "Arma Oficial · Evolução Nv 1 → Nv 10",
+            IconPath = SlotMachineUI.WeaponFramePath(loaded),
+            PreviewWeaponPath = weaponTresPath,
+            StatsProvider = () => baseStats,
+            Description = roleDescription + "\n\nEvolução: +15% dano, +10% pente e -5% recarga por nível (teto -45%). Marco Nv 5: +15% cadência. Marco Nv 10 (Arma Dourada): +25% dano extra (260% do base) e brilho dourado.",
+        };
+    }
+}
