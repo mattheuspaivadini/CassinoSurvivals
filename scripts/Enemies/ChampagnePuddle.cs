@@ -70,9 +70,10 @@ public partial class ChampagnePuddle : Node2D
             DrawArc(Vector2.Zero, ringR, 0f, Mathf.Tau, 36, new Color(highlight, (1f - t) * 0.9f), 5f);
         }
 
-        DrawCircle(Vector2.Zero, radiusPx, new Color(baseColor, 0.40f * fade));
-        DrawCircle(new Vector2(-radiusPx * 0.12f, -radiusPx * 0.10f), radiusPx * 0.68f, new Color(highlight, 0.24f * fade));
-        DrawArc(Vector2.Zero, radiusPx, 0f, Mathf.Tau, 36, new Color(highlight, 0.72f * fade), 2.5f);
+        float pulse = 0.8f + 0.2f * Mathf.Sin(elapsed * 7f);
+        DrawCircle(Vector2.Zero, radiusPx, new Color(baseColor, 0.44f * fade));
+        DrawCircle(new Vector2(-radiusPx * 0.12f, -radiusPx * 0.10f), radiusPx * 0.68f, new Color(highlight, 0.26f * fade));
+        DrawArc(Vector2.Zero, radiusPx, 0f, Mathf.Tau, 36, new Color(highlight, 0.88f * pulse * fade), 3.2f);
 
         // Bolhas animadas de champanhe na poça.
         for (int i = 0; i < 5; i++)

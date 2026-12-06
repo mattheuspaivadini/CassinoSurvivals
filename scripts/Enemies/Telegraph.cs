@@ -35,7 +35,7 @@ public partial class Telegraph : Node2D
             duration = Mathf.Max(0.05f, seconds), onStrike = onStrike, cancelled = cancelled, ZIndex = 0,
             TelegraphShape = shape,
         };
-        var root = context.GetTree()?.CurrentScene ?? context;
+        var root = (context.IsInsideTree() ? context.GetTree()?.CurrentScene : null) ?? context;
         root.AddChild(t);
         return t;
     }
@@ -68,10 +68,12 @@ public partial class Telegraph : Node2D
 
             case Shape.Line:
             {
-                Vector2 dir = (b - a).Normalized();
+                Vector2 delta = b - a;
+                if (delta.LengthSquared() < 0.0001f) break;
+                Vector2 dir = delta.Normalized();
                 Vector2 n = dir.Orthogonal() * halfWidth;
-                Vector2 tip = a + (b - a) * p;
-                DrawColoredPolygon(new[] { a + n, b + n, b - n, a - n }, new Color(Warn, 0.12f));
+                Vector2 tip = a + delta * p;
+                DrawColoredPolygon(new[] { a + n, b + n, b - n, a - n }, new Color(Warn, 0.14f));
                 DrawColoredPolygon(new[] { a + n, tip + n, tip - n, a - n }, fill);
                 DrawPolyline(new[] { a + n, b + n, b - n, a - n, a + n }, edge, 3f);
                 break;
@@ -83,15 +85,19 @@ public partial class Telegraph : Node2D
                 const int steps = 16;
                 var outer = new Vector2[steps + 2];
                 var inner = new Vector2[steps + 2];
-                outer[0] = inner[0] = a;
+                var outline = new Vector2[steps + 3];
+                outer[0] = inner[0] = outline[0] = a;
                 for (int i = 0; i <= steps; i++)
                 {
                     float ang = baseAngle - spread / 2f + spread * i / steps;
                     outer[i + 1] = a + Vector2.FromAngle(ang) * radius;
                     inner[i + 1] = a + Vector2.FromAngle(ang) * radius * p;
+                    outline[i + 1] = outer[i + 1];
                 }
-                DrawColoredPolygon(outer, new Color(Warn, 0.12f));
+                outline[steps + 2] = a;
+                DrawColoredPolygon(outer, new Color(Warn, 0.14f));
                 DrawColoredPolygon(inner, fill);
+                DrawPolyline(outline, edge, 3f);
                 break;
             }
         }

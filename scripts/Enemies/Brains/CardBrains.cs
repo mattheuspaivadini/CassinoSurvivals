@@ -26,12 +26,11 @@ public class EspadasBrain : EnemyBrain
             case State.Aim:
                 SnapVelocity = true;
                 // Piscada de aviso durante a mira
-                if (Self.Sprite != null)
                 {
                     float pulse = Mathf.Sin(timer * 25f) * 0.5f + 0.5f;
-                    Self.Sprite.Modulate = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), pulse * 0.7f);
+                    TelegraphTint = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), pulse * 0.7f);
                 }
-                if (timer <= 0f) { state = State.Charge; timer = ChargeDistance / (Self.MoveSpeed * ChargeMultiplier); ContactScale = 1.5f; if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color; }
+                if (timer <= 0f) { state = State.Charge; timer = ChargeDistance / (Self.MoveSpeed * ChargeMultiplier); ContactScale = 1.5f; TelegraphTint = null; }
                 return Vector2.Zero;
 
             case State.Charge:
@@ -60,7 +59,7 @@ public class EspadasBrain : EnemyBrain
 
     public override void OnDeath()
     {
-        if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
+        TelegraphTint = null;
     }
 }
 
@@ -91,14 +90,11 @@ public class OurosBrain : EnemyBrain
         {
             aimTimer -= dt;
             // Piscada de aviso durante a mira
-            if (Self.Sprite != null)
-            {
-                float pulse = Mathf.Sin(aimTimer * 20f) * 0.5f + 0.5f;
-                Self.Sprite.Modulate = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), pulse * 0.6f);
-            }
+            float pulse = Mathf.Sin(aimTimer * 20f) * 0.5f + 0.5f;
+            TelegraphTint = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), pulse * 0.6f);
             if (aimTimer <= 0f)
             {
-                if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
+                TelegraphTint = null;
                 EnemyProjectile.Fire(Self, Self.GlobalPosition, aimDir, ProjectileSpeed, Data.ProjectileDamage * Self.DamageMultiplier, DiamondColor,
                     texture: Data.ProjectileSprite, region: Data.ProjectileRegion);
                 Self.PlayAttack();
@@ -111,8 +107,9 @@ public class OurosBrain : EnemyBrain
             fireTimer = FireInterval;
             aimTimer = AimWarnTime;
             aimDir = toPlayer.Normalized();
-            // Linha de aviso curta antes do tiro
-            Telegraph.Line(Self, Self.GlobalPosition, Self.GlobalPosition + aimDir * range, Self.Radius * 0.5f, AimWarnTime, null, () => Self.IsDead);
+            float len = Mathf.Min(range, FreeDistance(Self.GlobalPosition, aimDir, range));
+            // Linha de aviso curta antes do tiro (limitada por paredes sólidas)
+            Telegraph.Line(Self, Self.GlobalPosition, Self.GlobalPosition + aimDir * len, Self.Radius * 0.5f, AimWarnTime, null, () => Self.IsDead);
             return Vector2.Zero;
         }
         return KeepDistance(toPlayer, 4.5f, 7f, Self.MoveSpeed, ref strafe);
@@ -120,7 +117,7 @@ public class OurosBrain : EnemyBrain
 
     public override void OnDeath()
     {
-        if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
+        TelegraphTint = null;
     }
 }
 
@@ -149,14 +146,11 @@ public class CopasBrain : EnemyBrain
         {
             summonWarnTimer -= dt;
             // Pulsação no chão durante o aviso
-            if (Self.Sprite != null)
-            {
-                float pulse = Mathf.Sin(summonWarnTimer * 15f) * 0.5f + 0.5f;
-                Self.Sprite.Modulate = Self.Data.Color.Lerp(new Color(1f, 0.3f, 0.6f), pulse * 0.5f);
-            }
+            float pulse = Mathf.Sin(summonWarnTimer * 15f) * 0.5f + 0.5f;
+            TelegraphTint = Self.Data.Color.Lerp(new Color(1f, 0.3f, 0.6f), pulse * 0.5f);
             if (summonWarnTimer <= 0f)
             {
-                if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
+                TelegraphTint = null;
                 Summon();
             }
             return Vector2.Zero;
@@ -188,7 +182,7 @@ public class CopasBrain : EnemyBrain
 
     public override void OnDeath()
     {
-        if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
+        TelegraphTint = null;
         Prune();
         var copy = hearts.ToArray();
         hearts.Clear();
@@ -226,17 +220,16 @@ public class PausBrain : EnemyBrain
             case State.Aim:
                 SnapVelocity = true;
                 // Piscada vermelha + brilho durante a mira
-                if (Self.Sprite != null)
                 {
                     float pulse = Mathf.Sin(timer * 20f) * 0.5f + 0.5f;
-                    Self.Sprite.Modulate = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), pulse * 0.8f);
+                    TelegraphTint = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), pulse * 0.8f);
                 }
                 if (timer <= 0f)
                 {
                     state = State.Charge;
                     timer = ChargeDistance / (Self.MoveSpeed * ChargeMultiplier);
                     ContactScale = 2.0f;
-                    if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
+                    TelegraphTint = null;
                 }
                 return Vector2.Zero;
 
@@ -246,10 +239,13 @@ public class PausBrain : EnemyBrain
                     state = State.Recover;
                     timer = Recover;
                     ContactScale = 1f;
-                    // Impacto: dano em área (cone/ground slam)
+                    // Impacto: anel visual e dano em área no ponto de parada
+                    Vector2 slamCenter = Self.GlobalPosition + chargeDir * Self.Radius;
                     float slamR = SlamRadius * Units.Px;
-                    Telegraph.Circle(Self, Self.GlobalPosition + chargeDir * Self.Radius, slamR, 0.15f, null, () => Self.IsDead);
-                    GameFeel.PulseRing(Self, Self.GlobalPosition + chargeDir * Self.Radius, slamR, new Color(1f, 0.3f, 0.15f), 0.22f);
+                    GameFeel.PulseRing(Self, slamCenter, slamR, new Color(1f, 0.3f, 0.15f), 0.24f);
+                    var p = Player;
+                    if (p != null && GodotObject.IsInstanceValid(p) && EnemyRules.InCircle(p.GlobalPosition, slamCenter, slamR + p.RadiusPx))
+                        p.TakeDamage(Data.ContactDamage * Self.DamageMultiplier * 1.15f);
                 }
                 return chargeDir * Self.MoveSpeed * ChargeMultiplier * Units.Px;
 
@@ -265,9 +261,9 @@ public class PausBrain : EnemyBrain
             state = State.Aim;
             timer = AimTime;
             chargeDir = toPlayer.Normalized();
-            float len = Mathf.Min(ChargeDistance * Units.Px, FreeDistance(Self.GlobalPosition, chargeDir, ChargeDistance * Units.Px));
-            // Cone de aviso mostrando a área de investida + impacto
-            Telegraph.Cone(Self, Self.GlobalPosition, chargeDir, ChargeDistance * Units.Px, 35f, AimTime, null, () => Self.IsDead);
+            float len = Mathf.Max(Self.Radius * 2f, Mathf.Min(ChargeDistance * Units.Px, FreeDistance(Self.GlobalPosition, chargeDir, ChargeDistance * Units.Px)));
+            // Cone de aviso limitado por paredes sólidas mostrando a área real da investida
+            Telegraph.Cone(Self, Self.GlobalPosition, chargeDir, len, 35f, AimTime, null, () => Self.IsDead);
             return Vector2.Zero;
         }
         return Self.SteerTo(playerPos, Self.MoveSpeed);
@@ -275,6 +271,6 @@ public class PausBrain : EnemyBrain
 
     public override void OnDeath()
     {
-        if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
+        TelegraphTint = null;
     }
 }
