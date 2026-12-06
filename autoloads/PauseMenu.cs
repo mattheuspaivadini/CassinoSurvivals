@@ -9,6 +9,7 @@ public partial class PauseMenu : CanvasLayer
     Control root;
     bool open;
     Label hardcoreTag;
+    Label mainMenuHint;
     CheckButton shakeToggle;
 
     public override void _Ready()
@@ -33,10 +34,26 @@ public partial class PauseMenu : CanvasLayer
     void Open()
     {
         open = true;
-        hardcoreTag.Visible = GameManager.Instance?.IsHardcoreMode == true;
+        var gm = GameManager.Instance;
+        hardcoreTag.Visible = gm?.IsHardcoreMode == true;
         shakeToggle?.SetPressedNoSignal(GameFeel.ShakeEnabled); // reflete o que está salvo em disco
+        if (mainMenuHint != null)
+        {
+            string hint = MainMenuCheckpointHint(gm?.CampaignActive == true, gm?.InLounge == true, gm?.EnemySandboxActive == true);
+            mainMenuHint.Text = hint;
+            mainMenuHint.Visible = !string.IsNullOrEmpty(hint);
+        }
         root.Visible = true;
-        GameManager.Instance.SetPaused(true);
+        gm.SetPaused(true);
+    }
+
+    /// <summary>Texto de apoio sob MENU PRINCIPAL coerente com a regra de checkpoint (#55).</summary>
+    public static string MainMenuCheckpointHint(bool campaignActive, bool inLounge, bool sandboxActive)
+    {
+        if (sandboxActive || !campaignActive) return string.Empty;
+        return inLounge
+            ? "Progresso da Sala de Descanso salvo; use CONTINUAR ao voltar."
+            : "Descarta a fase atual; CONTINUAR retoma do início da fase.";
     }
 
     void Close()
@@ -54,11 +71,11 @@ public partial class PauseMenu : CanvasLayer
 
         var box = new VBoxContainer();
         box.SetAnchorsPreset(Control.LayoutPreset.Center);
-        box.OffsetLeft = -330f;
-        box.OffsetRight = 330f;
-        box.OffsetTop = -300f;
-        box.OffsetBottom = 300f;
-        box.AddThemeConstantOverride("separation", 18);
+        box.OffsetLeft = -350f;
+        box.OffsetRight = 350f;
+        box.OffsetTop = -325f;
+        box.OffsetBottom = 325f;
+        box.AddThemeConstantOverride("separation", 16);
         root.AddChild(box);
 
         var title = new Label { Text = "PAUSADO", HorizontalAlignment = HorizontalAlignment.Center };
@@ -85,12 +102,21 @@ public partial class PauseMenu : CanvasLayer
             root.Visible = false;
             GameManager.Instance.Restart();
         }));
-        box.AddChild(MakeButton("MENU PRINCIPAL  (abandona a run)", () =>
+        box.AddChild(MakeButton("MENU PRINCIPAL", () =>
         {
             open = false;
             root.Visible = false;
             GameManager.Instance.GoToMainMenu();
         }));
+        mainMenuHint = new Label
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            Visible = false,
+        };
+        mainMenuHint.AddThemeFontSizeOverride("font_size", 18);
+        mainMenuHint.AddThemeColorOverride("font_color", new Color(0.82f, 0.76f, 0.92f));
+        box.AddChild(mainMenuHint);
     }
 
     /// <summary>Liga/desliga a tremida de tela (salvo em user://settings.cfg). Também usado no Menu Principal.</summary>
