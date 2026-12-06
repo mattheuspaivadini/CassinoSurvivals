@@ -129,12 +129,21 @@ public partial class EnemySpawner : Node
             var e = active[i];
             if (e == self) continue;
             Vector2 d = p - e.GlobalPosition;
-            float r = (self.Radius + e.Radius) * 1.3f;
+            float r = (self.Radius + e.Radius) * 1.45f;
             float l2 = d.LengthSquared();
-            if (l2 < 0.0001f || l2 >= r * r) continue;
+            if (l2 >= r * r) continue;
+            if (l2 < 0.0001f)
+            {
+                // Desempate determinístico evita que dois inimigos no mesmo ponto fiquem colados para sempre (#29).
+                float angle = ((self.ActiveIndex * 2.39996f) + (i * 0.7f)) % Mathf.Tau;
+                push += Vector2.FromAngle(angle);
+                continue;
+            }
             float l = Mathf.Sqrt(l2);
             push += d / l * (1f - l / r);
         }
+        const float MaxPush = 2.0f;
+        if (push.LengthSquared() > MaxPush * MaxPush) push = push.Normalized() * MaxPush;
         return push;
     }
 

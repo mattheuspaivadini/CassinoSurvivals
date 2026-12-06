@@ -106,6 +106,7 @@ public abstract class BossBrain : EnemyBrain
         nextLockIndex++;
         steps.Clear();
         running = false;
+        TelegraphTint = null;
         Invulnerable = true;
         InLock = true;
         LockSequence();
@@ -164,6 +165,7 @@ public abstract class BossBrain : EnemyBrain
 
     public override void OnDeath()
     {
+        TelegraphTint = null;
         // Os reforços somem com o chefe para a sala fechar sem caça aos restos.
         defeated = true;
         var copy = summons.ToArray();

@@ -103,26 +103,46 @@ public static class SelfCheck
             Check(reiBrain is ReiBrain, "ReiBrain instanciado");
             Check(maquinaBrain is MaquinaCacaNiquelBrain, "MaquinaCacaNiquelBrain instanciado");
 
-            // 4. Testar execução dos estados de telegrafia (Think) sem erros
+            // 4. Inimigos básicos (Chase) não usam Brain dedicado; validam flags de explosão/divisão/dourado
             var enemyPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/Enemy.tscn");
-            
-            // Testar cada tipo de inimigo/naipe/boss
-            var testData = new (EnemyData data, string name)[]
+            var chaseData = new (EnemyData data, string name)[]
             {
                 (fichaData, "Ficha"),
                 (garrafaData, "Garrafa"),
                 (fichonaData, "Fichona"),
                 (eliteData, "Ficha Dourada"),
+            };
+
+            foreach (var (data, name) in chaseData)
+            {
+                var enemyNode = enemyPacked.Instantiate<Enemy>();
+                try
+                {
+                    enemyNode._Ready();
+                    enemyNode.Init(data, 1f, 1f);
+                    Check(enemyNode.Brain == null, $"{name}: perseguição padrão sem Brain dedicado");
+                }
+                finally
+                {
+                    enemyNode.Free();
+                }
+            }
+
+            // 5. Naipes e Bosses: executam Think e OnDeath sem erros/NaN e limpam TelegraphTint (#29)
+            var tigrinhoData = Godot.GD.Load<EnemyData>("res://resources/enemies/Tigrinho.tres");
+            var brainData = new (EnemyData data, string name)[]
+            {
                 (espadasData, "Espadas"),
                 (ourosData, "Ouros"),
                 (copasData, "Copas"),
                 (pausData, "Paus"),
                 (rainhaData, "Rainha"),
                 (reiData, "Rei"),
+                (tigrinhoData, "Tigrinho"),
                 (maquinaData, "Máquina"),
             };
 
-            foreach (var (data, name) in testData)
+            foreach (var (data, name) in brainData)
             {
                 var enemyNode = enemyPacked.Instantiate<Enemy>();
                 try
@@ -132,21 +152,18 @@ public static class SelfCheck
                     var brain = enemyNode.Brain;
                     Check(brain != null, $"{name}: cérebro anexado");
 
-                    // Simular alguns frames de Think para validar que não há erros
-                    var playerPos = new Godot.Vector2(10f, 0f) * Units.Px;
+                    var playerPos = new Godot.Vector2(4f, 0f) * Units.Px;
                     enemyNode.GlobalPosition = Godot.Vector2.Zero;
-                    
-                    for (int frame = 0; frame < 10; frame++)
+
+                    for (int frame = 0; frame < 15; frame++)
                     {
                         var toPlayer = playerPos - enemyNode.GlobalPosition;
-                        var vel = brain.Think(0.016f, toPlayer); // ~60 FPS
-                        // Apenas verificar que não lança exceção e retorna Vector2 válido
+                        var vel = brain.Think(0.05f, toPlayer);
                         Check(!float.IsNaN(vel.X) && !float.IsNaN(vel.Y), $"{name}: Think frame {frame} retorna vetor válido");
                     }
 
-                    // Verificar OnDeath não lança
                     brain.OnDeath();
-                    Check(true, $"{name}: OnDeath executa sem erros");
+                    Check(brain.TelegraphTint == null, $"{name}: OnDeath limpa TelegraphTint sem erros");
                 }
                 finally
                 {
@@ -154,30 +171,58 @@ public static class SelfCheck
                 }
             }
 
-            // 5. Verificar sistema de Telegraph (Circle, Line, Cone)
-            var telegraphNode = new Telegraph();
-            mainRoot.AddChild(telegraphNode);
+            // 6. Regressão da divisão "Troco" da Fichona: spawna minions imediatamente na morte antes do Despawn (#29)
+            var prevSpawner = EnemySpawner.Instance;
+            var testSpawner = new EnemySpawner { Name = "SelfCheckSpawner", AutoSpawn = false, EnemyScene = enemyPacked };
+            GameManager.Instance.AddChild(testSpawner);
             try
             {
-                // Circle
-                var circle = Telegraph.Circle(mainRoot, Godot.Vector2.Zero, 100f, 0.5f, () => { }, () => false);
-                Check(circle != null && circle.TelegraphShape == Telegraph.Shape.Circle, "Telegraph.Circle cria nó");
-                circle.QueueFree();
+                var fichona = testSpawner.Spawn(fichonaData, Godot.Vector2.Zero, 1f);
+                Check(testSpawner.Active.Count == 1, "Troco: Fichona registrada no spawner");
+                fichona.TakeDamage(99999f);
+                Check(testSpawner.Active.Count >= fichonaData.SplitMinCount && testSpawner.Active.Count <= fichonaData.SplitMaxCount,
+                    $"Troco: Fichona divide em {testSpawner.Active.Count} minions ao morrer (sem cancelar por IsDead)");
 
-                // Line
-                var line = Telegraph.Line(mainRoot, Godot.Vector2.Zero, new Godot.Vector2(200f, 0f), 20f, 0.5f, () => { }, () => false);
-                Check(line != null && line.TelegraphShape == Telegraph.Shape.Line, "Telegraph.Line cria nó");
-                line.QueueFree();
-
-                // Cone
-                var cone = Telegraph.Cone(mainRoot, Godot.Vector2.Zero, Godot.Vector2.Right, 150f, 45f, 0.5f, () => { }, () => false);
-                Check(cone != null && cone.TelegraphShape == Telegraph.Shape.Cone, "Telegraph.Cone cria nó");
-                cone.QueueFree();
+                // 7. Separação em corredores: inimigos coincidentes se separam com vetor finito e limitado (#29)
+                var e1 = testSpawner.Spawn(fichaData, new Godot.Vector2(300f, 300f), 1f);
+                var e2 = testSpawner.Spawn(fichaData, new Godot.Vector2(300f, 300f), 1f);
+                var sep = testSpawner.Separation(e1);
+                Check(sep.LengthSquared() > 0.01f && !float.IsNaN(sep.X) && sep.Length() <= 2.05f,
+                    "Separação: inimigos no mesmo ponto recebem vetor de afastamento finito e limitado");
+                Check(e2 != null, "Separação: par de teste válido");
             }
             finally
             {
-                telegraphNode.QueueFree();
+                GameManager.Instance.RemoveChild(testSpawner);
+                testSpawner.Free();
+                if (prevSpawner != null && Godot.GodotObject.IsInstanceValid(prevSpawner))
+                    prevSpawner._Ready();
             }
+
+            // 8. FlowField: inimigo empurrado para quina bloqueada escapa para vizinho livre (#29)
+            var cornerBounds = new Godot.Rect2(0f, 0f, 6f * Units.Px, 6f * Units.Px);
+            var cornerObstacle = new[] { new Godot.Rect2(0f, 0f, 2f * Units.Px, 2f * Units.Px) };
+            var cornerGrid = new ArenaGrid(cornerBounds, Units.Px, cornerObstacle, 0f);
+            var cornerFlow = new FlowField(cornerGrid);
+            cornerFlow.Compute(new Godot.Vector2I(4, 4));
+            // Célula (1,1) é a quina interna do bloco 2x2: vizinhos (2,1) e (1,2) são livres e (2,2) é diagonal livre.
+            Check(cornerGrid.IsBlocked(new Godot.Vector2I(1, 1)) &&
+                  cornerFlow.NextCell(new Godot.Vector2I(1, 1), out var escapeCell) &&
+                  !cornerGrid.IsBlocked(escapeCell),
+                "FlowField: inimigo preso na quina bloqueada encontra saída para célula livre");
+
+            // 9. Verificar sistema de Telegraph (Circle, Line, Cone) e limpeza imediata
+            var circle = Telegraph.Circle(mainRoot, Godot.Vector2.Zero, 100f, 0.5f, () => { }, () => false);
+            Check(circle != null && circle.TelegraphShape == Telegraph.Shape.Circle, "Telegraph.Circle cria nó");
+            circle.Free();
+
+            var line = Telegraph.Line(mainRoot, Godot.Vector2.Zero, new Godot.Vector2(200f, 0f), 20f, 0.5f, () => { }, () => false);
+            Check(line != null && line.TelegraphShape == Telegraph.Shape.Line, "Telegraph.Line cria nó");
+            line.Free();
+
+            var cone = Telegraph.Cone(mainRoot, Godot.Vector2.Zero, Godot.Vector2.Right, 150f, 45f, 0.5f, () => { }, () => false);
+            Check(cone != null && cone.TelegraphShape == Telegraph.Shape.Cone, "Telegraph.Cone cria nó");
+            cone.Free();
         }
         finally
         {
