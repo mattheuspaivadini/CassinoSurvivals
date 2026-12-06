@@ -54,7 +54,7 @@ public class FlowField
         }
     }
 
-    /// <summary>Vizinho com a menor distância até o alvo. Funciona mesmo partindo de célula bloqueada.</summary>
+    /// <summary>Vizinho com a menor distância até o alvo. Funciona mesmo partindo de célula bloqueada/quina.</summary>
     public bool NextCell(Vector2I from, out Vector2I next)
     {
         next = from;
@@ -69,6 +69,21 @@ public class FlowField
             if (grid.IsBlocked(n) && n != Target) continue;
             best = nd;
             next = n;
+        }
+        if (next != from) return true;
+
+        // Se o inimigo foi empurrado para uma célula inflada de quina, escapa para o vizinho livre mais próximo (#29).
+        if (grid.IsBlocked(from))
+        {
+            foreach (var d in Dirs)
+            {
+                var n = from + d;
+                if (grid.IsBlocked(n) && n != Target) continue;
+                int nd = DistanceAt(n);
+                if (nd < 0 || nd >= best) continue;
+                best = nd;
+                next = n;
+            }
         }
         return next != from;
     }
