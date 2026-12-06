@@ -40,6 +40,197 @@ public static class SelfCheck
         GameFeelSelfCheck();
         TelegraphSelfCheck();
         GameFeelCombate59();
+        OnboardingUx60();
+    }
+
+    /// <summary>
+    /// Validação das melhorias de onboarding, Resumo da Build, Sala de Descanso UX e tela final (Issue #60).
+    /// </summary>
+    static void OnboardingUx60()
+    {
+        // 1. Persistência e regras do Minitutorial Contextual (OnboardingGuide).
+        const string onboardingTestPath = "user://settings_onboarding_selfcheck.cfg";
+        try
+        {
+            RemoveUserFile(onboardingTestPath);
+            Check(!OnboardingGuide.LoadCompleted(onboardingTestPath, false), "Onboarding: padrão não concluído");
+            Check(GameFeel.SaveShakeSetting(onboardingTestPath, false), "Onboarding: grava chave vizinha antes");
+            Check(OnboardingGuide.SaveCompleted(onboardingTestPath, true) && OnboardingGuide.LoadCompleted(onboardingTestPath, false),
+                "Onboarding: conclusão persiste em disco");
+            Check(!GameFeel.LoadShakeSetting(onboardingTestPath, true),
+                "Onboarding: salvar conclusão preserva demais chaves do settings.cfg");
+            Check(OnboardingGuide.ShouldRun(isCompleted: false, campaignActive: true, enemySandboxActive: false, hardcore: false),
+                "Onboarding: ativo na 1ª campanha normal");
+            Check(!OnboardingGuide.ShouldRun(isCompleted: true, campaignActive: true, enemySandboxActive: false, hardcore: false),
+                "Onboarding: desativado após concluído");
+            Check(!OnboardingGuide.ShouldRun(isCompleted: false, campaignActive: true, enemySandboxActive: true, hardcore: false),
+                "Onboarding: desativado no Modo Sandbox");
+            Check(!OnboardingGuide.ShouldRun(isCompleted: false, campaignActive: true, enemySandboxActive: false, hardcore: true),
+                "Onboarding: desativado no Modo Hardcore");
+            var (_, hint1Chip) = OnboardingGuide.HintFor(OnboardingStep.LoungeStations, 1);
+            Check(hint1Chip.Contains("1 Ficha"), "Onboarding: com 1 ficha orienta estações pagáveis de 1 ficha");
+        }
+        finally
+        {
+            RemoveUserFile(onboardingTestPath);
+        }
+
+        // 2. Wayfinder para LoungeStation (custo em fichas + remoção pós-Fase 14).
+        var bar = new LoungeStation { StationType = LoungeStationType.Bar, Cost = 1, CurrentStage = 1, Position = new Godot.Vector2(300f, 0f) };
+        var weapons = new LoungeStation { StationType = LoungeStationType.WeaponSlot, Cost = 2, CurrentStage = 1, Position = new Godot.Vector2(100f, 0f) };
+        var gm = GameManager.Instance;
+        bool prevCamp = gm.CampaignActive;
+        int prevStage = gm.CurrentStage;
+        try
+        {
+            bar._Ready();
+            weapons._Ready();
+            var list = new[] { bar, weapons };
+            Check(Wayfinder.FindNearestUsableLounge(Godot.Vector2.Zero, 0, list) == null,
+                "Wayfinder: sem fichas não aponta para nenhuma estação");
+            Check(Wayfinder.FindNearestUsableLounge(Godot.Vector2.Zero, 1, list) == bar,
+                "Wayfinder: com 1 ficha escolhe Bar (ignora estação mais próxima de 2 fichas)");
+            Check(Wayfinder.FindNearestUsableLounge(Godot.Vector2.Zero, 2, list) == weapons,
+                "Wayfinder: com 2 fichas aponta para estação pagável mais próxima");
+
+            // Pós-Fase 14: Caça-níquel de Armas some; Wayfinder deve ignorar estação removida.
+            var post14Weapons = new LoungeStation { StationType = LoungeStationType.WeaponSlot, Cost = 2, CurrentStage = 14, Position = new Godot.Vector2(50f, 0f) };
+            try
+            {
+                gm.ActivateCampaignAt(14);
+                post14Weapons._Ready();
+                Check(post14Weapons.IsRemoved, "Wayfinder: WeaponSlot removida após Fase 14");
+                Check(Wayfinder.FindNearestUsableLounge(Godot.Vector2.Zero, 5, new[] { bar, post14Weapons }) == bar,
+                    "Wayfinder: pós-Fase 14 ignora estação removida e aponta para estação disponível");
+            }
+            finally
+            {
+                post14Weapons.Free();
+            }
+        }
+        finally
+        {
+            if (prevCamp) gm.ActivateCampaignAt(prevStage);
+            bar.Free();
+            weapons.Free();
+        }
+
+        // 3. Regra pura de aviso de fichas gastáveis na ExitDoor.
+        Check(ExitDoor.ShouldWarnUnspentChips(inLounge: true, enemySandboxActive: false, chips: 2, hasUsableStation: true, alreadyWarned: false),
+            "ExitDoor: avisa na 1ª tentativa com fichas e estação pagável");
+        Check(!ExitDoor.ShouldWarnUnspentChips(inLounge: true, enemySandboxActive: false, chips: 2, hasUsableStation: true, alreadyWarned: true),
+            "ExitDoor: libera saída na 2ª tentativa (sem prender em loop)");
+        Check(!ExitDoor.ShouldWarnUnspentChips(inLounge: true, enemySandboxActive: false, chips: 2, hasUsableStation: false, alreadyWarned: false),
+            "ExitDoor: não avisa se nenhuma estação estiver pagável/disponível");
+        Check(!ExitDoor.ShouldWarnUnspentChips(inLounge: false, enemySandboxActive: false, chips: 2, hasUsableStation: true, alreadyWarned: false),
+            "ExitDoor: não avisa em arena de combate");
+        Check(!ExitDoor.ShouldWarnUnspentChips(inLounge: true, enemySandboxActive: true, chips: 2, hasUsableStation: true, alreadyWarned: false),
+            "ExitDoor: não avisa no Modo Sandbox");
+
+        // 4. Persistência dos contadores de abates no RunCheckpoint + compatibilidade com saves antigos (fallback 0).
+        const string cpTestPath = "user://run_save_ux60_selfcheck.cfg";
+        try
+        {
+            RemoveUserFile(cpTestPath);
+            var cp = new RunCheckpointData
+            {
+                CurrentStage = 7,
+                InLounge = true,
+                Score = 1234,
+                Chips = 3,
+                RunDollars = 90,
+                CommonKills = 42,
+                GoldenKills = 5,
+                BossKills = 1,
+            };
+            Check(RunCheckpoint.Save(cp, cpTestPath), "Checkpoint #60: grava abates em disco");
+            var loaded = RunCheckpoint.Load(cpTestPath);
+            Check(loaded != null && loaded.CommonKills == 42 && loaded.GoldenKills == 5 && loaded.BossKills == 1,
+                "Checkpoint #60: restaura abates (comuns/Dourados/Bosses)");
+
+            // Save legado (mesma versão 1, sem chaves *_kills) deve cair com fallback 0.
+            var legacyCfg = new Godot.ConfigFile();
+            legacyCfg.SetValue("checkpoint", "version", RunCheckpointData.CurrentVersion);
+            legacyCfg.SetValue("checkpoint", "stage", 3);
+            legacyCfg.Save(cpTestPath);
+            var legacyLoaded = RunCheckpoint.Load(cpTestPath);
+            Check(legacyLoaded != null && legacyLoaded.CommonKills == 0 && legacyLoaded.GoldenKills == 0 && legacyLoaded.BossKills == 0,
+                "Checkpoint #60: save antigo sem contadores de abate carrega com fallback 0");
+        }
+        finally
+        {
+            RemoveUserFile(cpTestPath);
+        }
+
+        // 5. Formatadores de Resumo da Build e Tela Final.
+        RunState.Reset();
+        var pistol = Godot.GD.Load<WeaponData>("res://resources/weapons/PistolaNeon.tres");
+        var wList = new[] { new WeaponInstance(pistol, 10) };
+        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Weapon, UpgradeStat.Damage, 20));
+        RunState.AddPassive(Passive.Critico777);
+        string summary = BuildSummaryPanel.FormatSummary(wList, hardcore: false);
+        Check(summary.Contains("Pistola") && summary.Contains("DOURADA") && summary.Contains("+20%") && summary.Contains("777 Crítico"),
+            "BuildSummaryPanel: formata arma dourada, bônus de run e passivas");
+        string endText = EndScreenUI.FormatEndStats(gm, win: false, wList);
+        Check(endText.Contains("Abates:") && endText.Contains("Pistola Nv 10★") && endText.Contains("777 Crítico"),
+            "EndScreenUI: exibe abates, armas e passivas no resumo final");
+        RunState.Reset();
+
+        // 6. Fase 0 — Tutorial jogável: cena, estações de demonstração, isolamento de checkpoint e CasinoUiTheme.
+        Check(OnboardingGuide.ShouldStartTutorialPhase(isCompleted: false, hardcore: false),
+            "Fase 0 Tutorial: inicia na 1ª partida normal");
+        Check(!OnboardingGuide.ShouldStartTutorialPhase(isCompleted: false, hardcore: true),
+            "Fase 0 Tutorial: nunca entra no Modo Hardcore");
+        Check(!OnboardingGuide.ShouldStartTutorialPhase(isCompleted: true, hardcore: false),
+            "Fase 0 Tutorial: não repete automaticamente após concluído");
+        Check(!GameManager.CanPersistCheckpoint(campaignActive: true, enemySandboxActive: false, inLounge: false, forLounge: false, tutorialActive: true),
+            "Fase 0 Tutorial: nunca grava checkpoint de campanha");
+        Check(TutorialController.AdvanceStep(TutorialStep.Move) == TutorialStep.Dash
+            && TutorialController.AdvanceStep(TutorialStep.Reload) == TutorialStep.ToggleAim
+            && TutorialController.AdvanceStep(TutorialStep.UseBar) == TutorialStep.UseWeaponSlot
+            && TutorialController.AdvanceStep(TutorialStep.DefeatWithNewWeapon) == TutorialStep.ExitDoor
+            && TutorialController.AdvanceStep(TutorialStep.ExitDoor) == TutorialStep.ExitDoor,
+            "TutorialController: progressão sequencial das 11 etapas");
+
+        var tutPacked = Godot.GD.Load<Godot.PackedScene>(GameManager.TutorialScenePath);
+        Check(tutPacked != null, "Tutorial.tscn carrega");
+        var tutRoot = tutPacked.Instantiate<Arena>();
+        try
+        {
+            Check(tutRoot != null, "Tutorial.tscn instancia como Arena");
+            Check(tutRoot.GetNodeOrNull<TutorialController>("Managers/TutorialController") != null,
+                "Tutorial.tscn possui TutorialController");
+            Check(tutRoot.GetNodeOrNull<EnemySpawner>("Managers/EnemySpawner") != null,
+                "Tutorial.tscn possui EnemySpawner");
+            Check(tutRoot.GetNodeOrNull<SlotMachineUI>("Canvas_SlotMachine") != null,
+                "Tutorial.tscn possui Canvas_SlotMachine para o Caça-níquel de Armas");
+            var tutExit = tutRoot.GetNodeOrNull<ExitDoor>("Exit");
+            Check(tutExit != null && !tutExit.StartsOpen, "Tutorial.tscn mantém porta superior fechada até concluir missões");
+            var stations = tutRoot.GetNodeOrNull("Stations");
+            Check(stations != null && stations.GetChildCount() == 2,
+                "Tutorial.tscn possui 2 estações de demonstração (Caça-níquel de Armas e Bar)");
+        }
+        finally
+        {
+            tutRoot?.Free();
+        }
+
+        var dummyBtn = new Godot.Button();
+        try
+        {
+            CasinoUiTheme.StyleButton(dummyBtn, UiTone.Gold);
+            var badge = CasinoUiTheme.AttachNotificationBadge(dummyBtn);
+            badge.SetCount(0);
+            Check(!badge.Root.Visible, "NotificationBadge: oculto quando contagem é 0");
+            badge.SetCount(7);
+            Check(badge.Root.Visible && badge.CountLabel.Text == "7",
+                "NotificationBadge: exibe apenas o número limpo no badge circular");
+        }
+        finally
+        {
+            dummyBtn.Free();
+            CasinoUiTheme.ClearTextureCache();
+        }
     }
 
     /// <summary>

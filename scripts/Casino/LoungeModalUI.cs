@@ -13,6 +13,7 @@ public partial class LoungeModalUI : CanvasLayer
     const float CloseDelay = 1.4f;
 
     static LoungeModalUI instance;
+    public static bool IsOpen => instance != null && IsInstanceValid(instance) && instance.root != null && instance.root.Visible;
 
     LoungeStation station;
     Control root;
@@ -58,21 +59,21 @@ public partial class LoungeModalUI : CanvasLayer
         var box = new PanelContainer
         {
             AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
-            OffsetLeft = -560f, OffsetRight = 560f, OffsetTop = -345f, OffsetBottom = 345f,
+            OffsetLeft = -565f, OffsetRight = 565f, OffsetTop = -355f, OffsetBottom = 355f,
         };
-        box.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = new Color(0.12f, 0.04f, 0.18f, 0.97f),
-            ContentMarginLeft = 30, ContentMarginRight = 30, ContentMarginTop = 20, ContentMarginBottom = 20,
-        });
+        CasinoUiTheme.StylePanel(box, CasinoUiTheme.Gold, marginH: 30, marginV: 22, bgAlpha: 0.97f);
         root.AddChild(box);
 
         var col = new VBoxContainer();
         col.AddThemeConstantOverride("separation", 14);
         box.AddChild(col);
 
-        title = MakeLabel(48, new Color(1f, 0.85f, 0.15f));
-        body = MakeLabel(24, new Color(0.85f, 0.85f, 0.9f));
+        title = MakeLabel(46, CasinoUiTheme.Gold);
+        title.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+        CasinoUiTheme.ApplyOutline(title, 7);
+        body = MakeLabel(21, CasinoUiTheme.TextPrimary);
+        body.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
+        CasinoUiTheme.ApplyOutline(body, 3, shadow: false);
         col.AddChild(title);
         col.AddChild(body);
 
@@ -84,10 +85,11 @@ public partial class LoungeModalUI : CanvasLayer
             int idx = i;
             var b = new Button
             {
-                CustomMinimumSize = new Vector2(310f, 340f),
+                CustomMinimumSize = new Vector2(315f, 344f),
                 FocusMode = Control.FocusModeEnum.None,
                 ClipText = false,
             };
+            CasinoUiTheme.StyleOptionCardButton(b, CasinoUiTheme.PurpleAccent, highlighted: true);
             b.Pressed += () => OnOption(idx);
 
             var inner = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -117,8 +119,10 @@ public partial class LoungeModalUI : CanvasLayer
                 SizeFlagsVertical = Control.SizeFlags.ExpandFill,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
-            lbl.AddThemeFontSizeOverride("font_size", 19);
-            lbl.AddThemeFontOverride("font", new SystemFont { FontWeight = 700 });
+            lbl.AddThemeFontSizeOverride("font_size", 18);
+            lbl.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+            lbl.AddThemeColorOverride("font_color", CasinoUiTheme.TextPrimary);
+            CasinoUiTheme.ApplyOutline(lbl, 3, shadow: false);
             inner.AddChild(lbl);
 
             optionsRow.AddChild(b);
@@ -127,15 +131,24 @@ public partial class LoungeModalUI : CanvasLayer
             optionLabels.Add(lbl);
         }
 
-        result = MakeLabel(28, Colors.White);
+        result = MakeLabel(26, CasinoUiTheme.GoldBright);
+        result.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+        CasinoUiTheme.ApplyOutline(result, 4);
         col.AddChild(result);
 
         var bottom = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        bottom.AddThemeConstantOverride("separation", 30);
+        bottom.AddThemeConstantOverride("separation", 26);
         col.AddChild(bottom);
-        actionButton = MakeButton(bottom, OnAction);
-        closeButton = MakeButton(bottom, Close);
-        closeButton.Text = "SAIR";
+        actionButton = MakeButton(bottom, OnAction, UiTone.Gold);
+        closeButton = MakeButton(bottom, Close, UiTone.Slate);
+        closeButton.Text = "SAIR  (ESC)";
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (root == null || !root.Visible || !e.IsActionPressed("ui_cancel")) return;
+        GetViewport().SetInputAsHandled(); // impede o PauseMenu de abrir sobre o modal
+        if (!busy && closeButton.Visible && !closeButton.Disabled) Close();
     }
 
     static Label MakeLabel(int size, Color color)
@@ -146,10 +159,10 @@ public partial class LoungeModalUI : CanvasLayer
         return l;
     }
 
-    static Button MakeButton(Container parent, System.Action onPressed)
+    static Button MakeButton(Container parent, System.Action onPressed, UiTone tone)
     {
-        var b = new Button { CustomMinimumSize = new Vector2(260f, 52f), FocusMode = Control.FocusModeEnum.None };
-        b.AddThemeFontSizeOverride("font_size", 24);
+        var b = new Button { CustomMinimumSize = new Vector2(270f, 54f), FocusMode = Control.FocusModeEnum.None };
+        CasinoUiTheme.StyleButton(b, tone, fontSize: 22, minHeight: 54f);
         b.Pressed += onPressed;
         parent.AddChild(b);
         return b;
@@ -179,6 +192,7 @@ public partial class LoungeModalUI : CanvasLayer
     void Close()
     {
         if (busy || !root.Visible) return;
+        AudioManager.Instance?.StopSlotSpin();
         root.Visible = false;
         station = null;
         GameManager.Instance.SetPaused(false);

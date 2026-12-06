@@ -53,24 +53,36 @@ public partial class CutscenePlayer : Control
             pageNodes.Add(rect);
         }
 
+        var skip = new Button
+        {
+            Text = "PULAR  [ESC]",
+            AnchorLeft = 1f, AnchorRight = 1f, AnchorTop = 1f, AnchorBottom = 1f,
+            OffsetLeft = -524f, OffsetRight = -296f, OffsetTop = -72f, OffsetBottom = -12f,
+            FocusMode = FocusModeEnum.None,
+        };
+        CasinoUiTheme.StyleButton(skip, UiTone.Slate, fontSize: 22, minHeight: 58f);
+        skip.Pressed += Skip;
+        AddChild(skip);
+
         advance = new Button
         {
             AnchorLeft = 1f, AnchorRight = 1f, AnchorTop = 1f, AnchorBottom = 1f,
             OffsetLeft = -280f, OffsetRight = -16f, OffsetTop = -72f, OffsetBottom = -12f,
             FocusMode = FocusModeEnum.None,
         };
-        advance.AddThemeFontSizeOverride("font_size", 30);
-        advance.AddThemeFontOverride("font", new SystemFont { FontWeight = 800 });
+        CasinoUiTheme.StyleButton(advance, UiTone.Gold, fontSize: 26, minHeight: 58f);
         advance.Pressed += Next;
         AddChild(advance);
 
         counter = new Label
         {
             AnchorTop = 1f, AnchorBottom = 1f,
-            OffsetLeft = 16f, OffsetRight = 320f, OffsetTop = -62f, OffsetBottom = -20f,
+            OffsetLeft = 20f, OffsetRight = 320f, OffsetTop = -62f, OffsetBottom = -20f,
         };
-        counter.AddThemeFontSizeOverride("font_size", 22);
-        counter.AddThemeColorOverride("font_color", new Color(0.8f, 0.7f, 0.85f));
+        counter.AddThemeFontSizeOverride("font_size", 24);
+        counter.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+        counter.AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
+        CasinoUiTheme.ApplyOutline(counter, 4);
         AddChild(counter);
 
         if (Pages.Count == 0) { StartGame(); return; }
@@ -79,11 +91,24 @@ public partial class CutscenePlayer : Control
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if (e.IsActionPressed("ui_cancel"))
+        {
+            GetViewport().SetInputAsHandled();
+            Skip();
+            return;
+        }
         bool key = e is InputEventKey k && k.Pressed && !k.Echo && (k.Keycode == Key.Space || k.Keycode == Key.Enter || k.Keycode == Key.KpEnter);
         bool click = e is InputEventMouseButton m && m.Pressed && m.ButtonIndex == MouseButton.Left;
         if (!key && !click) return;
         GetViewport().SetInputAsHandled();
         Next();
+    }
+
+    void Skip()
+    {
+        if (busy) return;
+        busy = true;
+        StartGame();
     }
 
     void UpdateUi(int i)
@@ -117,9 +142,15 @@ public partial class CutscenePlayer : Control
 
     void StartGame()
     {
-        GameManager.Instance?.ActivateCampaignAt(1);
-        GameManager.Instance?.SetPaused(false);
-        if (GameManager.Instance != null) GameManager.Instance.TransitionTo(NextScene);
+        var gm = GameManager.Instance;
+        if (gm != null && gm.ShouldLaunchTutorialAfterCutscene)
+        {
+            gm.StartTutorial(returnToMenuOnFinish: false);
+            return;
+        }
+        gm?.ActivateCampaignAt(1);
+        gm?.SetPaused(false);
+        if (gm != null) gm.TransitionTo(NextScene);
         else GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, NextScene);
     }
 }
