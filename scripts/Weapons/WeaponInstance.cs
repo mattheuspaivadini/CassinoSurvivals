@@ -13,7 +13,10 @@ public class WeaponInstance
     public int Ammo { get; private set; }
     public bool IsGolden => Level >= MaxLevel;
     public bool IsReloading => reloadTimer > 0f;
+    public float ReloadDuration => reloadDuration;
     public float ReloadProgress => IsReloading ? 1f - reloadTimer / reloadDuration : 1f;
+    /// <summary>True quando a arma não está recarregando e tem espaço no pente para recarga manual (#59).</summary>
+    public bool CanManualReload => !IsReloading && Ammo < MagazineSize;
     /// <summary>Pente com o bônus de "Balas no Pente" do Caça-níquel de Melhorias.</summary>
     public int MagazineSize => Mathf.CeilToInt(Data.Magazine(Level) * RunState.MagazineMultiplier - 0.0001f);
 
@@ -34,6 +37,15 @@ public class WeaponInstance
         Ammo = MagazineSize;
         reloadTimer = 0f;
         holsterTimer = 0f;
+    }
+
+    /// <summary>Inicia recarga manual (tecla R) se o pente não estiver cheio nem já recarregando.</summary>
+    public bool TryManualReload()
+    {
+        if (!CanManualReload) return false;
+        reloadTimer = reloadDuration = Data.ReloadTime(Level) * RunState.ReloadMultiplier;
+        holsterTimer = 0f;
+        return true;
     }
 
     public void ResetHolsterTimer() => holsterTimer = 0f;

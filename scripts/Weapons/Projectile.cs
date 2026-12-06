@@ -9,17 +9,21 @@ public partial class Projectile : Node2D
     float damage, life, radius;
     int remainingPierce;
     bool isCritical;
+    Vector2? initialSweepOrigin;
     HashSet<Enemy> hitEnemies;
     readonly List<(Enemy Enemy, float DistSq)> segmentHits = new List<(Enemy, float)>(8);
+
+    public static Vector2 ResolveSweepOrigin(Vector2? origin, Vector2 currentPos) => origin ?? currentPos;
 
     public override void _Ready() => sprite = GetNode<Sprite2D>("Sprite");
 
     /// <summary>Usa o recorte de bala da folha, sem tingir o sprite (exceto 777 Crítico dourado) e com escala em pixels.</summary>
-    public void Launch(Vector2 pos, Vector2 vel, float dmg, float lifetime, AtlasTexture texture, float scale, int pierceCount = 0, bool isCrit = false)
+    public void Launch(Vector2 pos, Vector2 vel, float dmg, float lifetime, AtlasTexture texture, float scale, int pierceCount = 0, bool isCrit = false, Vector2? sweepOrigin = null)
     {
         Position = pos;
         Rotation = vel.Angle(); // a bala aponta para +X, mesma convenção das armas
         isCritical = isCrit;
+        initialSweepOrigin = sweepOrigin;
 
         if (sprite != null && texture != null)
         {
@@ -46,7 +50,8 @@ public partial class Projectile : Node2D
         life -= dt;
         if (life <= 0f) { QueueFree(); return; }
 
-        Vector2 previous = GlobalPosition;
+        Vector2 previous = ResolveSweepOrigin(initialSweepOrigin, GlobalPosition);
+        initialSweepOrigin = null;
         GlobalPosition += velocity * dt;
 
         CollectSegmentHits(previous, GlobalPosition);

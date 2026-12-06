@@ -39,6 +39,130 @@ public static class SelfCheck
         ModoSandboxDebug();
         GameFeelSelfCheck();
         TelegraphSelfCheck();
+        GameFeelCombate59();
+    }
+
+    /// <summary>
+    /// Validação das melhorias de game feel de combate (Issue #59):
+    /// drops inteligentes, auto-coleta de Fichas, recarga manual (R), dash buffer e leitura visual.
+    /// </summary>
+    static void GameFeelCombate59()
+    {
+        // 1. Elegibilidade de coleta de drops (bloqueia curas com HP cheio; mantém demais drops).
+        Check(!Drop.CanCollect(DropType.Heal, 20f, 100f, 100f), "Drop: cura direta bloqueada com HP cheio");
+        Check(Drop.CanCollect(DropType.Heal, 20f, 95f, 100f), "Drop: cura direta liberada com HP ferido");
+        Check(!Drop.CanCollect(DropType.Drink, (int)DrinkType.Heal, 100f, 100f), "Drop: Bebida de Cura bloqueada com HP cheio");
+        Check(Drop.CanCollect(DropType.Drink, (int)DrinkType.Heal, 80f, 100f), "Drop: Bebida de Cura liberada com HP ferido");
+        Check(Drop.CanCollect(DropType.Drink, (int)DrinkType.Damage, 100f, 100f), "Drop: Bebida de Dano coletável com HP cheio");
+        Check(Drop.CanCollect(DropType.Drink, (int)DrinkType.Speed, 100f, 100f), "Drop: Bebida de Velocidade coletável com HP cheio");
+        Check(Drop.CanCollect(DropType.Chip, 1f, 100f, 100f), "Drop: Ficha sempre coletável");
+        Check(Drop.CanCollect(DropType.Points, 50f, 100f, 100f), "Drop: Pontos sempre coletáveis");
+        Check(Drop.FormatPickupText(DropType.Chip, 1f, 0f) == "+1 FICHA", "Drop: texto popup Ficha");
+        Check(Drop.FormatPickupText(DropType.Heal, 20f, 35f) == "+35 HP", "Drop: texto popup Cura usa valor curado");
+        Check(Drop.FormatPickupText(DropType.Drink, (int)DrinkType.Damage, 0f) == "BEBIDA DANO 30s!", "Drop: texto popup Bebida Dano");
+        Check(Drop.FormatPickupText(DropType.Drink, (int)DrinkType.Speed, 0f) == "BEBIDA VEL. 30s!", "Drop: texto popup Bebida Velocidade");
+
+        // 2. Auto-coleta de Fichas ao limpar a sala e failsafe imediato na saída.
+        var dropPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/Drop.tscn");
+        var chipDrop = dropPacked.Instantiate<Drop>();
+        var healDrop = dropPacked.Instantiate<Drop>();
+        int chipsBefore = GameManager.Instance.Chips;
+        GameManager.Instance.AddChild(chipDrop);
+        GameManager.Instance.AddChild(healDrop);
+        try
+        {
+            var dummyTex = Godot.GD.Load<Godot.Texture2D>("res://assets/sprites/Diamond.png");
+            chipDrop.Setup(DropType.Chip, 1f, new Godot.Vector2(400f, 400f), dummyTex, GameFeel.Gold, 0.5f);
+            healDrop.Setup(DropType.Heal, 20f, new Godot.Vector2(420f, 400f), dummyTex, Godot.Colors.Green, 0.5f);
+
+            int started = Drop.StartCollectAllChips();
+            Check(started == 1 && chipDrop.IsForceMagnetActive && !healDrop.IsForceMagnetActive,
+                "Drop: StartCollectAllChips puxa apenas Fichas");
+
+            int collected = Drop.CollectRemainingChipsImmediate();
+            Check(collected == 1 && GameManager.Instance.Chips == chipsBefore + 1,
+                "Drop: CollectRemainingChipsImmediate credita Fichas restantes antes da troca de sala");
+            Check(!healDrop.IsQueuedForDeletion(), "Drop: cura não é removida na auto-coleta de Fichas");
+        }
+        finally
+        {
+            // Restaura o saldo de fichas do GameManager e limpa os nós de teste.
+            while (GameManager.Instance.Chips > chipsBefore) GameManager.Instance.TrySpendChip();
+            if (Godot.GodotObject.IsInstanceValid(chipDrop))
+            {
+                if (chipDrop.GetParent() != null) chipDrop.GetParent().RemoveChild(chipDrop);
+                chipDrop.Free();
+            }
+            if (Godot.GodotObject.IsInstanceValid(healDrop))
+            {
+                if (healDrop.GetParent() != null) healDrop.GetParent().RemoveChild(healDrop);
+                healDrop.Free();
+            }
+        }
+
+        // 3. Recarga manual (R) em WeaponInstance.
+        RunState.Reset();
+        var wData = new WeaponData { BaseMagazine = 6, BaseReloadTime = 1.2f, FireInterval = 0.1f };
+        var wInst = new WeaponInstance(wData, 1);
+        Check(!wInst.CanManualReload && !wInst.TryManualReload(), "Recarga manual: bloqueada com pente cheio");
+        Check(wInst.Tick(0.2f, true) && wInst.Ammo == 5, "Recarga manual: consome 1 bala para testar pente parcial");
+        Check(wInst.CanManualReload && wInst.TryManualReload() && wInst.IsReloading,
+            "Recarga manual: inicia recarga com pente parcial");
+        Check(!wInst.TryManualReload(), "Recarga manual: ignora novo aperto enquanto já está recarregando");
+        wInst.Tick(2.0f, false);
+        Check(!wInst.IsReloading && wInst.Ammo == 6, "Recarga manual: enche o pente ao concluir");
+
+        // 4. Input buffer do Dash (0,12s).
+        var (buf1, trig1) = PlayerController.StepDashBuffer(0f, 0.016f, pressed: true, canRoll: true, isRolling: false, cooldownRemaining: 0.08f, bufferDuration: 0.12f);
+        Check(!trig1 && buf1 > 0.11f, "Dash buffer: guarda o pedido quando ainda em cooldown");
+        var (buf2, trig2) = PlayerController.StepDashBuffer(buf1, 0.08f, pressed: false, canRoll: true, isRolling: false, cooldownRemaining: 0f, bufferDuration: 0.12f);
+        Check(trig2 && buf2 == 0f, "Dash buffer: dispara automaticamente assim que o cooldown zera dentro da janela");
+        var (buf3, trig3) = PlayerController.StepDashBuffer(0.12f, 0.15f, pressed: false, canRoll: true, isRolling: false, cooldownRemaining: 0.3f, bufferDuration: 0.12f);
+        Check(!trig3 && buf3 == 0f, "Dash buffer: expira após 0,12s sem disparar");
+        var (buf4, trig4) = PlayerController.StepDashBuffer(0.10f, 0.016f, pressed: false, canRoll: false, isRolling: false, cooldownRemaining: 0f, bufferDuration: 0.12f);
+        Check(!trig4 && buf4 == 0f, "Dash buffer: cancela fora de GameState.Playing (evita dash fantasma pós-pausa)");
+
+        // 5. Regras visuais: retícula manual, HP crítico e mini-barra de Dourados.
+        Check(HUD.ShouldShowManualReticle(autoAim: false, GameState.Playing, treePaused: false, inLounge: false),
+            "Retícula: ativa em combate no Modo Manual");
+        Check(!HUD.ShouldShowManualReticle(autoAim: true, GameState.Playing, treePaused: false, inLounge: false),
+            "Retícula: oculta no Modo Automático");
+        Check(!HUD.ShouldShowManualReticle(autoAim: false, GameState.Paused, treePaused: true, inLounge: false),
+            "Retícula: oculta na Pausa (cursor do sistema restaurado)");
+        Check(!HUD.ShouldShowManualReticle(autoAim: false, GameState.Playing, treePaused: false, inLounge: true),
+            "Retícula: oculta na Sala de Descanso");
+        Check(!HUD.ShouldShowManualReticle(autoAim: false, GameState.GameOver, treePaused: true, inLounge: false),
+            "Retícula: oculta no Game Over");
+
+        Check(HUD.IsCriticalHp(25f, 100f) && HUD.IsCriticalHp(1f, 100f), "HP crítico: ativo em <= 25%");
+        Check(!HUD.IsCriticalHp(26f, 100f) && !HUD.IsCriticalHp(0f, 100f), "HP crítico: inativo acima de 25% ou morto");
+
+        var goldenMob = new EnemyData { IsGolden = true, IsBoss = false };
+        var normalMob = new EnemyData { IsGolden = false, IsBoss = false };
+        var goldenBoss = new EnemyData { IsGolden = true, IsBoss = true };
+        Check(Enemy.ShouldDrawGoldenHpBar(false, goldenMob, 40f, 100f), "Dourado HP bar: aparece quando Dourado está ferido");
+        Check(!Enemy.ShouldDrawGoldenHpBar(false, goldenMob, 100f, 100f), "Dourado HP bar: oculta com HP cheio");
+        Check(!Enemy.ShouldDrawGoldenHpBar(true, goldenMob, 40f, 100f), "Dourado HP bar: oculta quando morto");
+        Check(!Enemy.ShouldDrawGoldenHpBar(false, normalMob, 40f, 100f), "Dourado HP bar: inimigo comum não usa barra dourada");
+        Check(Enemy.ShouldDrawHpBar(false, normalMob, 40f, 100f), "Inimigo comum HP bar: aparece quando ferido");
+        Check(!Enemy.ShouldDrawHpBar(false, normalMob, 100f, 100f), "Inimigo comum HP bar: oculta com HP cheio");
+        Check(!Enemy.ShouldDrawHpBar(false, goldenBoss, 40f, 100f), "HP bar: não duplica barra de Boss");
+
+        // 6. Corner-assist / deslize sob fricção: só atua com input ativo e um lado livre.
+        Check(PlayerController.ComputeCornerSlide(Godot.Vector2.Zero, true, true, false) == Godot.Vector2.Zero,
+            "CornerSlide: encostado parado nunca desliza");
+        var slideRight = PlayerController.ComputeCornerSlide(Godot.Vector2.Up, frontBlocked: true, posSideBlocked: false, negSideBlocked: true);
+        Check(slideRight.X > 0.4f && slideRight.Y < 0f, "CornerSlide: desvia suavemente para o lado livre sob fricção");
+        var blockedBoth = PlayerController.ComputeCornerSlide(Godot.Vector2.Up, frontBlocked: true, posSideBlocked: true, negSideBlocked: true);
+        Check(blockedBoth == Godot.Vector2.Up, "CornerSlide: parede reta sem quina livre mantém direção original");
+
+        // 7. Varredura inicial à queima-roupa do projétil (#59): começa do jogador para acertar inimigos colados.
+        var playerOrigin = new Godot.Vector2(100f, 100f);
+        var muzzlePos = new Godot.Vector2(148f, 100f);
+        Check(Projectile.ResolveSweepOrigin(playerOrigin, muzzlePos) == playerOrigin,
+            "Projétil queima-roupa: varredura inicial parte da posição do jogador");
+        Check(Projectile.ResolveSweepOrigin(null, muzzlePos) == muzzlePos,
+            "Projétil sem origem extra: varredura parte da posição atual");
     }
 
     /// <summary>
@@ -182,6 +306,33 @@ public static class SelfCheck
                 fichona.TakeDamage(99999f);
                 Check(testSpawner.Active.Count >= fichonaData.SplitMinCount && testSpawner.Active.Count <= fichonaData.SplitMaxCount,
                     $"Troco: Fichona divide em {testSpawner.Active.Count} minions ao morrer (sem cancelar por IsDead)");
+
+                // Limpeza silenciosa: Kill() limpa Fichona sem gerar Troco nem deixar inimigos vivos
+                while (testSpawner.Active.Count > 0) testSpawner.Active[0].Kill();
+                var fichonaSilent = testSpawner.Spawn(fichonaData, Godot.Vector2.Zero, 1f);
+                fichonaSilent.Kill();
+                Check(testSpawner.Active.Count == 0, "Kill(): remove Fichona sem gerar Troco nem deixar inimigos vivos");
+
+                // Troco pré-contado: spawna exatamente o número planejado e emite Precounted (não Extra)
+                int precountedHits = 0, extraHits = 0;
+                testSpawner.PrecountedEnemySpawned += () => precountedHits++;
+                testSpawner.ExtraEnemySpawned += () => extraHits++;
+                var fichonaPlanned = testSpawner.Spawn(fichonaData, Godot.Vector2.Zero, 1f);
+                fichonaPlanned.SetPlannedSplit(4, precountedInTotal: true);
+                fichonaPlanned.TakeDamage(99999f);
+                Check(testSpawner.Active.Count == 4 && precountedHits == 4 && extraHits == 0,
+                    $"Troco pré-contado: 4 filhos exatos sem aumentar roundTotal (ativos={testSpawner.Active.Count}, pre={precountedHits}, extra={extraHits})");
+                while (testSpawner.Active.Count > 0) testSpawner.Active[0].Kill();
+
+                // Setas dos últimos 3 inimigos: só aparecem com tudo spawnado, <= 3 e sem chefão ativo/pendente
+                Check(HordeDirector.ShouldShowLastEnemyPointers(allSpawned: true, remaining: 3, maxPointers: 3, hasLivingOrPendingBoss: false),
+                    "Setas: aparecem com 3 restantes e tudo spawnado");
+                Check(!HordeDirector.ShouldShowLastEnemyPointers(allSpawned: false, remaining: 3, maxPointers: 3, hasLivingOrPendingBoss: false),
+                    "Setas: ocultas enquanto ainda faltam spawns/splits");
+                Check(!HordeDirector.ShouldShowLastEnemyPointers(allSpawned: true, remaining: 4, maxPointers: 3, hasLivingOrPendingBoss: false),
+                    "Setas: ocultas com 4 ou mais restantes");
+                Check(!HordeDirector.ShouldShowLastEnemyPointers(allSpawned: true, remaining: 2, maxPointers: 3, hasLivingOrPendingBoss: true),
+                    "Setas: ocultas enquanto chefão ainda está ativo/pendente");
 
                 // 7. Separação em corredores: inimigos coincidentes se separam com vetor finito e limitado (#29)
                 var e1 = testSpawner.Spawn(fichaData, new Godot.Vector2(300f, 300f), 1f);

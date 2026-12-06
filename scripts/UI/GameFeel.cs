@@ -147,6 +147,43 @@ public static class GameFeel
         WorldBurst(context, globalPos, color, 8, 150f);
     }
 
+    /// <summary>Texto flutuante curto no mundo para feedbacks de coleta (+1 FICHA, +35 HP, bebidas).</summary>
+    public static void FloatingText(Node context, Vector2 globalPos, string text, Color color, int fontSize = 18)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+        var root = context?.GetTree()?.CurrentScene;
+        if (root is not Node2D) return;
+
+        float jitterX = (float)GD.RandRange(-16.0, 16.0);
+        float jitterY = (float)GD.RandRange(-8.0, 6.0);
+        var label = new Label
+        {
+            Text = text,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Position = globalPos + new Vector2(-110f + jitterX, -32f + jitterY),
+            Size = new Vector2(220f, 32f),
+            ZIndex = 25,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        label.AddThemeFontSizeOverride("font_size", fontSize);
+        label.AddThemeFontOverride("font", new SystemFont { FontWeight = 800 });
+        label.AddThemeColorOverride("font_color", color);
+        label.AddThemeColorOverride("font_outline_color", Colors.Black);
+        label.AddThemeConstantOverride("outline_size", 5);
+        label.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.75f));
+        label.AddThemeConstantOverride("shadow_offset_x", 2);
+        label.AddThemeConstantOverride("shadow_offset_y", 2);
+        root.AddChild(label);
+
+        var t = label.CreateTween();
+        t.SetParallel(true);
+        t.SetEase(Tween.EaseType.Out);
+        t.SetTrans(Tween.TransitionType.Quad);
+        t.TweenProperty(label, "position:y", label.Position.Y - 36f, 0.65f);
+        t.TweenProperty(label, "modulate:a", 0f, 0.65f);
+        t.Chain().TweenCallback(Callable.From(label.QueueFree));
+    }
+
     /// <summary>Anel expansivo rápido no mundo (Efeito Dominó e Virar a Mesa).</summary>
     public static void PulseRing(Node context, Vector2 globalPos, float radiusPx, Color color, float duration = 0.26f)
     {
