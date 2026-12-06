@@ -98,8 +98,8 @@ public partial class WeaponSystem : Node
             {
                 Selected = Mathf.Clamp(RunState.SavedSelectedWeapon, 0, Weapons.Count - 1);
                 EmitSignal(SignalName.WeaponsChanged);
+                return;
             }
-            return;
         }
 
         if (StartingWeapons == null) return;

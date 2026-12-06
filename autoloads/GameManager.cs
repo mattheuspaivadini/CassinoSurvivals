@@ -69,7 +69,7 @@ public partial class GameManager : Node
 
     public override void _Process(double delta)
     {
-        if (State != GameState.Playing) return;
+        if (State != GameState.Playing || transitioning) return;
         Elapsed += (float)delta;
         RunState.Tick((float)delta);
     }
@@ -142,6 +142,7 @@ public partial class GameManager : Node
 
     public void StartNewRun(bool showCutscene = true, bool hardcore = false)
     {
+        if (transitioning) return;
         if (!EnemySandboxActive) RunCheckpoint.Delete(); // Nova Partida descarta o checkpoint anterior
         MetaProgress.HardcoreRun = hardcore;
         Score = Chips = RunDollars = CashedOutChips = 0;
@@ -151,6 +152,7 @@ public partial class GameManager : Node
         CampaignActive = true;
         EnemySandboxActive = false;
         LoungeStation.RouletteUsesInRun = 0;
+        LoungeStation.RouletteUsesInCurrentLounge = 0;
         RunState.Reset();
         State = GameState.Playing;
         GetTree().Paused = false;
@@ -161,6 +163,7 @@ public partial class GameManager : Node
     /// <summary>Inicia a arena de testes do Modo Sandbox/Debug (--enemy-sandbox).</summary>
     public void StartEnemySandbox()
     {
+        if (transitioning) return;
         MetaProgress.HardcoreRun = false;
         Score = Chips = RunDollars = CashedOutChips = 0;
         Elapsed = 0f;
@@ -169,6 +172,7 @@ public partial class GameManager : Node
         CampaignActive = false;
         EnemySandboxActive = true;
         LoungeStation.RouletteUsesInRun = 0;
+        LoungeStation.RouletteUsesInCurrentLounge = 0;
         RunState.Reset();
         State = GameState.Playing;
         GetTree().Paused = false;
@@ -179,7 +183,7 @@ public partial class GameManager : Node
     /// (armas e HP salvos; passivas e atributos já vivem no RunState).</summary>
     public void SandboxGoTo(string scenePath)
     {
-        if (!EnemySandboxActive) return;
+        if (!EnemySandboxActive || transitioning) return;
         RunState.SavePlayerBuild();
         InLounge = scenePath == LoungeScenePath;
         State = GameState.Playing;
@@ -188,11 +192,12 @@ public partial class GameManager : Node
     }
 
     /// <summary>
-    /// Volta ao Menu Principal. Da tela final os $ já foram pagos; da pausa a run é abandonada
-    /// sem pagar os $ dela (o PDF só paga no resumo de fim de partida).
+    /// Volta ao Menu Principal. Da tela final os $ já foram pagos; durante a campanha,
+    /// o último checkpoint consolidado em disco (user://run_save.cfg) é preservado para CONTINUAR.
     /// </summary>
     public void GoToMainMenu()
     {
+        if (transitioning) return;
         MetaProgress.HardcoreRun = false;
         Score = Chips = RunDollars = CashedOutChips = 0;
         Elapsed = 0f;
@@ -201,6 +206,7 @@ public partial class GameManager : Node
         CampaignActive = false;
         EnemySandboxActive = false;
         LoungeStation.RouletteUsesInRun = 0;
+        LoungeStation.RouletteUsesInCurrentLounge = 0;
         RunState.Reset();
         State = GameState.Playing;
         GetTree().Paused = false;
@@ -209,6 +215,7 @@ public partial class GameManager : Node
 
     public void AdvanceFromExit()
     {
+        if (transitioning) return;
         if (EnemySandboxActive)
         {
             SandboxGoTo(CampaignRules.BossScenePath);
@@ -223,6 +230,7 @@ public partial class GameManager : Node
         {
             CurrentStage = Mathf.Clamp(CurrentStage + 1, 1, CampaignRules.TotalStages);
             InLounge = false;
+            LoungeStation.RouletteUsesInCurrentLounge = 0;
             SaveStageCheckpoint(); // snapshot exato de entrada da próxima fase
             TransitionTo(CampaignRules.ForStage(CurrentStage).ScenePath);
             return;
@@ -233,30 +241,35 @@ public partial class GameManager : Node
             return;
         }
         InLounge = true;
+        LoungeStation.RouletteUsesInCurrentLounge = 0;
         SaveLoungeCheckpoint(); // checkpoint consolidado ao entrar na Sala de Descanso
         TransitionTo(LoungeScenePath);
     }
+
+    /// <summary>Regra única de quando é permitido gravar checkpoint: campanha ativa, fora do Sandbox e no contexto certo.</summary>
+    public static bool CanPersistCheckpoint(bool campaignActive, bool enemySandboxActive, bool inLounge, bool forLounge) =>
+        campaignActive && !enemySandboxActive && inLounge == forLounge;
 
     /// <summary>
     /// Salva o checkpoint de entrada da fase atual. Só vale para a campanha fora do Sandbox e
     /// nunca durante o combate: chamado no _Ready da arena e ao sair da Sala de Descanso.
     /// </summary>
-    public void SaveStageCheckpoint()
+    public void SaveStageCheckpoint(string path = null)
     {
-        if (!CampaignActive || EnemySandboxActive || InLounge) return;
+        if (!CanPersistCheckpoint(CampaignActive, EnemySandboxActive, InLounge, forLounge: false)) return;
         RunState.SavePlayerBuild();
-        RunCheckpoint.Save(CreateCheckpoint());
+        RunCheckpoint.Save(CreateCheckpoint(), path);
     }
 
     /// <summary>
     /// Salva a Sala de Descanso (entrada ou imediatamente após uma compra/giro). O guard de
     /// InLounge impede que uma interação no combate grave o estado da arena.
     /// </summary>
-    public void SaveLoungeCheckpoint()
+    public void SaveLoungeCheckpoint(string path = null)
     {
-        if (!CampaignActive || EnemySandboxActive || !InLounge) return;
+        if (!CanPersistCheckpoint(CampaignActive, EnemySandboxActive, InLounge, forLounge: true)) return;
         RunState.SavePlayerBuild();
-        RunCheckpoint.Save(CreateCheckpoint());
+        RunCheckpoint.Save(CreateCheckpoint(), path);
     }
 
     /// <summary>Retira o snapshot do estado atual; o chamador decide quando persistir.</summary>
@@ -272,6 +285,7 @@ public partial class GameManager : Node
             RunDollars = RunDollars,
             Elapsed = Elapsed,
             RouletteUsesInRun = LoungeStation.RouletteUsesInRun,
+            RouletteUsesInRoom = InLounge ? LoungeStation.RouletteUsesInCurrentLounge : 0,
             SavedHp = RunState.SavedHp ?? -1f,
             SelectedWeapon = RunState.SavedSelectedWeapon,
             PerfectBluffCooldownLeft = RunState.PerfectBluffCooldownLeft,
@@ -294,7 +308,7 @@ public partial class GameManager : Node
     /// </summary>
     public bool ContinueSavedRun()
     {
-        if (EnemySandboxActive) return false; // Sandbox nunca interfere na campanha
+        if (EnemySandboxActive || transitioning) return false; // Sandbox nunca interfere na campanha
         RunCheckpointData data = RunCheckpoint.Load();
         if (data == null) return false;
 
@@ -309,6 +323,7 @@ public partial class GameManager : Node
         CampaignActive = true;
         EnemySandboxActive = false;
         LoungeStation.RouletteUsesInRun = data.RouletteUsesInRun;
+        LoungeStation.RouletteUsesInCurrentLounge = InLounge ? data.RouletteUsesInRoom : 0;
         RunState.Restore(data);
         State = GameState.Playing;
         GetTree().Paused = false;

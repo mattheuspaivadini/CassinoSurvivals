@@ -20,6 +20,8 @@ public sealed class RunCheckpointData
     public int RunDollars;
     public float Elapsed;
     public int RouletteUsesInRun;
+    /// <summary>Usos da Roleta na Sala de Descanso atual (preserva o limite de 1/sala após recarregar).</summary>
+    public int RouletteUsesInRoom;
 
     /// <summary>HP no momento do checkpoint; negativo = sem HP salvo (entra com o HP cheio).</summary>
     public float SavedHp = -1f;
@@ -46,8 +48,15 @@ public static class RunCheckpoint
     public static RunCheckpointData Load(string path = null)
     {
         string file = path ?? SavePath;
+        if (!FileAccess.FileExists(file)) return null;
+
         var cfg = new ConfigFile();
-        if (!FileAccess.FileExists(file) || cfg.Load(file) != Error.Ok) return null;
+        if (cfg.Load(file) != Error.Ok)
+        {
+            GD.PushWarning($"[RunCheckpoint] Save corrompido descartado: {file}");
+            Delete(file);
+            return null;
+        }
 
         try
         {
@@ -57,40 +66,50 @@ public static class RunCheckpoint
                 return null;
             }
 
+            int stage = Mathf.Clamp((int)cfg.GetValue("checkpoint", "stage", 1), 1, CampaignRules.TotalStages);
+            bool inLounge = stage < CampaignRules.TotalStages && (bool)cfg.GetValue("checkpoint", "in_lounge", false);
+
             var data = new RunCheckpointData
             {
-                CurrentStage = Mathf.Clamp((int)cfg.GetValue("checkpoint", "stage", 1), 1, CampaignRules.TotalStages),
-                InLounge = (bool)cfg.GetValue("checkpoint", "in_lounge", false),
+                CurrentStage = stage,
+                InLounge = inLounge,
                 Hardcore = (bool)cfg.GetValue("checkpoint", "hardcore", false),
                 Score = Math.Max(0, (int)cfg.GetValue("checkpoint", "score", 0)),
                 Chips = Math.Max(0, (int)cfg.GetValue("checkpoint", "chips", 0)),
                 RunDollars = Math.Max(0, (int)cfg.GetValue("checkpoint", "dollars", 0)),
-                Elapsed = Math.Max(0f, (float)cfg.GetValue("checkpoint", "elapsed", 0f)),
+                Elapsed = SanitizeFloat((float)cfg.GetValue("checkpoint", "elapsed", 0f)),
                 RouletteUsesInRun = Math.Max(0, (int)cfg.GetValue("checkpoint", "roulette_uses", 0)),
-                SavedHp = (float)cfg.GetValue("checkpoint", "hp", -1f),
+                RouletteUsesInRoom = inLounge ? Math.Max(0, (int)cfg.GetValue("checkpoint", "roulette_uses_in_room", 0)) : 0,
+                SavedHp = SanitizeFloat((float)cfg.GetValue("checkpoint", "hp", -1f), -1f, allowNegative: true),
                 SelectedWeapon = Math.Max(0, (int)cfg.GetValue("checkpoint", "selected_weapon", 0)),
-                PerfectBluffCooldownLeft = Math.Max(0f, (float)cfg.GetValue("checkpoint", "perfect_bluff", 0f)),
+                PerfectBluffCooldownLeft = SanitizeFloat((float)cfg.GetValue("checkpoint", "perfect_bluff", 0f)),
                 BloodChangeKillCount = Math.Max(0, (int)cfg.GetValue("checkpoint", "blood_kills", 0)),
             };
 
             string[] weaponPaths = Split((string)cfg.GetValue("weapons", "paths", string.Empty), ';');
             string[] weaponLevels = Split((string)cfg.GetValue("weapons", "levels", string.Empty), ';');
-            for (int i = 0; i < weaponPaths.Length && i < weaponLevels.Length; i++)
+            var seenWeapons = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < weaponPaths.Length && i < weaponLevels.Length && data.Weapons.Count < WeaponSystem.MaxSlots; i++)
             {
                 string weaponPath = weaponPaths[i].Trim();
                 if (!int.TryParse(weaponLevels[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out int level)) continue;
-                if (weaponPath.Length == 0) continue;
+                if (weaponPath.Length == 0 || !ResourceLoader.Exists(weaponPath) || !seenWeapons.Add(weaponPath)) continue;
                 data.Weapons.Add((weaponPath, Mathf.Clamp(level, 1, WeaponInstance.MaxLevel)));
             }
+            data.SelectedWeapon = data.Weapons.Count > 0
+                ? Mathf.Clamp(data.SelectedWeapon, 0, data.Weapons.Count - 1)
+                : 0;
 
             ReadFloatArray((string)cfg.GetValue("run", "bonuses", string.Empty), data.Bonuses);
             ReadFloatArray((string)cfg.GetValue("run", "drinks", string.Empty), data.DrinkTimers);
 
             string[] passives = Split((string)cfg.GetValue("run", "passives", string.Empty), ',');
+            var seenPassives = new HashSet<Passive>();
             foreach (string entry in passives)
             {
                 if (!int.TryParse(entry, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value)) continue;
-                if (Enum.IsDefined(typeof(Passive), value)) data.Passives.Add((Passive)value);
+                if (Enum.IsDefined(typeof(Passive), value) && seenPassives.Add((Passive)value))
+                    data.Passives.Add((Passive)value);
             }
 
             return data;
@@ -111,18 +130,21 @@ public static class RunCheckpoint
         try
         {
             var cfg = new ConfigFile();
+            int stage = Mathf.Clamp(data.CurrentStage, 1, CampaignRules.TotalStages);
+            bool inLounge = stage < CampaignRules.TotalStages && data.InLounge;
             cfg.SetValue("checkpoint", "version", RunCheckpointData.CurrentVersion);
-            cfg.SetValue("checkpoint", "stage", Mathf.Clamp(data.CurrentStage, 1, CampaignRules.TotalStages));
-            cfg.SetValue("checkpoint", "in_lounge", data.InLounge);
+            cfg.SetValue("checkpoint", "stage", stage);
+            cfg.SetValue("checkpoint", "in_lounge", inLounge);
             cfg.SetValue("checkpoint", "hardcore", data.Hardcore);
             cfg.SetValue("checkpoint", "score", Math.Max(0, data.Score));
             cfg.SetValue("checkpoint", "chips", Math.Max(0, data.Chips));
             cfg.SetValue("checkpoint", "dollars", Math.Max(0, data.RunDollars));
-            cfg.SetValue("checkpoint", "elapsed", Math.Max(0f, data.Elapsed));
+            cfg.SetValue("checkpoint", "elapsed", SanitizeFloat(data.Elapsed));
             cfg.SetValue("checkpoint", "roulette_uses", Math.Max(0, data.RouletteUsesInRun));
-            cfg.SetValue("checkpoint", "hp", data.SavedHp);
+            cfg.SetValue("checkpoint", "roulette_uses_in_room", inLounge ? Math.Max(0, data.RouletteUsesInRoom) : 0);
+            cfg.SetValue("checkpoint", "hp", SanitizeFloat(data.SavedHp, -1f, allowNegative: true));
             cfg.SetValue("checkpoint", "selected_weapon", Math.Max(0, data.SelectedWeapon));
-            cfg.SetValue("checkpoint", "perfect_bluff", Math.Max(0f, data.PerfectBluffCooldownLeft));
+            cfg.SetValue("checkpoint", "perfect_bluff", SanitizeFloat(data.PerfectBluffCooldownLeft));
             cfg.SetValue("checkpoint", "blood_kills", Math.Max(0, data.BloodChangeKillCount));
 
             var paths = new List<string>(data.Weapons.Count);
@@ -174,7 +196,13 @@ public static class RunCheckpoint
         for (int i = 0; i < parts.Length && i < target.Length; i++)
         {
             if (float.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed))
-                target[i] = parsed;
+                target[i] = SanitizeFloat(parsed);
         }
+    }
+
+    static float SanitizeFloat(float value, float fallback = 0f, bool allowNegative = false)
+    {
+        if (float.IsNaN(value) || float.IsInfinity(value)) return fallback;
+        return allowNegative ? value : Math.Max(0f, value);
     }
 }
