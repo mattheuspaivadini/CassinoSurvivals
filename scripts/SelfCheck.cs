@@ -664,19 +664,88 @@ public static class SelfCheck
             data.Hardcore = false;
             data.CurrentStage = 3;
             data.InLounge = true;
+            data.RouletteUsesInRun = 1;
+            data.RouletteUsesInRoom = 1;
             Check(RunCheckpoint.Save(data, path) && RunCheckpoint.Load(path) is { } normal &&
-                  !normal.Hardcore && normal.InLounge && normal.CurrentStage == 3,
-                "Checkpoint: Modo Normal e Sala de Descanso preservados");
+                  !normal.Hardcore && normal.InLounge && normal.CurrentStage == 3 && normal.RouletteUsesInRoom == 1,
+                "Checkpoint: Modo Normal, Sala de Descanso e uso da Roleta na sala preservados");
 
+            // Limite 1/sala da Roleta sobrevive ao reload da Sala de Descanso (#55).
+            int prevRouletteRun = LoungeStation.RouletteUsesInRun;
+            int prevRouletteRoom = LoungeStation.RouletteUsesInCurrentLounge;
+            var roulette = new LoungeStation { StationType = LoungeStationType.Roulette, CurrentStage = 3 };
+            try
+            {
+                LoungeStation.RouletteUsesInRun = 1;
+                LoungeStation.RouletteUsesInCurrentLounge = 1;
+                roulette._Ready();
+                Check(roulette.UsesInRoom == 1 && !roulette.CanInteract(10),
+                    "Checkpoint: Roleta já usada nesta sala permanece bloqueada após reload");
+            }
+            finally
+            {
+                roulette.Free();
+                LoungeStation.RouletteUsesInRun = prevRouletteRun;
+                LoungeStation.RouletteUsesInCurrentLounge = prevRouletteRoom;
+            }
+
+            // Fase 15 não possui Sala de Descanso: InLounge e RouletteUsesInRoom são normalizados.
+            var stage15 = new RunCheckpointData { CurrentStage = CampaignRules.TotalStages, InLounge = true, RouletteUsesInRoom = 1 };
+            Check(RunCheckpoint.Save(stage15, path) && RunCheckpoint.Load(path) is { } loaded15 &&
+                  !loaded15.InLounge && loaded15.RouletteUsesInRoom == 0,
+                "Checkpoint: fase final normaliza InLounge e uso da Roleta na sala");
+
+            // Validação defensiva: arma inexistente descartada e SelectedWeapon clampado (#55).
+            var invalidWeaponData = new RunCheckpointData { CurrentStage = 2, SelectedWeapon = 99 };
+            invalidWeaponData.Weapons.Add(("res://resources/weapons/NaoExiste.tres", 4));
+            invalidWeaponData.Weapons.Add(("res://resources/weapons/PistolaNeon.tres", 2));
+            Check(RunCheckpoint.Save(invalidWeaponData, path) && RunCheckpoint.Load(path) is { } sanitized &&
+                  sanitized.Weapons.Count == 1 && sanitized.Weapons[0].Path.EndsWith("PistolaNeon.tres") && sanitized.SelectedWeapon == 0,
+                "Checkpoint: descarta path de arma inexistente e corrige SelectedWeapon fora de faixa");
+
+            // Idempotência da restauração: chamar Restore duas vezes não duplica bônus nem passivas.
+            RunState.Restore(loaded);
+            RunState.Restore(loaded);
+            Check(RunState.Passives.Count == 2 && Near(RunState.Bonus(UpgradeStat.Damage), 0.15f),
+                "Checkpoint: Restore repetido não duplica bônus nem passivas");
+
+            // Versão antiga/incompatível é descartada e removida fisicamente do disco (#55).
+            foreach (int badVersion in new[] { 0, 99 })
+            {
+                var badCfg = new Godot.ConfigFile();
+                badCfg.SetValue("checkpoint", "version", badVersion);
+                badCfg.SetValue("checkpoint", "stage", 4);
+                badCfg.Save(path);
+                Check(RunCheckpoint.Load(path) == null && !Godot.FileAccess.FileExists(path),
+                    $"Checkpoint: versão incompatível ({badVersion}) é removida fisicamente do disco");
+            }
+
+            // Arquivo corrompido é descartado E removido fisicamente do disco (#55).
             using (var file = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Write))
                 file?.StoreString("conteudo invalido");
-            Check(RunCheckpoint.Load(path) == null && !RunCheckpoint.Exists(path),
-                "Checkpoint: arquivo corrompido é descartado sem travar");
+            Check(RunCheckpoint.Load(path) == null && !Godot.FileAccess.FileExists(path) && !RunCheckpoint.Exists(path),
+                "Checkpoint: arquivo corrompido é descartado e removido do disco sem travar");
+
+            // Isolamento do Modo Sandbox: nunca cria ou sobrescreve checkpoint da campanha (#55).
+            Check(!GameManager.CanPersistCheckpoint(campaignActive: true, enemySandboxActive: true, inLounge: false, forLounge: false) &&
+                  !GameManager.CanPersistCheckpoint(campaignActive: true, enemySandboxActive: true, inLounge: true, forLounge: true) &&
+                  !GameManager.CanPersistCheckpoint(campaignActive: true, enemySandboxActive: false, inLounge: false, forLounge: true) &&
+                  GameManager.CanPersistCheckpoint(campaignActive: true, enemySandboxActive: false, inLounge: true, forLounge: true),
+                "Checkpoint: guarda bloqueia gravação no Sandbox e fora do contexto correto");
+
+            // UI: texto de apoio no PauseMenu e formatação em duas linhas do botão CONTINUAR (#55).
+            Check(PauseMenu.MainMenuCheckpointHint(true, false, false).Contains("início da fase") &&
+                  PauseMenu.MainMenuCheckpointHint(true, true, false).Contains("Sala de Descanso") &&
+                  PauseMenu.MainMenuCheckpointHint(false, false, true).Length == 0,
+                "Checkpoint: PauseMenu exibe aviso coerente para Arena, Sala de Descanso e Sandbox");
+            string continueLabel = MainMenu.FormatContinueText(new RunCheckpointData { CurrentStage = 14, InLounge = true, Hardcore = true });
+            Check(continueLabel.StartsWith("CONTINUAR\n") && continueLabel.Contains("APÓS FASE 14") && continueLabel.Contains("HARDCORE"),
+                "Checkpoint: botão CONTINUAR formata texto longo em duas linhas sem overflow");
 
             Check(RunCheckpoint.Save(new RunCheckpointData { CurrentStage = 1 }, path) && RunCheckpoint.Exists(path),
                 "Checkpoint: regrava após descartar o corrompido");
             RunCheckpoint.Delete(path);
-            Check(!RunCheckpoint.Exists(path), "Checkpoint: apagado no fim da run");
+            Check(!RunCheckpoint.Exists(path) && !Godot.FileAccess.FileExists(path), "Checkpoint: apagado no fim da run");
         }
         finally
         {

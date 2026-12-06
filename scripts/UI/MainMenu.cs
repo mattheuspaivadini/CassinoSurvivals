@@ -50,10 +50,11 @@ public partial class MainMenu : Control
 
     Control BuildMainPage()
     {
-        var col = Page(-370f, 370f, -480f, 500f);
+        var col = Page(-380f, 380f, -490f, 490f);
+        col.AddThemeConstantOverride("separation", 10);
 
         var title = new Label { Text = "CASSINO\nSURVIVALS", HorizontalAlignment = HorizontalAlignment.Center };
-        title.AddThemeFontSizeOverride("font_size", 92);
+        title.AddThemeFontSizeOverride("font_size", 82);
         title.AddThemeFontOverride("font", new SystemFont { FontWeight = 900 });
         title.AddThemeColorOverride("font_color", new Color(1f, 0.82f, 0.2f));
         title.AddThemeColorOverride("font_outline_color", new Color(0.55f, 0.05f, 0.35f));
@@ -61,13 +62,13 @@ public partial class MainMenu : Control
         col.AddChild(title);
 
         dollars = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        dollars.AddThemeFontSizeOverride("font_size", 26);
+        dollars.AddThemeFontSizeOverride("font_size", 24);
         dollars.AddThemeColorOverride("font_color", new Color(0.45f, 1f, 0.5f));
         col.AddChild(dollars);
-        col.AddChild(new Control { CustomMinimumSize = new Vector2(0f, 16f) });
+        col.AddChild(new Control { CustomMinimumSize = new Vector2(0f, 8f) });
 
         hardcoreToggle = new CheckButton { Text = "MODO HARDCORE", ButtonPressed = false, FocusMode = FocusModeEnum.None };
-        hardcoreToggle.AddThemeFontSizeOverride("font_size", 30);
+        hardcoreToggle.AddThemeFontSizeOverride("font_size", 28);
         col.AddChild(hardcoreToggle);
 
         var hardcoreHint = new Label
@@ -76,7 +77,7 @@ public partial class MainMenu : Control
             HorizontalAlignment = HorizontalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        hardcoreHint.AddThemeFontSizeOverride("font_size", 17);
+        hardcoreHint.AddThemeFontSizeOverride("font_size", 16);
         hardcoreHint.AddThemeColorOverride("font_color", new Color(0.85f, 0.55f, 0.6f));
         col.AddChild(hardcoreHint);
 
@@ -84,6 +85,9 @@ public partial class MainMenu : Control
         {
             if (!GameManager.Instance.ContinueSavedRun()) RefreshContinueButton();
         }, true);
+        continueButton.CustomMinimumSize = new Vector2(0f, 80f);
+        continueButton.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        continueButton.AddThemeFontSizeOverride("font_size", 24);
         col.AddChild(continueButton);
 
         col.AddChild(MakeButton("JOGAR", () => GameManager.Instance.StartNewRun(showCutscene: true, hardcore: hardcoreToggle.ButtonPressed), true));
@@ -153,8 +157,8 @@ public partial class MainMenu : Control
 
     static Button MakeButton(string text, System.Action onPressed, bool primary = false)
     {
-        var b = new Button { Text = text, CustomMinimumSize = new Vector2(0f, primary ? 76f : 62f), FocusMode = FocusModeEnum.None };
-        b.AddThemeFontSizeOverride("font_size", primary ? 38 : 30);
+        var b = new Button { Text = text, CustomMinimumSize = new Vector2(0f, primary ? 68f : 56f), FocusMode = FocusModeEnum.None };
+        b.AddThemeFontSizeOverride("font_size", primary ? 34 : 28);
         b.AddThemeFontOverride("font", new SystemFont { FontWeight = 800 });
         b.Pressed += onPressed;
         return b;
@@ -182,9 +186,16 @@ public partial class MainMenu : Control
         continueButton.Visible = save != null;
         if (save == null) return;
 
+        continueButton.Text = FormatContinueText(save);
+    }
+
+    /// <summary>Formata o rótulo em duas linhas para evitar estouro horizontal em textos longos (#55).</summary>
+    public static string FormatContinueText(RunCheckpointData save)
+    {
+        if (save == null) return "CONTINUAR";
         string where = save.InLounge
             ? $"SALA DE DESCANSO · APÓS FASE {save.CurrentStage}"
             : $"FASE {save.CurrentStage}/{CampaignRules.TotalStages}";
-        continueButton.Text = $"CONTINUAR — {where}{(save.Hardcore ? " · HARDCORE" : "")}";
+        return $"CONTINUAR\n{where}{(save.Hardcore ? " · HARDCORE" : "")}";
     }
 }
