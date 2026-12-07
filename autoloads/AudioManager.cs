@@ -39,8 +39,8 @@ public partial class AudioManager : Node
     /// <summary>Volume da trilha principal (a gravação é mais baixa que a do boss).</summary>
     [Export] public float MainMusicVolumeDb { get; set; } = 3f;
     /// <summary>Trecho da trilha principal que fica em loop (s). Fim &lt;= 0 = faixa inteira.</summary>
-    [Export] public float MainLoopStart { get; set; } = 10f;
-    [Export] public float MainLoopEnd { get; set; } = 33f;
+    [Export] public float MainLoopStart { get; set; } = 0f;
+    [Export] public float MainLoopEnd { get; set; } = 0f;
     /// <summary>Tempo de troca entre as trilhas (s).</summary>
     [Export] public float MusicFade { get; set; } = 0.8f;
 
