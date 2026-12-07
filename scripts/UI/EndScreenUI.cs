@@ -22,6 +22,11 @@ public partial class EndScreenUI : CanvasLayer
         panel.Visible = false;
         GameManager.Instance.StateChanged += OnStateChanged;
         var restart = GetNode<Button>("Panel/Restart");
+        if (ShowShop)
+        {
+            restart.OffsetTop += 95f;
+            restart.OffsetBottom += 95f;
+        }
         AddMenuButton(restart); // antes de conectar: a cópia não herda o Pressed de reiniciar
         restart.Pressed += GameManager.Instance.Restart;
         if (ShowShop) BuildShop();
@@ -69,16 +74,17 @@ public partial class EndScreenUI : CanvasLayer
     /// <summary>Sobe título e resumo e encaixa a loja entre eles e o botão de reiniciar.</summary>
     void BuildShop()
     {
-        // 5 upgrades: sobe mais o cabeçalho para a loja caber acima do botão de reiniciar.
-        title.OffsetTop -= 300f;
-        title.OffsetBottom -= 300f;
-        stats.OffsetTop -= 300f;
-        stats.OffsetBottom -= 270f;
+        // 5 upgrades com molduras: sobe o cabeçalho para a loja caber acima dos botões.
+        title.OffsetTop -= 270f;
+        title.OffsetBottom -= 270f;
+        stats.OffsetTop -= 270f;
+        stats.OffsetBottom -= 285f;
 
         shop = new ShopPanel
         {
+            Compact = true,
             AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
-            OffsetLeft = -520f, OffsetRight = 520f, OffsetTop = -190f, OffsetBottom = 100f,
+            OffsetLeft = -580f, OffsetRight = 580f, OffsetTop = -225f, OffsetBottom = 165f,
         };
         panel.AddChild(shop);
     }
