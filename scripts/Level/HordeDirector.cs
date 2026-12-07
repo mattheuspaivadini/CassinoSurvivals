@@ -94,6 +94,11 @@ public partial class HordeDirector : Node
     public static bool ShouldShowLastEnemyPointers(bool allSpawned, int remaining, int maxPointers, bool hasLivingOrPendingBoss) =>
         allSpawned && remaining > 0 && remaining <= maxPointers && !hasLivingOrPendingBoss;
 
+    /// <summary>True quando uma fase específica (1..15) está sendo executada dentro do Modo Sandbox.</summary>
+    public bool IsSandboxStageRunning => sandboxStageMode && phase != Phase.Done;
+
+    bool sandboxStageMode;
+
     readonly struct PlannedSpawn
     {
         public readonly EnemyData Data;
@@ -141,17 +146,26 @@ public partial class HordeDirector : Node
         var gm = GameManager.Instance;
         if (gm != null && gm.EnemySandboxActive)
         {
-            // Modo Sandbox (#23): mantém portas e catálogo registrados para reforços de Boss, mas sem horda automática.
-            SetSandboxStageScale(1);
-            StageLabel = "SANDBOX / DEBUG";
-            SetProcess(false);
-            AudioManager.Instance?.PlayMainMusic();
             var sceneRoot = GetTree()?.CurrentScene;
             if (sceneRoot != null && sceneRoot.GetNodeOrNull("EnemySandboxUI") == null)
                 sceneRoot.CallDeferred(Node.MethodName.AddChild, new EnemySandboxUI { Name = "EnemySandboxUI" });
-            return;
+
+            if (gm.SandboxStageToRun <= 0)
+            {
+                // Modo Sandbox livre (#23): mantém portas e catálogo registrados para reforços de Boss, mas sem horda automática.
+                SetSandboxStageScale(1);
+                StageLabel = "SANDBOX / DEBUG";
+                SetProcess(false);
+                AudioManager.Instance?.PlayMainMusic();
+                return;
+            }
+
+            // Modo Sandbox executando fase real específica (1..15): roda horda/boss completo e permanece no mapa ao concluir.
+            sandboxStageMode = true;
+            StartStage = gm.SandboxStageToRun;
+            EndStage = gm.SandboxStageToRun;
         }
-        if (gm != null)
+        else if (gm != null)
         {
             if (!gm.CampaignActive && StartStage == 1 && EndStage == CampaignRules.TotalStages)
                 gm.ActivateCampaignAt(1);
@@ -167,12 +181,12 @@ public partial class HordeDirector : Node
         StartStage = initialStage;
         Round = initialStage - 1;
         stageSpec = CampaignRules.ForStage(initialStage);
-        StageLabel = stageSpec.StageLabel;
+        StageLabel = sandboxStageMode ? $"SANDBOX · {stageSpec.StageLabel}" : stageSpec.StageLabel;
         if (Arena.Instance != null && (Arena.Instance.IsBossArena || Arena.Instance.ActNumber != stageSpec.Act))
             Arena.Instance.ApplyActTheme(stageSpec.Act);
 
         AudioManager.Instance?.PlayMainMusic(); // reiniciar no meio de um boss volta à trilha normal
-        gm?.SaveStageCheckpoint(); // checkpoint de entrada da fase; nada do combate é salvo depois
+        if (!sandboxStageMode) gm?.SaveStageCheckpoint(); // checkpoint de entrada da fase; nada do combate é salvo depois
         EnemySpawner.Instance.EnemyRemoved += OnEnemyRemoved;
         EnemySpawner.Instance.ExtraEnemySpawned += OnExtraEnemySpawned;
         EnemySpawner.Instance.PrecountedEnemySpawned += OnPrecountedEnemySpawned;
@@ -296,7 +310,7 @@ public partial class HordeDirector : Node
         stageSpec = CampaignRules.ForStage(round);
         spec = DifficultyRules.Apply(RoundRules.For(round));
         EnemySpeedMultiplier = DifficultyRules.SpeedScale(round);
-        StageLabel = stageSpec.StageLabel;
+        StageLabel = sandboxStageMode ? $"SANDBOX · {stageSpec.StageLabel}" : stageSpec.StageLabel;
         if (Arena.Instance != null && (Arena.Instance.IsBossArena || Arena.Instance.ActNumber != stageSpec.Act))
             Arena.Instance.ApplyActTheme(stageSpec.Act);
 
@@ -471,12 +485,52 @@ public partial class HordeDirector : Node
         if (Round >= EndStage)
         {
             phase = Phase.Done;
-            Exit?.Open();
             Drop.StartCollectAllChips();
+            if (sandboxStageMode)
+            {
+                // No Sandbox, concluir a fase mantém o jogador no mapa atual sem forçar saída.
+                HUD.Instance?.ShowBanner($"FASE {Round} CONCLUÍDA (SANDBOX)\nVOCÊ PERMANECE NO MAPA", CasinoUiTheme.Emerald, 3.5f);
+                return;
+            }
+            Exit?.Open();
             EmitSignal(SignalName.Cleared);
             return;
         }
         phase = Phase.Break;
         timer = BreakTime;
+    }
+
+    /// <summary>Sandbox: encerra imediatamente a fase em andamento, limpando portas, inimigos (sem Troco) e permanecendo no mapa.</summary>
+    public void DebugFinishStageNow()
+    {
+        phase = Phase.Done;
+        plan = null;
+        plannedSpawns = null;
+        next = 0;
+        ClearPendingDoors();
+        roundKilled = roundTotal;
+        SetProcess(false);
+
+        var spawner = EnemySpawner.Instance;
+        if (spawner != null)
+        {
+            int guard = 0;
+            while (spawner.Active.Count > 0 && guard++ < 16)
+            {
+                var copy = new List<Enemy>(spawner.Active);
+                for (int i = 0; i < copy.Count; i++)
+                    if (IsInstanceValid(copy[i]) && !copy[i].IsDead) copy[i].Kill();
+            }
+        }
+        var root = GetTree()?.CurrentScene;
+        if (root != null)
+        {
+            foreach (Node child in root.GetChildren())
+                if (child is EnemyProjectile || child is ChampagnePuddle || child is Telegraph) child.QueueFree();
+        }
+        Drop.StartCollectAllChips();
+        AudioManager.Instance?.PlayMainMusic();
+        AudioManager.Instance?.PlayStageClear();
+        HUD.Instance?.ShowBanner("FASE ENCERRADA IMEDIATAMENTE (SANDBOX)", CasinoUiTheme.Cyan, 3.0f);
     }
 }

@@ -15,6 +15,15 @@ public partial class ExitDoor : StaticBody2D
     CollisionShape2D shape;
     CanvasItem bars;
     bool triggered;
+    bool warnedUnspentChips;
+    int warnedChipCount = -1;
+
+    /// <summary>
+    /// Regra pura do aviso de fichas gastáveis na Sala de Descanso (#60): só alerta uma vez quando
+    /// há fichas e existe pelo menos uma estação pagável/disponível (respeita pós-Fase 14).
+    /// </summary>
+    public static bool ShouldWarnUnspentChips(bool inLounge, bool enemySandboxActive, int chips, bool hasUsableStation, bool alreadyWarned) =>
+        inLounge && !enemySandboxActive && chips > 0 && hasUsableStation && !alreadyWarned;
 
     public override void _Ready()
     {
@@ -46,7 +55,26 @@ public partial class ExitDoor : StaticBody2D
     void OnBodyEntered(Node2D body)
     {
         if (triggered || !IsOpen || body is not PlayerController) return;
+        var gm = GameManager.Instance;
+        if (gm == null) return;
+
+        if (warnedUnspentChips && gm.Chips != warnedChipCount)
+            warnedUnspentChips = false;
+
+        bool hasUsable = gm.InLounge && Wayfinder.HasUsableLoungeStation(gm.Chips);
+        if (ShouldWarnUnspentChips(gm.InLounge, gm.EnemySandboxActive, gm.Chips, hasUsable, warnedUnspentChips))
+        {
+            warnedUnspentChips = true;
+            warnedChipCount = gm.Chips;
+            string plural = gm.Chips == 1 ? "FICHA GASTÁVEL" : "FICHAS GASTÁVEIS";
+            HUD.Instance?.ShowWarningBanner(
+                $"VOCÊ AINDA TEM {gm.Chips} {plural}!\nENTRE NOVAMENTE NA PORTA PARA SAIR MESMO ASSIM.",
+                4.5f);
+            return;
+        }
+
+        if (gm.InLounge) OnboardingGuide.MarkCompleted();
         triggered = true;
-        GameManager.Instance.AdvanceFromExit();
+        gm.AdvanceFromExit();
     }
 }

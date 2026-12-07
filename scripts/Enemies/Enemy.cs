@@ -566,6 +566,7 @@ public partial class Enemy : RigidBody2D
 
         if (killedByPlayer)
         {
+            GameManager.Instance?.RegisterKill(Data.IsGolden, Data.IsBoss);
             GameManager.Instance?.AddScore(Data.Points);
             GameManager.Instance?.AddDollars(Data.Dollars);
             DropManager.Instance?.RollDrops(Data, GlobalPosition);

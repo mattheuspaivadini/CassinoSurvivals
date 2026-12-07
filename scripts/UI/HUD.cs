@@ -29,6 +29,12 @@ public partial class HUD : CanvasLayer
     ColorRect dashBadgeBarBg, dashBadgeBarFill;
     ManualReticle manualReticle;
     bool cursorHiddenByHud;
+    BuildSummaryPanel tabBuildPanel;
+    PanelContainer bannerCard;
+    Label bannerCardLabel;
+    PanelContainer passiveTooltipCard;
+    TextureRect passiveTooltipIcon;
+    Label passiveTooltipTitle, passiveTooltipDesc;
     Label hpText, scoreText, chipsText, dollarsText, timerText, bannerText;
     Panel topLeftBackdrop;
     RichTextLabel weaponsText;
@@ -123,10 +129,13 @@ public partial class HUD : CanvasLayer
         RefreshWeapons();
         UpdateHp(PlayerController.Instance.CurrentHp, PlayerController.Instance.MaxHp);
         bannerText.Visible = false;
+        BuildBannerCard();
         if (gm.InLounge && gm.CurrentStage == 14)
             ShowBanner("AS MÁQUINAS DE CAÇA-NÍQUEL SUMIRAM!\nSÓ RESTAM FIOS SOLTOS... O BOSS FINAL TE ESPERA!", new Color(1f, 0.35f, 0.25f), 6.5f);
         BuildBossBar();
         if (gm.IsHardcoreMode) BuildHardcoreTag();
+        BuildTabBuildOverlay();
+        BuildPassiveTooltip();
         BuildManualReticle();
     }
 
@@ -190,14 +199,16 @@ public partial class HUD : CanvasLayer
         return panel;
     }
 
-    /// <summary>True quando o ponteiro está sobre uma lista rolável do HUD (evita trocar arma ao rolar passivas).</summary>
+    /// <summary>True quando o ponteiro está sobre uma lista rolável do HUD ou painel do Sandbox (evita trocar arma no scroll).</summary>
     public virtual bool IsPointerOverScrollUi()
     {
         var vp = GetViewport();
         if (vp == null) return false;
         Vector2 mouse = vp.GetMousePosition();
-        return passivesScroll != null && IsInstanceValid(passivesScroll) && passivesScroll.Visible
-            && passivesScroll.GetGlobalRect().HasPoint(mouse);
+        if (passivesScroll != null && IsInstanceValid(passivesScroll) && passivesScroll.Visible
+            && passivesScroll.GetGlobalRect().HasPoint(mouse))
+            return true;
+        return EnemySandboxUI.IsPointerOverUi();
     }
 
     static void PositionTopRightLabel(Label lbl, float top, int fontSize, Color color)
@@ -546,6 +557,7 @@ public partial class HUD : CanvasLayer
         {
             var tex = LoadTexture(LoungeModalUI.PassiveFramePath(p));
             if (tex == null) continue;
+            Passive captured = p;
             var icon = new TextureRect
             {
                 Texture = tex,
@@ -553,8 +565,10 @@ public partial class HUD : CanvasLayer
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                 TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
-                MouseFilter = Control.MouseFilterEnum.Ignore,
+                MouseFilter = Control.MouseFilterEnum.Pass,
             };
+            icon.MouseEntered += () => ShowPassiveTooltip(captured, icon);
+            icon.MouseExited += HidePassiveTooltip;
             if (p == Passive.BlefePerfeito)
             {
                 bluffPassiveIcon = icon;
@@ -761,7 +775,11 @@ public partial class HUD : CanvasLayer
         if (bannerTimer > 0f && !GetTree().Paused) // como na Unity, o banner não conta com o jogo pausado
         {
             bannerTimer -= dt;
-            if (bannerTimer <= 0f) bannerText.Visible = false;
+            if (bannerTimer <= 0f)
+            {
+                bannerText.Visible = false;
+                if (bannerCard != null) bannerCard.Visible = false;
+            }
         }
 
         if (playerHpFlashTimer > 0f)
@@ -773,6 +791,8 @@ public partial class HUD : CanvasLayer
 
         RefreshCriticalHpVignette(dt);
         RefreshDashBadge();
+        RefreshPassivesLayout();
+        RefreshTabBuildOverlay();
         RefreshManualReticle(dt);
         RefreshBossBar();
 
@@ -914,8 +934,18 @@ public partial class HUD : CanvasLayer
     void RefreshTimer()
     {
         var gm = GameManager.Instance;
+        if (gm != null && gm.TutorialActive)
+        {
+            timerText.Text = "FASE 0 — TUTORIAL INTERATIVO";
+            return;
+        }
         if (gm != null && gm.EnemySandboxActive)
         {
+            if (Horde != null && Horde.IsSandboxStageRunning)
+            {
+                timerText.Text = $"{Horde.StageLabel}   |   INIMIGOS: {Horde.Remaining}   |   [F1] PAINEL";
+                return;
+            }
             int alive = EnemySpawner.Instance?.Active.Count ?? 0;
             timerText.Text = $"SANDBOX / DEBUG   |   INIMIGOS: {alive}   |   [F1] PAINEL";
             return;
@@ -981,12 +1011,174 @@ public partial class HUD : CanvasLayer
         ShowBanner(boss ? $"{label} — BOSS!" : label, boss ? new Color(1f, 0.3f, 0.3f) : new Color(1f, 1f, 1f), 2f);
     }
 
-    void ShowBanner(string text, Color color, float seconds = 4f)
+    void BuildBannerCard()
+    {
+        bannerCard = new PanelContainer
+        {
+            AnchorLeft = 0.5f, AnchorRight = 0.5f,
+            AnchorTop = 0f, AnchorBottom = 0f,
+            OffsetLeft = -620f, OffsetRight = 620f,
+            OffsetTop = 144f, OffsetBottom = 238f,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            ZIndex = 30,
+            Visible = false,
+        };
+        CasinoUiTheme.StylePanel(bannerCard, CasinoUiTheme.Gold, marginH: 26, marginV: 14, bgAlpha: 0.92f);
+
+        bannerCardLabel = new Label
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        bannerCardLabel.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+        CasinoUiTheme.ApplyOutline(bannerCardLabel, 5);
+        bannerCard.AddChild(bannerCardLabel);
+        AddChild(bannerCard);
+    }
+
+    public void ShowWarningBanner(string text, float seconds = 4.5f) =>
+        ShowBanner(text, CasinoUiTheme.GoldBright, seconds);
+
+    public void ShowBanner(string text, Color color, float seconds = 4f)
     {
         bannerText.Text = text;
-        bannerText.AddThemeColorOverride("font_color", color);
-        bannerText.Visible = true;
+        bannerText.Visible = false;
+        if (bannerCard != null && bannerCardLabel != null)
+        {
+            int size = text.Length > 48 || text.Contains('\n') ? 28 : 38;
+            bannerCardLabel.AddThemeFontSizeOverride("font_size", size);
+            bannerCardLabel.AddThemeColorOverride("font_color", color);
+            bannerCardLabel.Text = text;
+            CasinoUiTheme.StylePanel(bannerCard, color, marginH: 26, marginV: 14, bgAlpha: 0.92f);
+            bannerCard.Visible = true;
+        }
         bannerTimer = seconds;
+    }
+
+    /// <summary>Overlay de Resumo da Build ao segurar [Tab] em combate/sala (#60).</summary>
+    void BuildTabBuildOverlay()
+    {
+        tabBuildPanel = new BuildSummaryPanel
+        {
+            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
+            OffsetLeft = -380f, OffsetRight = 380f, OffsetTop = -310f, OffsetBottom = 310f,
+            ZIndex = 40,
+            Visible = false,
+        };
+        AddChild(tabBuildPanel);
+    }
+
+    void RefreshTabBuildOverlay()
+    {
+        if (tabBuildPanel == null) return;
+        var gm = GameManager.Instance;
+        bool show = gm != null && gm.State == GameState.Playing && !GetTree().Paused && Input.IsPhysicalKeyPressed(Key.Tab);
+        if (show && (!tabBuildPanel.Visible || refreshTimer <= 0f))
+            tabBuildPanel.Refresh(WeaponSystem);
+        tabBuildPanel.Visible = show;
+    }
+
+    /// <summary>Evita colisão da coluna vertical de passivas com o painel ou botão recolhido do Sandbox.</summary>
+    void RefreshPassivesLayout()
+    {
+        if (passivesScroll == null) return;
+        bool hardcore = GameManager.Instance?.IsHardcoreMode == true;
+        bool sandboxOpen = EnemySandboxUI.IsPanelVisible;
+        bool sandboxCollapsed = EnemySandboxUI.IsCollapsedPillVisible;
+
+        float targetLeft = sandboxOpen ? -456f : -102f;
+        float targetRight = sandboxOpen ? -370f : -16f;
+        float targetTop = sandboxOpen ? 148f : sandboxCollapsed ? 198f : (hardcore ? 150f : 130f);
+
+        if (!Mathf.IsEqualApprox(passivesScroll.OffsetLeft, targetLeft) || !Mathf.IsEqualApprox(passivesScroll.OffsetTop, targetTop))
+        {
+            passivesScroll.OffsetLeft = targetLeft;
+            passivesScroll.OffsetRight = targetRight;
+            passivesScroll.OffsetTop = targetTop;
+        }
+    }
+
+    /// <summary>Tooltip neon customizado das passivas da Roleta (#60), aberto à esquerda da coluna vertical de passivas.</summary>
+    void BuildPassiveTooltip()
+    {
+        passiveTooltipCard = new PanelContainer
+        {
+            AnchorLeft = 0f, AnchorRight = 0f,
+            AnchorTop = 0f, AnchorBottom = 0f,
+            OffsetLeft = 0f, OffsetRight = 420f,
+            OffsetTop = 140f, OffsetBottom = 248f,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            ZIndex = 45,
+            Visible = false,
+        };
+        CasinoUiTheme.StylePanel(passiveTooltipCard, CasinoUiTheme.PurpleAccent, marginH: 14, marginV: 10, bgAlpha: 0.97f);
+
+        var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("separation", 12);
+        passiveTooltipCard.AddChild(row);
+
+        passiveTooltipIcon = new TextureRect
+        {
+            CustomMinimumSize = new Vector2(56f, 56f),
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        row.AddChild(passiveTooltipIcon);
+
+        var col = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+        col.AddThemeConstantOverride("separation", 3);
+        row.AddChild(col);
+
+        passiveTooltipTitle = new Label { MouseFilter = Control.MouseFilterEnum.Ignore };
+        passiveTooltipTitle.AddThemeFontSizeOverride("font_size", 17);
+        passiveTooltipTitle.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+        passiveTooltipTitle.AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
+        CasinoUiTheme.ApplyOutline(passiveTooltipTitle, 3, shadow: false);
+        col.AddChild(passiveTooltipTitle);
+
+        passiveTooltipDesc = new Label
+        {
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        passiveTooltipDesc.AddThemeFontSizeOverride("font_size", 14);
+        passiveTooltipDesc.AddThemeColorOverride("font_color", CasinoUiTheme.TextPrimary);
+        col.AddChild(passiveTooltipDesc);
+
+        AddChild(passiveTooltipCard);
+    }
+
+    void ShowPassiveTooltip(Passive p, Control icon)
+    {
+        if (passiveTooltipCard == null) return;
+        passiveTooltipIcon.Texture = LoadTexture(LoungeModalUI.PassiveFramePath(p));
+        passiveTooltipTitle.Text = PassiveCatalog.Name(p);
+        passiveTooltipDesc.Text = PassiveCatalog.Description(p);
+
+        const float cardW = 420f;
+        const float cardH = 108f;
+        Vector2 vpSize = GetViewport().GetVisibleRect().Size;
+        Rect2 iconRect = icon != null && IsInstanceValid(icon)
+            ? icon.GetGlobalRect()
+            : new Rect2(vpSize.X - 102f, 150f, 76f, 76f);
+
+        float right = Mathf.Clamp(iconRect.Position.X - 12f, cardW + 20f, vpSize.X - 110f);
+        float top = Mathf.Clamp(iconRect.Position.Y - 12f, 88f, vpSize.Y - cardH - 148f);
+        passiveTooltipCard.OffsetLeft = right - cardW;
+        passiveTooltipCard.OffsetRight = right;
+        passiveTooltipCard.OffsetTop = top;
+        passiveTooltipCard.OffsetBottom = top + cardH;
+        passiveTooltipCard.Visible = true;
+    }
+
+    void HidePassiveTooltip()
+    {
+        if (passiveTooltipCard != null) passiveTooltipCard.Visible = false;
     }
 
     void RefreshCriticalHpVignette(float dt)
