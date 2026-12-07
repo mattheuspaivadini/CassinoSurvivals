@@ -71,8 +71,10 @@ public partial class GameManager : Node
         string[] args = OS.GetCmdlineUserArgs();
         if (args.Contains("--selfcheck"))
         {
+            CodexProgress.SuppressDefaultDiskSave = true;
             try { SelfCheck.Run(); GD.Print("selfcheck OK"); GetTree().Quit(); }
             catch (Exception e) { GD.PrintErr(e.Message); GetTree().Quit(1); }
+            finally { EnemyCatalog.ClearCache(); }
             return;
         }
         if (HasEnemySandboxFlag(args))
@@ -83,6 +85,7 @@ public partial class GameManager : Node
     {
         EnemyCatalog.ClearCache();
         CasinoUiTheme.ClearTextureCache();
+        if (Instance == this) Instance = null;
     }
 
     public override void _Process(double delta)

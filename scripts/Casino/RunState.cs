@@ -150,6 +150,7 @@ public static class RunState
     {
         if (!passives.Add(p)) return;
         if (p == Passive.BlefePerfeito) PerfectBluffCooldownLeft = 0f;
+        CodexProgress.RecordPassive(p);
         Changed?.Invoke();
     }
 

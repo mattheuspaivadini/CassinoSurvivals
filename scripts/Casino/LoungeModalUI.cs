@@ -356,6 +356,7 @@ public partial class LoungeModalUI : CanvasLayer
         ShowUpgradeReels(roll.Target, roll.Stat, roll.Percent);
         AudioManager.Instance?.StopSlotSpin();
         RunState.ApplyUpgrade(roll);
+        CodexProgress.RecordUpgradeCombo(roll);
         GameManager.Instance?.SaveLoungeCheckpoint();
         if (roll.Percent >= 25)
         {

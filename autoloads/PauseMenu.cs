@@ -15,6 +15,8 @@ public partial class PauseMenu : CanvasLayer
     Label mainMenuHint;
     Button skipTutorialButton;
     CheckButton shakeToggle;
+    Button codexButton;
+    NotificationBadge codexBadge;
 
     public override void _Ready()
     {
@@ -28,6 +30,7 @@ public partial class PauseMenu : CanvasLayer
     public override void _UnhandledInput(InputEvent e)
     {
         if (!e.IsActionPressed("ui_cancel")) return;
+        if (CodexUI.IsOpen) return; // deixa o Almanaque consumir o ESC primeiro
         var gm = GameManager.Instance;
         if (open)
         {
@@ -61,8 +64,14 @@ public partial class PauseMenu : CanvasLayer
         }
         if (mainRow != null) mainRow.Visible = true;
         if (guidePanel != null) guidePanel.Visible = false;
+        RefreshCodexButton();
         root.Visible = true;
         gm.SetPaused(true);
+    }
+
+    void RefreshCodexButton()
+    {
+        if (codexBadge != null) codexBadge.SetCount(CodexProgress.UnreadCount);
     }
 
     void ShowGuide()
@@ -145,7 +154,16 @@ public partial class PauseMenu : CanvasLayer
         skipTutorialButton.Visible = false;
         box.AddChild(skipTutorialButton);
 
-        box.AddChild(MakeButton("MANUAL & CONTROLES", ShowGuide, UiTone.Cyan, fontSize: 22));
+        var infoRow = new HBoxContainer();
+        infoRow.AddThemeConstantOverride("separation", 12);
+        var guideBtn = MakeButton("MANUAL", ShowGuide, UiTone.Cyan, fontSize: 21);
+        guideBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        codexButton = MakeButton("ALMANAQUE", () => CodexUI.Open(this, pauseWhileOpen: false, onClosed: RefreshCodexButton), UiTone.Purple, fontSize: 21);
+        codexButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        codexBadge = CasinoUiTheme.AttachNotificationBadge(codexButton);
+        infoRow.AddChild(guideBtn);
+        infoRow.AddChild(codexButton);
+        box.AddChild(infoRow);
         box.AddChild(MakeButton("REINICIAR", () =>
         {
             open = false;
