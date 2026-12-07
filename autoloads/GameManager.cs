@@ -226,6 +226,7 @@ public partial class GameManager : Node
             Victory();
             return;
         }
+        if (!InLounge) Drop.CollectRemainingChipsImmediate(); // garante que fichas magnéticas ainda em voo sejam creditadas antes do checkpoint/Cash Out
         if (InLounge)
         {
             CurrentStage = Mathf.Clamp(CurrentStage + 1, 1, CampaignRules.TotalStages);
