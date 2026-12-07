@@ -8,10 +8,9 @@ public partial class MainMenu : Control
 {
     [Export] public Texture2D Background { get; set; }
 
-    Control mainPage, shopPage, settingsPage;
+    Control mainPage, shopPage, settingsPage, hardcoreModal;
     ShopPanel shop;
     Label dollars;
-    CheckButton hardcoreToggle;
     CheckButton shakeToggle;
     Button continueButton;
 
@@ -38,19 +37,27 @@ public partial class MainMenu : Control
         mainPage = BuildMainPage();
         shopPage = BuildShopPage();
         settingsPage = BuildSettingsPage();
+        hardcoreModal = BuildHardcoreModal();
         ShowPage(mainPage);
     }
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (!e.IsActionPressed("ui_cancel") || mainPage.IsVisibleInTree()) return;
+        if (!e.IsActionPressed("ui_cancel")) return;
+        if (hardcoreModal != null && hardcoreModal.Visible)
+        {
+            hardcoreModal.Visible = false;
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (mainPage.IsVisibleInTree()) return;
         ShowPage(mainPage);
         GetViewport().SetInputAsHandled();
     }
 
     Control BuildMainPage()
     {
-        var col = Page(-380f, 380f, -490f, 490f);
+        var col = Page(-380f, 380f, -450f, 450f);
         col.AddThemeConstantOverride("separation", 10);
 
         var title = new Label { Text = "CASSINO\nSURVIVALS", HorizontalAlignment = HorizontalAlignment.Center };
@@ -67,20 +74,6 @@ public partial class MainMenu : Control
         col.AddChild(dollars);
         col.AddChild(new Control { CustomMinimumSize = new Vector2(0f, 8f) });
 
-        hardcoreToggle = new CheckButton { Text = "MODO HARDCORE", ButtonPressed = false, FocusMode = FocusModeEnum.None };
-        hardcoreToggle.AddThemeFontSizeOverride("font_size", 28);
-        col.AddChild(hardcoreToggle);
-
-        var hardcoreHint = new Label
-        {
-            Text = "Hardcore: sem bônus da Loja Externa, Sorte Nv 0 e sem Imortalidade.",
-            HorizontalAlignment = HorizontalAlignment.Center,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-        };
-        hardcoreHint.AddThemeFontSizeOverride("font_size", 16);
-        hardcoreHint.AddThemeColorOverride("font_color", new Color(0.85f, 0.55f, 0.6f));
-        col.AddChild(hardcoreHint);
-
         continueButton = MakeButton("CONTINUAR", () =>
         {
             if (!GameManager.Instance.ContinueSavedRun()) RefreshContinueButton();
@@ -90,17 +83,103 @@ public partial class MainMenu : Control
         continueButton.AddThemeFontSizeOverride("font_size", 24);
         col.AddChild(continueButton);
 
-        col.AddChild(MakeButton("JOGAR", () => GameManager.Instance.StartNewRun(showCutscene: true, hardcore: hardcoreToggle.ButtonPressed), true));
+        col.AddChild(MakeButton("JOGAR", () => GameManager.Instance.StartNewRun(showCutscene: true, hardcore: false), true));
         col.AddChild(MakeButton("LOJA", () => { shop.Refresh(); ShowPage(shopPage); }));
-        col.AddChild(MakeButton("CONFIGURAÇÕES", () => ShowPage(settingsPage)));
         col.AddChild(MakeButton("SANDBOX", () => GameManager.Instance.StartEnemySandbox()));
+        col.AddChild(MakeButton("MODO HARDCORE", () => { if (hardcoreModal != null) hardcoreModal.Visible = true; }));
+        col.AddChild(MakeButton("CONFIGURAÇÕES", () => ShowPage(settingsPage)));
         col.AddChild(MakeButton("SAIR", () => GetTree().Quit()));
         return col;
     }
 
+    static Button MakeCrimsonButton(string text, System.Action onPressed)
+    {
+        var b = MakeButton(text, onPressed);
+        b.AddThemeColorOverride("font_color", new Color(1f, 0.72f, 0.72f));
+        b.AddThemeColorOverride("font_hover_color", Colors.White);
+        b.AddThemeColorOverride("font_pressed_color", new Color(1f, 0.85f, 0.85f));
+        b.AddThemeStyleboxOverride("normal", CrimsonStyle(new Color(0.24f, 0.04f, 0.09f, 0.95f), new Color(0.9f, 0.25f, 0.32f, 0.85f)));
+        b.AddThemeStyleboxOverride("hover", CrimsonStyle(new Color(0.36f, 0.06f, 0.13f, 0.98f), new Color(1f, 0.38f, 0.42f, 1f)));
+        b.AddThemeStyleboxOverride("pressed", CrimsonStyle(new Color(0.18f, 0.03f, 0.07f, 1f), new Color(1f, 0.45f, 0.45f, 1f)));
+        return b;
+    }
+
+    static StyleBoxFlat CrimsonStyle(Color bg, Color border) => new StyleBoxFlat
+    {
+        BgColor = bg,
+        BorderColor = border,
+        BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
+        CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8, CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8,
+    };
+
+    Control BuildHardcoreModal()
+    {
+        var backdrop = new ColorRect
+        {
+            Color = new Color(0f, 0f, 0f, 0.78f),
+            MouseFilter = MouseFilterEnum.Stop,
+            Visible = false,
+        };
+        backdrop.SetAnchorsPreset(LayoutPreset.FullRect);
+        AddChild(backdrop);
+
+        var panel = new PanelContainer
+        {
+            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
+            OffsetLeft = -420f, OffsetRight = 420f, OffsetTop = -230f, OffsetBottom = 230f,
+        };
+        panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color(0.09f, 0.02f, 0.09f, 0.96f),
+            BorderColor = new Color(0.95f, 0.25f, 0.3f, 0.9f),
+            BorderWidthLeft = 3, BorderWidthRight = 3, BorderWidthTop = 3, BorderWidthBottom = 3,
+            CornerRadiusTopLeft = 14, CornerRadiusTopRight = 14, CornerRadiusBottomLeft = 14, CornerRadiusBottomRight = 14,
+            ContentMarginLeft = 36, ContentMarginRight = 36, ContentMarginTop = 28, ContentMarginBottom = 28,
+        });
+        backdrop.AddChild(panel);
+
+        var col = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        col.AddThemeConstantOverride("separation", 18);
+        panel.AddChild(col);
+
+        var modalTitle = new Label { Text = "MODO HARDCORE", HorizontalAlignment = HorizontalAlignment.Center };
+        modalTitle.AddThemeFontSizeOverride("font_size", 44);
+        modalTitle.AddThemeFontOverride("font", new SystemFont { FontWeight = 900 });
+        modalTitle.AddThemeColorOverride("font_color", new Color(1f, 0.35f, 0.38f));
+        col.AddChild(modalTitle);
+
+        var desc = new Label
+        {
+            Text = "No Modo Hardcore, todas as passivas e upgrades da Loja Externa ficam desativados:\n\n"
+                 + "• Status 100% base (sem Vigor, Arsenal ou Barman)\n"
+                 + "• Sorte nos Dados travada no Nível 0\n"
+                 + "• Sem Imortalidade (sem chance de reviver)",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        desc.AddThemeFontSizeOverride("font_size", 22);
+        desc.AddThemeColorOverride("font_color", new Color(0.92f, 0.88f, 0.94f));
+        col.AddChild(desc);
+
+        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        row.AddThemeConstantOverride("separation", 24);
+        col.AddChild(row);
+
+        var backBtn = MakeButton("VOLTAR", () => { if (hardcoreModal != null) hardcoreModal.Visible = false; });
+        backBtn.CustomMinimumSize = new Vector2(240f, 58f);
+        row.AddChild(backBtn);
+
+        var confirmBtn = MakeCrimsonButton("CONTINUAR", () => GameManager.Instance.StartNewRun(showCutscene: true, hardcore: true));
+        confirmBtn.CustomMinimumSize = new Vector2(240f, 58f);
+        row.AddChild(confirmBtn);
+
+        return backdrop;
+    }
+
     Control BuildShopPage()
     {
-        var col = Page(-560f, 560f, -300f, 300f);
+        var col = Page(-640f, 640f, -340f, 340f);
         col.AddChild(Header("LOJA EXTERNA"));
         var hint = new Label { Text = "Upgrades permanentes: valem em todas as runs.", HorizontalAlignment = HorizontalAlignment.Center };
         hint.AddThemeFontSizeOverride("font_size", 22);
@@ -166,6 +245,7 @@ public partial class MainMenu : Control
 
     void ShowPage(Control page)
     {
+        if (hardcoreModal != null) hardcoreModal.Visible = false;
         dollars.Text = $"SALDO: ${MetaProgress.Dollars}"; // muda depois de comprar na loja
         // As páginas são as colunas; quem aparece/some é o painel em volta.
         mainPage.GetParent<Control>().Visible = page == mainPage;
