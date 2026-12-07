@@ -128,6 +128,7 @@ public partial class WeaponSystem : Node
         if (w != null)
         {
             w.AddLevels(levels);
+            CodexProgress.RecordWeapon(data);
             EmitSignal(SignalName.WeaponsChanged);
             return true;
         }
@@ -135,6 +136,7 @@ public partial class WeaponSystem : Node
         if (!sandboxMode && Weapons.Count >= MaxSlots) return false;
 
         Weapons.Add(new WeaponInstance(data, levels));
+        CodexProgress.RecordWeapon(data);
         EmitSignal(SignalName.WeaponsChanged);
         return true;
     }
@@ -145,6 +147,7 @@ public partial class WeaponSystem : Node
         if (data == null || slotIndex < 0 || slotIndex >= Weapons.Count) return false;
         Weapons[slotIndex] = new WeaponInstance(data, level);
         Selected = slotIndex;
+        CodexProgress.RecordWeapon(data);
         EmitSignal(SignalName.WeaponsChanged);
         return true;
     }

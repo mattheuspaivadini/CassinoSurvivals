@@ -35,6 +35,10 @@ public partial class HUD : CanvasLayer
     PanelContainer passiveTooltipCard;
     TextureRect passiveTooltipIcon;
     Label passiveTooltipTitle, passiveTooltipDesc;
+    Button codexButton;
+    NotificationBadge codexBadge;
+    Label codexToast;
+    float codexToastTimer;
     Label hpText, scoreText, chipsText, dollarsText, timerText, bannerText;
     Panel topLeftBackdrop;
     RichTextLabel weaponsText;
@@ -136,6 +140,9 @@ public partial class HUD : CanvasLayer
         if (gm.IsHardcoreMode) BuildHardcoreTag();
         BuildTabBuildOverlay();
         BuildPassiveTooltip();
+        BuildCodexWidget();
+        CodexProgress.Changed += RefreshCodexWidget;
+        CodexProgress.DiscoveryNotified += OnCodexDiscoveryNotified;
         BuildManualReticle();
     }
 
@@ -758,6 +765,8 @@ public partial class HUD : CanvasLayer
     {
         if (Instance == this) Instance = null;
         SetCursorHidden(false);
+        CodexProgress.Changed -= RefreshCodexWidget;
+        CodexProgress.DiscoveryNotified -= OnCodexDiscoveryNotified;
         if (WeaponSystem != null && IsInstanceValid(WeaponSystem))
         {
             WeaponSystem.WeaponsChanged -= RefreshWeapons;
@@ -793,6 +802,7 @@ public partial class HUD : CanvasLayer
         RefreshDashBadge();
         RefreshPassivesLayout();
         RefreshTabBuildOverlay();
+        TickCodexToast(dt);
         RefreshManualReticle(dt);
         RefreshBossBar();
 
@@ -1179,6 +1189,125 @@ public partial class HUD : CanvasLayer
     void HidePassiveTooltip()
     {
         if (passiveTooltipCard != null) passiveTooltipCard.Visible = false;
+    }
+
+    /// <summary>Botão compacto com ícone de livro do Almanaque ao lado do DASH (rodapé esquerdo, #61).</summary>
+    void BuildCodexWidget()
+    {
+        codexButton = new Button
+        {
+            Text = "",
+            AnchorLeft = 0f, AnchorRight = 0f, AnchorTop = 1f, AnchorBottom = 1f,
+            OffsetLeft = 324f, OffsetRight = 374f, OffsetTop = -68f, OffsetBottom = -22f,
+            FocusMode = Control.FocusModeEnum.None,
+            TooltipText = "Almanaque do Cassino",
+        };
+        CasinoUiTheme.StyleButton(codexButton, UiTone.Purple, fontSize: 15, minHeight: 46f);
+
+        var bookIcon = new TextureRect
+        {
+            Texture = BuildBookIconTexture(),
+            AnchorLeft = 0f, AnchorRight = 1f, AnchorTop = 0f, AnchorBottom = 1f,
+            OffsetLeft = 8f, OffsetRight = -8f, OffsetTop = 7f, OffsetBottom = -9f,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        codexButton.AddChild(bookIcon);
+
+        codexBadge = CasinoUiTheme.AttachNotificationBadge(codexButton, offsetX: 8f, offsetY: -10f);
+        codexButton.Pressed += () =>
+        {
+            if (LoungeModalUI.IsOpen || SlotMachineUI.IsOpen || CodexUI.IsOpen) return;
+            CodexUI.Open(this, pauseWhileOpen: true);
+        };
+        AddChild(codexButton);
+
+        codexToast = new Label
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            AnchorLeft = 0f, AnchorRight = 0f, AnchorTop = 1f, AnchorBottom = 1f,
+            OffsetLeft = 152f, OffsetRight = 680f, OffsetTop = -98f, OffsetBottom = -72f,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            Visible = false,
+        };
+        codexToast.AddThemeFontSizeOverride("font_size", 15);
+        codexToast.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+        codexToast.AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
+        CasinoUiTheme.ApplyOutline(codexToast, 4);
+        AddChild(codexToast);
+
+        RefreshCodexWidget();
+    }
+
+    static Texture2D cachedBookIcon;
+    static Texture2D BuildBookIconTexture()
+    {
+        if (cachedBookIcon != null) return cachedBookIcon;
+        // Ícone pixel art 16×16 nítido de um livro de cassino (capa roxa/dourada, páginas creme e fita vermelha)
+        string[] art =
+        {
+            "....GGGGGGGGGG..",
+            "...GPPPGGPPPPPG.",
+            "..GPPGGPPGGPPPG.",
+            "..GPPPGGGGPPPPG.",
+            "..GPPPGGGGPPPPG.",
+            "..GPPPPPPPPPPPG.",
+            "..GPPGGGGGGPPPG.",
+            "..GPPPPPPPPPPPG.",
+            "..GPPPGGGGPPPPG.",
+            "..GPPPPPPPPPPPG.",
+            "..GWWWWWWWWWWWG.",
+            "..GWCCCCCCCCWWG.",
+            "..GWWWWWWWWWWWG.",
+            "...GGGGGGGRRGG..",
+            "..........RR....",
+            "..........R.....",
+        };
+        var img = Image.CreateEmpty(16, 16, false, Image.Format.Rgba8);
+        for (int y = 0; y < 16; y++)
+        {
+            for (int x = 0; x < 16; x++)
+            {
+                Color c = art[y][x] switch
+                {
+                    'G' => new Color(1.00f, 0.84f, 0.22f, 1f),
+                    'P' => new Color(0.50f, 0.20f, 0.78f, 1f),
+                    'W' => new Color(0.98f, 0.95f, 0.86f, 1f),
+                    'C' => new Color(0.76f, 0.68f, 0.56f, 1f),
+                    'R' => new Color(0.98f, 0.22f, 0.34f, 1f),
+                    _ => new Color(0f, 0f, 0f, 0f),
+                };
+                img.SetPixel(x, y, c);
+            }
+        }
+        cachedBookIcon = ImageTexture.CreateFromImage(img);
+        return cachedBookIcon;
+    }
+
+    void RefreshCodexWidget()
+    {
+        if (codexBadge != null) codexBadge.SetCount(CodexProgress.UnreadCount);
+    }
+
+    void OnCodexDiscoveryNotified(string label, bool fullUnlock, int rewardDollars)
+    {
+        RefreshCodexWidget();
+        if (codexToast == null || !IsInstanceValid(codexToast) || string.IsNullOrEmpty(label)) return;
+        string bonus = rewardDollars > 0 ? $"  (clique p/ +${rewardDollars}!)" : string.Empty;
+        codexToast.Text = fullUnlock
+            ? $"Almanaque: {label}{bonus}"
+            : $"Avistado: {label} (derrote 1×)";
+        codexToast.Visible = true;
+        codexToastTimer = 4.0f;
+    }
+
+    void TickCodexToast(float dt)
+    {
+        if (codexToastTimer <= 0f || codexToast == null) return;
+        codexToastTimer -= dt;
+        if (codexToastTimer <= 0f) codexToast.Visible = false;
     }
 
     void RefreshCriticalHpVignette(float dt)
