@@ -333,6 +333,7 @@ public partial class Enemy : RigidBody2D
         overrideAnim = name;
         overrideAnimTimer = seconds;
         currentAnim = name;
+        sprite.Frame = 0;
         sprite.Play(name);
     }
 

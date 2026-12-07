@@ -25,6 +25,7 @@ public partial class EnemyProjectile : Node2D
             color = color,
             GlobalPosition = from,
             Rotation = dir.Angle(),
+            TextureFilter = TextureFilterEnum.Nearest,
             ZIndex = 3,
         };
         ((context.IsInsideTree() ? context.GetTree()?.CurrentScene : null) ?? context).AddChild(p);
@@ -59,11 +60,8 @@ public partial class EnemyProjectile : Node2D
 
     public override void _Draw()
     {
-        // Halo neon atrás do projétil garante leitura imediata sobre o carpete e no meio da horda (#29).
-        DrawCircle(Vector2.Zero, radius * 1.45f, new Color(color, 0.24f));
         if (texture != null)
         {
-            DrawArc(Vector2.Zero, radius * 1.35f, 0f, Mathf.Tau, 18, new Color(color, 0.78f), 2f);
             // A textura aponta para cima; o nó gira para a direção do tiro (+X).
             float s = radius * 3f / Mathf.Max(region.Size.X, region.Size.Y);
             DrawSetTransform(Vector2.Zero, Mathf.Pi / 2f, Vector2.One * s);

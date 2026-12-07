@@ -145,14 +145,8 @@ public class CopasBrain : EnemyBrain
         if (summonWarnTimer > 0f)
         {
             summonWarnTimer -= dt;
-            // Pulsação no chão durante o aviso
-            float pulse = Mathf.Sin(summonWarnTimer * 15f) * 0.5f + 0.5f;
-            TelegraphTint = Self.Data.Color.Lerp(new Color(1f, 0.3f, 0.6f), pulse * 0.5f);
             if (summonWarnTimer <= 0f)
-            {
-                TelegraphTint = null;
                 Summon();
-            }
             return Vector2.Zero;
         }
 
@@ -160,8 +154,7 @@ public class CopasBrain : EnemyBrain
         {
             timer = SummonInterval;
             summonWarnTimer = SummonWarnTime;
-            // Círculo de aviso ao redor da Copas
-            Telegraph.Circle(Self, Self.GlobalPosition, 2.5f * Units.Px, SummonWarnTime, null, () => Self.IsDead);
+            Self.PlaySpecialAnim("beijinho", 0.72f);
             return Vector2.Zero;
         }
         return KeepDistance(toPlayer, 5.5f, 8f, Self.MoveSpeed, ref strafe);
@@ -192,24 +185,43 @@ public class CopasBrain : EnemyBrain
     void Prune() => hearts.RemoveAll(h => h == null || !GodotObject.IsInstanceValid(h) || h.IsDead);
 }
 
-/// <summary>Carta de Paus (♣): tanque pesado, carrega e investe com aviso de cone (1,0s), causando dano em área no impacto.</summary>
+/// <summary>Carta de Paus (♣): tanque pesado, carrega e investe com aviso de cone (1,0s) ou esmaga o chão com os punhos em área.</summary>
 public class PausBrain : EnemyBrain
 {
     const float ChargeInterval = 3.0f;
     const float AimTime = 1.0f;
     const float ChargeMultiplier = 2.0f;
-    const float TriggerRange = 5f;   // unidades
-    const float ChargeDistance = 6f; // unidades
-    const float Recover = 0.8f;
-    const float SlamRadius = 2.0f;   // unidades - raio do dano em área no impacto
+    const float TriggerRange = 5f;     // unidades
+    const float SlamTriggerRange = 2.2f; // unidades - esmagamento direto de perto
+    const float ChargeDistance = 6f;   // unidades
+    const float SlamAnimDuration = 1.0f;
+    const float SlamImpactTime = 0.54f; // frame 7 de 13 @ 13 fps
+    const float SlamRadius = 2.2f;     // unidades - raio do dano em área do esmagamento
+    const float SlamDamageScale = 1.25f;
+    const float Recover = 0.35f;
 
-    enum State { Chase, Aim, Charge, Recover }
+    enum State { Chase, Aim, Charge, Slam, Recover }
     State state;
     float timer, chargeCooldown = 1.5f;
-    Vector2 chargeDir;
+    Vector2 chargeDir, slamCenter;
+    bool slamHitDone;
 
     public override bool FacePlayer => state == State.Aim;
     public override bool ContactDamage => state != State.Aim; // não bate enquanto mira
+
+    void StartSlam(Vector2 dir)
+    {
+        state = State.Slam;
+        SnapVelocity = true;
+        ContactScale = 1f;
+        TelegraphTint = null;
+        Vector2 d = dir.LengthSquared() > 0.001f ? dir.Normalized() : Vector2.Down;
+        slamCenter = Self.GlobalPosition + d * (Self.Radius * 0.75f);
+        timer = SlamAnimDuration;
+        slamHitDone = false;
+        Self.PlaySpecialAnim("esmagar", SlamAnimDuration);
+        Telegraph.Circle(Self, slamCenter, SlamRadius * Units.Px, SlamImpactTime, null, () => Self.IsDead);
+    }
 
     public override Vector2 Think(float dt, Vector2 toPlayer)
     {
@@ -234,24 +246,43 @@ public class PausBrain : EnemyBrain
                 return Vector2.Zero;
 
             case State.Charge:
-                if (timer <= 0f || FreeDistance(Self.GlobalPosition, chargeDir, Self.Radius + 0.3f * Units.Px) < 1f)
+            {
+                float stopReach = Self.Radius + 1.1f * Units.Px;
+                if (timer <= 0f
+                    || FreeDistance(Self.GlobalPosition, chargeDir, Self.Radius + 0.3f * Units.Px) < 1f
+                    || toPlayer.LengthSquared() <= stopReach * stopReach)
                 {
-                    state = State.Recover;
-                    timer = Recover;
-                    ContactScale = 1f;
-                    // Impacto: anel visual e dano em área no ponto de parada
-                    Vector2 slamCenter = Self.GlobalPosition + chargeDir * Self.Radius;
-                    float slamR = SlamRadius * Units.Px;
-                    GameFeel.PulseRing(Self, slamCenter, slamR, new Color(1f, 0.3f, 0.15f), 0.24f);
-                    var p = Player;
-                    if (p != null && GodotObject.IsInstanceValid(p) && EnemyRules.InCircle(p.GlobalPosition, slamCenter, slamR + p.RadiusPx))
-                        p.TakeDamage(Data.ContactDamage * Self.DamageMultiplier * 1.15f);
+                    StartSlam(chargeDir);
+                    return Vector2.Zero;
                 }
                 return chargeDir * Self.MoveSpeed * ChargeMultiplier * Units.Px;
+            }
+
+            case State.Slam:
+                if (!slamHitDone && timer <= SlamAnimDuration - SlamImpactTime)
+                {
+                    slamHitDone = true;
+                    float slamR = SlamRadius * Units.Px;
+                    GameFeel.PulseRing(Self, slamCenter, slamR, new Color(1f, 0.35f, 0.15f), 0.28f);
+                    GameFeel.WorldBurst(Self, slamCenter, new Color(1f, 0.65f, 0.25f), 16, 220f);
+                    GameFeel.Shake(3.5f, 0.14f);
+                    var p = Player;
+                    if (p != null && GodotObject.IsInstanceValid(p) && EnemyRules.InCircle(p.GlobalPosition, slamCenter, slamR + p.RadiusPx))
+                        p.TakeDamage(Data.ContactDamage * Self.DamageMultiplier * SlamDamageScale);
+                }
+                if (timer <= 0f) { state = State.Recover; timer = Recover; }
+                return Vector2.Zero;
 
             case State.Recover:
                 if (timer <= 0f) { state = State.Chase; SnapVelocity = false; chargeCooldown = ChargeInterval; }
                 return Vector2.Zero;
+        }
+
+        float slamRange = SlamTriggerRange * Units.Px;
+        if (chargeCooldown <= 0f && toPlayer.LengthSquared() <= slamRange * slamRange)
+        {
+            StartSlam(toPlayer);
+            return Vector2.Zero;
         }
 
         float range = TriggerRange * Units.Px;
