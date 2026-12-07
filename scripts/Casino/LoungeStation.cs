@@ -201,6 +201,13 @@ public partial class LoungeStation : Node2D
             ? $"{Cost} Fichas · máx 1/sala"
             : Cost == 1 ? "1 Ficha" : $"{Cost} Fichas";
         TitleLabel.Text = $"{LoungeRules.GetDisplayName(StationType)}\n({costText})";
+        TitleLabel.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+        CasinoUiTheme.ApplyOutline(TitleLabel, 5);
+        if (Prompt != null)
+        {
+            Prompt.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+            CasinoUiTheme.ApplyOutline(Prompt, 5);
+        }
     }
 
     void SetPrompt(int state, string text)
@@ -209,6 +216,10 @@ public partial class LoungeStation : Node2D
         if (state == promptState && Prompt.Text == text) return;
         promptState = state;
         Prompt.Visible = state >= 0;
-        if (state >= 0) Prompt.Text = text;
+        if (state >= 0)
+        {
+            Prompt.Text = text;
+            Prompt.AddThemeColorOverride("font_color", state == 1 ? CasinoUiTheme.GoldBright : CasinoUiTheme.Crimson);
+        }
     }
 }
