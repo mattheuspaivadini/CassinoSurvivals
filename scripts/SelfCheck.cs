@@ -620,6 +620,12 @@ public static class SelfCheck
             Check(MetaProgress.CostOf(MetaProgress.Upgrade.Sorte, i) == sorte[i], $"custo Sorte Nv {i + 1}");
         }
         Check(MetaProgress.Names.Length == 5 && MetaProgress.Descriptions.Length == 5, "Loja Externa com 5 upgrades");
+        foreach (MetaProgress.Upgrade upg in Enum.GetValues(typeof(MetaProgress.Upgrade)))
+            for (int lvl = 1; lvl <= MetaProgress.MaxLevel; lvl++)
+            {
+                string framePath = ShopPanel.UpgradeFramePath(upg, lvl);
+                Check(System.IO.File.Exists(Godot.ProjectSettings.GlobalizePath(framePath)), $"moldura {upg} Nv {lvl} existe em {framePath}");
+            }
     }
 
     /// <summary>
@@ -951,7 +957,17 @@ public static class SelfCheck
         }
         var copas = EnemyCatalog.Load(EnemyKind.CartaCopas);
         Check(copas.SummonEnemy != null && copas.SummonEnemy.Dollars == 0, "Copas invoca coraçõezinhos de $0");
-        Check(EnemyCatalog.Load(EnemyKind.CartaPaus).KnockbackResistant, "Paus resiste a empurrão");
+        var copasFrames = copas.GetOrBuildFrames();
+        Check(copasFrames.HasAnimation("beijinho") && copasFrames.GetFrameCount("beijinho") == 7, "Copas tem animação beijinho (7 frames)");
+        var cf = copasFrames.GetFrameTexture("beijinho", 0) as Godot.AtlasTexture;
+        Check(cf != null && Near(cf.Region.Size.X, 40f) && Near(cf.Region.Size.Y, 40f), "frames beijinho 40x40");
+
+        var paus = EnemyCatalog.Load(EnemyKind.CartaPaus);
+        Check(paus.KnockbackResistant, "Paus resiste a empurrão");
+        var pausFrames = paus.GetOrBuildFrames();
+        Check(pausFrames.HasAnimation("esmagar") && pausFrames.GetFrameCount("esmagar") == 13, "Paus tem animação esmagar (13 frames)");
+        var pf = pausFrames.GetFrameTexture("esmagar", 0) as Godot.AtlasTexture;
+        Check(pf != null && Near(pf.Region.Size.X, 32f) && Near(pf.Region.Size.Y, 51f), "frames esmagar 32x51");
         Check(EnemyCatalog.Load(EnemyKind.CartaEspadas).GetOrBuildFrames().HasAnimation("chase_back"), "Espadas tem sprite de costas");
 
         var rainha = EnemyCatalog.LoadBoss(BossKind.Rainha);
@@ -960,8 +976,17 @@ public static class SelfCheck
         Check(rainha.Behavior == EnemyBehavior.Rainha && rainha.IsBoss, "F5: A Rainha");
         Check(rei.Behavior == EnemyBehavior.Rei && rei.IsBoss, "F10: O Rei Tigrinho");
         Check(maquina.Behavior == EnemyBehavior.MaquinaCacaNiquel && maquina.EnemyName == "Máquina de Caça-Níquel", "F15: Máquina de Caça-Níquel é o chefe final");
-        var rf = rainha.GetOrBuildFrames().GetFrameTexture("chase", 0) as Godot.AtlasTexture;
+        var rainhaFrames = rainha.GetOrBuildFrames();
+        var rf = rainhaFrames.GetFrameTexture("chase", 0) as Godot.AtlasTexture;
         Check(rf != null && Near(rf.Region.Size.Y, 51f) && Near(rf.Region.Size.X, 32f), "frames da Rainha 32x51");
+        Check(rainhaFrames.HasAnimation("attack") && rainhaFrames.GetFrameCount("attack") == 13, "Rainha tem animação de ataque com 13 frames");
+        var raf = rainhaFrames.GetFrameTexture("attack", 0) as Godot.AtlasTexture;
+        Check(raf != null && Near(raf.Region.Size.X, 64f) && Near(raf.Region.Size.Y, 51f), "frames ataque da Rainha 64x51");
+        Check(rainhaFrames.HasAnimation("invocar") && rainhaFrames.GetFrameCount("invocar") == 4, "Rainha tem animação invocar (4 frames)");
+        var rif = rainhaFrames.GetFrameTexture("invocar", 0) as Godot.AtlasTexture;
+        Check(rif != null && Near(rif.Region.Size.X, 32f) && Near(rif.Region.Size.Y, 51f), "frames invocar da Rainha 32x51");
+        Check(System.IO.File.Exists(Godot.ProjectSettings.GlobalizePath("res://assets/sprites/rainha_cartas_projetil.png")),
+            "sprite de cartas-projétil da Rainha existe");
 
         var summon = EnemyData.CreateSummon(EnemyData.CreateGoldenVariant(EnemyCatalog.Load(EnemyKind.Ficha)));
         Check(!summon.IsGolden && summon.Dollars == 0 && !summon.GuaranteedChip && summon.ChipDropChance == 0f && summon.DrinkDropChance == 0f, "invocado: nunca Dourado, $0 e sem drop");
