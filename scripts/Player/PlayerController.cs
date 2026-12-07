@@ -173,6 +173,7 @@ public partial class PlayerController : RigidBody2D
 			if (bluffImmuneThisRoll)
 			{
 				Flash(new Color(0.35f, 0.95f, 1f));
+				GameFeel.PulseRing(this, GlobalPosition, RadiusPx * 2.4f, GameFeel.Cyan, 0.24f);
 				GameFeel.WorldBurst(this, GlobalPosition, new Color(0.35f, 0.95f, 1f), 14, 220f);
 			}
 			SetGhosting(true);
@@ -240,17 +241,44 @@ public partial class PlayerController : RigidBody2D
 	{
 		if (IsBluffImmune)
 		{
-			float r = RadiusPx * 1.45f;
-			DrawCircle(Vector2.Zero, r, new Color(0.30f, 0.95f, 1f, 0.22f));
-			DrawArc(Vector2.Zero, r, 0f, Mathf.Tau, 32, new Color(1f, 0.92f, 0.35f, 0.95f), 3.2f);
+			// Bolha lisa de escudo energético durante o dash imune (sem segmentos estilo mira).
+			Vector2 center = new Vector2(0f, 4f);
+			float r = RadiusPx * 1.95f;
+			DrawCircle(center, r, new Color(0.28f, 0.92f, 1f, 0.18f));
+			DrawArc(center, r + 3f, 0f, Mathf.Tau, 40, new Color(0.35f, 0.95f, 1f, 0.25f), 5.5f);
+			DrawArc(center, r, 0f, Mathf.Tau, 40, new Color(0.55f, 0.98f, 1f, 0.92f), 2.4f);
+			DrawArc(center, r - 6f, -2.55f, -1.55f, 14, new Color(1f, 1f, 1f, 0.72f), 3f);
+			DrawCircle(center + Vector2.FromAngle(-1.28f) * (r - 6f), 2.2f, new Color(1f, 1f, 1f, 0.8f));
 		}
 		else if (RunState.IsPerfectBluffReady)
 		{
-			// Indicador visual do Blefe Perfeito pronto (passiva #8).
-			float pulse = 1.24f + 0.08f * Mathf.Sin(bluffAuraPhase * 5f);
-			float r = RadiusPx * pulse;
-			DrawArc(Vector2.Zero, r, 0f, Mathf.Tau, 28, new Color(0.35f, 0.96f, 1f, 0.78f), 2.4f);
+			// Aura elíptica sob os pés + faíscas subindo suavemente (passiva #8).
+			Vector2 feet = new Vector2(0f, 34f);
+			float r = 34f + 2.5f * Mathf.Sin(bluffAuraPhase * 3.8f);
+			DrawSetTransform(feet, 0f, new Vector2(1f, 0.42f));
+			DrawCircle(Vector2.Zero, r, new Color(0.25f, 0.90f, 1f, 0.16f));
+			DrawCircle(Vector2.Zero, r * 0.68f, new Color(0.55f, 0.98f, 1f, 0.14f));
+			DrawArc(Vector2.Zero, r + 3f, 0f, Mathf.Tau, 36, new Color(0.30f, 0.92f, 1f, 0.22f), 4.5f);
+			DrawArc(Vector2.Zero, r, 0f, Mathf.Tau, 36, new Color(0.45f, 0.98f, 1f, 0.72f), 2f);
+			DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+
+			for (int i = 0; i < 5; i++)
+			{
+				float phase = (bluffAuraPhase * 0.75f + i * 0.2f) % 1f;
+				float alpha = Mathf.Sin(phase * Mathf.Pi);
+				float x = Mathf.Sin(i * 2.1f + bluffAuraPhase * 1.4f) * 26f;
+				float y = Mathf.Lerp(32f, -34f, phase);
+				Color tint = (i & 1) == 0 ? GameFeel.Cyan : GameFeel.Gold;
+				DrawSparkle(new Vector2(x, y), Mathf.Lerp(3.2f, 4.8f, alpha), new Color(tint, alpha * 0.9f));
+			}
 		}
+	}
+
+	void DrawSparkle(Vector2 pos, float size, Color color)
+	{
+		DrawLine(pos - new Vector2(size, 0f), pos + new Vector2(size, 0f), color, 1.6f);
+		DrawLine(pos - new Vector2(0f, size), pos + new Vector2(0f, size), color, 1.6f);
+		DrawCircle(pos, size * 0.28f, new Color(Colors.White, color.A));
 	}
 
 	/// <summary>Direção usada no rolamento quando o jogador está parado.</summary>
