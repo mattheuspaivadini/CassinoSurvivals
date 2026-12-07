@@ -96,4 +96,16 @@ public abstract class EnemyBrain
             if (arena.IsSolid(from + d * t)) return Mathf.Max(0f, t - Self.Radius);
         return maxPx;
     }
+
+    /// <summary>Distância (px) livre para um projétil até bater em obstáculo sólido, até <paramref name="maxPx"/>.</summary>
+    protected float ProjectileDistance(Vector2 from, Vector2 dir, float maxPx)
+    {
+        var arena = Arena.Instance;
+        if (arena == null) return maxPx;
+        float step = 0.25f * Units.Px;
+        Vector2 d = dir.Normalized();
+        for (float t = step; t <= maxPx; t += step)
+            if (arena.IsSolid(from + d * t)) return t;
+        return maxPx;
+    }
 }

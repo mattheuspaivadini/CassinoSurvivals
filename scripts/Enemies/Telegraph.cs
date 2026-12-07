@@ -17,9 +17,10 @@ public partial class Telegraph : Node2D
     float radius, halfWidth, spread, duration, timer;
     Action onStrike;
     Func<bool> cancelled;
+    Node2D follow;
 
-    public static Telegraph Circle(Node context, Vector2 center, float radiusPx, float seconds, Action onStrike, Func<bool> cancelled = null) =>
-        Create(context, Shape.Circle, center, center, radiusPx, 0f, 0f, seconds, onStrike, cancelled);
+    public static Telegraph Circle(Node context, Vector2 center, float radiusPx, float seconds, Action onStrike, Func<bool> cancelled = null, Node2D follow = null) =>
+        Create(context, Shape.Circle, center, center, radiusPx, 0f, 0f, seconds, onStrike, cancelled, follow);
 
     public static Telegraph Line(Node context, Vector2 from, Vector2 to, float halfWidthPx, float seconds, Action onStrike, Func<bool> cancelled = null) =>
         Create(context, Shape.Line, from, to, 0f, halfWidthPx, 0f, seconds, onStrike, cancelled);
@@ -27,12 +28,12 @@ public partial class Telegraph : Node2D
     public static Telegraph Cone(Node context, Vector2 origin, Vector2 aim, float lengthPx, float spreadDegrees, float seconds, Action onStrike, Func<bool> cancelled = null) =>
         Create(context, Shape.Cone, origin, origin + aim.Normalized() * lengthPx, lengthPx, 0f, Mathf.DegToRad(spreadDegrees), seconds, onStrike, cancelled);
 
-    static Telegraph Create(Node context, Shape shape, Vector2 a, Vector2 b, float radius, float halfWidth, float spread, float seconds, Action onStrike, Func<bool> cancelled)
+    static Telegraph Create(Node context, Shape shape, Vector2 a, Vector2 b, float radius, float halfWidth, float spread, float seconds, Action onStrike, Func<bool> cancelled, Node2D follow = null)
     {
         var t = new Telegraph
         {
             shape = shape, a = a, b = b, radius = radius, halfWidth = halfWidth, spread = spread,
-            duration = Mathf.Max(0.05f, seconds), onStrike = onStrike, cancelled = cancelled, ZIndex = 0,
+            duration = Mathf.Max(0.05f, seconds), onStrike = onStrike, cancelled = cancelled, follow = follow, ZIndex = 0,
             TelegraphShape = shape,
         };
         var root = (context.IsInsideTree() ? context.GetTree()?.CurrentScene : null) ?? context;
@@ -45,6 +46,7 @@ public partial class Telegraph : Node2D
         if (cancelled != null && cancelled()) { QueueFree(); return; }
         if (GameManager.Instance != null && GameManager.Instance.State != GameState.Playing) return;
 
+        if (follow != null && IsInstanceValid(follow)) a = follow.GlobalPosition;
         timer += (float)delta;
         QueueRedraw();
         if (timer < duration) return;

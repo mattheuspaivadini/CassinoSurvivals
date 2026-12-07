@@ -107,6 +107,10 @@ public abstract class BossBrain : EnemyBrain
         steps.Clear();
         running = false;
         TelegraphTint = null;
+        Self.SetSolid(true);
+        Self.Sprite.Offset = Vector2.Zero;
+        ContactDamage = true;
+        ContactScale = 1f;
         Invulnerable = true;
         InLock = true;
         LockSequence();
@@ -133,6 +137,10 @@ public abstract class BossBrain : EnemyBrain
         {
             steps.Clear();
             running = false;
+            Self.SetSolid(true);
+            Self.Sprite.Offset = Vector2.Zero;
+            ContactDamage = true;
+            ContactScale = 1f;
             Invulnerable = false;
             InLock = false;
             idleTimer = 0.2f;
