@@ -882,7 +882,7 @@ public static class SelfCheck
 
         // 2. Efeito Dominó
         Check(Near(PassiveRules.DominoDamage(24f), PassiveRules.DominoMinDamage) &&
-              Near(PassiveRules.DominoDamage(140f), 49f) &&
+              Near(PassiveRules.DominoDamage(140f), 35f) &&
               Near(PassiveRules.DominoDamage(3200f), PassiveRules.DominoMaxDamage),
             "Efeito Dominó: dano em área com piso/teto");
 
@@ -928,12 +928,16 @@ public static class SelfCheck
             "All-In e Virar a Mesa: parâmetros de empurrão válidos");
         Check(EnemyCatalog.Load(EnemyKind.CartaPaus).KnockbackResistant, "Carta de Paus resiste a empurrão");
 
-        // 6. Saque Rápido (recarrega slot inativo após 2s)
+        // 6. Saque Rápido (recarrega slot inativo após 0,8s + bônus de +25% dano por 1,5s ao trocar)
         var wi = new WeaponInstance(ak47, 1);
         Check(wi.Tick(1f, true) && wi.Ammo == ak47.BaseMagazine - 1, "arma dispara 1 tiro antes de ir pro coldre");
         Check(!wi.TickInactive(1.5f, false) && wi.Ammo == ak47.BaseMagazine - 1, "sem Saque Rápido não recarrega no coldre");
-        Check(!wi.TickInactive(1.9f, true) && wi.Ammo == ak47.BaseMagazine - 1, "Saque Rápido aguarda 2,0s completos");
-        Check(wi.TickInactive(0.15f, true) && wi.Ammo == ak47.BaseMagazine && !wi.IsReloading, "Saque Rápido recarrega após 2,0s");
+        Check(!wi.TickInactive(0.7f, true) && wi.Ammo == ak47.BaseMagazine - 1, "Saque Rápido aguarda 0,8s completos");
+        Check(wi.TickInactive(0.15f, true) && wi.Ammo == ak47.BaseMagazine && !wi.IsReloading, "Saque Rápido recarrega após 0,8s");
+        wi.ActivateQuickDrawBuff();
+        Check(wi.HasQuickDrawBuff, "Saque Rápido ativa bônus de troca");
+        wi.Tick(PassiveRules.QuickDrawBuffDuration + 0.1f, false);
+        Check(!wi.HasQuickDrawBuff, "Saque Rápido expira bônus após 1,5s");
 
         // 8. Blefe Perfeito (pronto ao equipar, 15s de recarga após dash)
         Check(!RunState.IsPerfectBluffReady && !RunState.TryConsumePerfectBluff(), "Blefe Perfeito inativo sem a passiva");
