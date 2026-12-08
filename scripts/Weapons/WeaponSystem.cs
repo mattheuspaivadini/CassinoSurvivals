@@ -202,8 +202,12 @@ public partial class WeaponSystem : Node
 
     void Select(int index)
     {
-        Selected = Mathf.Clamp(index, 0, Weapons.Count - 1);
+        int next = Mathf.Clamp(index, 0, Weapons.Count - 1);
+        bool switched = next != Selected;
+        Selected = next;
         Weapons[Selected].ResetHolsterTimer();
+        if (switched && RunState.Has(Passive.SaqueRapido))
+            Weapons[Selected].ActivateQuickDrawBuff();
         EmitSignal(SignalName.WeaponsChanged);
     }
 
@@ -409,8 +413,9 @@ public partial class WeaponSystem : Node
         for (int i = 0; i < n; i++)
         {
             bool isCrit = hasCrit && RunState.Rng.NextDouble() < PassiveRules.CritChance;
-            // Fórmula aditiva (PDF, seção 4): DanoBase × (1 + BônusNível + Arsenal + MelhoriasDano + BebidaDano) × Crítico.
-            float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, RunState.DamageBonus, isCrit ? PassiveRules.CritMultiplier : 1f);
+            // Fórmula aditiva (PDF, seção 4): DanoBase × (1 + BônusNível + Arsenal + MelhoriasDano + BebidaDano + SaqueRápido) × Crítico.
+            float extraBonus = RunState.DamageBonus + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
+            float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f);
 
             // Leque uniforme para múltiplos projéteis; dispersão leve quando arma de tiro único tem SpreadAngle > 0.
             float offset;

@@ -17,10 +17,11 @@ public class WeaponInstance
     public float ReloadProgress => IsReloading ? 1f - reloadTimer / reloadDuration : 1f;
     /// <summary>True quando a arma não está recarregando e tem espaço no pente para recarga manual (#59).</summary>
     public bool CanManualReload => !IsReloading && Ammo < MagazineSize;
+    public bool HasQuickDrawBuff => quickDrawBuffTimer > 0f;
     /// <summary>Pente com o bônus de "Balas no Pente" do Caça-níquel de Melhorias.</summary>
     public int MagazineSize => Mathf.CeilToInt(Data.Magazine(Level) * RunState.MagazineMultiplier - 0.0001f);
 
-    float fireTimer, reloadTimer, reloadDuration = 1f, holsterTimer;
+    float fireTimer, reloadTimer, reloadDuration = 1f, holsterTimer, quickDrawBuffTimer;
 
     public WeaponInstance(WeaponData data, int level)
     {
@@ -50,6 +51,8 @@ public class WeaponInstance
 
     public void ResetHolsterTimer() => holsterTimer = 0f;
 
+    public void ActivateQuickDrawBuff() => quickDrawBuffTimer = PassiveRules.QuickDrawBuffDuration;
+
     /// <summary>
     /// Saque Rápido (passiva #6): arma no slot inativo recarrega automaticamente após 2s fora da mão.
     /// Retorna true no frame em que completa a recarga no coldre.
@@ -75,6 +78,7 @@ public class WeaponInstance
     public bool Tick(float dt, bool hasTarget)
     {
         holsterTimer = 0f;
+        if (quickDrawBuffTimer > 0f) quickDrawBuffTimer = Mathf.Max(0f, quickDrawBuffTimer - dt);
         if (reloadTimer > 0f)
         {
             reloadTimer -= dt;
