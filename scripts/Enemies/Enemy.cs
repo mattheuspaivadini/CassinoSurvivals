@@ -531,7 +531,7 @@ public partial class Enemy : RigidBody2D
     public static bool ShouldDrawGoldenHpBar(bool isDead, EnemyData data, float currentHp, float maxHp) =>
         ShouldDrawHpBar(isDead, data, currentHp, maxHp) && data.IsGolden;
 
-    public void TakeDamage(float amount, bool isCrit = false, bool fromDot = false)
+    public void TakeDamage(float amount, bool isCrit = false, bool fromDot = false, bool allowDomino = true)
     {
         if (dead || hp <= 0f) return;
         if (Brain != null) amount = Brain.FilterDamage(amount);
@@ -546,10 +546,10 @@ public partial class Enemy : RigidBody2D
         flashTimer = fromDot ? 0.04f : 0.06f;
         if (Data != null && !Data.IsBoss) hpBarOverlay?.QueueRedraw();
         if (!fromDot) AudioManager.Instance?.PlayEnemyHit();
-        if (hp <= 0f) ResolveDeath(killedByPlayer: true);
+        if (hp <= 0f) ResolveDeath(killedByPlayer: true, allowDomino: allowDomino);
     }
 
-    void ResolveDeath(bool killedByPlayer, bool explode = true, bool allowSplit = true, bool allowGuaranteedDrop = true)
+    void ResolveDeath(bool killedByPlayer, bool explode = true, bool allowSplit = true, bool allowGuaranteedDrop = true, bool allowDomino = true)
     {
         if (dead) return;
         dead = true;
@@ -577,8 +577,8 @@ public partial class Enemy : RigidBody2D
             if (healFrac > 0f && PlayerController.Instance != null && IsInstanceValid(PlayerController.Instance))
                 PlayerController.Instance.Heal(PlayerController.Instance.MaxHp * healFrac);
 
-            // Efeito Dominó (passiva #2): explosão curta em área ao abater.
-            if (RunState.Has(Passive.EfeitoDomino)) TriggerDominoExplosion();
+            // Efeito Dominó (passiva #2): explosão curta em área ao abater (não dispara em cadeia).
+            if (allowDomino && RunState.Has(Passive.EfeitoDomino)) TriggerDominoExplosion();
         }
         else if (Data.GuaranteedChip && allowGuaranteedDrop)
         {
@@ -657,7 +657,7 @@ public partial class Enemy : RigidBody2D
         for (int i = 0; i < victims.Count; i++)
         {
             var v = victims[i];
-            if (IsInstanceValid(v) && !v.IsDead) v.TakeDamage(dmg);
+            if (IsInstanceValid(v) && !v.IsDead) v.TakeDamage(dmg, allowDomino: false);
         }
     }
 
