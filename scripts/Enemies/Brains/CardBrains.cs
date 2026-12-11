@@ -26,12 +26,11 @@ public class EspadasBrain : EnemyBrain
             case State.Aim:
                 SnapVelocity = true;
                 // Piscada de aviso durante a mira
-                if (Self.Sprite != null)
                 {
                     float pulse = Mathf.Sin(timer * 25f) * 0.5f + 0.5f;
-                    Self.Sprite.Modulate = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), pulse * 0.7f);
+                    TelegraphTint = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), pulse * 0.7f);
                 }
-                if (timer <= 0f) { state = State.Charge; timer = ChargeDistance / (Self.MoveSpeed * ChargeMultiplier); ContactScale = 1.5f; if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color; }
+                if (timer <= 0f) { state = State.Charge; timer = ChargeDistance / (Self.MoveSpeed * ChargeMultiplier); ContactScale = 1.5f; TelegraphTint = null; }
                 return Vector2.Zero;
 
             case State.Charge:
@@ -60,7 +59,7 @@ public class EspadasBrain : EnemyBrain
 
     public override void OnDeath()
     {
-        if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
+        TelegraphTint = null;
     }
 }
 
@@ -91,14 +90,11 @@ public class OurosBrain : EnemyBrain
         {
             aimTimer -= dt;
             // Piscada de aviso durante a mira
-            if (Self.Sprite != null)
-            {
-                float pulse = Mathf.Sin(aimTimer * 20f) * 0.5f + 0.5f;
-                Self.Sprite.Modulate = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), pulse * 0.6f);
-            }
+            float pulse = Mathf.Sin(aimTimer * 20f) * 0.5f + 0.5f;
+            TelegraphTint = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), pulse * 0.6f);
             if (aimTimer <= 0f)
             {
-                if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
+                TelegraphTint = null;
                 EnemyProjectile.Fire(Self, Self.GlobalPosition, aimDir, ProjectileSpeed, Data.ProjectileDamage * Self.DamageMultiplier, DiamondColor,
                     texture: Data.ProjectileSprite, region: Data.ProjectileRegion);
                 Self.PlayAttack();
@@ -111,8 +107,9 @@ public class OurosBrain : EnemyBrain
             fireTimer = FireInterval;
             aimTimer = AimWarnTime;
             aimDir = toPlayer.Normalized();
-            // Linha de aviso curta antes do tiro
-            Telegraph.Line(Self, Self.GlobalPosition, Self.GlobalPosition + aimDir * range, Self.Radius * 0.5f, AimWarnTime, null, () => Self.IsDead);
+            float len = Mathf.Min(range, FreeDistance(Self.GlobalPosition, aimDir, range));
+            // Linha de aviso curta antes do tiro (limitada por paredes sólidas)
+            Telegraph.Line(Self, Self.GlobalPosition, Self.GlobalPosition + aimDir * len, Self.Radius * 0.5f, AimWarnTime, null, () => Self.IsDead);
             return Vector2.Zero;
         }
         return KeepDistance(toPlayer, 4.5f, 7f, Self.MoveSpeed, ref strafe);
@@ -120,7 +117,7 @@ public class OurosBrain : EnemyBrain
 
     public override void OnDeath()
     {
-        if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
+        TelegraphTint = null;
     }
 }
 
@@ -148,17 +145,8 @@ public class CopasBrain : EnemyBrain
         if (summonWarnTimer > 0f)
         {
             summonWarnTimer -= dt;
-            // Pulsação no chão durante o aviso
-            if (Self.Sprite != null)
-            {
-                float pulse = Mathf.Sin(summonWarnTimer * 15f) * 0.5f + 0.5f;
-                Self.Sprite.Modulate = Self.Data.Color.Lerp(new Color(1f, 0.3f, 0.6f), pulse * 0.5f);
-            }
             if (summonWarnTimer <= 0f)
-            {
-                if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
                 Summon();
-            }
             return Vector2.Zero;
         }
 
@@ -166,8 +154,7 @@ public class CopasBrain : EnemyBrain
         {
             timer = SummonInterval;
             summonWarnTimer = SummonWarnTime;
-            // Círculo de aviso ao redor da Copas
-            Telegraph.Circle(Self, Self.GlobalPosition, 2.5f * Units.Px, SummonWarnTime, null, () => Self.IsDead);
+            Self.PlaySpecialAnim("beijinho", 0.72f);
             return Vector2.Zero;
         }
         return KeepDistance(toPlayer, 5.5f, 8f, Self.MoveSpeed, ref strafe);
@@ -188,7 +175,7 @@ public class CopasBrain : EnemyBrain
 
     public override void OnDeath()
     {
-        if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
+        TelegraphTint = null;
         Prune();
         var copy = hearts.ToArray();
         hearts.Clear();
@@ -198,24 +185,43 @@ public class CopasBrain : EnemyBrain
     void Prune() => hearts.RemoveAll(h => h == null || !GodotObject.IsInstanceValid(h) || h.IsDead);
 }
 
-/// <summary>Carta de Paus (♣): tanque pesado, carrega e investe com aviso de cone (1,0s), causando dano em área no impacto.</summary>
+/// <summary>Carta de Paus (♣): tanque pesado, carrega e investe com aviso de cone (1,0s) ou esmaga o chão com os punhos em área.</summary>
 public class PausBrain : EnemyBrain
 {
     const float ChargeInterval = 3.0f;
     const float AimTime = 1.0f;
     const float ChargeMultiplier = 2.0f;
-    const float TriggerRange = 5f;   // unidades
-    const float ChargeDistance = 6f; // unidades
-    const float Recover = 0.8f;
-    const float SlamRadius = 2.0f;   // unidades - raio do dano em área no impacto
+    const float TriggerRange = 5f;     // unidades
+    const float SlamTriggerRange = 2.2f; // unidades - esmagamento direto de perto
+    const float ChargeDistance = 6f;   // unidades
+    const float SlamAnimDuration = 1.0f;
+    const float SlamImpactTime = 0.54f; // frame 7 de 13 @ 13 fps
+    const float SlamRadius = 2.2f;     // unidades - raio do dano em área do esmagamento
+    const float SlamDamageScale = 1.25f;
+    const float Recover = 0.35f;
 
-    enum State { Chase, Aim, Charge, Recover }
+    enum State { Chase, Aim, Charge, Slam, Recover }
     State state;
     float timer, chargeCooldown = 1.5f;
-    Vector2 chargeDir;
+    Vector2 chargeDir, slamCenter;
+    bool slamHitDone;
 
     public override bool FacePlayer => state == State.Aim;
     public override bool ContactDamage => state != State.Aim; // não bate enquanto mira
+
+    void StartSlam(Vector2 dir)
+    {
+        state = State.Slam;
+        SnapVelocity = true;
+        ContactScale = 1f;
+        TelegraphTint = null;
+        Vector2 d = dir.LengthSquared() > 0.001f ? dir.Normalized() : Vector2.Down;
+        slamCenter = Self.GlobalPosition + d * (Self.Radius * 0.75f);
+        timer = SlamAnimDuration;
+        slamHitDone = false;
+        Self.PlaySpecialAnim("esmagar", SlamAnimDuration);
+        Telegraph.Circle(Self, slamCenter, SlamRadius * Units.Px, SlamImpactTime, null, () => Self.IsDead);
+    }
 
     public override Vector2 Think(float dt, Vector2 toPlayer)
     {
@@ -226,36 +232,57 @@ public class PausBrain : EnemyBrain
             case State.Aim:
                 SnapVelocity = true;
                 // Piscada vermelha + brilho durante a mira
-                if (Self.Sprite != null)
                 {
                     float pulse = Mathf.Sin(timer * 20f) * 0.5f + 0.5f;
-                    Self.Sprite.Modulate = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), pulse * 0.8f);
+                    TelegraphTint = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), pulse * 0.8f);
                 }
                 if (timer <= 0f)
                 {
                     state = State.Charge;
                     timer = ChargeDistance / (Self.MoveSpeed * ChargeMultiplier);
                     ContactScale = 2.0f;
-                    if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
+                    TelegraphTint = null;
                 }
                 return Vector2.Zero;
 
             case State.Charge:
-                if (timer <= 0f || FreeDistance(Self.GlobalPosition, chargeDir, Self.Radius + 0.3f * Units.Px) < 1f)
+            {
+                float stopReach = Self.Radius + 1.1f * Units.Px;
+                if (timer <= 0f
+                    || FreeDistance(Self.GlobalPosition, chargeDir, Self.Radius + 0.3f * Units.Px) < 1f
+                    || toPlayer.LengthSquared() <= stopReach * stopReach)
                 {
-                    state = State.Recover;
-                    timer = Recover;
-                    ContactScale = 1f;
-                    // Impacto: dano em área (cone/ground slam)
-                    float slamR = SlamRadius * Units.Px;
-                    Telegraph.Circle(Self, Self.GlobalPosition + chargeDir * Self.Radius, slamR, 0.15f, null, () => Self.IsDead);
-                    GameFeel.PulseRing(Self, Self.GlobalPosition + chargeDir * Self.Radius, slamR, new Color(1f, 0.3f, 0.15f), 0.22f);
+                    StartSlam(chargeDir);
+                    return Vector2.Zero;
                 }
                 return chargeDir * Self.MoveSpeed * ChargeMultiplier * Units.Px;
+            }
+
+            case State.Slam:
+                if (!slamHitDone && timer <= SlamAnimDuration - SlamImpactTime)
+                {
+                    slamHitDone = true;
+                    float slamR = SlamRadius * Units.Px;
+                    GameFeel.PulseRing(Self, slamCenter, slamR, new Color(1f, 0.35f, 0.15f), 0.28f);
+                    GameFeel.WorldBurst(Self, slamCenter, new Color(1f, 0.65f, 0.25f), 16, 220f);
+                    GameFeel.Shake(3.5f, 0.14f);
+                    var p = Player;
+                    if (p != null && GodotObject.IsInstanceValid(p) && EnemyRules.InCircle(p.GlobalPosition, slamCenter, slamR + p.RadiusPx))
+                        p.TakeDamage(Data.ContactDamage * Self.DamageMultiplier * SlamDamageScale);
+                }
+                if (timer <= 0f) { state = State.Recover; timer = Recover; }
+                return Vector2.Zero;
 
             case State.Recover:
                 if (timer <= 0f) { state = State.Chase; SnapVelocity = false; chargeCooldown = ChargeInterval; }
                 return Vector2.Zero;
+        }
+
+        float slamRange = SlamTriggerRange * Units.Px;
+        if (chargeCooldown <= 0f && toPlayer.LengthSquared() <= slamRange * slamRange)
+        {
+            StartSlam(toPlayer);
+            return Vector2.Zero;
         }
 
         float range = TriggerRange * Units.Px;
@@ -265,9 +292,9 @@ public class PausBrain : EnemyBrain
             state = State.Aim;
             timer = AimTime;
             chargeDir = toPlayer.Normalized();
-            float len = Mathf.Min(ChargeDistance * Units.Px, FreeDistance(Self.GlobalPosition, chargeDir, ChargeDistance * Units.Px));
-            // Cone de aviso mostrando a área de investida + impacto
-            Telegraph.Cone(Self, Self.GlobalPosition, chargeDir, ChargeDistance * Units.Px, 35f, AimTime, null, () => Self.IsDead);
+            float len = Mathf.Max(Self.Radius * 2f, Mathf.Min(ChargeDistance * Units.Px, FreeDistance(Self.GlobalPosition, chargeDir, ChargeDistance * Units.Px)));
+            // Cone de aviso limitado por paredes sólidas mostrando a área real da investida
+            Telegraph.Cone(Self, Self.GlobalPosition, chargeDir, len, 35f, AimTime, null, () => Self.IsDead);
             return Vector2.Zero;
         }
         return Self.SteerTo(playerPos, Self.MoveSpeed);
@@ -275,6 +302,6 @@ public class PausBrain : EnemyBrain
 
     public override void OnDeath()
     {
-        if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
+        TelegraphTint = null;
     }
 }

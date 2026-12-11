@@ -1,12 +1,19 @@
+using System.Collections.Generic;
 using Godot;
 
-/// <summary>Caminhos padrão dos .tres por tipo, usados quando a cena não configura o inimigo.</summary>
+/// <summary>
+/// Caminhos padrão e cache dos .tres de inimigos/bosses.
+/// Manter referência forte aos templates carregados evita a corrida de GC do Godot 4 .NET
+/// (SwapGCHandleForType) quando múltiplos GD.Load&lt;EnemyData&gt; ocorrem em sequência.
+/// </summary>
 public static class EnemyCatalog
 {
     public const string RainhaPath = "res://resources/enemies/Rainha.tres";
     public const string ReiPath = "res://resources/enemies/ReiDePaus.tres";
     public const string TigrinhoPath = "res://resources/enemies/Tigrinho.tres";
     public const string MaquinaPath = "res://resources/enemies/MaquinaCacaNiquel.tres";
+
+    static readonly Dictionary<string, EnemyData> cache = new Dictionary<string, EnemyData>();
 
     public static string PathFor(EnemyKind kind) => kind switch
     {
@@ -28,15 +35,21 @@ public static class EnemyCatalog
         _ => TigrinhoPath,
     };
 
-    public static EnemyData Load(EnemyKind kind)
+    public static EnemyData Load(EnemyKind kind) => LoadCached(PathFor(kind));
+
+    public static EnemyData LoadBoss(BossKind boss) => LoadCached(BossPath(boss));
+
+    static EnemyData LoadCached(string path)
     {
-        string path = PathFor(kind);
-        return path != null && ResourceLoader.Exists(path) ? GD.Load<EnemyData>(path) : null;
+        if (string.IsNullOrEmpty(path)) return null;
+        if (cache.TryGetValue(path, out var cached) && GodotObject.IsInstanceValid(cached))
+            return cached;
+        if (!ResourceLoader.Exists(path)) return null;
+        var data = GD.Load<EnemyData>(path);
+        if (data != null) cache[path] = data;
+        return data;
     }
 
-    public static EnemyData LoadBoss(BossKind boss)
-    {
-        string path = BossPath(boss);
-        return ResourceLoader.Exists(path) ? GD.Load<EnemyData>(path) : null;
-    }
+    /// <summary>Libera o cache ao encerrar o jogo para evitar vazamento de Resources na saída.</summary>
+    public static void ClearCache() => cache.Clear();
 }

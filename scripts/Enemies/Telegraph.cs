@@ -17,9 +17,10 @@ public partial class Telegraph : Node2D
     float radius, halfWidth, spread, duration, timer;
     Action onStrike;
     Func<bool> cancelled;
+    Node2D follow;
 
-    public static Telegraph Circle(Node context, Vector2 center, float radiusPx, float seconds, Action onStrike, Func<bool> cancelled = null) =>
-        Create(context, Shape.Circle, center, center, radiusPx, 0f, 0f, seconds, onStrike, cancelled);
+    public static Telegraph Circle(Node context, Vector2 center, float radiusPx, float seconds, Action onStrike, Func<bool> cancelled = null, Node2D follow = null) =>
+        Create(context, Shape.Circle, center, center, radiusPx, 0f, 0f, seconds, onStrike, cancelled, follow);
 
     public static Telegraph Line(Node context, Vector2 from, Vector2 to, float halfWidthPx, float seconds, Action onStrike, Func<bool> cancelled = null) =>
         Create(context, Shape.Line, from, to, 0f, halfWidthPx, 0f, seconds, onStrike, cancelled);
@@ -27,15 +28,15 @@ public partial class Telegraph : Node2D
     public static Telegraph Cone(Node context, Vector2 origin, Vector2 aim, float lengthPx, float spreadDegrees, float seconds, Action onStrike, Func<bool> cancelled = null) =>
         Create(context, Shape.Cone, origin, origin + aim.Normalized() * lengthPx, lengthPx, 0f, Mathf.DegToRad(spreadDegrees), seconds, onStrike, cancelled);
 
-    static Telegraph Create(Node context, Shape shape, Vector2 a, Vector2 b, float radius, float halfWidth, float spread, float seconds, Action onStrike, Func<bool> cancelled)
+    static Telegraph Create(Node context, Shape shape, Vector2 a, Vector2 b, float radius, float halfWidth, float spread, float seconds, Action onStrike, Func<bool> cancelled, Node2D follow = null)
     {
         var t = new Telegraph
         {
             shape = shape, a = a, b = b, radius = radius, halfWidth = halfWidth, spread = spread,
-            duration = Mathf.Max(0.05f, seconds), onStrike = onStrike, cancelled = cancelled, ZIndex = 0,
+            duration = Mathf.Max(0.05f, seconds), onStrike = onStrike, cancelled = cancelled, follow = follow, ZIndex = 0,
             TelegraphShape = shape,
         };
-        var root = context.GetTree()?.CurrentScene ?? context;
+        var root = (context.IsInsideTree() ? context.GetTree()?.CurrentScene : null) ?? context;
         root.AddChild(t);
         return t;
     }
@@ -45,6 +46,7 @@ public partial class Telegraph : Node2D
         if (cancelled != null && cancelled()) { QueueFree(); return; }
         if (GameManager.Instance != null && GameManager.Instance.State != GameState.Playing) return;
 
+        if (follow != null && IsInstanceValid(follow)) a = follow.GlobalPosition;
         timer += (float)delta;
         QueueRedraw();
         if (timer < duration) return;
@@ -68,10 +70,12 @@ public partial class Telegraph : Node2D
 
             case Shape.Line:
             {
-                Vector2 dir = (b - a).Normalized();
+                Vector2 delta = b - a;
+                if (delta.LengthSquared() < 0.0001f) break;
+                Vector2 dir = delta.Normalized();
                 Vector2 n = dir.Orthogonal() * halfWidth;
-                Vector2 tip = a + (b - a) * p;
-                DrawColoredPolygon(new[] { a + n, b + n, b - n, a - n }, new Color(Warn, 0.12f));
+                Vector2 tip = a + delta * p;
+                DrawColoredPolygon(new[] { a + n, b + n, b - n, a - n }, new Color(Warn, 0.14f));
                 DrawColoredPolygon(new[] { a + n, tip + n, tip - n, a - n }, fill);
                 DrawPolyline(new[] { a + n, b + n, b - n, a - n, a + n }, edge, 3f);
                 break;
@@ -83,15 +87,19 @@ public partial class Telegraph : Node2D
                 const int steps = 16;
                 var outer = new Vector2[steps + 2];
                 var inner = new Vector2[steps + 2];
-                outer[0] = inner[0] = a;
+                var outline = new Vector2[steps + 3];
+                outer[0] = inner[0] = outline[0] = a;
                 for (int i = 0; i <= steps; i++)
                 {
                     float ang = baseAngle - spread / 2f + spread * i / steps;
                     outer[i + 1] = a + Vector2.FromAngle(ang) * radius;
                     inner[i + 1] = a + Vector2.FromAngle(ang) * radius * p;
+                    outline[i + 1] = outer[i + 1];
                 }
-                DrawColoredPolygon(outer, new Color(Warn, 0.12f));
+                outline[steps + 2] = a;
+                DrawColoredPolygon(outer, new Color(Warn, 0.14f));
                 DrawColoredPolygon(inner, fill);
+                DrawPolyline(outline, edge, 3f);
                 break;
             }
         }

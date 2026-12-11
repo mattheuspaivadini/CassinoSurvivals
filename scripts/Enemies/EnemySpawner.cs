@@ -38,8 +38,10 @@ public partial class EnemySpawner : Node
     [Signal] public delegate void BossSpawnedEventHandler();
     /// <summary>Um inimigo saiu da lista ativa (morreu).</summary>
     [Signal] public delegate void EnemyRemovedEventHandler();
-    /// <summary>Um inimigo extra nasceu fora do plano inicial (ex.: "Troco" da Fichona).</summary>
+    /// <summary>Um inimigo extra nasceu fora do plano inicial (ex.: "Troco" fora da campanha).</summary>
     [Signal] public delegate void ExtraEnemySpawnedEventHandler();
+    /// <summary>Um inimigo pré-contado no total inicial da fase nasceu (ex.: "Troco" da Fichona planejado).</summary>
+    [Signal] public delegate void PrecountedEnemySpawnedEventHandler();
 
     public bool HasBossSpawned { get; private set; }
     public IReadOnlyList<Enemy> Active => active;
@@ -94,15 +96,17 @@ public partial class EnemySpawner : Node
         EmitSignal(SignalName.BossSpawned);
     }
 
-    public Enemy Spawn(EnemyData data, Vector2 pos, float hpMultiplier, bool isExtra = false, float damageMultiplier = 1f)
+    public Enemy Spawn(EnemyData data, Vector2 pos, float hpMultiplier, bool isExtra = false, float damageMultiplier = 1f, bool precountedSplit = false)
     {
         var e = EnemyScene.Instantiate<Enemy>();
         e.Position = pos; // antes do AddChild: o corpo já nasce no lugar certo
         AddChild(e);
         e.Init(data, hpMultiplier, damageMultiplier);
+        CodexProgress.RecordEnemyEncounter(data);
         e.ActiveIndex = active.Count;
         active.Add(e);
-        if (isExtra) EmitSignal(SignalName.ExtraEnemySpawned);
+        if (precountedSplit) EmitSignal(SignalName.PrecountedEnemySpawned);
+        else if (isExtra) EmitSignal(SignalName.ExtraEnemySpawned);
         return e;
     }
 
@@ -129,12 +133,21 @@ public partial class EnemySpawner : Node
             var e = active[i];
             if (e == self) continue;
             Vector2 d = p - e.GlobalPosition;
-            float r = (self.Radius + e.Radius) * 1.3f;
+            float r = (self.Radius + e.Radius) * 1.45f;
             float l2 = d.LengthSquared();
-            if (l2 < 0.0001f || l2 >= r * r) continue;
+            if (l2 >= r * r) continue;
+            if (l2 < 0.0001f)
+            {
+                // Desempate determinístico evita que dois inimigos no mesmo ponto fiquem colados para sempre (#29).
+                float angle = ((self.ActiveIndex * 2.39996f) + (i * 0.7f)) % Mathf.Tau;
+                push += Vector2.FromAngle(angle);
+                continue;
+            }
             float l = Mathf.Sqrt(l2);
             push += d / l * (1f - l / r);
         }
+        const float MaxPush = 2.0f;
+        if (push.LengthSquared() > MaxPush * MaxPush) push = push.Normalized() * MaxPush;
         return push;
     }
 

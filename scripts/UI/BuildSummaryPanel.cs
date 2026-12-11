@@ -1,0 +1,319 @@
+using System.Collections.Generic;
+using System.Text;
+using Godot;
+
+/// <summary>
+/// Painel visual de "Resumo da Build" (issue #60): cartões visuais das armas com ícones reais,
+/// pílulas de melhorias acumuladas da run, bebidas ativas, passivas da Roleta e Loja Externa.
+/// Usado no Menu de Pausa e no overlay [Tab] do HUD.
+/// </summary>
+public partial class BuildSummaryPanel : PanelContainer
+{
+    VBoxContainer contentCol;
+
+    public BuildSummaryPanel()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        CasinoUiTheme.StylePanel(this, CasinoUiTheme.Cyan, marginH: 20, marginV: 16, bgAlpha: 0.96f);
+
+        var outer = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        outer.AddThemeConstantOverride("separation", 10);
+        AddChild(outer);
+
+        outer.AddChild(CasinoUiTheme.MakeTitle("RESUMO DA BUILD", 28, CasinoUiTheme.Cyan, new Color(0.04f, 0.14f, 0.24f), 6));
+
+        var scroll = new ScrollContainer
+        {
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            MouseFilter = MouseFilterEnum.Pass,
+        };
+        outer.AddChild(scroll);
+
+        contentCol = new VBoxContainer
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        contentCol.AddThemeConstantOverride("separation", 10);
+        scroll.AddChild(contentCol);
+    }
+
+    public void Refresh(WeaponSystem ws = null)
+    {
+        ws ??= PlayerController.Instance?.GetNodeOrNull<WeaponSystem>("WeaponSystem");
+        var gm = GameManager.Instance;
+        IReadOnlyList<WeaponInstance> weapons = ws != null && IsInstanceValid(ws) ? ws.Weapons : null;
+        bool hardcore = gm?.IsHardcoreMode == true;
+
+        foreach (Node child in contentCol.GetChildren())
+            child.QueueFree();
+
+        // 1. Armas equipadas com ícone real + estatísticas
+        contentCol.AddChild(CasinoUiTheme.MakeSectionHeader("ARMAS EQUIPADAS", CasinoUiTheme.Gold, 16));
+        if (weapons != null && weapons.Count > 0)
+        {
+            int shown = Mathf.Min(weapons.Count, WeaponSystem.MaxSlots);
+            for (int i = 0; i < shown; i++)
+            {
+                var w = weapons[i];
+                if (w?.Data == null) continue;
+                contentCol.AddChild(MakeWeaponCard(i + 1, w));
+            }
+        }
+        else
+        {
+            contentCol.AddChild(MakeMutedLabel("Nenhuma arma equipada no momento."));
+        }
+
+        // 2. Melhorias da Run em pílulas coloridas
+        contentCol.AddChild(CasinoUiTheme.MakeSectionHeader("MELHORIAS DA RUN", CasinoUiTheme.Gold, 16));
+        var pillsGrid = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
+        pillsGrid.AddThemeConstantOverride("h_separation", 8);
+        pillsGrid.AddThemeConstantOverride("v_separation", 8);
+        contentCol.AddChild(pillsGrid);
+
+        int hpPct = Mathf.RoundToInt(RunState.Bonus(UpgradeStat.MaxHp) * 100f);
+        int moveEffPct = Mathf.RoundToInt((RunState.MoveSpeedMultiplier - 1f) * 100f);
+        int dashPct = Mathf.RoundToInt(RunState.Bonus(UpgradeStat.DashCooldown) * 100f);
+        int dmgPct = Mathf.RoundToInt(RunState.Bonus(UpgradeStat.Damage) * 100f);
+        int magPct = Mathf.RoundToInt(RunState.Bonus(UpgradeStat.Magazine) * 100f);
+        int relPct = Mathf.RoundToInt(RunState.Bonus(UpgradeStat.Reload) * 100f);
+
+        pillsGrid.AddChild(CasinoUiTheme.MakeStatPill("HP MÁX", $"+{hpPct}%", CasinoUiTheme.Emerald));
+        pillsGrid.AddChild(CasinoUiTheme.MakeStatPill("VEL.", $"+{moveEffPct}%", CasinoUiTheme.Cyan));
+        pillsGrid.AddChild(CasinoUiTheme.MakeStatPill("DASH", $"-{dashPct}%", CasinoUiTheme.PurpleAccent));
+        pillsGrid.AddChild(CasinoUiTheme.MakeStatPill("DANO", $"+{dmgPct}%", CasinoUiTheme.Crimson));
+        pillsGrid.AddChild(CasinoUiTheme.MakeStatPill("PENTE", $"+{magPct}%", CasinoUiTheme.Gold));
+        pillsGrid.AddChild(CasinoUiTheme.MakeStatPill("RECARGA", $"-{relPct}%", CasinoUiTheme.Magenta));
+
+        // Bebidas ativas
+        var drinksRow = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
+        drinksRow.AddThemeConstantOverride("h_separation", 8);
+        drinksRow.AddThemeConstantOverride("v_separation", 6);
+        bool anyDrink = false;
+        for (int i = 0; i < DrinkRules.Count; i++)
+        {
+            var d = (DrinkType)i;
+            if (!RunState.IsActive(d)) continue;
+            anyDrink = true;
+            drinksRow.AddChild(CasinoUiTheme.MakeStatPill(DrinkRules.Name(d).ToUpper(), $"{Mathf.CeilToInt(RunState.TimeLeft(d))}s", CasinoUiTheme.Magenta));
+        }
+        if (anyDrink) contentCol.AddChild(drinksRow);
+
+        // Loja Externa ou Hardcore
+        var metaCard = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        CasinoUiTheme.StyleCard(metaCard, hardcore ? CasinoUiTheme.Crimson : CasinoUiTheme.Emerald,
+            CasinoUiTheme.CardBgDark, padH: 12, padV: 8, radius: 9);
+        var metaLbl = new Label
+        {
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            MouseFilter = MouseFilterEnum.Ignore,
+            Text = hardcore
+                ? "★ MODO HARDCORE: Loja Externa desativada (status 100% base)."
+                : $"Loja Externa · Vigor Nv {MetaProgress.Level(MetaProgress.Upgrade.Vigor)} · Arsenal Nv {MetaProgress.Level(MetaProgress.Upgrade.Arsenal)} · Sorte Nv {MetaProgress.Level(MetaProgress.Upgrade.Sorte)} · Barman Nv {MetaProgress.Level(MetaProgress.Upgrade.Barman)} · Imort. Nv {MetaProgress.Level(MetaProgress.Upgrade.Imortalidade)}",
+        };
+        metaLbl.AddThemeFontSizeOverride("font_size", 13);
+        metaLbl.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
+        metaLbl.AddThemeColorOverride("font_color", hardcore ? CasinoUiTheme.Crimson : CasinoUiTheme.Emerald);
+        metaCard.AddChild(metaLbl);
+        contentCol.AddChild(metaCard);
+
+        // 3. Passivas da Roleta com ícone real + descrição legível
+        contentCol.AddChild(CasinoUiTheme.MakeSectionHeader($"PASSIVAS DA ROLETA ({RunState.Passives.Count})", CasinoUiTheme.Magenta, 16));
+        if (RunState.Passives.Count == 0)
+        {
+            contentCol.AddChild(MakeMutedLabel("Nenhuma passiva equipada ainda. Visite a Mesa de Roleta!"));
+        }
+        else
+        {
+            foreach (var p in RunState.Passives)
+                contentCol.AddChild(MakePassiveRow(p));
+        }
+    }
+
+    static PanelContainer MakeWeaponCard(int slot, WeaponInstance w)
+    {
+        var card = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        Color border = w.IsGolden ? CasinoUiTheme.Gold : CasinoUiTheme.Cyan;
+        CasinoUiTheme.StyleCard(card, border, CasinoUiTheme.CardBg, padH: 12, padV: 8, radius: 10);
+
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("separation", 12);
+        card.AddChild(row);
+
+        var tex = CasinoUiTheme.LoadTexture(SlotMachineUI.WeaponFramePath(w.Data));
+        row.AddChild(new TextureRect
+        {
+            Texture = tex,
+            CustomMinimumSize = new Vector2(54f, 54f),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+            MouseFilter = MouseFilterEnum.Ignore,
+        });
+
+        var col = new VBoxContainer
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        col.AddThemeConstantOverride("separation", 3);
+        row.AddChild(col);
+
+        string tag = w.IsGolden ? "  ★ DOURADA" : string.Empty;
+        var title = new Label
+        {
+            Text = $"[{slot}] {w.Data.WeaponName}  ·  Nv {w.Level}/{WeaponInstance.MaxLevel}{tag}",
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        title.AddThemeFontSizeOverride("font_size", 16);
+        title.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+        title.AddThemeColorOverride("font_color", w.IsGolden ? CasinoUiTheme.GoldBright : CasinoUiTheme.TextPrimary);
+        CasinoUiTheme.ApplyOutline(title, 3, shadow: false);
+        col.AddChild(title);
+
+        float shotDmg = w.Data.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, RunState.DamageBonus, 1f);
+        float rate = 1f / Mathf.Max(0.01f, w.Data.FireIntervalAt(w.Level) / RunState.FireRateMultiplier);
+        float reload = w.Data.ReloadTime(w.Level) * RunState.ReloadMultiplier;
+        string dmgStr = w.Data.ProjectilesPerShot > 1 ? $"{w.Data.ProjectilesPerShot}×{shotDmg:0.#}" : $"{shotDmg:0.#}";
+
+        var stats = new Label
+        {
+            Text = $"Dano {dmgStr}   ·   Pente {w.MagazineSize}   ·   {rate:0.0}/s   ·   Rec. {reload:0.00}s",
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        stats.AddThemeFontSizeOverride("font_size", 13);
+        stats.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
+        stats.AddThemeColorOverride("font_color", CasinoUiTheme.TextSecondary);
+        col.AddChild(stats);
+
+        return card;
+    }
+
+    static PanelContainer MakePassiveRow(Passive p)
+    {
+        var card = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        CasinoUiTheme.StyleCard(card, CasinoUiTheme.PurpleAccent, CasinoUiTheme.CardBg, padH: 10, padV: 7, radius: 10);
+
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("separation", 10);
+        card.AddChild(row);
+
+        var tex = CasinoUiTheme.LoadTexture(LoungeModalUI.PassiveFramePath(p));
+        row.AddChild(new TextureRect
+        {
+            Texture = tex,
+            CustomMinimumSize = new Vector2(44f, 44f),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+            MouseFilter = MouseFilterEnum.Ignore,
+        });
+
+        var col = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        col.AddThemeConstantOverride("separation", 2);
+        row.AddChild(col);
+
+        var name = new Label { Text = PassiveCatalog.Name(p), MouseFilter = MouseFilterEnum.Ignore };
+        name.AddThemeFontSizeOverride("font_size", 15);
+        name.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+        name.AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
+        CasinoUiTheme.ApplyOutline(name, 3, shadow: false);
+        col.AddChild(name);
+
+        var desc = new Label
+        {
+            Text = PassiveCatalog.Description(p),
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        desc.AddThemeFontSizeOverride("font_size", 13);
+        desc.AddThemeColorOverride("font_color", CasinoUiTheme.TextSecondary);
+        col.AddChild(desc);
+
+        return card;
+    }
+
+    static Label MakeMutedLabel(string text)
+    {
+        var lbl = new Label { Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Ignore };
+        lbl.AddThemeFontSizeOverride("font_size", 14);
+        lbl.AddThemeColorOverride("font_color", CasinoUiTheme.TextMuted);
+        return lbl;
+    }
+
+    /// <summary>Formatter puro usado pelos testes automatizados do SelfCheck (#60).</summary>
+    public static string FormatSummary(IReadOnlyList<WeaponInstance> weapons, bool hardcore)
+    {
+        var sb = new StringBuilder(1024);
+
+        sb.Append("[color=#FFD133][b]ARMAS EQUIPADAS[/b][/color]\n");
+        if (weapons != null && weapons.Count > 0)
+        {
+            int shown = Mathf.Min(weapons.Count, WeaponSystem.MaxSlots);
+            for (int i = 0; i < shown; i++)
+            {
+                var w = weapons[i];
+                if (w?.Data == null) continue;
+                float shotDmg = w.Data.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, RunState.DamageBonus, 1f);
+                float rate = 1f / Mathf.Max(0.01f, w.Data.FireIntervalAt(w.Level) / RunState.FireRateMultiplier);
+                float reload = w.Data.ReloadTime(w.Level) * RunState.ReloadMultiplier;
+                string tag = w.IsGolden ? " [color=#FFD133]★ DOURADA[/color]" : string.Empty;
+                string dmgStr = w.Data.ProjectilesPerShot > 1
+                    ? $"{w.Data.ProjectilesPerShot}×{shotDmg:0.#}"
+                    : $"{shotDmg:0.#}";
+                sb.Append($"• [b]Slot {i + 1}: {w.Data.WeaponName}[/b] (Nv {w.Level}/{WeaponInstance.MaxLevel}){tag}\n");
+                sb.Append($"   [color=#B8C6DB]Dano {dmgStr} · Pente {w.MagazineSize} · {rate:0.0}/s · Rec. {reload:0.00}s[/color]\n");
+            }
+        }
+        else
+        {
+            sb.Append("[color=#9990A8]• Nenhuma arma equipada no momento.[/color]\n");
+        }
+
+        sb.Append("\n[color=#FFD133][b]MELHORIAS DA RUN[/b][/color]\n");
+        int hpPct = Mathf.RoundToInt(RunState.Bonus(UpgradeStat.MaxHp) * 100f);
+        int movePct = Mathf.RoundToInt(RunState.Bonus(UpgradeStat.MoveSpeed) * 100f);
+        int moveEffPct = Mathf.RoundToInt((RunState.MoveSpeedMultiplier - 1f) * 100f);
+        int dashPct = Mathf.RoundToInt(RunState.Bonus(UpgradeStat.DashCooldown) * 100f);
+        int dmgPct = Mathf.RoundToInt(RunState.Bonus(UpgradeStat.Damage) * 100f);
+        int magPct = Mathf.RoundToInt(RunState.Bonus(UpgradeStat.Magazine) * 100f);
+        int relPct = Mathf.RoundToInt(RunState.Bonus(UpgradeStat.Reload) * 100f);
+        sb.Append($"• HP Máx: [b]+{hpPct}%[/b]   ·   Vel.: [b]+{movePct}%[/b] [color=#8EA4C0](atual +{moveEffPct}%, teto +60%)[/color]\n");
+        sb.Append($"• Dash: [b]-{dashPct}%[/b]   ·   Dano: [b]+{dmgPct}%[/b]   ·   Pente: [b]+{magPct}%[/b]   ·   Recarga: [b]-{relPct}%[/b]\n");
+
+        bool anyDrink = false;
+        for (int i = 0; i < DrinkRules.Count; i++)
+        {
+            var d = (DrinkType)i;
+            if (!RunState.IsActive(d)) continue;
+            if (!anyDrink) { sb.Append("• Bebidas ativas: "); anyDrink = true; }
+            else sb.Append(" · ");
+            sb.Append($"[color=#FF8AD4][b]{DrinkRules.Name(d)}[/b] ({Mathf.CeilToInt(RunState.TimeLeft(d))}s)[/color]");
+        }
+        if (anyDrink) sb.Append('\n');
+
+        if (hardcore)
+            sb.Append("• [color=#FF6673][b]MODO HARDCORE:[/b] Loja Externa desativada (status 100% base).[/color]\n");
+        else
+            sb.Append($"• [color=#73FF80]Loja Externa:[/color] Vigor Nv {MetaProgress.Level(MetaProgress.Upgrade.Vigor)} · Arsenal Nv {MetaProgress.Level(MetaProgress.Upgrade.Arsenal)} · Sorte Nv {MetaProgress.Level(MetaProgress.Upgrade.Sorte)} · Barman Nv {MetaProgress.Level(MetaProgress.Upgrade.Barman)} · Imort. Nv {MetaProgress.Level(MetaProgress.Upgrade.Imortalidade)}\n");
+
+        sb.Append($"\n[color=#FFD133][b]PASSIVAS DA ROLETA ({RunState.Passives.Count})[/b][/color]\n");
+        if (RunState.Passives.Count == 0)
+        {
+            sb.Append("[color=#9990A8]• Nenhuma passiva equipada ainda.[/color]");
+        }
+        else
+        {
+            foreach (var p in RunState.Passives)
+                sb.Append($"• [color=#C480FF][b]{PassiveCatalog.Name(p)}:[/b][/color] {PassiveCatalog.Description(p)}\n");
+        }
+
+        return sb.ToString().TrimEnd();
+    }
+}

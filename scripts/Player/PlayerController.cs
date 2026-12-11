@@ -13,6 +13,8 @@ public partial class PlayerController : RigidBody2D
 	[Export] public float RollSpeed { get; set; } = 15f;
 	[Export] public float RollDuration { get; set; } = 0.25f;
 	[Export] public float RollCooldown { get; set; } = 0.6f;
+	/// <summary>Janela de input buffer do Dash (s): apertar Espaço um pouco antes do fim do cooldown ainda dispara (#59).</summary>
+	[Export] public float RollBufferDuration { get; set; } = 0.12f;
 	/// <summary>Invulnerabilidade pós-dano (PDF, seção 3: 0,5s). Evita múltiplos golpes no dash/poças.</summary>
 	[Export] public float InvulnerabilityDuration { get; set; } = 0.5f;
 	/// <summary>Raio (unidades) usado nas checagens de contato/coleta por distância.</summary>
@@ -32,6 +34,12 @@ public partial class PlayerController : RigidBody2D
 	public bool IsInvulnerable => invulnTimer > 0f;
 	public bool IsRolling => rollTimer > 0f;
 	public bool IsBluffImmune => bluffImmuneThisRoll && rollTimer > 0f;
+	public float RollCooldownDuration => rollCooldownDuration;
+	public float RollCooldownRemaining => Mathf.Max(0f, rollCooldownTimer);
+	public float RollCooldownProgress => rollCooldownDuration > 0f && rollCooldownTimer > 0f
+		? Mathf.Clamp(1f - rollCooldownTimer / rollCooldownDuration, 0f, 1f)
+		: 1f;
+	public bool IsRollReady => rollTimer <= 0f && rollCooldownTimer <= 0f;
 	/// <summary>Modo Sandbox (#23): imortalidade de teste, sempre false na campanha normal.</summary>
 	public bool DebugGodMode { get; set; }
 
@@ -45,12 +53,15 @@ public partial class PlayerController : RigidBody2D
 	float invulnTimer;
 	float rollTimer;
 	float rollCooldownTimer;
+	float rollCooldownDuration;
+	float rollBufferTimer;
 	float bluffAuraPhase;
 	uint defaultCollisionLayer;
 	uint defaultCollisionMask;
 	bool ghosting;
 	bool bluffImmuneThisRoll;
 	bool drewBluffAura;
+	bool drewDashBar;
 	Vector2 rollDirection;
 
 	static readonly string[] Directions = { "down", "up", "left", "right" };
@@ -58,6 +69,9 @@ public partial class PlayerController : RigidBody2D
 	public override void _Ready()
 	{
 		Instance = this;
+		// Atrito zero no contato para deslizar suavemente em obstáculos e bordas do mapa ao andar;
+		// sem input (LinearVelocity = Zero) o personagem para na hora sem escorregar (#59).
+		PhysicsMaterialOverride = new PhysicsMaterial { Friction = 0f, Bounce = 0f };
 		defaultCollisionLayer = CollisionLayer;
 		defaultCollisionMask = CollisionMask;
 		sprite = GetNode<AnimatedSprite2D>("Sprite");
@@ -139,12 +153,30 @@ public partial class PlayerController : RigidBody2D
 		return v.Y > 0f ? "down" : "up";
 	}
 
+	/// <summary>
+	/// Regra pura do input buffer do Dash (#59): mantém o pedido por até <paramref name="bufferDuration"/>s
+	/// e dispara no primeiro frame em que o jogador não está rolando e o cooldown zerou.
+	/// </summary>
+	public static (float bufferLeft, bool triggerNow) StepDashBuffer(
+		float bufferLeft, float dt, bool pressed, bool canRoll, bool isRolling, float cooldownRemaining, float bufferDuration)
+	{
+		if (!canRoll) return (0f, false);
+		if (pressed) bufferLeft = Mathf.Max(0f, bufferDuration);
+		else if (bufferLeft > 0f) bufferLeft = Mathf.Max(0f, bufferLeft - dt);
+
+		if (bufferLeft > 0f && !isRolling && cooldownRemaining <= 0f)
+			return (0f, true);
+		return (bufferLeft, false);
+	}
+
 	public override void _PhysicsProcess(double delta)
 	{
 		float dt = (float)delta;
 		Vector2 input = Input.GetVector("move_left", "move_right", "move_up", "move_down");
+		bool canRoll = GameManager.Instance == null || GameManager.Instance.State == GameState.Playing;
+		bool rollPressed = canRoll && Input.IsActionJustPressed("roll");
 
-		if (rollCooldownTimer > 0f) rollCooldownTimer -= dt;
+		if (rollCooldownTimer > 0f) rollCooldownTimer = Mathf.Max(0f, rollCooldownTimer - dt);
 
 		if (rollTimer > 0f)
 		{
@@ -157,22 +189,25 @@ public partial class PlayerController : RigidBody2D
 			}
 			else
 			{
+				(rollBufferTimer, _) = StepDashBuffer(rollBufferTimer, dt, rollPressed, canRoll, isRolling: true, rollCooldownTimer, RollBufferDuration);
 				LinearVelocity = rollDirection * RollSpeed * Units.Px;
 				PlayAnim("roll_" + DirName(rollDirection));
 				return;
 			}
 		}
 
-		bool canRoll = GameManager.Instance == null || GameManager.Instance.State == GameState.Playing;
-		if (canRoll && rollCooldownTimer <= 0f && Input.IsActionJustPressed("roll"))
+		(rollBufferTimer, bool shouldRoll) = StepDashBuffer(rollBufferTimer, dt, rollPressed, canRoll, isRolling: false, rollCooldownTimer, RollBufferDuration);
+		if (shouldRoll)
 		{
 			rollDirection = input.LengthSquared() > 0.01f ? input.Normalized() : AimDirection();
 			rollTimer = RollDuration;
-			rollCooldownTimer = RollCooldown * RunState.DashCooldownMultiplier;
+			rollCooldownDuration = RollCooldown * RunState.DashCooldownMultiplier;
+			rollCooldownTimer = rollCooldownDuration;
 			bluffImmuneThisRoll = RunState.TryConsumePerfectBluff();
 			if (bluffImmuneThisRoll)
 			{
 				Flash(new Color(0.35f, 0.95f, 1f));
+				GameFeel.PulseRing(this, GlobalPosition, RadiusPx * 2.4f, GameFeel.Cyan, 0.24f);
 				GameFeel.WorldBurst(this, GlobalPosition, new Color(0.35f, 0.95f, 1f), 14, 220f);
 			}
 			SetGhosting(true);
@@ -183,7 +218,8 @@ public partial class PlayerController : RigidBody2D
 		}
 
 		float speedMult = Mathf.Min(RunState.MoveSpeedMultiplier, RunState.MaxMoveSpeedMultiplier);
-		LinearVelocity = input * MoveSpeed * speedMult * Units.Px;
+		Vector2 moveDir = input.LengthSquared() > 0.01f ? ApplyCornerSlide(input) : Vector2.Zero;
+		LinearVelocity = moveDir * MoveSpeed * speedMult * Units.Px;
 		if (input.LengthSquared() > 0.01f)
 		{
 			sprite.FlipH = false;
@@ -194,6 +230,54 @@ public partial class PlayerController : RigidBody2D
 			PlayAnim("idle");
 			sprite.FlipH = GetGlobalMousePosition().X < GlobalPosition.X;
 		}
+	}
+
+	/// <summary>
+	/// Regra pura do corner-assist (#59): quando o jogador está andando contra uma quina (de obstáculo ou
+	/// borda/corredor do mapa) e apenas um dos lados laterais está livre, aplica leve desvio tangencial.
+	/// Nunca atua quando não há input ativo (encostado parado = zero deslize).
+	/// </summary>
+	public static Vector2 ComputeCornerSlide(Vector2 input, bool frontBlocked, bool posSideBlocked, bool negSideBlocked)
+	{
+		if (input.LengthSquared() <= 0.01f || !frontBlocked) return input;
+		if (posSideBlocked == negSideBlocked) return input;
+		Vector2 dir = input.Normalized();
+		Vector2 perp = new Vector2(-dir.Y, dir.X);
+		float sign = negSideBlocked ? 1f : -1f; // desliza para o lado livre
+		return (dir * 0.65f + perp * sign * 0.76f).Normalized() * input.Length();
+	}
+
+	Vector2 ApplyCornerSlide(Vector2 input)
+	{
+		var arena = Arena.Instance;
+		if (arena == null) return input;
+
+		Vector2 dir = input.Normalized();
+		Vector2 perp = new Vector2(-dir.Y, dir.X);
+		float forwardProbe = RadiusPx + 8f;
+		float sideOffset = RadiusPx * 0.88f;
+
+		bool IsBlocked(Vector2 worldPos)
+		{
+			if (arena.IsSolid(worldPos)) return true;
+			Rect2 inner = arena.Bounds.Grow(-RadiusPx * 0.65f);
+			if (!inner.HasPoint(worldPos))
+			{
+				// Permite entrar normalmente no corredor superior quando a saída está aberta.
+				var exit = ExitDoor.Instance;
+				bool inOpenExit = exit != null && exit.IsOpen && worldPos.Y < inner.Position.Y && Mathf.Abs(worldPos.X - exit.GlobalPosition.X) <= 105f;
+				if (!inOpenExit) return true;
+			}
+			return false;
+		}
+
+		Vector2 pos = GlobalPosition;
+		bool frontBlocked = IsBlocked(pos + dir * forwardProbe);
+		if (!frontBlocked) return input;
+
+		bool posSideBlocked = IsBlocked(pos + dir * forwardProbe + perp * sideOffset);
+		bool negSideBlocked = IsBlocked(pos + dir * forwardProbe - perp * sideOffset);
+		return ComputeCornerSlide(input, frontBlocked, posSideBlocked, negSideBlocked);
 	}
 
 	/// <summary>Ghosting no Dash (PDF, seção 3): atravessa inimigos sem parar por colisão, mantendo paredes.</summary>
@@ -212,17 +296,30 @@ public partial class PlayerController : RigidBody2D
 		if (flashTimer > 0f) flashTimer = Mathf.Max(0f, flashTimer - dt);
 
 		bool showBluffAura = IsBluffImmune || RunState.IsPerfectBluffReady;
+		bool showDashBar = rollCooldownTimer > 0f;
+		bool needsRedraw = false;
 		if (showBluffAura)
 		{
 			bluffAuraPhase += dt;
 			drewBluffAura = true;
-			QueueRedraw();
+			needsRedraw = true;
 		}
 		else if (drewBluffAura)
 		{
 			drewBluffAura = false;
-			QueueRedraw();
+			needsRedraw = true;
 		}
+		if (showDashBar)
+		{
+			drewDashBar = true;
+			needsRedraw = true;
+		}
+		else if (drewDashBar)
+		{
+			drewDashBar = false;
+			needsRedraw = true;
+		}
+		if (needsRedraw) QueueRedraw();
 
 		if (flashTimer > 0f) return;
 		if (invulnTimer > 0f)
@@ -240,17 +337,58 @@ public partial class PlayerController : RigidBody2D
 	{
 		if (IsBluffImmune)
 		{
-			float r = RadiusPx * 1.45f;
-			DrawCircle(Vector2.Zero, r, new Color(0.30f, 0.95f, 1f, 0.22f));
-			DrawArc(Vector2.Zero, r, 0f, Mathf.Tau, 32, new Color(1f, 0.92f, 0.35f, 0.95f), 3.2f);
+			// Bolha lisa de escudo energético durante o dash imune (sem segmentos estilo mira).
+			Vector2 center = new Vector2(0f, 4f);
+			float r = RadiusPx * 1.95f;
+			DrawCircle(center, r, new Color(0.28f, 0.92f, 1f, 0.18f));
+			DrawArc(center, r + 3f, 0f, Mathf.Tau, 40, new Color(0.35f, 0.95f, 1f, 0.25f), 5.5f);
+			DrawArc(center, r, 0f, Mathf.Tau, 40, new Color(0.55f, 0.98f, 1f, 0.92f), 2.4f);
+			DrawArc(center, r - 6f, -2.55f, -1.55f, 14, new Color(1f, 1f, 1f, 0.72f), 3f);
+			DrawCircle(center + Vector2.FromAngle(-1.28f) * (r - 6f), 2.2f, new Color(1f, 1f, 1f, 0.8f));
 		}
 		else if (RunState.IsPerfectBluffReady)
 		{
-			// Indicador visual do Blefe Perfeito pronto (passiva #8).
-			float pulse = 1.24f + 0.08f * Mathf.Sin(bluffAuraPhase * 5f);
-			float r = RadiusPx * pulse;
-			DrawArc(Vector2.Zero, r, 0f, Mathf.Tau, 28, new Color(0.35f, 0.96f, 1f, 0.78f), 2.4f);
+			// Aura elíptica sob os pés + faíscas subindo suavemente (passiva #8).
+			Vector2 feet = new Vector2(0f, 34f);
+			float r = 34f + 2.5f * Mathf.Sin(bluffAuraPhase * 3.8f);
+			DrawSetTransform(feet, 0f, new Vector2(1f, 0.42f));
+			DrawCircle(Vector2.Zero, r, new Color(0.25f, 0.90f, 1f, 0.16f));
+			DrawCircle(Vector2.Zero, r * 0.68f, new Color(0.55f, 0.98f, 1f, 0.14f));
+			DrawArc(Vector2.Zero, r + 3f, 0f, Mathf.Tau, 36, new Color(0.30f, 0.92f, 1f, 0.22f), 4.5f);
+			DrawArc(Vector2.Zero, r, 0f, Mathf.Tau, 36, new Color(0.45f, 0.98f, 1f, 0.72f), 2f);
+			DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+
+			for (int i = 0; i < 5; i++)
+			{
+				float phase = (bluffAuraPhase * 0.75f + i * 0.2f) % 1f;
+				float alpha = Mathf.Sin(phase * Mathf.Pi);
+				float x = Mathf.Sin(i * 2.1f + bluffAuraPhase * 1.4f) * 26f;
+				float y = Mathf.Lerp(32f, -34f, phase);
+				Color tint = (i & 1) == 0 ? GameFeel.Cyan : GameFeel.Gold;
+				DrawSparkle(new Vector2(x, y), Mathf.Lerp(3.2f, 4.8f, alpha), new Color(tint, alpha * 0.9f));
+			}
 		}
+
+		// Mini-barra discreta de recarga do Dash sob os pés do jogador enquanto em cooldown (#59).
+		if (rollCooldownTimer > 0f)
+		{
+			const float barW = 42f;
+			const float barH = 5f;
+			float y = RadiusPx + 24f;
+			var bgRect = new Rect2(-barW * 0.5f, y, barW, barH);
+			DrawRect(bgRect, new Color(0.04f, 0.02f, 0.08f, 0.85f));
+			float fillW = Mathf.Clamp(RollCooldownProgress, 0f, 1f) * (barW - 2f);
+			if (fillW > 0.5f)
+				DrawRect(new Rect2(-barW * 0.5f + 1f, y + 1f, fillW, barH - 2f), GameFeel.Cyan);
+			DrawRect(bgRect, new Color(0.35f, 0.95f, 1f, 0.7f), filled: false, width: 1f);
+		}
+	}
+
+	void DrawSparkle(Vector2 pos, float size, Color color)
+	{
+		DrawLine(pos - new Vector2(size, 0f), pos + new Vector2(size, 0f), color, 1.6f);
+		DrawLine(pos - new Vector2(0f, size), pos + new Vector2(0f, size), color, 1.6f);
+		DrawCircle(pos, size * 0.28f, new Color(Colors.White, color.A));
 	}
 
 	/// <summary>Direção usada no rolamento quando o jogador está parado.</summary>

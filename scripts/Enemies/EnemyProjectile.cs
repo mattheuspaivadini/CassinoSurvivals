@@ -25,9 +25,10 @@ public partial class EnemyProjectile : Node2D
             color = color,
             GlobalPosition = from,
             Rotation = dir.Angle(),
+            TextureFilter = TextureFilterEnum.Nearest,
             ZIndex = 3,
         };
-        (context.GetTree()?.CurrentScene ?? context).AddChild(p);
+        ((context.IsInsideTree() ? context.GetTree()?.CurrentScene : null) ?? context).AddChild(p);
         return p;
     }
 
@@ -71,6 +72,6 @@ public partial class EnemyProjectile : Node2D
         float r = radius * 1.4f;
         var pts = new[] { new Vector2(r, 0f), new Vector2(0f, r * 0.6f), new Vector2(-r, 0f), new Vector2(0f, -r * 0.6f) };
         DrawColoredPolygon(pts, color);
-        DrawPolyline(new[] { pts[0], pts[1], pts[2], pts[3], pts[0] }, Colors.White, 1.5f);
+        DrawPolyline(new[] { pts[0], pts[1], pts[2], pts[3], pts[0] }, Colors.White, 2f);
     }
 }

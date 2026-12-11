@@ -19,6 +19,8 @@ public abstract class EnemyBrain
     public virtual bool FacePlayer => false;
     public virtual bool AllowFlipH => true;
     public virtual bool NeedsRedraw => false;
+    /// <summary>Cor temporária de aviso/telegrafia aplicada pelo Enemy._Process sem conflitar com StatusTint (#29).</summary>
+    public Color? TelegraphTint { get; protected set; }
 
     public static EnemyBrain Create(EnemyBehavior behavior) => behavior switch
     {
@@ -41,7 +43,7 @@ public abstract class EnemyBrain
     /// <summary>Bosses: teto de DPS e invulnerabilidade. Retorna o dano que de fato entra.</summary>
     public virtual float FilterDamage(float amount) => amount;
 
-    public virtual void OnDeath() { }
+    public virtual void OnDeath() => TelegraphTint = null;
 
     /// <summary>Desenho extra no canvas do inimigo (escudo etc.).</summary>
     public virtual void Draw(Enemy canvas) { }
@@ -50,14 +52,37 @@ public abstract class EnemyBrain
 
     protected bool HasLineOfSight(Vector2 to) => Arena.Instance == null || Arena.Instance.ShotClear(Self.GlobalPosition, to);
 
-    /// <summary>Mantém distância entre min e max (unidades) do jogador, andando de lado no meio.</summary>
+    /// <summary>Mantém distância entre min e max (unidades) do jogador, andando de lado no meio e desviando de paredes.</summary>
     protected Vector2 KeepDistance(Vector2 toPlayer, float minUnits, float maxUnits, float speed, ref float strafeSign)
     {
         float d = toPlayer.Length() / Units.Px;
         Vector2 playerPos = Self.GlobalPosition + toPlayer;
         if (d > maxUnits || !HasLineOfSight(playerPos)) return Self.SteerTo(playerPos, speed);
-        if (d < minUnits) return Self.WithSeparation(-toPlayer.Normalized(), speed);
-        return Self.WithSeparation(toPlayer.Normalized().Orthogonal() * strafeSign, speed * 0.6f);
+
+        var arena = Arena.Instance;
+        float probe = Self.Radius + 0.5f * Units.Px;
+        Vector2 toDir = toPlayer.LengthSquared() > 0.0001f ? toPlayer.Normalized() : Vector2.Right;
+        Vector2 lateral = toDir.Orthogonal() * strafeSign;
+
+        if (d < minUnits)
+        {
+            Vector2 away = -toDir;
+            if (arena != null && arena.IsSolid(Self.GlobalPosition + away * probe))
+            {
+                if (!arena.IsSolid(Self.GlobalPosition + lateral * probe))
+                    return Self.WithSeparation(lateral, speed * 0.85f);
+                strafeSign = -strafeSign;
+                return Self.WithSeparation(-lateral, speed * 0.85f);
+            }
+            return Self.WithSeparation(away, speed);
+        }
+
+        if (arena != null && arena.IsSolid(Self.GlobalPosition + lateral * probe))
+        {
+            strafeSign = -strafeSign;
+            lateral = -lateral;
+        }
+        return Self.WithSeparation(lateral, speed * 0.6f);
     }
 
     /// <summary>Distância (px) livre até um obstáculo sólido na direção dada, até <paramref name="maxPx"/>.</summary>
@@ -69,6 +94,18 @@ public abstract class EnemyBrain
         Vector2 d = dir.Normalized();
         for (float t = step; t <= maxPx; t += step)
             if (arena.IsSolid(from + d * t)) return Mathf.Max(0f, t - Self.Radius);
+        return maxPx;
+    }
+
+    /// <summary>Distância (px) livre para um projétil até bater em obstáculo sólido, até <paramref name="maxPx"/>.</summary>
+    protected float ProjectileDistance(Vector2 from, Vector2 dir, float maxPx)
+    {
+        var arena = Arena.Instance;
+        if (arena == null) return maxPx;
+        float step = 0.25f * Units.Px;
+        Vector2 d = dir.Normalized();
+        for (float t = step; t <= maxPx; t += step)
+            if (arena.IsSolid(from + d * t)) return t;
         return maxPx;
     }
 }

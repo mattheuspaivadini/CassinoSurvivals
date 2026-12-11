@@ -64,19 +64,61 @@ public partial class HordeDirector : Node
     public StageSpec CurrentStageSpec => stageSpec;
     public bool IsBossRound => RoundRules.IsBossRound(Round);
     public bool InBreak => phase == Phase.Break;
-    /// <summary>Inimigos que ainda faltam nesta fase (inclui os que nem saíram e o boss).</summary>
-    public int Remaining => roundTotal - roundKilled;
+    /// <summary>Inimigos que ainda faltam nesta fase (inclui Trocos pré-contados, fila de portas e boss).</summary>
+    public int Remaining => Mathf.Max(0, roundTotal - roundKilled);
     public bool AllSpawned => phase != Phase.Break && roundSpawned >= roundTotal;
     public bool IsCleared => phase == Phase.Done;
+    /// <summary>True em fases de chefão enquanto o chefão ainda não entrou ou segue vivo (pode invocar reforços).</summary>
+    public bool HasLivingOrPendingBoss
+    {
+        get
+        {
+            if (!spec.Boss) return false;
+            if (phase == Phase.Horde || phase == Phase.BossIncoming) return true;
+            var spawner = EnemySpawner.Instance;
+            if (spawner == null) return false;
+            for (int i = 0; i < spawner.Active.Count; i++)
+            {
+                var e = spawner.Active[i];
+                if (GodotObject.IsInstanceValid(e) && !e.IsDead && e.Data != null && e.Data.IsBoss)
+                    return true;
+            }
+            return false;
+        }
+    }
+    /// <summary>Setas vermelhas dos últimos inimigos só aparecem quando não há mais spawns/splits nem chefão ativo.</summary>
+    public bool CanShowLastEnemyPointers(int maxPointers) =>
+        phase != Phase.Break && phase != Phase.Done &&
+        ShouldShowLastEnemyPointers(AllSpawned, Remaining, maxPointers, HasLivingOrPendingBoss);
+
+    public static bool ShouldShowLastEnemyPointers(bool allSpawned, int remaining, int maxPointers, bool hasLivingOrPendingBoss) =>
+        allSpawned && remaining > 0 && remaining <= maxPointers && !hasLivingOrPendingBoss;
+
+    /// <summary>True quando uma fase específica (1..15) está sendo executada dentro do Modo Sandbox.</summary>
+    public bool IsSandboxStageRunning => sandboxStageMode && phase != Phase.Done;
+
+    bool sandboxStageMode;
+
+    readonly struct PlannedSpawn
+    {
+        public readonly EnemyData Data;
+        public readonly int SplitCount;
+        public PlannedSpawn(EnemyData data, int splitCount)
+        {
+            Data = data;
+            SplitCount = splitCount;
+        }
+    }
 
     readonly RandomNumberGenerator rng = new RandomNumberGenerator();
     readonly Dictionary<EnemyKind, EnemyData> kindLookup = new Dictionary<EnemyKind, EnemyData>();
     List<SpawnDoor> doors;
     List<HordeEntry> plan;
+    List<PlannedSpawn> plannedSpawns;
     RoundSpec spec;
     StageSpec stageSpec;
     Phase phase = Phase.Break;
-    int next, roundTotal, roundSpawned, roundKilled, extraSpawned;
+    int next, roundTotal, plannedHordeTotal, roundSpawned, roundKilled, extraSpawned;
     float timer, commonDollarRate, commonDollarAcc, stageFloorDropScale = 1f;
 
     public override void _Ready()
@@ -104,17 +146,26 @@ public partial class HordeDirector : Node
         var gm = GameManager.Instance;
         if (gm != null && gm.EnemySandboxActive)
         {
-            // Modo Sandbox (#23): mantém portas e catálogo registrados para reforços de Boss, mas sem horda automática.
-            SetSandboxStageScale(1);
-            StageLabel = "SANDBOX / DEBUG";
-            SetProcess(false);
-            AudioManager.Instance?.PlayMainMusic();
             var sceneRoot = GetTree()?.CurrentScene;
             if (sceneRoot != null && sceneRoot.GetNodeOrNull("EnemySandboxUI") == null)
                 sceneRoot.CallDeferred(Node.MethodName.AddChild, new EnemySandboxUI { Name = "EnemySandboxUI" });
-            return;
+
+            if (gm.SandboxStageToRun <= 0)
+            {
+                // Modo Sandbox livre (#23): mantém portas e catálogo registrados para reforços de Boss, mas sem horda automática.
+                SetSandboxStageScale(1);
+                StageLabel = "SANDBOX / DEBUG";
+                SetProcess(false);
+                AudioManager.Instance?.PlayMainMusic();
+                return;
+            }
+
+            // Modo Sandbox executando fase real específica (1..15): roda horda/boss completo e permanece no mapa ao concluir.
+            sandboxStageMode = true;
+            StartStage = gm.SandboxStageToRun;
+            EndStage = gm.SandboxStageToRun;
         }
-        if (gm != null)
+        else if (gm != null)
         {
             if (!gm.CampaignActive && StartStage == 1 && EndStage == CampaignRules.TotalStages)
                 gm.ActivateCampaignAt(1);
@@ -130,14 +181,15 @@ public partial class HordeDirector : Node
         StartStage = initialStage;
         Round = initialStage - 1;
         stageSpec = CampaignRules.ForStage(initialStage);
-        StageLabel = stageSpec.StageLabel;
+        StageLabel = sandboxStageMode ? $"SANDBOX · {stageSpec.StageLabel}" : stageSpec.StageLabel;
         if (Arena.Instance != null && (Arena.Instance.IsBossArena || Arena.Instance.ActNumber != stageSpec.Act))
             Arena.Instance.ApplyActTheme(stageSpec.Act);
 
         AudioManager.Instance?.PlayMainMusic(); // reiniciar no meio de um boss volta à trilha normal
-        gm?.SaveStageCheckpoint(); // checkpoint de entrada da fase; nada do combate é salvo depois
+        if (!sandboxStageMode) gm?.SaveStageCheckpoint(); // checkpoint de entrada da fase; nada do combate é salvo depois
         EnemySpawner.Instance.EnemyRemoved += OnEnemyRemoved;
         EnemySpawner.Instance.ExtraEnemySpawned += OnExtraEnemySpawned;
+        EnemySpawner.Instance.PrecountedEnemySpawned += OnPrecountedEnemySpawned;
         timer = 0.5f; // primeira fase começa quase de imediato
     }
 
@@ -165,6 +217,15 @@ public partial class HordeDirector : Node
         EnemySpeedMultiplier = 1f;
     }
 
+    /// <summary>Cancela qualquer inimigo ainda na fila das portas laterais e fecha as portas.</summary>
+    public void ClearPendingDoors()
+    {
+        if (doors != null)
+            for (int i = 0; i < doors.Count; i++)
+                doors[i]?.ClearPending();
+        queued = 0;
+    }
+
     /// <summary>
     /// Reforços de boss pelas portas (Guarda da Corte, Decreto, Lacaios): $0, sem drop, nunca Dourados.
     /// Entram no total da fase já na fila, para a sala não fechar com porta pendente. Retorna false se o tipo não existe ou não há portas.
@@ -173,13 +234,15 @@ public partial class HordeDirector : Node
     {
         if (count <= 0 || doors == null || doors.Count == 0 || !kindLookup.TryGetValue(kind, out var source)) return false;
         var data = EnemyData.CreateSummon(source);
-        roundTotal += count;
         for (int i = 0; i < count; i++)
         {
+            int splitCount = RollPlannedSplitCount(data);
+            roundTotal += 1 + splitCount;
             var door = doors[rng.RandiRange(0, doors.Count - 1)];
             door.Enqueue(d =>
             {
                 var e = EnemySpawner.Instance.Spawn(data, d.SpawnPosition, spec.HpMultiplier, damageMultiplier: spec.DamageMultiplier);
+                if (splitCount > 0) e.SetPlannedSplit(splitCount, precountedInTotal: true);
                 e.SetEntry(d.EntryPosition);
                 roundSpawned++;
                 onSpawned?.Invoke(e);
@@ -194,6 +257,7 @@ public partial class HordeDirector : Node
         {
             EnemySpawner.Instance.EnemyRemoved -= OnEnemyRemoved;
             EnemySpawner.Instance.ExtraEnemySpawned -= OnExtraEnemySpawned;
+            EnemySpawner.Instance.PrecountedEnemySpawned -= OnPrecountedEnemySpawned;
         }
         if (Instance == this) Instance = null;
     }
@@ -236,7 +300,7 @@ public partial class HordeDirector : Node
         while (next < plan.Count && plan[next].Time <= hordeClock && EnemySpawner.Instance.Active.Count + queued < DifficultyRules.MaxAlive)
         {
             queued++;
-            Release(plan[next++]);
+            Release(next++);
         }
     }
 
@@ -246,7 +310,7 @@ public partial class HordeDirector : Node
         stageSpec = CampaignRules.ForStage(round);
         spec = DifficultyRules.Apply(RoundRules.For(round));
         EnemySpeedMultiplier = DifficultyRules.SpeedScale(round);
-        StageLabel = stageSpec.StageLabel;
+        StageLabel = sandboxStageMode ? $"SANDBOX · {stageSpec.StageLabel}" : stageSpec.StageLabel;
         if (Arena.Instance != null && (Arena.Instance.IsBossArena || Arena.Instance.ActNumber != stageSpec.Act))
             Arena.Instance.ApplyActTheme(stageSpec.Act);
 
@@ -257,7 +321,20 @@ public partial class HordeDirector : Node
         commonDollarRate = (float)DifficultyRules.CommonDollarBudget(stageSpec) / commonCount;
         commonDollarAcc = 0f;
         stageFloorDropScale = DifficultyRules.FloorDropScale(stageSpec, spec.Count);
-        roundTotal = spec.Count + (spec.Boss ? 1 : 0);
+
+        // Pré-sorteia todos os inimigos e os "Trocos" (Fichonas) já no início da fase:
+        // assim a contagem INIMIGOS começa exata e só decrementa (nunca sobe ao dividir Fichona).
+        plannedSpawns = new List<PlannedSpawn>(plan.Count);
+        int plannedSplits = 0;
+        for (int i = 0; i < plan.Count; i++)
+        {
+            var data = BuildPlannedEnemyData(plan[i]);
+            int splitCount = RollPlannedSplitCount(data);
+            plannedSpawns.Add(new PlannedSpawn(data, splitCount));
+            plannedSplits += splitCount;
+        }
+        plannedHordeTotal = spec.Count + plannedSplits;
+        roundTotal = plannedHordeTotal + (spec.Boss ? 1 : 0);
         timer = 0f;
         phase = Phase.Horde;
         if (spec.Boss) AudioManager.Instance?.PlayBossMusic();
@@ -265,34 +342,45 @@ public partial class HordeDirector : Node
         EmitSignal(SignalName.RoundStarted, round, spec.Boss);
     }
 
-    void Release(HordeEntry entry)
+    int RollPlannedSplitCount(EnemyData data)
+    {
+        if (data == null || data.SplitEnemy == null || data.SplitMaxCount <= 0) return 0;
+        int min = Mathf.Max(1, data.SplitMinCount);
+        int max = Mathf.Max(min, data.SplitMaxCount);
+        return rng.RandiRange(min, max);
+    }
+
+    EnemyData BuildPlannedEnemyData(HordeEntry entry)
     {
         var baseType = ResolveEnemyDataForStage(stageSpec);
-        EnemyData type;
         if (entry.Elite)
+            return EnemyData.CreateGoldenVariant(baseType);
+
+        var type = baseType.CloneWithSharedFrames();
+        commonDollarAcc += commonDollarRate;
+        if (commonDollarAcc >= 0.9999f)
         {
-            type = EnemyData.CreateGoldenVariant(baseType);
+            commonDollarAcc -= 1f;
+            type.Dollars = 1;
         }
         else
         {
-            type = baseType.CloneWithSharedFrames();
-            commonDollarAcc += commonDollarRate;
-            if (commonDollarAcc >= 0.9999f)
-            {
-                commonDollarAcc -= 1f;
-                type.Dollars = 1;
-            }
-            else
-            {
-                type.Dollars = 0;
-            }
-            type.HealDropChance *= stageFloorDropScale;
-            type.DrinkDropChance *= stageFloorDropScale;
-            type.PointsDropChance *= stageFloorDropScale;
+            type.Dollars = 0;
         }
+        type.HealDropChance *= stageFloorDropScale;
+        type.DrinkDropChance *= stageFloorDropScale;
+        type.PointsDropChance *= stageFloorDropScale;
+        return type;
+    }
+
+    void Release(int index)
+    {
+        var entry = plan[index];
+        var planned = plannedSpawns[index];
         doors[entry.Door].Enqueue(door =>
         {
-            var enemy = EnemySpawner.Instance.Spawn(type, door.SpawnPosition, spec.HpMultiplier, damageMultiplier: spec.DamageMultiplier);
+            var enemy = EnemySpawner.Instance.Spawn(planned.Data, door.SpawnPosition, spec.HpMultiplier, damageMultiplier: spec.DamageMultiplier);
+            if (planned.SplitCount > 0) enemy.SetPlannedSplit(planned.SplitCount, precountedInTotal: true);
             enemy.SetEntry(door.EntryPosition);
             roundSpawned++;
             queued = Mathf.Max(0, queued - 1);
@@ -361,13 +449,27 @@ public partial class HordeDirector : Node
         if (phase == Phase.Horde) extraSpawned++;
     }
 
+    void OnPrecountedEnemySpawned()
+    {
+        if (phase != Phase.Horde && phase != Phase.BossIncoming && phase != Phase.BossFight) return;
+        // Já incluído em roundTotal no início da fase: só avança roundSpawned para liberar AllSpawned no momento exato.
+        roundSpawned++;
+    }
+
+    /// <summary>Desconta splits pré-contados caso uma Fichona seja removida silenciosamente sem se dividir.</summary>
+    public void OnPrecountedSplitCancelled(int cancelledCount)
+    {
+        if (cancelledCount <= 0 || phase == Phase.Break || phase == Phase.Done) return;
+        roundTotal = Mathf.Max(roundKilled, roundTotal - cancelledCount);
+    }
+
     void OnEnemyRemoved()
     {
         if (phase != Phase.Horde && phase != Phase.BossIncoming && phase != Phase.BossFight) return;
         roundKilled++;
 
         // O boss entra no meio da horda (DifficultyRules.BossEntryFraction) e luta junto com o resto dela.
-        if (phase == Phase.Horde && spec.Boss && roundKilled >= DifficultyRules.BossEntryKills(spec.Count))
+        if (phase == Phase.Horde && spec.Boss && roundKilled >= DifficultyRules.BossEntryKills(plannedHordeTotal))
         {
             phase = Phase.BossIncoming;
             timer = BossDelay;
@@ -383,11 +485,52 @@ public partial class HordeDirector : Node
         if (Round >= EndStage)
         {
             phase = Phase.Done;
+            Drop.StartCollectAllChips();
+            if (sandboxStageMode)
+            {
+                // No Sandbox, concluir a fase mantém o jogador no mapa atual sem forçar saída.
+                HUD.Instance?.ShowBanner($"FASE {Round} CONCLUÍDA (SANDBOX)\nVOCÊ PERMANECE NO MAPA", CasinoUiTheme.Emerald, 3.5f);
+                return;
+            }
             Exit?.Open();
             EmitSignal(SignalName.Cleared);
             return;
         }
         phase = Phase.Break;
         timer = BreakTime;
+    }
+
+    /// <summary>Sandbox: encerra imediatamente a fase em andamento, limpando portas, inimigos (sem Troco) e permanecendo no mapa.</summary>
+    public void DebugFinishStageNow()
+    {
+        phase = Phase.Done;
+        plan = null;
+        plannedSpawns = null;
+        next = 0;
+        ClearPendingDoors();
+        roundKilled = roundTotal;
+        SetProcess(false);
+
+        var spawner = EnemySpawner.Instance;
+        if (spawner != null)
+        {
+            int guard = 0;
+            while (spawner.Active.Count > 0 && guard++ < 16)
+            {
+                var copy = new List<Enemy>(spawner.Active);
+                for (int i = 0; i < copy.Count; i++)
+                    if (IsInstanceValid(copy[i]) && !copy[i].IsDead) copy[i].Kill();
+            }
+        }
+        var root = GetTree()?.CurrentScene;
+        if (root != null)
+        {
+            foreach (Node child in root.GetChildren())
+                if (child is EnemyProjectile || child is ChampagnePuddle || child is Telegraph) child.QueueFree();
+        }
+        Drop.StartCollectAllChips();
+        AudioManager.Instance?.PlayMainMusic();
+        AudioManager.Instance?.PlayStageClear();
+        HUD.Instance?.ShowBanner("FASE ENCERRADA IMEDIATAMENTE (SANDBOX)", CasinoUiTheme.Cyan, 3.0f);
     }
 }

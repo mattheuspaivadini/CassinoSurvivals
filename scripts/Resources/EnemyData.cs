@@ -125,12 +125,20 @@ public partial class EnemyData : Resource
             AddSheetAnimation(frames, "chase", chaseSheet, ChaseFrames, size, AnimFps, loop: true, height);
             AddSheetAnimation(frames, "chase_back", chaseBackSheet, ChaseFrames, size, AnimFps, loop: true, height);
         }
-        Texture2D attackSheet = AttackSheet ?? (Behavior == EnemyBehavior.Rainha ? LoadTexture("res://assets/sprites/spritesheet_rainha_ataque.png") : null);
-        AddAttackAnimation(frames, "attack", attackSheet, size, height, AnimFps);
+        if (Behavior == EnemyBehavior.Rainha && AttackSheet == null)
+            AddSheetAnimation(frames, "attack", LoadTexture("res://assets/sprites/spritesheet_rainha_ataque.png"), 13, 64, 14f, loop: true, 51);
+        else
+            AddAttackAnimation(frames, "attack", AttackSheet, size, height, AnimFps);
         AddAttackAnimation(frames, "attack_back", AttackBackSheet, size, height, AnimFps);
         AddSheetAnimation(frames, "death", DeathSheet, DeathFrames, size, AnimFps * 1.15f, loop: false, FrameHeight > 0 ? FrameHeight : size);
 
-        if (Behavior == EnemyBehavior.Rei)
+        if (Behavior == EnemyBehavior.Copas)
+            AddSheetAnimation(frames, "beijinho", LoadTexture("res://assets/sprites/coracao_grande_beijinho_spritesheet.png"), 7, 40, 10f, loop: false, 40);
+        else if (Behavior == EnemyBehavior.Paus)
+            AddSheetAnimation(frames, "esmagar", LoadTexture("res://assets/sprites/chefe_paus_esmagar_spritesheet.png"), 13, 32, 13f, loop: false, 51);
+        else if (Behavior == EnemyBehavior.Rainha)
+            AddSheetAnimation(frames, "invocar", LoadTexture("res://assets/sprites/spritesheet_rainha_invocar.png"), 4, 32, 10f, loop: true, 51);
+        else if (Behavior == EnemyBehavior.Rei)
         {
             AddSheetAnimation(frames, "cajado", LoadTexture("res://assets/sprites/tigre_cajado.png"), 8, 48, 10f, loop: false, 60);
             AddSheetAnimation(frames, "ombrada", LoadTexture("res://assets/sprites/tigre_ombrada.png"), 5, 48, 10f, loop: true, 60);

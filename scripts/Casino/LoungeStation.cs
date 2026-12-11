@@ -9,6 +9,8 @@ public partial class LoungeStation : Node2D
 {
     public static readonly List<LoungeStation> All = new List<LoungeStation>(8);
     public static int RouletteUsesInRun { get; set; }
+    /// <summary>Usos da Roleta na Sala de Descanso atual; restaurado ao continuar um checkpoint de Sala.</summary>
+    public static int RouletteUsesInCurrentLounge { get; set; }
 
     [Export] public LoungeStationType StationType { get; set; } = LoungeStationType.WeaponSlot;
     [Export] public int Cost { get; set; } = 1;
@@ -41,6 +43,8 @@ public partial class LoungeStation : Node2D
             ? Mathf.Clamp(MaxUsesPerRun > 0 ? MaxUsesPerRun : LoungeRules.RouletteDefaultRunLimit, LoungeRules.RouletteMinRunLimit, LoungeRules.RouletteMaxRunLimit)
             : 0;
         RemoveAfterStage14 = LoungeRules.IsRemovedAfterStage14(StationType);
+        if (StationType == LoungeStationType.Roulette)
+            UsesInRoom = System.Math.Max(0, RouletteUsesInCurrentLounge);
 
         if (!LoungeRules.IsAvailableInStage(StationType, CurrentStage))
         {
@@ -131,7 +135,10 @@ public partial class LoungeStation : Node2D
     {
         UsesInRoom++;
         if (StationType == LoungeStationType.Roulette)
+        {
             RouletteUsesInRun++;
+            RouletteUsesInCurrentLounge = UsesInRoom;
+        }
         promptState = int.MinValue;
     }
 
@@ -194,6 +201,13 @@ public partial class LoungeStation : Node2D
             ? $"{Cost} Fichas · máx 1/sala"
             : Cost == 1 ? "1 Ficha" : $"{Cost} Fichas";
         TitleLabel.Text = $"{LoungeRules.GetDisplayName(StationType)}\n({costText})";
+        TitleLabel.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+        CasinoUiTheme.ApplyOutline(TitleLabel, 5);
+        if (Prompt != null)
+        {
+            Prompt.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+            CasinoUiTheme.ApplyOutline(Prompt, 5);
+        }
     }
 
     void SetPrompt(int state, string text)
@@ -202,6 +216,10 @@ public partial class LoungeStation : Node2D
         if (state == promptState && Prompt.Text == text) return;
         promptState = state;
         Prompt.Visible = state >= 0;
-        if (state >= 0) Prompt.Text = text;
+        if (state >= 0)
+        {
+            Prompt.Text = text;
+            Prompt.AddThemeColorOverride("font_color", state == 1 ? CasinoUiTheme.GoldBright : CasinoUiTheme.Crimson);
+        }
     }
 }

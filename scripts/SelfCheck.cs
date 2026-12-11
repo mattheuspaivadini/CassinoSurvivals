@@ -39,6 +39,477 @@ public static class SelfCheck
         ModoSandboxDebug();
         GameFeelSelfCheck();
         TelegraphSelfCheck();
+        GameFeelCombate59();
+        OnboardingUx60();
+        AlmanaqueCassino61();
+    }
+
+    /// <summary>
+    /// Validação do Almanaque do Cassino (Issue #61): catálogo completo, progressão Locked → Seen → Unlocked,
+    /// limpeza de alertas, persistência em disco e isolamento do Modo Sandbox.
+    /// </summary>
+    static void AlmanaqueCassino61()
+    {
+        // 1. Integridade do catálogo (43 entradas em 6 categorias + 36 combos na aba COMBOS = 79 itens).
+        Check(CodexCatalog.TotalCount == 43, $"Almanaque: catálogo com 43 entradas (atual={CodexCatalog.TotalCount})");
+        Check(CodexCatalog.ByCategory(CodexCategory.EnemiesAndBosses).Count == 11, "Almanaque: 11 inimigos/bosses");
+        Check(CodexCatalog.ByCategory(CodexCategory.Weapons).Count == 8, "Almanaque: 8 armas oficiais");
+        Check(CodexCatalog.ByCategory(CodexCategory.Passives).Count == 12, "Almanaque: 12 passivas");
+        Check(CodexCatalog.ByCategory(CodexCategory.Drinks).Count == 3, "Almanaque: 3 bebidas na aba BEBIDAS");
+        Check(CodexCatalog.ByCategory(CodexCategory.ExternalShop).Count == 5, "Almanaque: 5 habilidades na aba LOJA");
+        Check(CodexCatalog.ByCategory(CodexCategory.Stations).Count == 4, "Almanaque: 4 locais na aba ESTAÇÕES");
+        Check(CodexProgress.TotalAllItems == 79, "Almanaque: total unificado de 79 itens (43 + 36 combos)");
+
+        // Recompensas em $ válidas apenas para monstros, armas, passivas e combos (0 para bebidas/estações/loja).
+        Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get("enemy_ficha")) == 8, "Almanaque: inimigo comum dá $8");
+        Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get("boss_rainha")) == 25, "Almanaque: boss dá $25");
+        Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get("weapon_sniper")) == 10, "Almanaque: arma dá $10");
+        Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get(CodexCatalog.PassiveIdFor(Passive.Critico777))) == 12, "Almanaque: passiva dá $12");
+        Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get("casino_drink_heal")) == 0, "Almanaque: bebida não dá bônus $");
+        Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get("casino_station_bar")) == 0, "Almanaque: estação não dá bônus $");
+        Check(CodexProgress.RewardDollarsForCombo(10) == 5 && CodexProgress.RewardDollarsForCombo(25) == 10 && CodexProgress.RewardDollarsForCombo(30) == 15,
+            "Almanaque: combos de melhoria pagam $5 / $10 (25%) / $15 (30%)");
+
+        var seenIds = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+        foreach (var e in CodexCatalog.All)
+        {
+            Check(seenIds.Add(e.Id), $"Almanaque: ID único ({e.Id})");
+            Check(!string.IsNullOrWhiteSpace(e.Name) && !string.IsNullOrWhiteSpace(e.Description), $"Almanaque: nome/descrição válidos ({e.Id})");
+            string iconPath = e.IconPathProvider?.Invoke() ?? e.IconPath;
+            Check(!string.IsNullOrWhiteSpace(iconPath) && (Godot.ResourceLoader.Exists(iconPath) || System.IO.File.Exists(Godot.ProjectSettings.GlobalizePath(iconPath))),
+                $"Almanaque: asset de retrato existe ({e.Id} -> {iconPath})");
+            string st = e.StatsProvider?.Invoke() ?? string.Empty;
+            Check(!string.IsNullOrWhiteSpace(st), $"Almanaque: stats dinâmicos preenchidos ({e.Id})");
+        }
+
+        // Mapeamento de todos os recursos reais do jogo
+        foreach (EnemyKind k in Enum.GetValues(typeof(EnemyKind)))
+            Check(CodexCatalog.EnemyIdFor(EnemyCatalog.Load(k)) != null, $"Almanaque: mapeia EnemyKind.{k}");
+        Check(CodexCatalog.EnemyIdFor(EnemyCatalog.LoadBoss(BossKind.Rainha)) == "boss_rainha", "Almanaque: mapeia Rainha");
+        Check(CodexCatalog.EnemyIdFor(EnemyCatalog.LoadBoss(BossKind.Rei)) == "boss_rei", "Almanaque: mapeia Rei Tigre");
+        Check(CodexCatalog.EnemyIdFor(EnemyCatalog.LoadBoss(BossKind.MaquinaCacaNiquel)) == "boss_maquina", "Almanaque: mapeia Máquina");
+        var coracaozinho = Godot.GD.Load<EnemyData>("res://resources/enemies/Coracaozinho.tres");
+        Check(CodexCatalog.EnemyIdFor(coracaozinho) == null, "Almanaque: Coraçãozinho (invocado) não cria entrada duplicada");
+        foreach (string wp in WeaponSystem.OfficialWeaponPaths)
+            Check(CodexCatalog.WeaponIdFor(Godot.GD.Load<WeaponData>(wp)) != null, $"Almanaque: mapeia arma {wp}");
+
+        // 2. Progressão Locked -> Seen (silhueta) -> Unlocked (completo), alertas e persistência isolada.
+        const string codexTestPath = "user://codex_selfcheck.cfg";
+        try
+        {
+            RemoveUserFile(codexTestPath);
+            CodexProgress.ResetMemoryForTest();
+
+            // Itens da aba Cassino já iniciam desbloqueados (7); inimigos/armas/passivas iniciam bloqueados.
+            Check(CodexProgress.GetState("casino_station_bar") == CodexUnlockState.Unlocked, "Almanaque: estações do cassino já iniciam desbloqueadas");
+            Check(CodexProgress.GetState("enemy_espadas") == CodexUnlockState.Locked, "Almanaque: inimigo inicia bloqueado");
+            Check(CodexProgress.UnreadCount == 0, "Almanaque: sem novidades inicialmente");
+
+            var espadas = EnemyCatalog.Load(EnemyKind.CartaEspadas);
+            Check(CodexProgress.RecordEnemyEncounter(espadas, codexTestPath), "Almanaque: 1º encontro registra silhueta");
+            Check(CodexProgress.GetState("enemy_espadas") == CodexUnlockState.Seen && CodexProgress.IsUnread("enemy_espadas"),
+                "Almanaque: 1º encontro coloca em Seen + Unread");
+            Check(!CodexProgress.RecordEnemyEncounter(espadas, codexTestPath), "Almanaque: 2º encontro não duplica alerta");
+
+            CodexProgress.MarkRead("enemy_espadas", codexTestPath);
+            Check(!CodexProgress.IsUnread("enemy_espadas") && CodexProgress.GetState("enemy_espadas") == CodexUnlockState.Seen,
+                "Almanaque: MarkRead limpa badge mantendo silhueta");
+
+            Check(CodexProgress.RecordEnemyKill(espadas, codexTestPath), "Almanaque: 1º abate promove para ficha completa");
+            Check(CodexProgress.GetState("enemy_espadas") == CodexUnlockState.Unlocked && CodexProgress.IsUnread("enemy_espadas"),
+                "Almanaque: 1º abate coloca em Unlocked + Unread");
+            Check(CodexProgress.HasPendingReward("enemy_espadas") && CodexProgress.GetPendingReward("enemy_espadas") == 8,
+                "Almanaque: recompensa fica pendente até o jogador clicar no elemento (não é creditada automaticamente)");
+            Check(!CodexProgress.RecordEnemyEncounter(espadas, codexTestPath), "Almanaque: encontro posterior nunca regride Unlocked para Seen");
+
+            // Variante Dourada registra tanto o arquétipo quanto a entrada Variante Dourada.
+            var goldenFicha = EnemyData.CreateGoldenVariant(EnemyCatalog.Load(EnemyKind.Ficha));
+            Check(CodexProgress.RecordEnemyEncounter(goldenFicha, codexTestPath), "Almanaque: Dourado registra encontro");
+            Check(CodexProgress.GetState("enemy_ficha") == CodexUnlockState.Seen && CodexProgress.GetState(CodexCatalog.GoldenVariantId) == CodexUnlockState.Seen,
+                "Almanaque: Dourado libera silhueta do arquétipo e da Variante Dourada");
+            Check(!CodexProgress.HasPendingReward("enemy_ficha"), "Almanaque: silhueta (Seen) não cria recompensa pendente");
+
+            // Arma, passiva e combo de melhoria (Quem/O quê/Quanto).
+            var sniper = Godot.GD.Load<WeaponData>("res://resources/weapons/SniperVip.tres");
+            Check(CodexProgress.RecordWeapon(sniper, codexTestPath) && CodexProgress.GetState("weapon_sniper") == CodexUnlockState.Unlocked,
+                "Almanaque: arma desbloqueia ao equipar");
+            Check(CodexProgress.HasPendingReward("weapon_sniper") && CodexProgress.GetPendingReward("weapon_sniper") == 10,
+                "Almanaque: arma cria recompensa pendente de $10 até clique");
+            Check(CodexProgress.RecordPassive(Passive.Critico777, codexTestPath) && CodexProgress.GetState(CodexCatalog.PassiveIdFor(Passive.Critico777)) == CodexUnlockState.Unlocked,
+                "Almanaque: passiva desbloqueia ao escolher na Roleta");
+            var jackpotRoll = new UpgradeResult(UpgradeTarget.Weapon, UpgradeStat.Damage, 30);
+            Check(CodexProgress.RecordUpgradeCombo(jackpotRoll, codexTestPath)
+                && CodexProgress.HasUpgradeCombo(UpgradeStat.Damage, 30)
+                && CodexProgress.UnlockedUpgradeComboCount == 1
+                && CodexProgress.HasPendingComboReward(UpgradeStat.Damage, 30),
+                "Almanaque: combo de melhoria (Quem/O quê/Quanto) registra com recompensa pendente");
+            Check(!CodexProgress.RecordUpgradeCombo(jackpotRoll, codexTestPath),
+                "Almanaque: combo repetido não duplica alerta");
+
+            // MarkAllRead limpa silhuetas não lidas, mas NUNCA descarta recompensas pendentes.
+            CodexProgress.MarkAllRead(codexTestPath);
+            Check(CodexProgress.HasPendingReward("enemy_espadas") && CodexProgress.HasPendingComboReward(UpgradeStat.Damage, 30),
+                "Almanaque: MarkAllRead preserva todas as recompensas pendentes");
+
+            // 3. Persistência em disco (incluindo recompensas pendentes) + resgate manual ao clicar
+            CodexProgress.ReloadFromDisk(codexTestPath);
+            Check(CodexProgress.GetState("enemy_espadas") == CodexUnlockState.Unlocked, "Almanaque: persiste Unlocked em disco");
+            Check(CodexProgress.GetState(CodexCatalog.GoldenVariantId) == CodexUnlockState.Seen, "Almanaque: persiste Seen (silhueta) em disco");
+            Check(CodexProgress.GetState("weapon_sniper") == CodexUnlockState.Unlocked, "Almanaque: persiste arma em disco");
+            Check(CodexProgress.HasPendingReward("enemy_espadas") && CodexProgress.HasPendingReward("weapon_sniper"),
+                "Almanaque: persiste recompensas pendentes de entradas em disco");
+            Check(CodexProgress.HasUpgradeCombo(UpgradeStat.Damage, 30) && CodexProgress.HasPendingComboReward(UpgradeStat.Damage, 30),
+                "Almanaque: persiste combos de melhoria e recompensas pendentes em disco");
+
+            // Resgate explícito ao clicar paga 1 única vez e limpa destaque pendente
+            Check(CodexProgress.ClaimEntryReward("enemy_espadas", codexTestPath) == 8 && !CodexProgress.HasPendingReward("enemy_espadas"),
+                "Almanaque: ClaimEntryReward paga $8 no 1º clique e remove destaque");
+            Check(CodexProgress.ClaimEntryReward("enemy_espadas", codexTestPath) == 0,
+                "Almanaque: ClaimEntryReward não paga duas vezes");
+            Check(CodexProgress.ClaimComboReward(UpgradeStat.Damage, 30, codexTestPath) == 15 && !CodexProgress.HasPendingComboReward(UpgradeStat.Damage, 30),
+                "Almanaque: ClaimComboReward paga $15 no 1º clique e remove destaque");
+            Check(CodexProgress.ClaimComboReward(UpgradeStat.Damage, 30, codexTestPath) == 0,
+                "Almanaque: ClaimComboReward não paga duas vezes");
+
+            // 4. Isolamento do Modo Sandbox e da Fase 0 (Tutorial)
+            Check(!CodexProgress.CanRecord(enemySandboxActive: true), "Almanaque: bloqueado no Modo Sandbox");
+            Check(!CodexProgress.CanRecord(enemySandboxActive: false, tutorialActive: true), "Almanaque: bloqueado na Fase 0 (Tutorial)");
+            Check(CodexProgress.CanRecord(enemySandboxActive: false, tutorialActive: false), "Almanaque: liberado na campanha normal");
+
+            // 5. Palco animado (CodexPreviewStage): configura todas as 43 entradas sem erros.
+            var stage = new CodexPreviewStage();
+            try
+            {
+                stage._Ready();
+                foreach (var e in CodexCatalog.All)
+                {
+                    stage.Configure(e, CodexUnlockState.Seen, null);
+                    stage.Configure(e, CodexUnlockState.Unlocked, null);
+                }
+            }
+            finally
+            {
+                stage.Free();
+            }
+        }
+        finally
+        {
+            RemoveUserFile(codexTestPath);
+            CodexProgress.ResetMemoryForTest();
+        }
+    }
+
+    /// <summary>
+    /// Validação das melhorias de onboarding, Resumo da Build, Sala de Descanso UX e tela final (Issue #60).
+    /// </summary>
+    static void OnboardingUx60()
+    {
+        // 1. Persistência e regras do Minitutorial Contextual (OnboardingGuide).
+        const string onboardingTestPath = "user://settings_onboarding_selfcheck.cfg";
+        try
+        {
+            RemoveUserFile(onboardingTestPath);
+            Check(!OnboardingGuide.LoadCompleted(onboardingTestPath, false), "Onboarding: padrão não concluído");
+            Check(GameFeel.SaveShakeSetting(onboardingTestPath, false), "Onboarding: grava chave vizinha antes");
+            Check(OnboardingGuide.SaveCompleted(onboardingTestPath, true) && OnboardingGuide.LoadCompleted(onboardingTestPath, false),
+                "Onboarding: conclusão persiste em disco");
+            Check(!GameFeel.LoadShakeSetting(onboardingTestPath, true),
+                "Onboarding: salvar conclusão preserva demais chaves do settings.cfg");
+            Check(OnboardingGuide.ShouldRun(isCompleted: false, campaignActive: true, enemySandboxActive: false, hardcore: false),
+                "Onboarding: ativo na 1ª campanha normal");
+            Check(!OnboardingGuide.ShouldRun(isCompleted: true, campaignActive: true, enemySandboxActive: false, hardcore: false),
+                "Onboarding: desativado após concluído");
+            Check(!OnboardingGuide.ShouldRun(isCompleted: false, campaignActive: true, enemySandboxActive: true, hardcore: false),
+                "Onboarding: desativado no Modo Sandbox");
+            Check(!OnboardingGuide.ShouldRun(isCompleted: false, campaignActive: true, enemySandboxActive: false, hardcore: true),
+                "Onboarding: desativado no Modo Hardcore");
+            var (_, hint1Chip) = OnboardingGuide.HintFor(OnboardingStep.LoungeStations, 1);
+            Check(hint1Chip.Contains("1 Ficha"), "Onboarding: com 1 ficha orienta estações pagáveis de 1 ficha");
+        }
+        finally
+        {
+            RemoveUserFile(onboardingTestPath);
+        }
+
+        // 2. Wayfinder para LoungeStation (custo em fichas + remoção pós-Fase 14).
+        var bar = new LoungeStation { StationType = LoungeStationType.Bar, Cost = 1, CurrentStage = 1, Position = new Godot.Vector2(300f, 0f) };
+        var weapons = new LoungeStation { StationType = LoungeStationType.WeaponSlot, Cost = 2, CurrentStage = 1, Position = new Godot.Vector2(100f, 0f) };
+        var gm = GameManager.Instance;
+        bool prevCamp = gm.CampaignActive;
+        int prevStage = gm.CurrentStage;
+        try
+        {
+            bar._Ready();
+            weapons._Ready();
+            var list = new[] { bar, weapons };
+            Check(Wayfinder.FindNearestUsableLounge(Godot.Vector2.Zero, 0, list) == null,
+                "Wayfinder: sem fichas não aponta para nenhuma estação");
+            Check(Wayfinder.FindNearestUsableLounge(Godot.Vector2.Zero, 1, list) == bar,
+                "Wayfinder: com 1 ficha escolhe Bar (ignora estação mais próxima de 2 fichas)");
+            Check(Wayfinder.FindNearestUsableLounge(Godot.Vector2.Zero, 2, list) == weapons,
+                "Wayfinder: com 2 fichas aponta para estação pagável mais próxima");
+
+            // Pós-Fase 14: Caça-níquel de Armas some; Wayfinder deve ignorar estação removida.
+            var post14Weapons = new LoungeStation { StationType = LoungeStationType.WeaponSlot, Cost = 2, CurrentStage = 14, Position = new Godot.Vector2(50f, 0f) };
+            try
+            {
+                gm.ActivateCampaignAt(14);
+                post14Weapons._Ready();
+                Check(post14Weapons.IsRemoved, "Wayfinder: WeaponSlot removida após Fase 14");
+                Check(Wayfinder.FindNearestUsableLounge(Godot.Vector2.Zero, 5, new[] { bar, post14Weapons }) == bar,
+                    "Wayfinder: pós-Fase 14 ignora estação removida e aponta para estação disponível");
+            }
+            finally
+            {
+                post14Weapons.Free();
+            }
+        }
+        finally
+        {
+            if (prevCamp) gm.ActivateCampaignAt(prevStage);
+            bar.Free();
+            weapons.Free();
+        }
+
+        // 3. Regra pura de aviso de fichas gastáveis na ExitDoor.
+        Check(ExitDoor.ShouldWarnUnspentChips(inLounge: true, enemySandboxActive: false, chips: 2, hasUsableStation: true, alreadyWarned: false),
+            "ExitDoor: avisa na 1ª tentativa com fichas e estação pagável");
+        Check(!ExitDoor.ShouldWarnUnspentChips(inLounge: true, enemySandboxActive: false, chips: 2, hasUsableStation: true, alreadyWarned: true),
+            "ExitDoor: libera saída na 2ª tentativa (sem prender em loop)");
+        Check(!ExitDoor.ShouldWarnUnspentChips(inLounge: true, enemySandboxActive: false, chips: 2, hasUsableStation: false, alreadyWarned: false),
+            "ExitDoor: não avisa se nenhuma estação estiver pagável/disponível");
+        Check(!ExitDoor.ShouldWarnUnspentChips(inLounge: false, enemySandboxActive: false, chips: 2, hasUsableStation: true, alreadyWarned: false),
+            "ExitDoor: não avisa em arena de combate");
+        Check(!ExitDoor.ShouldWarnUnspentChips(inLounge: true, enemySandboxActive: true, chips: 2, hasUsableStation: true, alreadyWarned: false),
+            "ExitDoor: não avisa no Modo Sandbox");
+
+        // 4. Persistência dos contadores de abates no RunCheckpoint + compatibilidade com saves antigos (fallback 0).
+        const string cpTestPath = "user://run_save_ux60_selfcheck.cfg";
+        try
+        {
+            RemoveUserFile(cpTestPath);
+            var cp = new RunCheckpointData
+            {
+                CurrentStage = 7,
+                InLounge = true,
+                Score = 1234,
+                Chips = 3,
+                RunDollars = 90,
+                CommonKills = 42,
+                GoldenKills = 5,
+                BossKills = 1,
+            };
+            Check(RunCheckpoint.Save(cp, cpTestPath), "Checkpoint #60: grava abates em disco");
+            var loaded = RunCheckpoint.Load(cpTestPath);
+            Check(loaded != null && loaded.CommonKills == 42 && loaded.GoldenKills == 5 && loaded.BossKills == 1,
+                "Checkpoint #60: restaura abates (comuns/Dourados/Bosses)");
+
+            // Save legado (mesma versão 1, sem chaves *_kills) deve cair com fallback 0.
+            var legacyCfg = new Godot.ConfigFile();
+            legacyCfg.SetValue("checkpoint", "version", RunCheckpointData.CurrentVersion);
+            legacyCfg.SetValue("checkpoint", "stage", 3);
+            legacyCfg.Save(cpTestPath);
+            var legacyLoaded = RunCheckpoint.Load(cpTestPath);
+            Check(legacyLoaded != null && legacyLoaded.CommonKills == 0 && legacyLoaded.GoldenKills == 0 && legacyLoaded.BossKills == 0,
+                "Checkpoint #60: save antigo sem contadores de abate carrega com fallback 0");
+        }
+        finally
+        {
+            RemoveUserFile(cpTestPath);
+        }
+
+        // 5. Formatadores de Resumo da Build e Tela Final.
+        RunState.Reset();
+        var pistol = Godot.GD.Load<WeaponData>("res://resources/weapons/PistolaNeon.tres");
+        var wList = new[] { new WeaponInstance(pistol, 10) };
+        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Weapon, UpgradeStat.Damage, 20));
+        RunState.AddPassive(Passive.Critico777);
+        string summary = BuildSummaryPanel.FormatSummary(wList, hardcore: false);
+        Check(summary.Contains("Pistola") && summary.Contains("DOURADA") && summary.Contains("+20%") && summary.Contains("777 Crítico"),
+            "BuildSummaryPanel: formata arma dourada, bônus de run e passivas");
+        string endText = EndScreenUI.FormatEndStats(gm, win: false, wList);
+        Check(endText.Contains("Abates:") && endText.Contains("Pistola Nv 10★") && endText.Contains("777 Crítico"),
+            "EndScreenUI: exibe abates, armas e passivas no resumo final");
+        RunState.Reset();
+
+        // 6. Fase 0 — Tutorial jogável: cena, estações de demonstração, isolamento de checkpoint e CasinoUiTheme.
+        Check(OnboardingGuide.ShouldStartTutorialPhase(isCompleted: false, hardcore: false),
+            "Fase 0 Tutorial: inicia na 1ª partida normal");
+        Check(!OnboardingGuide.ShouldStartTutorialPhase(isCompleted: false, hardcore: true),
+            "Fase 0 Tutorial: nunca entra no Modo Hardcore");
+        Check(!OnboardingGuide.ShouldStartTutorialPhase(isCompleted: true, hardcore: false),
+            "Fase 0 Tutorial: não repete automaticamente após concluído");
+        Check(!GameManager.CanPersistCheckpoint(campaignActive: true, enemySandboxActive: false, inLounge: false, forLounge: false, tutorialActive: true),
+            "Fase 0 Tutorial: nunca grava checkpoint de campanha");
+        Check(TutorialController.AdvanceStep(TutorialStep.Move) == TutorialStep.Dash
+            && TutorialController.AdvanceStep(TutorialStep.Reload) == TutorialStep.ToggleAim
+            && TutorialController.AdvanceStep(TutorialStep.UseBar) == TutorialStep.UseWeaponSlot
+            && TutorialController.AdvanceStep(TutorialStep.DefeatWithNewWeapon) == TutorialStep.ExitDoor
+            && TutorialController.AdvanceStep(TutorialStep.ExitDoor) == TutorialStep.ExitDoor,
+            "TutorialController: progressão sequencial das 11 etapas");
+
+        var tutPacked = Godot.GD.Load<Godot.PackedScene>(GameManager.TutorialScenePath);
+        Check(tutPacked != null, "Tutorial.tscn carrega");
+        var tutRoot = tutPacked.Instantiate<Arena>();
+        try
+        {
+            Check(tutRoot != null, "Tutorial.tscn instancia como Arena");
+            Check(tutRoot.GetNodeOrNull<TutorialController>("Managers/TutorialController") != null,
+                "Tutorial.tscn possui TutorialController");
+            Check(tutRoot.GetNodeOrNull<EnemySpawner>("Managers/EnemySpawner") != null,
+                "Tutorial.tscn possui EnemySpawner");
+            Check(tutRoot.GetNodeOrNull<SlotMachineUI>("Canvas_SlotMachine") != null,
+                "Tutorial.tscn possui Canvas_SlotMachine para o Caça-níquel de Armas");
+            var tutExit = tutRoot.GetNodeOrNull<ExitDoor>("Exit");
+            Check(tutExit != null && !tutExit.StartsOpen, "Tutorial.tscn mantém porta superior fechada até concluir missões");
+            var stations = tutRoot.GetNodeOrNull("Stations");
+            Check(stations != null && stations.GetChildCount() == 2,
+                "Tutorial.tscn possui 2 estações de demonstração (Caça-níquel de Armas e Bar)");
+        }
+        finally
+        {
+            tutRoot?.Free();
+        }
+
+        var dummyBtn = new Godot.Button();
+        try
+        {
+            CasinoUiTheme.StyleButton(dummyBtn, UiTone.Gold);
+            var badge = CasinoUiTheme.AttachNotificationBadge(dummyBtn);
+            badge.SetCount(0);
+            Check(!badge.Root.Visible, "NotificationBadge: oculto quando contagem é 0");
+            badge.SetCount(7);
+            Check(badge.Root.Visible && badge.CountLabel.Text == "7",
+                "NotificationBadge: exibe apenas o número limpo no badge circular");
+        }
+        finally
+        {
+            dummyBtn.Free();
+            CasinoUiTheme.ClearTextureCache();
+        }
+    }
+
+    /// <summary>
+    /// Validação das melhorias de game feel de combate (Issue #59):
+    /// drops inteligentes, auto-coleta de Fichas, recarga manual (R), dash buffer e leitura visual.
+    /// </summary>
+    static void GameFeelCombate59()
+    {
+        // 1. Elegibilidade de coleta de drops (bloqueia curas com HP cheio; mantém demais drops).
+        Check(!Drop.CanCollect(DropType.Heal, 20f, 100f, 100f), "Drop: cura direta bloqueada com HP cheio");
+        Check(Drop.CanCollect(DropType.Heal, 20f, 95f, 100f), "Drop: cura direta liberada com HP ferido");
+        Check(!Drop.CanCollect(DropType.Drink, (int)DrinkType.Heal, 100f, 100f), "Drop: Bebida de Cura bloqueada com HP cheio");
+        Check(Drop.CanCollect(DropType.Drink, (int)DrinkType.Heal, 80f, 100f), "Drop: Bebida de Cura liberada com HP ferido");
+        Check(Drop.CanCollect(DropType.Drink, (int)DrinkType.Damage, 100f, 100f), "Drop: Bebida de Dano coletável com HP cheio");
+        Check(Drop.CanCollect(DropType.Drink, (int)DrinkType.Speed, 100f, 100f), "Drop: Bebida de Velocidade coletável com HP cheio");
+        Check(Drop.CanCollect(DropType.Chip, 1f, 100f, 100f), "Drop: Ficha sempre coletável");
+        Check(Drop.CanCollect(DropType.Points, 50f, 100f, 100f), "Drop: Pontos sempre coletáveis");
+        Check(Drop.FormatPickupText(DropType.Chip, 1f, 0f) == "+1 FICHA", "Drop: texto popup Ficha");
+        Check(Drop.FormatPickupText(DropType.Heal, 20f, 35f) == "+35 HP", "Drop: texto popup Cura usa valor curado");
+        Check(Drop.FormatPickupText(DropType.Drink, (int)DrinkType.Damage, 0f) == "BEBIDA DANO 30s!", "Drop: texto popup Bebida Dano");
+        Check(Drop.FormatPickupText(DropType.Drink, (int)DrinkType.Speed, 0f) == "BEBIDA VEL. 30s!", "Drop: texto popup Bebida Velocidade");
+
+        // 2. Auto-coleta de Fichas ao limpar a sala e failsafe imediato na saída.
+        var dropPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/Drop.tscn");
+        var chipDrop = dropPacked.Instantiate<Drop>();
+        var healDrop = dropPacked.Instantiate<Drop>();
+        int chipsBefore = GameManager.Instance.Chips;
+        GameManager.Instance.AddChild(chipDrop);
+        GameManager.Instance.AddChild(healDrop);
+        try
+        {
+            var dummyTex = Godot.GD.Load<Godot.Texture2D>("res://assets/sprites/Diamond.png");
+            chipDrop.Setup(DropType.Chip, 1f, new Godot.Vector2(400f, 400f), dummyTex, GameFeel.Gold, 0.5f);
+            healDrop.Setup(DropType.Heal, 20f, new Godot.Vector2(420f, 400f), dummyTex, Godot.Colors.Green, 0.5f);
+
+            int started = Drop.StartCollectAllChips();
+            Check(started == 1 && chipDrop.IsForceMagnetActive && !healDrop.IsForceMagnetActive,
+                "Drop: StartCollectAllChips puxa apenas Fichas");
+
+            int collected = Drop.CollectRemainingChipsImmediate();
+            Check(collected == 1 && GameManager.Instance.Chips == chipsBefore + 1,
+                "Drop: CollectRemainingChipsImmediate credita Fichas restantes antes da troca de sala");
+            Check(!healDrop.IsQueuedForDeletion(), "Drop: cura não é removida na auto-coleta de Fichas");
+        }
+        finally
+        {
+            // Restaura o saldo de fichas do GameManager e limpa os nós de teste.
+            while (GameManager.Instance.Chips > chipsBefore) GameManager.Instance.TrySpendChip();
+            if (Godot.GodotObject.IsInstanceValid(chipDrop))
+            {
+                if (chipDrop.GetParent() != null) chipDrop.GetParent().RemoveChild(chipDrop);
+                chipDrop.Free();
+            }
+            if (Godot.GodotObject.IsInstanceValid(healDrop))
+            {
+                if (healDrop.GetParent() != null) healDrop.GetParent().RemoveChild(healDrop);
+                healDrop.Free();
+            }
+        }
+
+        // 3. Recarga manual (R) em WeaponInstance.
+        RunState.Reset();
+        var wData = new WeaponData { BaseMagazine = 6, BaseReloadTime = 1.2f, FireInterval = 0.1f };
+        var wInst = new WeaponInstance(wData, 1);
+        Check(!wInst.CanManualReload && !wInst.TryManualReload(), "Recarga manual: bloqueada com pente cheio");
+        Check(wInst.Tick(0.2f, true) && wInst.Ammo == 5, "Recarga manual: consome 1 bala para testar pente parcial");
+        Check(wInst.CanManualReload && wInst.TryManualReload() && wInst.IsReloading,
+            "Recarga manual: inicia recarga com pente parcial");
+        Check(!wInst.TryManualReload(), "Recarga manual: ignora novo aperto enquanto já está recarregando");
+        wInst.Tick(2.0f, false);
+        Check(!wInst.IsReloading && wInst.Ammo == 6, "Recarga manual: enche o pente ao concluir");
+
+        // 4. Input buffer do Dash (0,12s).
+        var (buf1, trig1) = PlayerController.StepDashBuffer(0f, 0.016f, pressed: true, canRoll: true, isRolling: false, cooldownRemaining: 0.08f, bufferDuration: 0.12f);
+        Check(!trig1 && buf1 > 0.11f, "Dash buffer: guarda o pedido quando ainda em cooldown");
+        var (buf2, trig2) = PlayerController.StepDashBuffer(buf1, 0.08f, pressed: false, canRoll: true, isRolling: false, cooldownRemaining: 0f, bufferDuration: 0.12f);
+        Check(trig2 && buf2 == 0f, "Dash buffer: dispara automaticamente assim que o cooldown zera dentro da janela");
+        var (buf3, trig3) = PlayerController.StepDashBuffer(0.12f, 0.15f, pressed: false, canRoll: true, isRolling: false, cooldownRemaining: 0.3f, bufferDuration: 0.12f);
+        Check(!trig3 && buf3 == 0f, "Dash buffer: expira após 0,12s sem disparar");
+        var (buf4, trig4) = PlayerController.StepDashBuffer(0.10f, 0.016f, pressed: false, canRoll: false, isRolling: false, cooldownRemaining: 0f, bufferDuration: 0.12f);
+        Check(!trig4 && buf4 == 0f, "Dash buffer: cancela fora de GameState.Playing (evita dash fantasma pós-pausa)");
+
+        // 5. Regras visuais: retícula manual, HP crítico e mini-barra de Dourados.
+        Check(HUD.ShouldShowManualReticle(autoAim: false, GameState.Playing, treePaused: false, inLounge: false),
+            "Retícula: ativa em combate no Modo Manual");
+        Check(!HUD.ShouldShowManualReticle(autoAim: true, GameState.Playing, treePaused: false, inLounge: false),
+            "Retícula: oculta no Modo Automático");
+        Check(!HUD.ShouldShowManualReticle(autoAim: false, GameState.Paused, treePaused: true, inLounge: false),
+            "Retícula: oculta na Pausa (cursor do sistema restaurado)");
+        Check(!HUD.ShouldShowManualReticle(autoAim: false, GameState.Playing, treePaused: false, inLounge: true),
+            "Retícula: oculta na Sala de Descanso");
+        Check(!HUD.ShouldShowManualReticle(autoAim: false, GameState.GameOver, treePaused: true, inLounge: false),
+            "Retícula: oculta no Game Over");
+
+        Check(HUD.IsCriticalHp(25f, 100f) && HUD.IsCriticalHp(1f, 100f), "HP crítico: ativo em <= 25%");
+        Check(!HUD.IsCriticalHp(26f, 100f) && !HUD.IsCriticalHp(0f, 100f), "HP crítico: inativo acima de 25% ou morto");
+
+        var goldenMob = new EnemyData { IsGolden = true, IsBoss = false };
+        var normalMob = new EnemyData { IsGolden = false, IsBoss = false };
+        var goldenBoss = new EnemyData { IsGolden = true, IsBoss = true };
+        Check(Enemy.ShouldDrawGoldenHpBar(false, goldenMob, 40f, 100f), "Dourado HP bar: aparece quando Dourado está ferido");
+        Check(!Enemy.ShouldDrawGoldenHpBar(false, goldenMob, 100f, 100f), "Dourado HP bar: oculta com HP cheio");
+        Check(!Enemy.ShouldDrawGoldenHpBar(true, goldenMob, 40f, 100f), "Dourado HP bar: oculta quando morto");
+        Check(!Enemy.ShouldDrawGoldenHpBar(false, normalMob, 40f, 100f), "Dourado HP bar: inimigo comum não usa barra dourada");
+        Check(Enemy.ShouldDrawHpBar(false, normalMob, 40f, 100f), "Inimigo comum HP bar: aparece quando ferido");
+        Check(!Enemy.ShouldDrawHpBar(false, normalMob, 100f, 100f), "Inimigo comum HP bar: oculta com HP cheio");
+        Check(!Enemy.ShouldDrawHpBar(false, goldenBoss, 40f, 100f), "HP bar: não duplica barra de Boss");
+
+        // 6. Corner-assist / deslize sob fricção: só atua com input ativo e um lado livre.
+        Check(PlayerController.ComputeCornerSlide(Godot.Vector2.Zero, true, true, false) == Godot.Vector2.Zero,
+            "CornerSlide: encostado parado nunca desliza");
+        var slideRight = PlayerController.ComputeCornerSlide(Godot.Vector2.Up, frontBlocked: true, posSideBlocked: false, negSideBlocked: true);
+        Check(slideRight.X > 0.4f && slideRight.Y < 0f, "CornerSlide: desvia suavemente para o lado livre sob fricção");
+        var blockedBoth = PlayerController.ComputeCornerSlide(Godot.Vector2.Up, frontBlocked: true, posSideBlocked: true, negSideBlocked: true);
+        Check(blockedBoth == Godot.Vector2.Up, "CornerSlide: parede reta sem quina livre mantém direção original");
+
+        // 7. Varredura inicial à queima-roupa do projétil (#59): começa do jogador para acertar inimigos colados.
+        var playerOrigin = new Godot.Vector2(100f, 100f);
+        var muzzlePos = new Godot.Vector2(148f, 100f);
+        Check(Projectile.ResolveSweepOrigin(playerOrigin, muzzlePos) == playerOrigin,
+            "Projétil queima-roupa: varredura inicial parte da posição do jogador");
+        Check(Projectile.ResolveSweepOrigin(null, muzzlePos) == muzzlePos,
+            "Projétil sem origem extra: varredura parte da posição atual");
     }
 
     /// <summary>
@@ -103,26 +574,46 @@ public static class SelfCheck
             Check(reiBrain is ReiBrain, "ReiBrain instanciado");
             Check(maquinaBrain is MaquinaCacaNiquelBrain, "MaquinaCacaNiquelBrain instanciado");
 
-            // 4. Testar execução dos estados de telegrafia (Think) sem erros
+            // 4. Inimigos básicos (Chase) não usam Brain dedicado; validam flags de explosão/divisão/dourado
             var enemyPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/Enemy.tscn");
-            
-            // Testar cada tipo de inimigo/naipe/boss
-            var testData = new (EnemyData data, string name)[]
+            var chaseData = new (EnemyData data, string name)[]
             {
                 (fichaData, "Ficha"),
                 (garrafaData, "Garrafa"),
                 (fichonaData, "Fichona"),
                 (eliteData, "Ficha Dourada"),
+            };
+
+            foreach (var (data, name) in chaseData)
+            {
+                var enemyNode = enemyPacked.Instantiate<Enemy>();
+                try
+                {
+                    enemyNode._Ready();
+                    enemyNode.Init(data, 1f, 1f);
+                    Check(enemyNode.Brain == null, $"{name}: perseguição padrão sem Brain dedicado");
+                }
+                finally
+                {
+                    enemyNode.Free();
+                }
+            }
+
+            // 5. Naipes e Bosses: executam Think e OnDeath sem erros/NaN e limpam TelegraphTint (#29)
+            var tigrinhoData = Godot.GD.Load<EnemyData>("res://resources/enemies/Tigrinho.tres");
+            var brainData = new (EnemyData data, string name)[]
+            {
                 (espadasData, "Espadas"),
                 (ourosData, "Ouros"),
                 (copasData, "Copas"),
                 (pausData, "Paus"),
                 (rainhaData, "Rainha"),
                 (reiData, "Rei"),
+                (tigrinhoData, "Tigrinho"),
                 (maquinaData, "Máquina"),
             };
 
-            foreach (var (data, name) in testData)
+            foreach (var (data, name) in brainData)
             {
                 var enemyNode = enemyPacked.Instantiate<Enemy>();
                 try
@@ -132,21 +623,18 @@ public static class SelfCheck
                     var brain = enemyNode.Brain;
                     Check(brain != null, $"{name}: cérebro anexado");
 
-                    // Simular alguns frames de Think para validar que não há erros
-                    var playerPos = new Godot.Vector2(10f, 0f) * Units.Px;
+                    var playerPos = new Godot.Vector2(4f, 0f) * Units.Px;
                     enemyNode.GlobalPosition = Godot.Vector2.Zero;
-                    
-                    for (int frame = 0; frame < 10; frame++)
+
+                    for (int frame = 0; frame < 15; frame++)
                     {
                         var toPlayer = playerPos - enemyNode.GlobalPosition;
-                        var vel = brain.Think(0.016f, toPlayer); // ~60 FPS
-                        // Apenas verificar que não lança exceção e retorna Vector2 válido
+                        var vel = brain.Think(0.05f, toPlayer);
                         Check(!float.IsNaN(vel.X) && !float.IsNaN(vel.Y), $"{name}: Think frame {frame} retorna vetor válido");
                     }
 
-                    // Verificar OnDeath não lança
                     brain.OnDeath();
-                    Check(true, $"{name}: OnDeath executa sem erros");
+                    Check(brain.TelegraphTint == null, $"{name}: OnDeath limpa TelegraphTint sem erros");
                 }
                 finally
                 {
@@ -154,30 +642,85 @@ public static class SelfCheck
                 }
             }
 
-            // 5. Verificar sistema de Telegraph (Circle, Line, Cone)
-            var telegraphNode = new Telegraph();
-            mainRoot.AddChild(telegraphNode);
+            // 6. Regressão da divisão "Troco" da Fichona: spawna minions imediatamente na morte antes do Despawn (#29)
+            var prevSpawner = EnemySpawner.Instance;
+            var testSpawner = new EnemySpawner { Name = "SelfCheckSpawner", AutoSpawn = false, EnemyScene = enemyPacked };
+            GameManager.Instance.AddChild(testSpawner);
             try
             {
-                // Circle
-                var circle = Telegraph.Circle(mainRoot, Godot.Vector2.Zero, 100f, 0.5f, () => { }, () => false);
-                Check(circle != null && circle.TelegraphShape == Telegraph.Shape.Circle, "Telegraph.Circle cria nó");
-                circle.QueueFree();
+                var fichona = testSpawner.Spawn(fichonaData, Godot.Vector2.Zero, 1f);
+                Check(testSpawner.Active.Count == 1, "Troco: Fichona registrada no spawner");
+                fichona.TakeDamage(99999f);
+                Check(testSpawner.Active.Count >= fichonaData.SplitMinCount && testSpawner.Active.Count <= fichonaData.SplitMaxCount,
+                    $"Troco: Fichona divide em {testSpawner.Active.Count} minions ao morrer (sem cancelar por IsDead)");
 
-                // Line
-                var line = Telegraph.Line(mainRoot, Godot.Vector2.Zero, new Godot.Vector2(200f, 0f), 20f, 0.5f, () => { }, () => false);
-                Check(line != null && line.TelegraphShape == Telegraph.Shape.Line, "Telegraph.Line cria nó");
-                line.QueueFree();
+                // Limpeza silenciosa: Kill() limpa Fichona sem gerar Troco nem deixar inimigos vivos
+                while (testSpawner.Active.Count > 0) testSpawner.Active[0].Kill();
+                var fichonaSilent = testSpawner.Spawn(fichonaData, Godot.Vector2.Zero, 1f);
+                fichonaSilent.Kill();
+                Check(testSpawner.Active.Count == 0, "Kill(): remove Fichona sem gerar Troco nem deixar inimigos vivos");
 
-                // Cone
-                var cone = Telegraph.Cone(mainRoot, Godot.Vector2.Zero, Godot.Vector2.Right, 150f, 45f, 0.5f, () => { }, () => false);
-                Check(cone != null && cone.TelegraphShape == Telegraph.Shape.Cone, "Telegraph.Cone cria nó");
-                cone.QueueFree();
+                // Troco pré-contado: spawna exatamente o número planejado e emite Precounted (não Extra)
+                int precountedHits = 0, extraHits = 0;
+                testSpawner.PrecountedEnemySpawned += () => precountedHits++;
+                testSpawner.ExtraEnemySpawned += () => extraHits++;
+                var fichonaPlanned = testSpawner.Spawn(fichonaData, Godot.Vector2.Zero, 1f);
+                fichonaPlanned.SetPlannedSplit(4, precountedInTotal: true);
+                fichonaPlanned.TakeDamage(99999f);
+                Check(testSpawner.Active.Count == 4 && precountedHits == 4 && extraHits == 0,
+                    $"Troco pré-contado: 4 filhos exatos sem aumentar roundTotal (ativos={testSpawner.Active.Count}, pre={precountedHits}, extra={extraHits})");
+                while (testSpawner.Active.Count > 0) testSpawner.Active[0].Kill();
+
+                // Setas dos últimos 3 inimigos: só aparecem com tudo spawnado, <= 3 e sem chefão ativo/pendente
+                Check(HordeDirector.ShouldShowLastEnemyPointers(allSpawned: true, remaining: 3, maxPointers: 3, hasLivingOrPendingBoss: false),
+                    "Setas: aparecem com 3 restantes e tudo spawnado");
+                Check(!HordeDirector.ShouldShowLastEnemyPointers(allSpawned: false, remaining: 3, maxPointers: 3, hasLivingOrPendingBoss: false),
+                    "Setas: ocultas enquanto ainda faltam spawns/splits");
+                Check(!HordeDirector.ShouldShowLastEnemyPointers(allSpawned: true, remaining: 4, maxPointers: 3, hasLivingOrPendingBoss: false),
+                    "Setas: ocultas com 4 ou mais restantes");
+                Check(!HordeDirector.ShouldShowLastEnemyPointers(allSpawned: true, remaining: 2, maxPointers: 3, hasLivingOrPendingBoss: true),
+                    "Setas: ocultas enquanto chefão ainda está ativo/pendente");
+
+                // 7. Separação em corredores: inimigos coincidentes se separam com vetor finito e limitado (#29)
+                var e1 = testSpawner.Spawn(fichaData, new Godot.Vector2(300f, 300f), 1f);
+                var e2 = testSpawner.Spawn(fichaData, new Godot.Vector2(300f, 300f), 1f);
+                var sep = testSpawner.Separation(e1);
+                Check(sep.LengthSquared() > 0.01f && !float.IsNaN(sep.X) && sep.Length() <= 2.05f,
+                    "Separação: inimigos no mesmo ponto recebem vetor de afastamento finito e limitado");
+                Check(e2 != null, "Separação: par de teste válido");
             }
             finally
             {
-                telegraphNode.QueueFree();
+                GameManager.Instance.RemoveChild(testSpawner);
+                testSpawner.Free();
+                if (prevSpawner != null && Godot.GodotObject.IsInstanceValid(prevSpawner))
+                    prevSpawner._Ready();
             }
+
+            // 8. FlowField: inimigo empurrado para quina bloqueada escapa para vizinho livre (#29)
+            var cornerBounds = new Godot.Rect2(0f, 0f, 6f * Units.Px, 6f * Units.Px);
+            var cornerObstacle = new[] { new Godot.Rect2(0f, 0f, 2f * Units.Px, 2f * Units.Px) };
+            var cornerGrid = new ArenaGrid(cornerBounds, Units.Px, cornerObstacle, 0f);
+            var cornerFlow = new FlowField(cornerGrid);
+            cornerFlow.Compute(new Godot.Vector2I(4, 4));
+            // Célula (1,1) é a quina interna do bloco 2x2: vizinhos (2,1) e (1,2) são livres e (2,2) é diagonal livre.
+            Check(cornerGrid.IsBlocked(new Godot.Vector2I(1, 1)) &&
+                  cornerFlow.NextCell(new Godot.Vector2I(1, 1), out var escapeCell) &&
+                  !cornerGrid.IsBlocked(escapeCell),
+                "FlowField: inimigo preso na quina bloqueada encontra saída para célula livre");
+
+            // 9. Verificar sistema de Telegraph (Circle, Line, Cone) e limpeza imediata
+            var circle = Telegraph.Circle(mainRoot, Godot.Vector2.Zero, 100f, 0.5f, () => { }, () => false);
+            Check(circle != null && circle.TelegraphShape == Telegraph.Shape.Circle, "Telegraph.Circle cria nó");
+            circle.Free();
+
+            var line = Telegraph.Line(mainRoot, Godot.Vector2.Zero, new Godot.Vector2(200f, 0f), 20f, 0.5f, () => { }, () => false);
+            Check(line != null && line.TelegraphShape == Telegraph.Shape.Line, "Telegraph.Line cria nó");
+            line.Free();
+
+            var cone = Telegraph.Cone(mainRoot, Godot.Vector2.Zero, Godot.Vector2.Right, 150f, 45f, 0.5f, () => { }, () => false);
+            Check(cone != null && cone.TelegraphShape == Telegraph.Shape.Cone, "Telegraph.Cone cria nó");
+            cone.Free();
         }
         finally
         {
@@ -339,7 +882,7 @@ public static class SelfCheck
 
         // 2. Efeito Dominó
         Check(Near(PassiveRules.DominoDamage(24f), PassiveRules.DominoMinDamage) &&
-              Near(PassiveRules.DominoDamage(140f), 49f) &&
+              Near(PassiveRules.DominoDamage(140f), 35f) &&
               Near(PassiveRules.DominoDamage(3200f), PassiveRules.DominoMaxDamage),
             "Efeito Dominó: dano em área com piso/teto");
 
@@ -385,12 +928,16 @@ public static class SelfCheck
             "All-In e Virar a Mesa: parâmetros de empurrão válidos");
         Check(EnemyCatalog.Load(EnemyKind.CartaPaus).KnockbackResistant, "Carta de Paus resiste a empurrão");
 
-        // 6. Saque Rápido (recarrega slot inativo após 2s)
+        // 6. Saque Rápido (recarrega slot inativo após 0,8s + bônus de +25% dano por 1,5s ao trocar)
         var wi = new WeaponInstance(ak47, 1);
         Check(wi.Tick(1f, true) && wi.Ammo == ak47.BaseMagazine - 1, "arma dispara 1 tiro antes de ir pro coldre");
         Check(!wi.TickInactive(1.5f, false) && wi.Ammo == ak47.BaseMagazine - 1, "sem Saque Rápido não recarrega no coldre");
-        Check(!wi.TickInactive(1.9f, true) && wi.Ammo == ak47.BaseMagazine - 1, "Saque Rápido aguarda 2,0s completos");
-        Check(wi.TickInactive(0.15f, true) && wi.Ammo == ak47.BaseMagazine && !wi.IsReloading, "Saque Rápido recarrega após 2,0s");
+        Check(!wi.TickInactive(0.7f, true) && wi.Ammo == ak47.BaseMagazine - 1, "Saque Rápido aguarda 0,8s completos");
+        Check(wi.TickInactive(0.15f, true) && wi.Ammo == ak47.BaseMagazine && !wi.IsReloading, "Saque Rápido recarrega após 0,8s");
+        wi.ActivateQuickDrawBuff();
+        Check(wi.HasQuickDrawBuff, "Saque Rápido ativa bônus de troca");
+        wi.Tick(PassiveRules.QuickDrawBuffDuration + 0.1f, false);
+        Check(!wi.HasQuickDrawBuff, "Saque Rápido expira bônus após 1,5s");
 
         // 8. Blefe Perfeito (pronto ao equipar, 15s de recarga após dash)
         Check(!RunState.IsPerfectBluffReady && !RunState.TryConsumePerfectBluff(), "Blefe Perfeito inativo sem a passiva");
@@ -575,6 +1122,12 @@ public static class SelfCheck
             Check(MetaProgress.CostOf(MetaProgress.Upgrade.Sorte, i) == sorte[i], $"custo Sorte Nv {i + 1}");
         }
         Check(MetaProgress.Names.Length == 5 && MetaProgress.Descriptions.Length == 5, "Loja Externa com 5 upgrades");
+        foreach (MetaProgress.Upgrade upg in Enum.GetValues(typeof(MetaProgress.Upgrade)))
+            for (int lvl = 1; lvl <= MetaProgress.MaxLevel; lvl++)
+            {
+                string framePath = ShopPanel.UpgradeFramePath(upg, lvl);
+                Check(System.IO.File.Exists(Godot.ProjectSettings.GlobalizePath(framePath)), $"moldura {upg} Nv {lvl} existe em {framePath}");
+            }
     }
 
     /// <summary>
@@ -664,19 +1217,88 @@ public static class SelfCheck
             data.Hardcore = false;
             data.CurrentStage = 3;
             data.InLounge = true;
+            data.RouletteUsesInRun = 1;
+            data.RouletteUsesInRoom = 1;
             Check(RunCheckpoint.Save(data, path) && RunCheckpoint.Load(path) is { } normal &&
-                  !normal.Hardcore && normal.InLounge && normal.CurrentStage == 3,
-                "Checkpoint: Modo Normal e Sala de Descanso preservados");
+                  !normal.Hardcore && normal.InLounge && normal.CurrentStage == 3 && normal.RouletteUsesInRoom == 1,
+                "Checkpoint: Modo Normal, Sala de Descanso e uso da Roleta na sala preservados");
 
+            // Limite 1/sala da Roleta sobrevive ao reload da Sala de Descanso (#55).
+            int prevRouletteRun = LoungeStation.RouletteUsesInRun;
+            int prevRouletteRoom = LoungeStation.RouletteUsesInCurrentLounge;
+            var roulette = new LoungeStation { StationType = LoungeStationType.Roulette, CurrentStage = 3 };
+            try
+            {
+                LoungeStation.RouletteUsesInRun = 1;
+                LoungeStation.RouletteUsesInCurrentLounge = 1;
+                roulette._Ready();
+                Check(roulette.UsesInRoom == 1 && !roulette.CanInteract(10),
+                    "Checkpoint: Roleta já usada nesta sala permanece bloqueada após reload");
+            }
+            finally
+            {
+                roulette.Free();
+                LoungeStation.RouletteUsesInRun = prevRouletteRun;
+                LoungeStation.RouletteUsesInCurrentLounge = prevRouletteRoom;
+            }
+
+            // Fase 15 não possui Sala de Descanso: InLounge e RouletteUsesInRoom são normalizados.
+            var stage15 = new RunCheckpointData { CurrentStage = CampaignRules.TotalStages, InLounge = true, RouletteUsesInRoom = 1 };
+            Check(RunCheckpoint.Save(stage15, path) && RunCheckpoint.Load(path) is { } loaded15 &&
+                  !loaded15.InLounge && loaded15.RouletteUsesInRoom == 0,
+                "Checkpoint: fase final normaliza InLounge e uso da Roleta na sala");
+
+            // Validação defensiva: arma inexistente descartada e SelectedWeapon clampado (#55).
+            var invalidWeaponData = new RunCheckpointData { CurrentStage = 2, SelectedWeapon = 99 };
+            invalidWeaponData.Weapons.Add(("res://resources/weapons/NaoExiste.tres", 4));
+            invalidWeaponData.Weapons.Add(("res://resources/weapons/PistolaNeon.tres", 2));
+            Check(RunCheckpoint.Save(invalidWeaponData, path) && RunCheckpoint.Load(path) is { } sanitized &&
+                  sanitized.Weapons.Count == 1 && sanitized.Weapons[0].Path.EndsWith("PistolaNeon.tres") && sanitized.SelectedWeapon == 0,
+                "Checkpoint: descarta path de arma inexistente e corrige SelectedWeapon fora de faixa");
+
+            // Idempotência da restauração: chamar Restore duas vezes não duplica bônus nem passivas.
+            RunState.Restore(loaded);
+            RunState.Restore(loaded);
+            Check(RunState.Passives.Count == 2 && Near(RunState.Bonus(UpgradeStat.Damage), 0.15f),
+                "Checkpoint: Restore repetido não duplica bônus nem passivas");
+
+            // Versão antiga/incompatível é descartada e removida fisicamente do disco (#55).
+            foreach (int badVersion in new[] { 0, 99 })
+            {
+                var badCfg = new Godot.ConfigFile();
+                badCfg.SetValue("checkpoint", "version", badVersion);
+                badCfg.SetValue("checkpoint", "stage", 4);
+                badCfg.Save(path);
+                Check(RunCheckpoint.Load(path) == null && !Godot.FileAccess.FileExists(path),
+                    $"Checkpoint: versão incompatível ({badVersion}) é removida fisicamente do disco");
+            }
+
+            // Arquivo corrompido é descartado E removido fisicamente do disco (#55).
             using (var file = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Write))
                 file?.StoreString("conteudo invalido");
-            Check(RunCheckpoint.Load(path) == null && !RunCheckpoint.Exists(path),
-                "Checkpoint: arquivo corrompido é descartado sem travar");
+            Check(RunCheckpoint.Load(path) == null && !Godot.FileAccess.FileExists(path) && !RunCheckpoint.Exists(path),
+                "Checkpoint: arquivo corrompido é descartado e removido do disco sem travar");
+
+            // Isolamento do Modo Sandbox: nunca cria ou sobrescreve checkpoint da campanha (#55).
+            Check(!GameManager.CanPersistCheckpoint(campaignActive: true, enemySandboxActive: true, inLounge: false, forLounge: false) &&
+                  !GameManager.CanPersistCheckpoint(campaignActive: true, enemySandboxActive: true, inLounge: true, forLounge: true) &&
+                  !GameManager.CanPersistCheckpoint(campaignActive: true, enemySandboxActive: false, inLounge: false, forLounge: true) &&
+                  GameManager.CanPersistCheckpoint(campaignActive: true, enemySandboxActive: false, inLounge: true, forLounge: true),
+                "Checkpoint: guarda bloqueia gravação no Sandbox e fora do contexto correto");
+
+            // UI: texto de apoio no PauseMenu e formatação em duas linhas do botão CONTINUAR (#55).
+            Check(PauseMenu.MainMenuCheckpointHint(true, false, false).Contains("início da fase") &&
+                  PauseMenu.MainMenuCheckpointHint(true, true, false).Contains("Sala de Descanso") &&
+                  PauseMenu.MainMenuCheckpointHint(false, false, true).Length == 0,
+                "Checkpoint: PauseMenu exibe aviso coerente para Arena, Sala de Descanso e Sandbox");
+            string continueLabel = MainMenu.FormatContinueText(new RunCheckpointData { CurrentStage = 14, InLounge = true, Hardcore = true });
+            Check(continueLabel.StartsWith("CONTINUAR\n") && continueLabel.Contains("APÓS FASE 14") && continueLabel.Contains("HARDCORE"),
+                "Checkpoint: botão CONTINUAR formata texto longo em duas linhas sem overflow");
 
             Check(RunCheckpoint.Save(new RunCheckpointData { CurrentStage = 1 }, path) && RunCheckpoint.Exists(path),
                 "Checkpoint: regrava após descartar o corrompido");
             RunCheckpoint.Delete(path);
-            Check(!RunCheckpoint.Exists(path), "Checkpoint: apagado no fim da run");
+            Check(!RunCheckpoint.Exists(path) && !Godot.FileAccess.FileExists(path), "Checkpoint: apagado no fim da run");
         }
         finally
         {
@@ -837,7 +1459,17 @@ public static class SelfCheck
         }
         var copas = EnemyCatalog.Load(EnemyKind.CartaCopas);
         Check(copas.SummonEnemy != null && copas.SummonEnemy.Dollars == 0, "Copas invoca coraçõezinhos de $0");
-        Check(EnemyCatalog.Load(EnemyKind.CartaPaus).KnockbackResistant, "Paus resiste a empurrão");
+        var copasFrames = copas.GetOrBuildFrames();
+        Check(copasFrames.HasAnimation("beijinho") && copasFrames.GetFrameCount("beijinho") == 7, "Copas tem animação beijinho (7 frames)");
+        var cf = copasFrames.GetFrameTexture("beijinho", 0) as Godot.AtlasTexture;
+        Check(cf != null && Near(cf.Region.Size.X, 40f) && Near(cf.Region.Size.Y, 40f), "frames beijinho 40x40");
+
+        var paus = EnemyCatalog.Load(EnemyKind.CartaPaus);
+        Check(paus.KnockbackResistant, "Paus resiste a empurrão");
+        var pausFrames = paus.GetOrBuildFrames();
+        Check(pausFrames.HasAnimation("esmagar") && pausFrames.GetFrameCount("esmagar") == 13, "Paus tem animação esmagar (13 frames)");
+        var pf = pausFrames.GetFrameTexture("esmagar", 0) as Godot.AtlasTexture;
+        Check(pf != null && Near(pf.Region.Size.X, 32f) && Near(pf.Region.Size.Y, 51f), "frames esmagar 32x51");
         Check(EnemyCatalog.Load(EnemyKind.CartaEspadas).GetOrBuildFrames().HasAnimation("chase_back"), "Espadas tem sprite de costas");
 
         var rainha = EnemyCatalog.LoadBoss(BossKind.Rainha);
@@ -846,8 +1478,17 @@ public static class SelfCheck
         Check(rainha.Behavior == EnemyBehavior.Rainha && rainha.IsBoss, "F5: A Rainha");
         Check(rei.Behavior == EnemyBehavior.Rei && rei.IsBoss, "F10: O Rei Tigrinho");
         Check(maquina.Behavior == EnemyBehavior.MaquinaCacaNiquel && maquina.EnemyName == "Máquina de Caça-Níquel", "F15: Máquina de Caça-Níquel é o chefe final");
-        var rf = rainha.GetOrBuildFrames().GetFrameTexture("chase", 0) as Godot.AtlasTexture;
+        var rainhaFrames = rainha.GetOrBuildFrames();
+        var rf = rainhaFrames.GetFrameTexture("chase", 0) as Godot.AtlasTexture;
         Check(rf != null && Near(rf.Region.Size.Y, 51f) && Near(rf.Region.Size.X, 32f), "frames da Rainha 32x51");
+        Check(rainhaFrames.HasAnimation("attack") && rainhaFrames.GetFrameCount("attack") == 13, "Rainha tem animação de ataque com 13 frames");
+        var raf = rainhaFrames.GetFrameTexture("attack", 0) as Godot.AtlasTexture;
+        Check(raf != null && Near(raf.Region.Size.X, 64f) && Near(raf.Region.Size.Y, 51f), "frames ataque da Rainha 64x51");
+        Check(rainhaFrames.HasAnimation("invocar") && rainhaFrames.GetFrameCount("invocar") == 4, "Rainha tem animação invocar (4 frames)");
+        var rif = rainhaFrames.GetFrameTexture("invocar", 0) as Godot.AtlasTexture;
+        Check(rif != null && Near(rif.Region.Size.X, 32f) && Near(rif.Region.Size.Y, 51f), "frames invocar da Rainha 32x51");
+        Check(System.IO.File.Exists(Godot.ProjectSettings.GlobalizePath("res://assets/sprites/rainha_cartas_projetil.png")),
+            "sprite de cartas-projétil da Rainha existe");
 
         var summon = EnemyData.CreateSummon(EnemyData.CreateGoldenVariant(EnemyCatalog.Load(EnemyKind.Ficha)));
         Check(!summon.IsGolden && summon.Dollars == 0 && !summon.GuaranteedChip && summon.ChipDropChance == 0f && summon.DrinkDropChance == 0f, "invocado: nunca Dourado, $0 e sem drop");

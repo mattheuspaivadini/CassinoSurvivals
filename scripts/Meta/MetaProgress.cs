@@ -16,7 +16,7 @@ public static class MetaProgress
     {
         "+6% de HP máximo por nível",
         "+5% de dano por nível",
-        "Chance de reviver 1x por partida (10% a 50%)",
+        "+10% de chance por nível de reviver 1x na partida",
         "+8% de eficiência nas bebidas por nível",
         "Melhora as chances dos caça-níqueis",
     };

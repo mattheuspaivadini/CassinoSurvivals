@@ -7,8 +7,35 @@ using Godot;
 public class RainhaBrain : BossBrain
 {
     static readonly Color CardColor = new Color(0.95f, 0.3f, 0.75f);
+    static Texture2D cardSheet;
     const float ShotSpeed = 6.5f;
     float strafe = 1f;
+    int nextSuit;
+
+    static Texture2D GetCardSheet()
+    {
+        if (cardSheet != null) return cardSheet;
+        const string path = "res://assets/sprites/rainha_cartas_projetil.png";
+        cardSheet = ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
+        if (cardSheet == null)
+        {
+            string abs = ProjectSettings.GlobalizePath(path);
+            if (System.IO.File.Exists(abs))
+            {
+                var img = new Image();
+                if (img.Load(abs) == Error.Ok) cardSheet = ImageTexture.CreateFromImage(img);
+            }
+        }
+        return cardSheet;
+    }
+
+    void FireCard(Vector2 dir, float speed)
+    {
+        int suit = nextSuit;
+        nextSuit = (nextSuit + 1) & 3;
+        EnemyProjectile.Fire(Self, Self.GlobalPosition, dir, speed, Data.ProjectileDamage * Self.DamageMultiplier,
+            CardColor, radiusUnits: 0.25f, texture: GetCardSheet(), region: new Rect2(suit * 16, 0, 16, 22));
+    }
 
     protected override float IdleGap => 1.6f;
 
@@ -32,12 +59,14 @@ public class RainhaBrain : BossBrain
             {
                 Self.PlayAttack(0.95f);
                 aim = PlayerPos - Self.GlobalPosition;
+                float coneLen = Mathf.Max(4f * Units.Px, ProjectileDistance(Self.GlobalPosition, aim, ShotSpeed * 4f * Units.Px));
                 // Piscada do sprite durante a mira
-                if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), 0.7f);
-                Telegraph.Cone(Self, Self.GlobalPosition, aim, 6f * Units.Px, 50f, 0.6f, () =>
+                TelegraphTint = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), 0.7f);
+                Telegraph.Cone(Self, Self.GlobalPosition, aim, coneLen, 50f, 0.6f, () =>
                 {
-                    if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
-                    FireFan(aim, 5, 50f, ShotSpeed, CardColor);
+                    TelegraphTint = null;
+                    foreach (var d in EnemyRules.FanDirections(aim, 5, 50f))
+                        FireCard(d, ShotSpeed);
                 }, () => Self.IsDead);
             });
             Hold(0.35f);
@@ -47,19 +76,18 @@ public class RainhaBrain : BossBrain
 
     void Spiral(float seconds, float interval)
     {
-        // Aviso visual 1.2s antes da espiral começar
+        // Aviso visual 1.2s seguindo a Rainha no local onde ela está antes da espiral começar
         Then(1.2f, () =>
         {
-            Self.PlayAttack(0.8f);
-            // Pulsação do sprite e círculo de aviso no centro da arena
-            if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), 0.6f);
-            Telegraph.Circle(Self, ArenaCenter, 8f * Units.Px, 1.2f, null, () => Self.IsDead);
-        }, (dt, _) => Self.SteerTo(ArenaCenter, Speed * 1.5f));
+            Self.PlayAttack(1.2f);
+            TelegraphTint = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), 0.6f);
+            Telegraph.Circle(Self, Self.GlobalPosition, 3.5f * Units.Px, 1.2f, null, () => Self.IsDead, follow: Self);
+        });
         
         float angle = 0f, shotTimer = 0f;
         Then(seconds, () =>
         {
-            if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
+            TelegraphTint = null;
             Self.PlayAttack(seconds);
         }, (dt, _) =>
         {
@@ -69,19 +97,33 @@ public class RainhaBrain : BossBrain
                 shotTimer = interval;
                 angle += Mathf.DegToRad(17f);
                 for (int arm = 0; arm < 2; arm++)
-                    EnemyProjectile.Fire(Self, Self.GlobalPosition, Vector2.FromAngle(angle + Mathf.Pi * arm), ShotSpeed * 0.8f,
-                        Data.ProjectileDamage * Self.DamageMultiplier, CardColor);
+                    FireCard(Vector2.FromAngle(angle + Mathf.Pi * arm), ShotSpeed * 0.8f);
             }
             return Vector2.Zero;
         });
         Hold(0.6f);
     }
 
+    void PlaySummonFx()
+    {
+        GameFeel.PulseRing(Self, Self.GlobalPosition, Self.Radius * 2.4f, new Color(0.85f, 0.30f, 1f), 0.55f);
+        GameFeel.PulseRing(Self, Self.GlobalPosition, Self.Radius * 1.6f, GameFeel.Gold, 0.40f);
+        GameFeel.WorldBurst(Self, Self.GlobalPosition, GameFeel.Gold, 18, 220f);
+        GameFeel.WorldBurst(Self, Self.GlobalPosition, GameFeel.Neon, 14, 170f);
+    }
+
     void Guard()
     {
-        Then(0.8f, () =>
+        Then(0.55f, () =>
         {
-            Self.PlayAttack(0.8f);
+            Self.PlaySpecialAnim("invocar", 1.15f);
+            TelegraphTint = new Color(1f, 0.55f, 1f);
+            PlaySummonFx();
+        });
+        Then(0.60f, () =>
+        {
+            TelegraphTint = null;
+            GameFeel.PulseRing(Self, Self.GlobalPosition, Self.Radius * 2.2f, GameFeel.Gold, 0.35f);
             Summon(EnemyKind.Ficha, 6, 14);
             Summon(EnemyKind.CartaEspadas, 2, 14);
             Summon(EnemyKind.CartaOuros, 1, 14);
@@ -90,11 +132,15 @@ public class RainhaBrain : BossBrain
 
     protected override void LockSequence()
     {
-        Then(0.1f, () =>
+        Then(0.75f, () =>
         {
+            Self.PlaySpecialAnim("invocar", 0.75f);
+            TelegraphTint = new Color(1f, 0.55f, 1f);
+            PlaySummonFx();
             Summon(EnemyKind.CartaEspadas, 3, 16);
             Summon(EnemyKind.Ficha, 4, 16);
         });
+        Then(0f, () => TelegraphTint = null);
         Spiral(7f, 0.08f);
     }
 }
@@ -129,12 +175,12 @@ public class ReiBrain : BossBrain
             {
                 Self.PlaySpecialAnim("cajado", 1.0f);
                 // Piscada do sprite durante o aviso
-                if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), 0.7f);
+                TelegraphTint = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), 0.7f);
                 Vector2 center = Self.GlobalPosition;
                 bool fury = Fury;
                 Telegraph.Circle(Self, center, CetroRadius * Units.Px, 1f, () =>
                 {
-                    if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
+                    TelegraphTint = null;
                     HurtPlayerInCircle(center, CetroRadius * Units.Px, Hit(2f));
                     AudioManager.Instance?.PlayEnemyDeath();
                     if (fury)
@@ -157,7 +203,7 @@ public class ReiBrain : BossBrain
             ContactDamage = false;
             Self.PlaySpecialAnim("cajado", LeapTime + 0.35f);
             // Piscada do sprite + círculo de aviso no alvo
-            if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), 0.6f);
+            TelegraphTint = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), 0.6f);
             Telegraph.Circle(Self, target, CetroRadius * Units.Px, LeapTime, null, () => Self.IsDead);
         }, (dt, _) =>
         {
@@ -172,7 +218,7 @@ public class ReiBrain : BossBrain
             Self.Sprite.Offset = Vector2.Zero;
             Self.SetSolid(true);
             ContactDamage = true;
-            if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
+            TelegraphTint = null;
             HurtPlayerInCircle(target, CetroRadius * Units.Px, Hit(2f));
             AudioManager.Instance?.PlayEnemyDeath();
             if (Fury)
@@ -184,7 +230,6 @@ public class ReiBrain : BossBrain
     {
         Self.Sprite.Offset = Vector2.Zero;
         Self.SetSolid(true);
-        if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
         base.OnDeath();
     }
 
@@ -200,27 +245,38 @@ public class ReiBrain : BossBrain
         });
     }
 
+    void PlaySummonFx()
+    {
+        GameFeel.PulseRing(Self, Self.GlobalPosition, Self.Radius * 2.5f, new Color(1f, 0.55f, 0.10f), 0.55f);
+        GameFeel.PulseRing(Self, Self.GlobalPosition, Self.Radius * 1.7f, GameFeel.Gold, 0.40f);
+        GameFeel.WorldBurst(Self, Self.GlobalPosition, new Color(1f, 0.55f, 0.10f), 20, 240f);
+        GameFeel.WorldBurst(Self, Self.GlobalPosition, GameFeel.Gold, 16, 180f);
+    }
+
     void Decreto()
     {
-        Then(0.8f, () =>
+        Then(0.45f, () =>
         {
-            Self.PlaySpecialAnim("cajado", 0.8f);
-            // Círculo de aviso ao redor do Rei antes de invocar
-            if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color.Lerp(new Color(1f, 0.3f, 0.6f), 0.5f);
-            Telegraph.Circle(Self, Self.GlobalPosition, 3.5f * Units.Px, 0.8f, () =>
-            {
-                if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
-                Summon(EnemyKind.CartaPaus, 2, 14);
-                Summon(EnemyKind.CartaOuros, 2, 14);
-                Summon(EnemyKind.CartaEspadas, 2, 14);
-            }, () => Self.IsDead);
+            Self.PlaySpecialAnim("cajado", 0.9f);
+            TelegraphTint = new Color(1f, 0.72f, 0.25f);
+            PlaySummonFx();
+        });
+        Then(0.45f, () =>
+        {
+            TelegraphTint = null;
+            GameFeel.PulseRing(Self, Self.GlobalPosition, Self.Radius * 2.2f, GameFeel.Gold, 0.35f);
+            Summon(EnemyKind.CartaPaus, 2, 14);
+            Summon(EnemyKind.CartaOuros, 2, 14);
+            Summon(EnemyKind.CartaEspadas, 2, 14);
         });
     }
 
     protected override void LockSequence()
     {
-        Then(0.1f, () =>
+        Then(0.55f, () =>
         {
+            Self.PlaySpecialAnim("cajado", 0.55f);
+            PlaySummonFx();
             Summon(EnemyKind.CartaPaus, 2, 16);
             Summon(EnemyKind.CartaOuros, 2, 16);
             Summon(EnemyKind.CartaEspadas, 2, 16);
@@ -269,7 +325,7 @@ public class TigrinhoBrain : BossBrain
             Self.SetSolid(false);
             ContactDamage = false;
             // Piscada do sprite durante o aviso
-            if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), 0.7f);
+            TelegraphTint = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), 0.7f);
             Telegraph.Circle(Self, target, JumpRadius * Units.Px, JumpTime, null, () => Self.IsDead);
         }, (dt, _) =>
         {
@@ -284,7 +340,7 @@ public class TigrinhoBrain : BossBrain
             Self.Sprite.Offset = Vector2.Zero;
             Self.SetSolid(true);
             ContactDamage = true;
-            if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
+            TelegraphTint = null;
             HurtPlayerInCircle(target, JumpRadius * Units.Px, Hit(1.6f));
             AudioManager.Instance?.PlayEnemyDeath();
         });
@@ -294,12 +350,11 @@ public class TigrinhoBrain : BossBrain
     {
         Then(0.9f, () =>
         {
-            Self.PlaySpecialAnim("pulo", 0.9f);
             // Telegraph: círculo de aviso ao redor do Tigrinho antes de invocar
-            if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color.Lerp(new Color(1f, 0.3f, 0.6f), 0.5f);
+            TelegraphTint = Self.Data.Color.Lerp(new Color(1f, 0.3f, 0.6f), 0.5f);
             Telegraph.Circle(Self, Self.GlobalPosition, 3.5f * Units.Px, 0.9f, () =>
             {
-                if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
+                TelegraphTint = null;
                 int total = GD.RandRange(3, 5);
                 for (int i = 0; i < total; i++) Summon(Minions[GD.RandRange(0, Minions.Length - 1)], 1, 10);
             }, () => Self.IsDead);
@@ -309,7 +364,6 @@ public class TigrinhoBrain : BossBrain
     public override void OnDeath()
     {
         Self.Sprite.Offset = Vector2.Zero;
-        if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
         base.OnDeath();
     }
 
@@ -333,12 +387,30 @@ public class MaquinaCacaNiquelBrain : BossBrain
     static readonly float[] SlotLocks = { 0.65f, 0.35f };
     static readonly Color SwordColor = new Color(1f, 0.35f, 0.55f);
     static readonly Color JackpotColor = new Color(1f, 0.85f, 0.15f);
+    static Texture2D chipTexture;
     const float ShotSpeed = 9.2f;
     const float BombRadiusUnits = 2.1f;
     const float PuddleRadiusUnits = 2.0f;
     const float PuddleDps = 12f;
     const float PuddleDuration = 8f;
     float strafe = 1f;
+
+    static Texture2D GetChipTexture()
+    {
+        if (chipTexture != null) return chipTexture;
+        const string path = "res://assets/sprites/ficha_dourada.png";
+        chipTexture = ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
+        if (chipTexture == null)
+        {
+            string abs = ProjectSettings.GlobalizePath(path);
+            if (System.IO.File.Exists(abs))
+            {
+                var img = new Image();
+                if (img.Load(abs) == Error.Ok) chipTexture = ImageTexture.CreateFromImage(img);
+            }
+        }
+        return chipTexture;
+    }
 
     public override bool AllowFlipH => false;
     protected override float FuryThreshold => 0.35f;
@@ -376,59 +448,69 @@ public class MaquinaCacaNiquelBrain : BossBrain
 
     void RajadaDaCasa(bool withVisualAnim, Color color)
     {
+        float interval = Fury ? 0.16f : 0.22f;
+        const float waveWarnTime = 0.26f;
+        float finalDur = 5f * (waveWarnTime + 0.04f) + 4f * interval + 0.25f;
         if (withVisualAnim)
         {
             Then(1.1f, () => Self.PlaySpecialAnim("trans_espadas", 1.1f));
-            Then(0.1f, () => Self.PlaySpecialAnim("final_espadas", 1.8f));
+            Then(0.1f, () => Self.PlaySpecialAnim("final_espadas", finalDur));
         }
-        float interval = Fury ? 0.20f : 0.28f;
+        float radialMaxPx = ShotSpeed * 4f * Units.Px;
+        float fanMaxPx = ShotSpeed * 1.05f * 4f * Units.Px;
         for (int wave = 0; wave < 5; wave++)
         {
             float angleOffset = wave * 15f;
             bool aimedFan = (wave & 1) == 0;
-            
-            // Telegraph: breve aviso (0.18s) antes de cada onda de projéteis
-            float waveWarnTime = 0.18f;
+            Vector2 lockedAim = Vector2.Right;
+
+            // Telegraph: faixas individuais mostrando o alcance real de cada projétil até bater em parede
             Then(waveWarnTime, () =>
             {
-                // Piscada da máquina antes de atirar
-                if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color.Lerp(color, 0.6f);
-                // Cone de aviso na direção dos projéteis (apenas para ondas miradas)
+                TelegraphTint = Self.Data.Color.Lerp(color, 0.6f);
+                float baseRad = Mathf.DegToRad(angleOffset);
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector2 dir = Vector2.FromAngle(baseRad + i * Mathf.Pi * 0.25f);
+                    float len = ProjectileDistance(Self.GlobalPosition, dir, radialMaxPx);
+                    Telegraph.Line(Self, Self.GlobalPosition, Self.GlobalPosition + dir * len, 0.22f * Units.Px, waveWarnTime, null, () => Self.IsDead);
+                }
                 if (aimedFan)
                 {
-                    Vector2 aimDir = (PlayerPos - Self.GlobalPosition).Normalized();
-                    Telegraph.Cone(Self, Self.GlobalPosition, aimDir, 7f * Units.Px, 45f, waveWarnTime, null, () => Self.IsDead);
-                }
-                else
-                {
-                    // Círculo de aviso para onda 8-direções
-                    Telegraph.Circle(Self, Self.GlobalPosition, 6.5f * Units.Px, waveWarnTime, null, () => Self.IsDead);
+                    Vector2 d = PlayerPos - Self.GlobalPosition;
+                    lockedAim = d.LengthSquared() > 0.0001f ? d.Normalized() : Vector2.Right;
+                    foreach (var fanDir in EnemyRules.FanDirections(lockedAim, 3, 28f))
+                    {
+                        float len = ProjectileDistance(Self.GlobalPosition, fanDir, fanMaxPx);
+                        Telegraph.Line(Self, Self.GlobalPosition, Self.GlobalPosition + fanDir * len, 0.22f * Units.Px, waveWarnTime, null, () => Self.IsDead);
+                    }
                 }
             });
-            
-            Then(waveWarnTime, () =>
+
+            Then(0.04f, () =>
             {
-                if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
-                FireEightWayWave(angleOffset, aimedFan, color);
+                TelegraphTint = null;
+                FireEightWayWaveImmediate(angleOffset, aimedFan, lockedAim, color);
             });
             if (wave < 4) Hold(interval);
         }
         Hold(0.35f);
     }
 
-    void FireEightWayWave(float offsetDegrees, bool aimedFan, Color color)
+    void FireEightWayWaveImmediate(float offsetDegrees, bool aimedFan, Vector2 lockedAim, Color color)
     {
-        Then(0.04f, () =>
+        var chip = GetChipTexture();
+        float baseRad = Mathf.DegToRad(offsetDegrees);
+        for (int i = 0; i < 8; i++)
         {
-            float baseRad = Mathf.DegToRad(offsetDegrees);
-            for (int i = 0; i < 8; i++)
-            {
-                Vector2 dir = Vector2.FromAngle(baseRad + i * Mathf.Pi * 0.25f);
-                EnemyProjectile.Fire(Self, Self.GlobalPosition, dir, ShotSpeed, Data.ProjectileDamage * Self.DamageMultiplier, color);
-            }
-            if (aimedFan)
-                FireFan(PlayerPos - Self.GlobalPosition, 3, 28f, ShotSpeed * 1.05f, color);
-        });
+            Vector2 dir = Vector2.FromAngle(baseRad + i * Mathf.Pi * 0.25f);
+            EnemyProjectile.Fire(Self, Self.GlobalPosition, dir, ShotSpeed, Data.ProjectileDamage * Self.DamageMultiplier, color, texture: chip);
+        }
+        if (aimedFan)
+        {
+            foreach (var d in EnemyRules.FanDirections(lockedAim, 3, 28f))
+                EnemyProjectile.Fire(Self, Self.GlobalPosition, d, ShotSpeed * 1.05f, Data.ProjectileDamage * Self.DamageMultiplier, color, texture: chip);
+        }
     }
 
     void ChuvaExplosiva(int count, bool withVisualAnim)
@@ -489,22 +571,20 @@ public class MaquinaCacaNiquelBrain : BossBrain
     void TrocoDaCasa()
     {
         Then(1.1f, () => Self.PlaySpecialAnim("trans_fichas", 1.1f));
-        // Telegraph: círculo de aviso antes da invocação em massa
         Then(1.0f, () =>
         {
             Self.PlaySpecialAnim("final_fichas", 1.0f);
-            if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color.Lerp(new Color(1f, 0.85f, 0.15f), 0.6f);
-            Telegraph.Circle(Self, Self.GlobalPosition, 5f * Units.Px, 1.0f, () =>
-            {
-                if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
-                Summon(EnemyKind.CartaEspadas, 2, 18);
-                Summon(EnemyKind.CartaOuros, 2, 18);
-                Summon(EnemyKind.CartaPaus, 2, 18);
-                Summon(EnemyKind.CartaCopas, 1, 18);
-                Summon(EnemyKind.Champanhe, 2, 18);
-            }, () => Self.IsDead);
+            TelegraphTint = Self.Data.Color.Lerp(new Color(1f, 0.85f, 0.15f), 0.6f);
         });
-        Hold(0.35f);
+        Then(0.35f, () =>
+        {
+            TelegraphTint = null;
+            Summon(EnemyKind.CartaEspadas, 2, 18);
+            Summon(EnemyKind.CartaOuros, 2, 18);
+            Summon(EnemyKind.CartaPaus, 2, 18);
+            Summon(EnemyKind.CartaCopas, 1, 18);
+            Summon(EnemyKind.Champanhe, 2, 18);
+        });
     }
 
     protected override void LockSequence()
@@ -513,16 +593,15 @@ public class MaquinaCacaNiquelBrain : BossBrain
         Then(0.8f, () =>
         {
             Self.PlaySpecialAnim("spin", 0.8f);
-            // Telegraph: círculo de aviso antes da invocação
-            if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color.Lerp(new Color(1f, 0.3f, 0.6f), 0.5f);
-            Telegraph.Circle(Self, Self.GlobalPosition, 4f * Units.Px, 0.8f, () =>
-            {
-                if (Self.Sprite != null) Self.Sprite.Modulate = Self.Data.Color;
-                Summon(EnemyKind.CartaEspadas, 2, 20);
-                Summon(EnemyKind.CartaOuros, 2, 20);
-                Summon(EnemyKind.Champanhe, 2, 20);
-            }, () => Self.IsDead);
+            TelegraphTint = Self.Data.Color.Lerp(new Color(1f, 0.3f, 0.6f), 0.5f);
         }, (dt, _) => Self.SteerTo(ArenaCenter, Speed * 1.4f));
+        Then(0f, () =>
+        {
+            TelegraphTint = null;
+            Summon(EnemyKind.CartaEspadas, 2, 20);
+            Summon(EnemyKind.CartaOuros, 2, 20);
+            Summon(EnemyKind.Champanhe, 2, 20);
+        });
         for (int cycle = 0; cycle < 2; cycle++)
         {
             ChuvaExplosiva(7, withVisualAnim: false);

@@ -8,6 +8,7 @@ using Godot;
 public partial class SlotMachineUI : CanvasLayer
 {
     public static SlotMachineUI Instance { get; private set; }
+    public static bool IsOpen => Instance != null && IsInstanceValid(Instance) && Instance.panel != null && Instance.panel.Visible;
 
     /// <summary>Banco de armas sorteáveis.</summary>
     [Export] public Godot.Collections.Array<WeaponData> WeaponPool { get; set; }
@@ -39,13 +40,18 @@ public partial class SlotMachineUI : CanvasLayer
         ProcessMode = ProcessModeEnum.Always; // roda com o jogo pausado
         panel = GetNode<Control>("Panel");
         resultText = GetNode<Label>("Panel/Result");
+        resultText.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+        resultText.AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
+        CasinoUiTheme.ApplyOutline(resultText, 5);
         for (int i = 0; i < 3; i++)
         {
             int idx = i;
             buttons[i] = GetNode<Button>($"Panel/Slot{i}");
             colors[i] = GetNode<ColorRect>($"Panel/Slot{i}/Color");
             labels[i] = GetNode<Label>($"Panel/Slot{i}/Label");
-            labels[i].AddThemeFontOverride("font", new SystemFont { FontWeight = 700 });
+            CasinoUiTheme.StyleOptionCardButton(buttons[i], CasinoUiTheme.Gold, highlighted: true);
+            labels[i].AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+            CasinoUiTheme.ApplyOutline(labels[i], 4);
 
             icons[i] = new TextureRect
             {
@@ -74,10 +80,10 @@ public partial class SlotMachineUI : CanvasLayer
         {
             Text = "RECUSAR GIRO",
             AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
-            OffsetLeft = -150f, OffsetRight = 150f, OffsetTop = 118f, OffsetBottom = 160f,
+            OffsetLeft = -165f, OffsetRight = 165f, OffsetTop = 122f, OffsetBottom = 172f,
             FocusMode = Control.FocusModeEnum.None,
         };
-        declineButton.AddThemeFontSizeOverride("font_size", 22);
+        CasinoUiTheme.StyleButton(declineButton, UiTone.Slate, fontSize: 20, minHeight: 50f);
         declineButton.Pressed += Decline;
         panel.AddChild(declineButton);
 
@@ -93,14 +99,7 @@ public partial class SlotMachineUI : CanvasLayer
             OffsetLeft = -460f, OffsetRight = 460f, OffsetTop = -170f, OffsetBottom = 170f,
             Visible = false,
         };
-        box.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = new Color(0.09f, 0.03f, 0.15f, 0.98f),
-            BorderColor = new Color(1f, 0.85f, 0.15f, 1f),
-            BorderWidthLeft = 3, BorderWidthRight = 3, BorderWidthTop = 3, BorderWidthBottom = 3,
-            CornerRadiusTopLeft = 10, CornerRadiusTopRight = 10, CornerRadiusBottomLeft = 10, CornerRadiusBottomRight = 10,
-            ContentMarginLeft = 28, ContentMarginRight = 28, ContentMarginTop = 22, ContentMarginBottom = 22,
-        });
+        CasinoUiTheme.StylePanel(box, CasinoUiTheme.Gold, marginH: 28, marginV: 22, bgAlpha: 0.98f);
         panel.AddChild(box);
         replaceBox = box;
 
@@ -113,28 +112,30 @@ public partial class SlotMachineUI : CanvasLayer
             HorizontalAlignment = HorizontalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        replacePrompt.AddThemeFontSizeOverride("font_size", 24);
-        replacePrompt.AddThemeColorOverride("font_color", new Color(1f, 0.9f, 0.35f));
+        replacePrompt.AddThemeFontSizeOverride("font_size", 23);
+        replacePrompt.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+        replacePrompt.AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
+        CasinoUiTheme.ApplyOutline(replacePrompt, 4);
         col.AddChild(replacePrompt);
 
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         row.AddThemeConstantOverride("separation", 16);
         col.AddChild(row);
 
-        replaceSlot1Button = MakeReplaceButton(row, () => ConfirmReplace(0));
-        replaceSlot2Button = MakeReplaceButton(row, () => ConfirmReplace(1));
-        discardWeaponButton = MakeReplaceButton(row, DiscardPending);
+        replaceSlot1Button = MakeReplaceButton(row, () => ConfirmReplace(0), UiTone.Cyan);
+        replaceSlot2Button = MakeReplaceButton(row, () => ConfirmReplace(1), UiTone.Purple);
+        discardWeaponButton = MakeReplaceButton(row, DiscardPending, UiTone.Slate);
         discardWeaponButton.Text = "DESCARTAR";
     }
 
-    static Button MakeReplaceButton(Container parent, System.Action onPressed)
+    static Button MakeReplaceButton(Container parent, System.Action onPressed, UiTone tone)
     {
         var b = new Button
         {
-            CustomMinimumSize = new Vector2(260f, 78f),
+            CustomMinimumSize = new Vector2(265f, 80f),
             FocusMode = Control.FocusModeEnum.None,
         };
-        b.AddThemeFontSizeOverride("font_size", 20);
+        CasinoUiTheme.StyleButton(b, tone, fontSize: 19, minHeight: 80f);
         b.Pressed += onPressed;
         parent.AddChild(b);
         return b;
@@ -144,6 +145,12 @@ public partial class SlotMachineUI : CanvasLayer
     {
         if (Instance == this) Instance = null;
         AudioManager.Instance?.StopSlotSpin(); // o player é do autoload: sem isto o loop sobreviveria à cena
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (panel == null || !panel.Visible || !e.IsActionPressed("ui_cancel")) return;
+        GetViewport().SetInputAsHandled(); // impede o PauseMenu de abrir por cima durante giro/escolha
     }
 
     /// <summary>Sem estação (máquina antiga da arena/sandbox): custa 1 ficha.</summary>
