@@ -101,7 +101,7 @@ function Export-Platform {
     $args = @(
         "--headless",
         "--path", $ProjectPath,
-        "--export", $PresetName,
+        "--export-release", $PresetName,
         $OutputPath
     )
     
@@ -149,15 +149,33 @@ function Validate-WindowsBuild {
         return $false
     }
     
-    # Testar --selfcheck no executável exportado
+    # Testar --selfcheck no executável exportado.
+    # O binário exportado é GUI-subsystem e rejeita --path; por isso rodamos
+    # diretamente com o diretório de trabalho na pasta da build.
     Write-Log "Executando --selfcheck na build exportada..."
-    $result = & $ExePath --headless --path $ProjectPath -- --selfcheck 2>&1
-    $exitCode = $LASTEXITCODE
+    $buildDir = Split-Path -Parent $ExePath
+    $exeName = Split-Path -Leaf $ExePath
+    $stdoutLog = Join-Path $env:TEMP "cassino_selfcheck_stdout.log"
+    $stderrLog = Join-Path $env:TEMP "cassino_selfcheck_stderr.log"
+    Remove-Item $stdoutLog, $stderrLog -Force -ErrorAction SilentlyContinue
+
+    Push-Location $buildDir
+    try {
+        $proc = Start-Process -FilePath ".\$exeName" -ArgumentList "--", "--selfcheck" `
+            -WorkingDirectory $buildDir -NoNewWindow -Wait -PassThru `
+            -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
+        $exitCode = $proc.ExitCode
+        $result = @()
+        if (Test-Path $stdoutLog) { $result += Get-Content $stdoutLog }
+        if (Test-Path $stderrLog) { $result += Get-Content $stderrLog }
+    } finally {
+        Pop-Location
+    }
     
     # Exit code 0 = sucesso; exit code diferente de zero ou falha reportada reprova
-    if ($exitCode -ne 0 -or $result -match "Self-check.*falhou") {
+    if ($exitCode -ne 0 -or ($result -join "`n") -match "Self-check.*falhou") {
         Write-Log "Self-check FALHOU na build exportada (exit code: $exitCode)" "WARN"
-        Write-Host $result
+        Write-Host ($result -join "`n")
         return $false
     }
 

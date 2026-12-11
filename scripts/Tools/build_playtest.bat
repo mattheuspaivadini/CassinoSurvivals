@@ -25,9 +25,9 @@ if not exist "%TEMPLATE_DIR%\windows_release_x86_64.exe" (
     echo.
     echo Para instalar:
     echo   1. Abra o Godot Editor
-    echo   2. Editor > Manage Export Templates > Download and Install
+    echo   2. Editor ^> Manage Export Templates ^> Download and Install
     echo   3. OU baixe manualmente: https://godotengine.org/download/windows
-    echo      (procure 'Export Templates (Mono)' versao 4.7.2.stable)
+    echo      ^(procure 'Export Templates ^(Mono^)' versao 4.7.2.stable^)
     echo.
     pause
     exit /b 1

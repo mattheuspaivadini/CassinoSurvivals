@@ -1126,7 +1126,7 @@ public static class SelfCheck
             for (int lvl = 1; lvl <= MetaProgress.MaxLevel; lvl++)
             {
                 string framePath = ShopPanel.UpgradeFramePath(upg, lvl);
-                Check(System.IO.File.Exists(Godot.ProjectSettings.GlobalizePath(framePath)), $"moldura {upg} Nv {lvl} existe em {framePath}");
+                Check(Godot.ResourceLoader.Exists(framePath), $"moldura {upg} Nv {lvl} existe em {framePath}");
             }
     }
 
@@ -1487,7 +1487,7 @@ public static class SelfCheck
         Check(rainhaFrames.HasAnimation("invocar") && rainhaFrames.GetFrameCount("invocar") == 4, "Rainha tem animação invocar (4 frames)");
         var rif = rainhaFrames.GetFrameTexture("invocar", 0) as Godot.AtlasTexture;
         Check(rif != null && Near(rif.Region.Size.X, 32f) && Near(rif.Region.Size.Y, 51f), "frames invocar da Rainha 32x51");
-        Check(System.IO.File.Exists(Godot.ProjectSettings.GlobalizePath("res://assets/sprites/rainha_cartas_projetil.png")),
+        Check(Godot.ResourceLoader.Exists("res://assets/sprites/rainha_cartas_projetil.png"),
             "sprite de cartas-projétil da Rainha existe");
 
         var summon = EnemyData.CreateSummon(EnemyData.CreateGoldenVariant(EnemyCatalog.Load(EnemyKind.Ficha)));
