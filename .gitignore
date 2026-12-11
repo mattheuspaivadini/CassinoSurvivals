@@ -39,6 +39,12 @@ bin/
 obj/
 .mono/
 data_*/
+builds/
+dist/
+*.zip
+*.exe
+*.x86_64
+*.pck
 
 opencode.json
 sons_modificados/
