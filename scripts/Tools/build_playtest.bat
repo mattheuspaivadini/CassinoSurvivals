@@ -19,9 +19,9 @@ echo.
 
 REM Verificar se export templates existem
 set TEMPLATE_DIR=%APPDATA%\Godot\export_templates\4.7.2.stable.mono
-if not exist "%TEMPLATE_DIR%" (
-    echo [ERRO] Export templates NAO encontrados em:
-    echo %TEMPLATE_DIR%
+if not exist "%TEMPLATE_DIR%\windows_release_x86_64.exe" (
+    echo [ERRO] Export templates do Windows NAO encontrados em:
+    echo %TEMPLATE_DIR%\windows_release_x86_64.exe
     echo.
     echo Para instalar:
     echo   1. Abra o Godot Editor

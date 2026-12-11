@@ -54,10 +54,10 @@ function Check-ExportTemplates {
     }
     
     $requiredFiles = @(
-        "windows_64_release.exe",
-        "windows_64_debug.exe",
-        "linux_x86_64_release",
-        "linux_x86_64_debug"
+        "windows_debug_x86_64.exe",
+        "windows_release_x86_64.exe",
+        "linux_debug.x86_64",
+        "linux_release.x86_64"
     )
     
     $missing = @()
@@ -154,15 +154,15 @@ function Validate-WindowsBuild {
     $result = & $ExePath --headless --path $ProjectPath -- --selfcheck 2>&1
     $exitCode = $LASTEXITCODE
     
-    # Exit code 0 = sucesso, outros podem ser warnings de recursos
-    if ($exitCode -eq 0 -or $result -match "Self-check.*falhou" -notmatch "Self-check.*falhou") {
-        Write-Log "Self-check passou na build exportada" "SUCCESS"
-        return $true
-    } else {
+    # Exit code 0 = sucesso; exit code diferente de zero ou falha reportada reprova
+    if ($exitCode -ne 0 -or $result -match "Self-check.*falhou") {
         Write-Log "Self-check FALHOU na build exportada (exit code: $exitCode)" "WARN"
         Write-Host $result
         return $false
     }
+
+    Write-Log "Self-check passou na build exportada" "SUCCESS"
+    return $true
 }
 
 # ==========================================
