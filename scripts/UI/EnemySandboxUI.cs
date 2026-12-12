@@ -738,7 +738,7 @@ public partial class EnemySandboxUI : CanvasLayer
         Vector2 pos = FindBossSpawnPosition();
         spawner.Spawn(data, pos, 1f, isExtra: false, damageMultiplier: stageSpec.DamageScale);
         spawner.AnnounceBoss();
-        AudioManager.Instance?.PlayBossMusic();
+        AudioManager.Instance?.PlayBossMusic(opt.Boss == BossKind.Rainha);
         RefreshBossInfo();
         SetStatus($"Boss: {data.EnemyName} ({data.MaxHp:0} HP | cap {data.BossDpsCap:0})");
     }
