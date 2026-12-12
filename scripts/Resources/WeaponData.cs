@@ -59,8 +59,8 @@ public partial class WeaponData : Resource
     /// <summary>Folha de balas (gun_sprite_sheet.png) e o recorte exato da bala desta arma.</summary>
     [Export] public Texture2D ProjectileSheet { get; set; }
     [Export] public Rect2 ProjectileRegion { get; set; }
-    /// <summary>Escala única aplicada ao recorte da bala (pixels de textura × scale). Padrão: 3×1 → 18×6 px.</summary>
-    [Export] public float ProjectileScale { get; set; } = 6.0f;
+    /// <summary>Escala única aplicada ao recorte da bala (pixels de textura × scale). Padrão: 9×5 → 21,6×12 px.</summary>
+    [Export] public float ProjectileScale { get; set; } = 2.4f;
 
     [ExportGroup("Áudio")]
     /// <summary>Som de disparo desta arma; se vazio, o WeaponSystem resolve pelo nome.</summary>

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="WeaponData" format=3]
+﻿[gd_resource type="Resource" script_class="WeaponData" format=3]
 
 [ext_resource type="Script" uid="uid://obuihq4yvepn" path="res://scripts/Resources/WeaponData.cs" id="1_s"]
 [ext_resource type="Texture2D" uid="uid://7xapttjxnbxr" path="res://assets/GunsAssetPack/Individual_Gun_Sprites/Black_and_White_Outline/SniperRifle.png" id="2_tex"]
@@ -25,7 +25,7 @@ ProjectileSpeed = 1500.0
 ProjectileLifetime = 1.6
 PierceCount = 2
 ProjectileSheet = ExtResource("3_tex")
-ProjectileRegion = Rect2(32, 16, 3, 1)
-ProjectileScale = 7.0
+ProjectileRegion = Rect2(30, 14, 9, 5)
+ProjectileScale = 2.8
 FireSound = ExtResource("4_snd")
 FirePitchScale = 0.72

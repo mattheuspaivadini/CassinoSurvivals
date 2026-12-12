@@ -24,8 +24,9 @@ public partial class WeaponSystem : Node
 
     const string ProjectileSheetPath = "res://assets/GunsAssetPack/Gun_Sprite_Sheet/gun_sprite_sheet.png";
     // Únicos recortes de bala usados (alpha > 0), em coordenadas de textura.
-    static readonly Rect2 BulletRect = new Rect2(0f, 16f, 3f, 1f);
-    static readonly Rect2 GoldBulletRect = new Rect2(32f, 16f, 3f, 1f);
+    // Sprites ampliados: bala comum 9x5 em (0,14) e dourada 9x5 em (30,14).
+    static readonly Rect2 BulletRect = new Rect2(0f, 14f, 9f, 5f);
+    static readonly Rect2 GoldBulletRect = new Rect2(30f, 14f, 9f, 5f);
 
     const string LightShotPath = "res://assets/GunsAssetPack/sounds/tiro_metralhadora.wav";
     const string HeavyShotPath = "res://assets/GunsAssetPack/sounds/tiro_pistola.wav";
@@ -218,7 +219,7 @@ public partial class WeaponSystem : Node
     {
         string name = d?.WeaponName ?? string.Empty;
         if (name.Contains("rev", System.StringComparison.OrdinalIgnoreCase)) return GoldBulletRect;
-        // Escopeta usa a bala do Rifle (recorte 32,16,3,1) em leque.
+        // Escopeta usa a bala do Rifle (recorte 30,14,9,5) em leque.
         if (name.Contains("escopeta", System.StringComparison.OrdinalIgnoreCase)) return GoldBulletRect;
         if (name.Contains("ak", System.StringComparison.OrdinalIgnoreCase) ||
             name.Contains("sniper", System.StringComparison.OrdinalIgnoreCase) ||

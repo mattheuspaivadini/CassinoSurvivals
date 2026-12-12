@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="WeaponData" format=3 uid="uid://csnni6277j7c3"]
+﻿[gd_resource type="Resource" script_class="WeaponData" format=3 uid="uid://csnni6277j7c3"]
 
 [ext_resource type="Script" uid="uid://obuihq4yvepn" path="res://scripts/Resources/WeaponData.cs" id="1_s"]
 [ext_resource type="Texture2D" uid="uid://dphh5ewa4o1n" path="res://assets/GunsAssetPack/Individual_Gun_Sprites/Black_and_White_Outline/Shotgun.png" id="2_tex"]
@@ -25,7 +25,7 @@ ProjectileSpeed = 1000.0
 ProjectileLifetime = 1.2
 PierceCount = 0
 ProjectileSheet = ExtResource("3_tex")
-ProjectileRegion = Rect2(32, 16, 3, 1)
-ProjectileScale = 6.0
+ProjectileRegion = Rect2(30, 14, 9, 5)
+ProjectileScale = 2.4
 FireSound = ExtResource("4_snd")
 FirePitchScale = 1.0
