@@ -198,6 +198,7 @@ public partial class LoungeModalUI : CanvasLayer
     void OnOption(int i)
     {
         if (busy || station == null) return;
+        AudioManager.Instance?.PlaySelect();
         switch (station.StationType)
         {
             case LoungeStationType.Bar: BuyDrink((DrinkType)i); break;
