@@ -39,3 +39,18 @@ bin/
 obj/
 .mono/
 data_*/
+builds/
+dist/
+*.zip
+*.exe
+*.x86_64
+*.pck
+
+opencode.json
+sons_modificados/
+
+# Segredos locais / ambiente
+.env
+.env.*
+!.env.example
+opencode.local.json
