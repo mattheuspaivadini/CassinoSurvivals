@@ -38,8 +38,10 @@ public partial class EnemySpawner : Node
     [Signal] public delegate void BossSpawnedEventHandler();
     /// <summary>Um inimigo saiu da lista ativa (morreu).</summary>
     [Signal] public delegate void EnemyRemovedEventHandler();
-    /// <summary>Um inimigo extra nasceu fora do plano inicial (ex.: "Troco" da Fichona).</summary>
+    /// <summary>Um inimigo extra nasceu fora do plano inicial (ex.: "Troco" fora da campanha).</summary>
     [Signal] public delegate void ExtraEnemySpawnedEventHandler();
+    /// <summary>Um inimigo pré-contado no total inicial da fase nasceu (ex.: "Troco" da Fichona planejado).</summary>
+    [Signal] public delegate void PrecountedEnemySpawnedEventHandler();
 
     public bool HasBossSpawned { get; private set; }
     public IReadOnlyList<Enemy> Active => active;
@@ -94,15 +96,17 @@ public partial class EnemySpawner : Node
         EmitSignal(SignalName.BossSpawned);
     }
 
-    public Enemy Spawn(EnemyData data, Vector2 pos, float hpMultiplier, bool isExtra = false, float damageMultiplier = 1f)
+    public Enemy Spawn(EnemyData data, Vector2 pos, float hpMultiplier, bool isExtra = false, float damageMultiplier = 1f, bool precountedSplit = false)
     {
         var e = EnemyScene.Instantiate<Enemy>();
         e.Position = pos; // antes do AddChild: o corpo já nasce no lugar certo
         AddChild(e);
         e.Init(data, hpMultiplier, damageMultiplier);
+        CodexProgress.RecordEnemyEncounter(data);
         e.ActiveIndex = active.Count;
         active.Add(e);
-        if (isExtra) EmitSignal(SignalName.ExtraEnemySpawned);
+        if (precountedSplit) EmitSignal(SignalName.PrecountedEnemySpawned);
+        else if (isExtra) EmitSignal(SignalName.ExtraEnemySpawned);
         return e;
     }
 

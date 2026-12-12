@@ -48,6 +48,20 @@ public partial class SpawnDoor : Node2D
     /// <summary>Agenda um spawn; a ação recebe a porta quando ela estiver aberta.</summary>
     public void Enqueue(Action<SpawnDoor> spawn) => pending.Enqueue(spawn);
 
+    /// <summary>Cancela qualquer spawn pendente na porta e fecha as folhas imediatamente.</summary>
+    public void ClearPending()
+    {
+        pending.Clear();
+        if (alert != null) alert.Visible = false;
+        if (lamp != null) lamp.Modulate = LampIdle;
+        if (state != DoorState.Idle)
+        {
+            Slide(false);
+            state = DoorState.Idle;
+        }
+        timer = 0f;
+    }
+
     public override void _Process(double delta)
     {
         float dt = (float)delta;

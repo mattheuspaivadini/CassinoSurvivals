@@ -8,6 +8,9 @@ using Godot;
 /// </summary>
 public partial class HUD : CanvasLayer
 {
+    public static HUD Instance { get; private set; }
+    public const float CriticalHpThreshold = 0.25f;
+
     [Export] public WeaponSystem WeaponSystem { get; set; }
     [Export] public float RefreshInterval { get; set; } = 0.1f;
     /// <summary>Fases com horda finita: mostra Ato/Fase e inimigos restantes no lugar do timer do Tigrinho.</summary>
@@ -18,9 +21,29 @@ public partial class HUD : CanvasLayer
     TextureProgressBar playerHpBar;
     Texture2D playerHpFillTex, playerHpFlashTex;
     float playerHpFlashTimer, lastPlayerHp = -1f;
+    TextureRect criticalVignette;
+    float criticalPulsePhase;
+    PanelContainer dashBadge;
+    StyleBoxFlat dashBadgeStyle;
+    Label dashBadgeLabel;
+    ColorRect dashBadgeBarBg, dashBadgeBarFill;
+    ManualReticle manualReticle;
+    bool cursorHiddenByHud;
+    BuildSummaryPanel tabBuildPanel;
+    PanelContainer bannerCard;
+    Label bannerCardLabel;
+    PanelContainer passiveTooltipCard;
+    TextureRect passiveTooltipIcon;
+    Label passiveTooltipTitle, passiveTooltipDesc;
+    Button codexButton;
+    NotificationBadge codexBadge;
+    Label codexToast;
+    float codexToastTimer;
     Label hpText, scoreText, chipsText, dollarsText, timerText, bannerText;
+    Panel topLeftBackdrop;
     RichTextLabel weaponsText;
-    HBoxContainer passivesRow;
+    ScrollContainer passivesScroll;
+    VBoxContainer passivesRow;
     TextureRect bluffPassiveIcon;
     Label bluffPassiveBadge, bloodChangeBadge;
     HBoxContainer weaponSlotsRow;
@@ -62,6 +85,7 @@ public partial class HUD : CanvasLayer
 
     public override void _Ready()
     {
+        Instance = this;
         ProcessMode = ProcessModeEnum.Always; // a lista de armas atualiza com o modal aberto
         hpFill = GetNode<ColorRect>("HpFill");
         hpText = GetNode<Label>("HpText");
@@ -80,8 +104,7 @@ public partial class HUD : CanvasLayer
         // $ da partida logo abaixo das fichas (mesmo estilo).
         dollarsText = (Label)chipsText.Duplicate();
         dollarsText.Name = "Dollars";
-        dollarsText.Position += new Vector2(0f, 45f);
-        dollarsText.AddThemeColorOverride("font_color", new Color(0.45f, 1f, 0.5f));
+        dollarsText.AddThemeColorOverride("font_color", new Color(0.50f, 1f, 0.58f));
         AddChild(dollarsText);
         gm.DollarsChanged += UpdateDollars;
         UpdateDollars(gm.RunDollars);
@@ -92,21 +115,248 @@ public partial class HUD : CanvasLayer
             Horde.RoundStarted += ShowRoundBanner;
         }
 
+        BuildCriticalHpVignette();
+        StyleTopHudBar(gm.IsHardcoreMode);
         UpdateScore(gm.Score);
         UpdateChips(gm.Chips);
         BuildPlayerHpBar();
+        BuildDashBadge();
         BuildPassivesRow();
         BuildWeaponSlotsBar();
-        if (WeaponSystem != null) WeaponSystem.WeaponsChanged += RefreshWeapons;
+        if (WeaponSystem != null)
+        {
+            WeaponSystem.WeaponsChanged += RefreshWeapons;
+            WeaponSystem.WeaponFired += OnWeaponFired;
+        }
         RunState.Changed += RefreshPassives;
         RefreshPassives();
         RefreshWeapons();
         UpdateHp(PlayerController.Instance.CurrentHp, PlayerController.Instance.MaxHp);
         bannerText.Visible = false;
+        BuildBannerCard();
         if (gm.InLounge && gm.CurrentStage == 14)
             ShowBanner("AS MÁQUINAS DE CAÇA-NÍQUEL SUMIRAM!\nSÓ RESTAM FIOS SOLTOS... O BOSS FINAL TE ESPERA!", new Color(1f, 0.35f, 0.25f), 6.5f);
         BuildBossBar();
         if (gm.IsHardcoreMode) BuildHardcoreTag();
+        BuildTabBuildOverlay();
+        BuildPassiveTooltip();
+        BuildCodexWidget();
+        CodexProgress.Changed += RefreshCodexWidget;
+        CodexProgress.DiscoveryNotified += OnCodexDiscoveryNotified;
+        BuildManualReticle();
+    }
+
+    /// <summary>
+    /// Organiza o cabeçalho do HUD em 3 zonas limpas sem sobreposição e com alto contraste sobre o carpete (#59).
+    /// </summary>
+    void StyleTopHudBar(bool hardcore)
+    {
+        // Pílulas escuras translúcidas atrás das 3 zonas do topo (esquerda, centro, direita).
+        topLeftBackdrop = AddTopBackdrop(0f, 0f, 14f, 470f, 10f, 76f, new Color(0.35f, 0.95f, 1f, 0.35f));
+        AddTopBackdrop(0.5f, 0.5f, -430f, 430f, 10f, 56f, new Color(1f, 0.82f, 0.2f, 0.38f));
+        AddTopBackdrop(1f, 1f, -290f, -14f, 10f, hardcore ? 142f : 122f, new Color(1f, 0.82f, 0.2f, 0.38f));
+
+        // Zona esquerda: mira + atalhos curtos em 2 linhas (nunca invade o centro).
+        weaponsText.AnchorLeft = 0f; weaponsText.AnchorRight = 0f;
+        weaponsText.AnchorTop = 0f; weaponsText.AnchorBottom = 0f;
+        weaponsText.OffsetLeft = 24f; weaponsText.OffsetRight = 462f;
+        weaponsText.OffsetTop = 16f; weaponsText.OffsetBottom = 74f;
+        weaponsText.AddThemeFontSizeOverride("normal_font_size", 16);
+        weaponsText.AddThemeColorOverride("font_outline_color", Colors.Black);
+        weaponsText.AddThemeConstantOverride("outline_size", 4);
+
+        // Zona central: Ato/Fase/Inimigos ou Sala de Descanso/Sandbox.
+        timerText.AnchorLeft = 0.5f; timerText.AnchorRight = 0.5f;
+        timerText.AnchorTop = 0f; timerText.AnchorBottom = 0f;
+        timerText.OffsetLeft = -420f; timerText.OffsetRight = 420f;
+        timerText.OffsetTop = 14f; timerText.OffsetBottom = 52f;
+        timerText.HorizontalAlignment = HorizontalAlignment.Center;
+        timerText.VerticalAlignment = VerticalAlignment.Center;
+        timerText.AddThemeFontSizeOverride("font_size", 24);
+        timerText.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.42f));
+        ApplyHudOutline(timerText, 5);
+
+        // Zona direita: Pontos, Fichas e $ empilhados sem colidir com a tag HARDCORE.
+        float topY = hardcore ? 36f : 16f;
+        PositionTopRightLabel(scoreText, topY, 22, Colors.White);
+        PositionTopRightLabel(chipsText, topY + 32f, 22, new Color(1f, 0.88f, 0.28f));
+        PositionTopRightLabel(dollarsText, topY + 64f, 22, new Color(0.50f, 1f, 0.58f));
+        ApplyHudOutline(hpText, 4);
+    }
+
+    Panel AddTopBackdrop(float anchorL, float anchorR, float left, float right, float top, float bottom, Color border)
+    {
+        var panel = new Panel
+        {
+            AnchorLeft = anchorL, AnchorRight = anchorR,
+            AnchorTop = 0f, AnchorBottom = 0f,
+            OffsetLeft = left, OffsetRight = right,
+            OffsetTop = top, OffsetBottom = bottom,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color(0.04f, 0.01f, 0.08f, 0.72f),
+            BorderColor = border,
+            BorderWidthLeft = 1, BorderWidthRight = 1, BorderWidthTop = 1, BorderWidthBottom = 2,
+            CornerRadiusTopLeft = 9, CornerRadiusTopRight = 9, CornerRadiusBottomLeft = 9, CornerRadiusBottomRight = 9,
+        });
+        AddChild(panel);
+        MoveChild(panel, 1); // acima da vinheta (0) e atrás de todos os rótulos
+        return panel;
+    }
+
+    /// <summary>True quando o ponteiro está sobre uma lista rolável do HUD ou painel do Sandbox (evita trocar arma no scroll).</summary>
+    public virtual bool IsPointerOverScrollUi()
+    {
+        var vp = GetViewport();
+        if (vp == null) return false;
+        Vector2 mouse = vp.GetMousePosition();
+        if (passivesScroll != null && IsInstanceValid(passivesScroll) && passivesScroll.Visible
+            && passivesScroll.GetGlobalRect().HasPoint(mouse))
+            return true;
+        return EnemySandboxUI.IsPointerOverUi();
+    }
+
+    static void PositionTopRightLabel(Label lbl, float top, int fontSize, Color color)
+    {
+        lbl.AnchorLeft = 1f; lbl.AnchorRight = 1f;
+        lbl.AnchorTop = 0f; lbl.AnchorBottom = 0f;
+        lbl.OffsetLeft = -280f; lbl.OffsetRight = -26f;
+        lbl.OffsetTop = top; lbl.OffsetBottom = top + 30f;
+        lbl.HorizontalAlignment = HorizontalAlignment.Right;
+        lbl.AddThemeFontSizeOverride("font_size", fontSize);
+        lbl.AddThemeFontOverride("font", new SystemFont { FontWeight = 800 });
+        lbl.AddThemeColorOverride("font_color", color);
+        ApplyHudOutline(lbl, 5);
+    }
+
+    static void ApplyHudOutline(Label lbl, int size)
+    {
+        lbl.AddThemeColorOverride("font_outline_color", Colors.Black);
+        lbl.AddThemeConstantOverride("outline_size", size);
+        lbl.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.8f));
+        lbl.AddThemeConstantOverride("shadow_offset_x", 2);
+        lbl.AddThemeConstantOverride("shadow_offset_y", 2);
+    }
+
+    /// <summary>Regra pura de visibilidade da retícula manual (#59): só liga em combate ativo no Modo Manual.</summary>
+    public static bool ShouldShowManualReticle(bool autoAim, GameState state, bool treePaused, bool inLounge) =>
+        !autoAim && state == GameState.Playing && !treePaused && !inLounge;
+
+    /// <summary>Regra pura do limiar de HP crítico (≤ 25%) para alerta periférico na tela (#59).</summary>
+    public static bool IsCriticalHp(float currentHp, float maxHp) =>
+        currentHp > 0f && maxHp > 0f && (currentHp / maxHp) <= CriticalHpThreshold;
+
+    void BuildCriticalHpVignette()
+    {
+        var gradient = new Gradient
+        {
+            Offsets = new[] { 0f, 0.50f, 0.80f, 1f },
+            Colors = new[]
+            {
+                new Color(1f, 0.08f, 0.14f, 0f),
+                new Color(1f, 0.08f, 0.14f, 0f),
+                new Color(0.95f, 0.06f, 0.14f, 0.36f),
+                new Color(0.85f, 0.02f, 0.10f, 0.82f),
+            },
+        };
+        var tex = new GradientTexture2D
+        {
+            Gradient = gradient,
+            Width = 128,
+            Height = 128,
+            Fill = GradientTexture2D.FillEnum.Radial,
+            FillFrom = new Vector2(0.5f, 0.5f),
+            FillTo = new Vector2(0.5f, 0f),
+        };
+        criticalVignette = new TextureRect
+        {
+            Texture = tex,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            Visible = false,
+        };
+        criticalVignette.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        AddChild(criticalVignette);
+        MoveChild(criticalVignette, 0);
+    }
+
+    void BuildDashBadge()
+    {
+        dashBadgeStyle = new StyleBoxFlat
+        {
+            BgColor = new Color(0.06f, 0.03f, 0.11f, 0.86f),
+            BorderColor = GameFeel.Cyan,
+            BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
+            CornerRadiusTopLeft = 7, CornerRadiusTopRight = 7, CornerRadiusBottomLeft = 7, CornerRadiusBottomRight = 7,
+            ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 5, ContentMarginBottom = 5,
+        };
+        dashBadge = new PanelContainer
+        {
+            AnchorLeft = 0f, AnchorRight = 0f,
+            AnchorTop = 1f, AnchorBottom = 1f,
+            OffsetLeft = 152f, OffsetRight = 314f,
+            OffsetTop = -66f, OffsetBottom = -24f,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        dashBadge.AddThemeStyleboxOverride("panel", dashBadgeStyle);
+
+        var col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        col.AddThemeConstantOverride("separation", 3);
+        dashBadge.AddChild(col);
+
+        dashBadgeLabel = new Label
+        {
+            Text = "DASH [ESPAÇO]",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        dashBadgeLabel.AddThemeFontSizeOverride("font_size", 13);
+        dashBadgeLabel.AddThemeFontOverride("font", new SystemFont { FontWeight = 800 });
+        dashBadgeLabel.AddThemeColorOverride("font_color", GameFeel.Cyan);
+        col.AddChild(dashBadgeLabel);
+
+        dashBadgeBarBg = new ColorRect
+        {
+            Color = new Color(0.16f, 0.12f, 0.24f, 0.95f),
+            CustomMinimumSize = new Vector2(138f, 6f),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        col.AddChild(dashBadgeBarBg);
+
+        dashBadgeBarFill = new ColorRect
+        {
+            Color = GameFeel.Cyan,
+            AnchorLeft = 0f, AnchorTop = 0f, AnchorBottom = 1f,
+            OffsetLeft = 0f, OffsetTop = 0f, OffsetBottom = 0f, OffsetRight = 138f,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        dashBadgeBarBg.AddChild(dashBadgeBarFill);
+        AddChild(dashBadge);
+    }
+
+    void BuildManualReticle()
+    {
+        manualReticle = new ManualReticle
+        {
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            ZIndex = 50,
+            ProcessMode = ProcessModeEnum.Always,
+            Visible = false,
+        };
+        manualReticle.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        AddChild(manualReticle);
+    }
+
+    void OnWeaponFired() => manualReticle?.Kick();
+
+    void SetCursorHidden(bool hidden)
+    {
+        if (cursorHiddenByHud == hidden) return;
+        cursorHiddenByHud = hidden;
+        Input.MouseMode = hidden ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
     }
 
     /// <summary>Indicação discreta do Modo Hardcore no canto superior direito do HUD.</summary>
@@ -114,16 +364,16 @@ public partial class HUD : CanvasLayer
     {
         var tag = new Label
         {
-            Text = "HARDCORE",
+            Text = "★ HARDCORE",
             HorizontalAlignment = HorizontalAlignment.Right,
             AnchorLeft = 1f, AnchorRight = 1f, AnchorTop = 0f, AnchorBottom = 0f,
-            OffsetLeft = -260f, OffsetRight = -28f, OffsetTop = 16f, OffsetBottom = 44f,
+            OffsetLeft = -280f, OffsetRight = -26f, OffsetTop = 12f, OffsetBottom = 36f,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        tag.AddThemeFontSizeOverride("font_size", 20);
-        tag.AddThemeColorOverride("font_color", new Color(1f, 0.35f, 0.4f));
-        tag.AddThemeColorOverride("font_outline_color", Colors.Black);
-        tag.AddThemeConstantOverride("outline_size", 4);
+        tag.AddThemeFontSizeOverride("font_size", 16);
+        tag.AddThemeFontOverride("font", new SystemFont { FontWeight = 900 });
+        tag.AddThemeColorOverride("font_color", new Color(1f, 0.38f, 0.44f));
+        ApplyHudOutline(tag, 4);
         AddChild(tag);
     }
 
@@ -136,7 +386,6 @@ public partial class HUD : CanvasLayer
 
         hpFill.Visible = false;
         GetNodeOrNull<CanvasItem>("../Canvas_Static/HpBarBG")?.Hide();
-        weaponsText.OffsetTop = 30f;
 
         float w = frameTex.GetWidth() * PlayerBarScale;
         float h = frameTex.GetHeight() * PlayerBarScale;
@@ -145,7 +394,7 @@ public partial class HUD : CanvasLayer
             AnchorLeft = 0f, AnchorRight = 0f,
             AnchorTop = 1f, AnchorBottom = 1f,
             OffsetLeft = 28f, OffsetRight = 28f + w,
-            OffsetTop = -(144f + h), OffsetBottom = -144f,
+            OffsetTop = -(54f + h), OffsetBottom = -54f,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         root.AddChild(new TextureRect
@@ -178,22 +427,34 @@ public partial class HUD : CanvasLayer
         hpText.AnchorLeft = 0f; hpText.AnchorRight = 0f;
         hpText.AnchorTop = 1f; hpText.AnchorBottom = 1f;
         hpText.OffsetLeft = 20f; hpText.OffsetRight = 140f;
-        hpText.OffsetTop = -142f; hpText.OffsetBottom = -116f;
+        hpText.OffsetTop = -50f; hpText.OffsetBottom = -22f;
         hpText.AddThemeFontSizeOverride("font_size", 20);
     }
 
     void BuildPassivesRow()
     {
-        passivesRow = new HBoxContainer
+        bool hardcore = GameManager.Instance?.IsHardcoreMode == true;
+        passivesScroll = new ScrollContainer
         {
-            AnchorLeft = 0f, AnchorRight = 0f,
-            AnchorTop = 1f, AnchorBottom = 1f,
-            OffsetLeft = 28f, OffsetRight = 700f,
-            OffsetTop = -104f, OffsetBottom = -20f,
+            AnchorLeft = 1f, AnchorRight = 1f,
+            AnchorTop = 0f, AnchorBottom = 1f,
+            OffsetLeft = -102f, OffsetRight = -16f,
+            OffsetTop = hardcore ? 150f : 130f,
+            OffsetBottom = -140f,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
+            MouseFilter = Control.MouseFilterEnum.Pass,
+            Visible = false,
+        };
+        AddChild(passivesScroll);
+
+        passivesRow = new VBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        passivesRow.AddThemeConstantOverride("separation", 10);
-        AddChild(passivesRow);
+        passivesRow.AddThemeConstantOverride("separation", 8);
+        passivesScroll.AddChild(passivesRow);
     }
 
     /// <summary>PDF, seção 2: exibição dos 2 Slots de Arma no rodapé com nível, munição, barra de recarga e destaque dourado no Nv 10.</summary>
@@ -303,6 +564,7 @@ public partial class HUD : CanvasLayer
         {
             var tex = LoadTexture(LoungeModalUI.PassiveFramePath(p));
             if (tex == null) continue;
+            Passive captured = p;
             var icon = new TextureRect
             {
                 Texture = tex,
@@ -310,8 +572,10 @@ public partial class HUD : CanvasLayer
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                 TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
-                MouseFilter = Control.MouseFilterEnum.Ignore,
+                MouseFilter = Control.MouseFilterEnum.Pass,
             };
+            icon.MouseEntered += () => ShowPassiveTooltip(captured, icon);
+            icon.MouseExited += HidePassiveTooltip;
             if (p == Passive.BlefePerfeito)
             {
                 bluffPassiveIcon = icon;
@@ -323,6 +587,7 @@ public partial class HUD : CanvasLayer
             }
             passivesRow.AddChild(icon);
         }
+        if (passivesScroll != null) passivesScroll.Visible = passivesRow.GetChildCount() > 0;
         RefreshPassiveBadges();
     }
 
@@ -498,7 +763,15 @@ public partial class HUD : CanvasLayer
     // GameManager é autoload e sobrevive ao reload: desconecta para não chamar um nó liberado.
     public override void _ExitTree()
     {
-        if (WeaponSystem != null && IsInstanceValid(WeaponSystem)) WeaponSystem.WeaponsChanged -= RefreshWeapons;
+        if (Instance == this) Instance = null;
+        SetCursorHidden(false);
+        CodexProgress.Changed -= RefreshCodexWidget;
+        CodexProgress.DiscoveryNotified -= OnCodexDiscoveryNotified;
+        if (WeaponSystem != null && IsInstanceValid(WeaponSystem))
+        {
+            WeaponSystem.WeaponsChanged -= RefreshWeapons;
+            WeaponSystem.WeaponFired -= OnWeaponFired;
+        }
         RunState.Changed -= RefreshPassives;
         GameManager.Instance.ScoreChanged -= UpdateScore;
         GameManager.Instance.ChipsChanged -= UpdateChips;
@@ -507,22 +780,33 @@ public partial class HUD : CanvasLayer
 
     public override void _Process(double delta)
     {
+        float dt = (float)delta;
         if (bannerTimer > 0f && !GetTree().Paused) // como na Unity, o banner não conta com o jogo pausado
         {
-            bannerTimer -= (float)delta;
-            if (bannerTimer <= 0f) bannerText.Visible = false;
+            bannerTimer -= dt;
+            if (bannerTimer <= 0f)
+            {
+                bannerText.Visible = false;
+                if (bannerCard != null) bannerCard.Visible = false;
+            }
         }
 
         if (playerHpFlashTimer > 0f)
         {
-            playerHpFlashTimer -= (float)delta;
+            playerHpFlashTimer -= dt;
             if (playerHpFlashTimer <= 0f && playerHpBar != null && playerHpFillTex != null)
                 playerHpBar.TextureProgress = playerHpFillTex;
         }
 
+        RefreshCriticalHpVignette(dt);
+        RefreshDashBadge();
+        RefreshPassivesLayout();
+        RefreshTabBuildOverlay();
+        TickCodexToast(dt);
+        RefreshManualReticle(dt);
         RefreshBossBar();
 
-        refreshTimer -= (float)delta;
+        refreshTimer -= dt;
         if (refreshTimer > 0f) return;
         refreshTimer = RefreshInterval;
         RefreshWeapons();
@@ -532,8 +816,8 @@ public partial class HUD : CanvasLayer
     // Cores das bebidas no HUD (mesmas dos drops): Cura, Dano, Velocidade.
     static readonly string[] DrinkHex = { "FF73BF", "FF5933", "B373FF" };
 
-    /// <summary>Bebidas ativas com segundos restantes.</summary>
-    void AppendRunBuffs()
+    /// <summary>Bebidas ativas com segundos restantes; retorna true se há alguma ativa.</summary>
+    bool AppendRunBuffs()
     {
         bool any = false;
         for (int i = 0; i < DrinkRules.Count; i++)
@@ -545,13 +829,23 @@ public partial class HUD : CanvasLayer
             any = true;
         }
         if (any) sb.Append('\n');
+        return any;
     }
 
     void RefreshWeapons()
     {
         if (WeaponSystem == null) return;
         sb.Clear();
-        AppendRunBuffs();
+        bool hasDrinks = AppendRunBuffs();
+        if (topLeftBackdrop != null)
+        {
+            float boxBottom = hasDrinks ? 104f : 76f;
+            if (!Mathf.IsEqualApprox(topLeftBackdrop.OffsetBottom, boxBottom))
+            {
+                topLeftBackdrop.OffsetBottom = boxBottom;
+                weaponsText.OffsetBottom = boxBottom - 2f;
+            }
+        }
         var list = WeaponSystem.Weapons;
         if (WeaponSystem.SandboxMode && list.Count > WeaponSystem.MaxSlots)
         {
@@ -566,8 +860,9 @@ public partial class HUD : CanvasLayer
             }
         }
         int maxKey = WeaponSystem.SandboxMode ? Mathf.Min(list.Count, 9) : WeaponSystem.MaxSlots;
-        sb.Append(AimSettings.Auto ? "[color=#7CFC9A]MIRA: AUTOMÁTICA[/color]" : "[color=#FFD54A]MIRA: MOUSE (clique atira)[/color]")
-          .Append("  [color=#AAAAAA][T] troca · [1-").Append(Mathf.Max(1, maxKey)).Append(" / Scroll] arma[/color]");
+        sb.Append(AimSettings.Auto ? "[color=#7CFC9A][b]MIRA: AUTOMÁTICA[/b][/color]" : "[color=#FFD54A][b]MIRA: MOUSE (clique atira)[/b][/color]")
+          .Append("  [color=#E0DCF5][T] troca[/color]\n")
+          .Append("[color=#D6D0EC][R] Recarregar  ·  [1-").Append(Mathf.Max(1, maxKey)).Append(" / Scroll] Arma[/color]");
         weaponsText.Text = sb.ToString();
 
         RefreshWeaponSlotCards(list);
@@ -649,8 +944,18 @@ public partial class HUD : CanvasLayer
     void RefreshTimer()
     {
         var gm = GameManager.Instance;
+        if (gm != null && gm.TutorialActive)
+        {
+            timerText.Text = "FASE 0 — TUTORIAL INTERATIVO";
+            return;
+        }
         if (gm != null && gm.EnemySandboxActive)
         {
+            if (Horde != null && Horde.IsSandboxStageRunning)
+            {
+                timerText.Text = $"{Horde.StageLabel}   |   INIMIGOS: {Horde.Remaining}   |   [F1] PAINEL";
+                return;
+            }
             int alive = EnemySpawner.Instance?.Active.Count ?? 0;
             timerText.Text = $"SANDBOX / DEBUG   |   INIMIGOS: {alive}   |   [F1] PAINEL";
             return;
@@ -716,11 +1021,426 @@ public partial class HUD : CanvasLayer
         ShowBanner(boss ? $"{label} — BOSS!" : label, boss ? new Color(1f, 0.3f, 0.3f) : new Color(1f, 1f, 1f), 2f);
     }
 
-    void ShowBanner(string text, Color color, float seconds = 4f)
+    void BuildBannerCard()
+    {
+        bannerCard = new PanelContainer
+        {
+            AnchorLeft = 0.5f, AnchorRight = 0.5f,
+            AnchorTop = 0f, AnchorBottom = 0f,
+            OffsetLeft = -620f, OffsetRight = 620f,
+            OffsetTop = 144f, OffsetBottom = 238f,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            ZIndex = 30,
+            Visible = false,
+        };
+        CasinoUiTheme.StylePanel(bannerCard, CasinoUiTheme.Gold, marginH: 26, marginV: 14, bgAlpha: 0.92f);
+
+        bannerCardLabel = new Label
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        bannerCardLabel.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+        CasinoUiTheme.ApplyOutline(bannerCardLabel, 5);
+        bannerCard.AddChild(bannerCardLabel);
+        AddChild(bannerCard);
+    }
+
+    public void ShowWarningBanner(string text, float seconds = 4.5f) =>
+        ShowBanner(text, CasinoUiTheme.GoldBright, seconds);
+
+    public void ShowBanner(string text, Color color, float seconds = 4f)
     {
         bannerText.Text = text;
-        bannerText.AddThemeColorOverride("font_color", color);
-        bannerText.Visible = true;
+        bannerText.Visible = false;
+        if (bannerCard != null && bannerCardLabel != null)
+        {
+            int size = text.Length > 48 || text.Contains('\n') ? 28 : 38;
+            bannerCardLabel.AddThemeFontSizeOverride("font_size", size);
+            bannerCardLabel.AddThemeColorOverride("font_color", color);
+            bannerCardLabel.Text = text;
+            CasinoUiTheme.StylePanel(bannerCard, color, marginH: 26, marginV: 14, bgAlpha: 0.92f);
+            bannerCard.Visible = true;
+        }
         bannerTimer = seconds;
+    }
+
+    /// <summary>Overlay de Resumo da Build ao segurar [Tab] em combate/sala (#60).</summary>
+    void BuildTabBuildOverlay()
+    {
+        tabBuildPanel = new BuildSummaryPanel
+        {
+            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
+            OffsetLeft = -380f, OffsetRight = 380f, OffsetTop = -310f, OffsetBottom = 310f,
+            ZIndex = 40,
+            Visible = false,
+        };
+        AddChild(tabBuildPanel);
+    }
+
+    void RefreshTabBuildOverlay()
+    {
+        if (tabBuildPanel == null) return;
+        var gm = GameManager.Instance;
+        bool show = gm != null && gm.State == GameState.Playing && !GetTree().Paused && Input.IsPhysicalKeyPressed(Key.Tab);
+        if (show && (!tabBuildPanel.Visible || refreshTimer <= 0f))
+            tabBuildPanel.Refresh(WeaponSystem);
+        tabBuildPanel.Visible = show;
+    }
+
+    /// <summary>Evita colisão da coluna vertical de passivas com o painel ou botão recolhido do Sandbox.</summary>
+    void RefreshPassivesLayout()
+    {
+        if (passivesScroll == null) return;
+        bool hardcore = GameManager.Instance?.IsHardcoreMode == true;
+        bool sandboxOpen = EnemySandboxUI.IsPanelVisible;
+        bool sandboxCollapsed = EnemySandboxUI.IsCollapsedPillVisible;
+
+        float targetLeft = sandboxOpen ? -456f : -102f;
+        float targetRight = sandboxOpen ? -370f : -16f;
+        float targetTop = sandboxOpen ? 148f : sandboxCollapsed ? 198f : (hardcore ? 150f : 130f);
+
+        if (!Mathf.IsEqualApprox(passivesScroll.OffsetLeft, targetLeft) || !Mathf.IsEqualApprox(passivesScroll.OffsetTop, targetTop))
+        {
+            passivesScroll.OffsetLeft = targetLeft;
+            passivesScroll.OffsetRight = targetRight;
+            passivesScroll.OffsetTop = targetTop;
+        }
+    }
+
+    /// <summary>Tooltip neon customizado das passivas da Roleta (#60), aberto à esquerda da coluna vertical de passivas.</summary>
+    void BuildPassiveTooltip()
+    {
+        passiveTooltipCard = new PanelContainer
+        {
+            AnchorLeft = 0f, AnchorRight = 0f,
+            AnchorTop = 0f, AnchorBottom = 0f,
+            OffsetLeft = 0f, OffsetRight = 420f,
+            OffsetTop = 140f, OffsetBottom = 248f,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            ZIndex = 45,
+            Visible = false,
+        };
+        CasinoUiTheme.StylePanel(passiveTooltipCard, CasinoUiTheme.PurpleAccent, marginH: 14, marginV: 10, bgAlpha: 0.97f);
+
+        var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("separation", 12);
+        passiveTooltipCard.AddChild(row);
+
+        passiveTooltipIcon = new TextureRect
+        {
+            CustomMinimumSize = new Vector2(56f, 56f),
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        row.AddChild(passiveTooltipIcon);
+
+        var col = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+        col.AddThemeConstantOverride("separation", 3);
+        row.AddChild(col);
+
+        passiveTooltipTitle = new Label { MouseFilter = Control.MouseFilterEnum.Ignore };
+        passiveTooltipTitle.AddThemeFontSizeOverride("font_size", 17);
+        passiveTooltipTitle.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+        passiveTooltipTitle.AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
+        CasinoUiTheme.ApplyOutline(passiveTooltipTitle, 3, shadow: false);
+        col.AddChild(passiveTooltipTitle);
+
+        passiveTooltipDesc = new Label
+        {
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        passiveTooltipDesc.AddThemeFontSizeOverride("font_size", 14);
+        passiveTooltipDesc.AddThemeColorOverride("font_color", CasinoUiTheme.TextPrimary);
+        col.AddChild(passiveTooltipDesc);
+
+        AddChild(passiveTooltipCard);
+    }
+
+    void ShowPassiveTooltip(Passive p, Control icon)
+    {
+        if (passiveTooltipCard == null) return;
+        passiveTooltipIcon.Texture = LoadTexture(LoungeModalUI.PassiveFramePath(p));
+        passiveTooltipTitle.Text = PassiveCatalog.Name(p);
+        passiveTooltipDesc.Text = PassiveCatalog.Description(p);
+
+        const float cardW = 420f;
+        const float cardH = 108f;
+        Vector2 vpSize = GetViewport().GetVisibleRect().Size;
+        Rect2 iconRect = icon != null && IsInstanceValid(icon)
+            ? icon.GetGlobalRect()
+            : new Rect2(vpSize.X - 102f, 150f, 76f, 76f);
+
+        float right = Mathf.Clamp(iconRect.Position.X - 12f, cardW + 20f, vpSize.X - 110f);
+        float top = Mathf.Clamp(iconRect.Position.Y - 12f, 88f, vpSize.Y - cardH - 148f);
+        passiveTooltipCard.OffsetLeft = right - cardW;
+        passiveTooltipCard.OffsetRight = right;
+        passiveTooltipCard.OffsetTop = top;
+        passiveTooltipCard.OffsetBottom = top + cardH;
+        passiveTooltipCard.Visible = true;
+    }
+
+    void HidePassiveTooltip()
+    {
+        if (passiveTooltipCard != null) passiveTooltipCard.Visible = false;
+    }
+
+    /// <summary>Botão compacto com ícone de livro do Almanaque ao lado do DASH (rodapé esquerdo, #61).</summary>
+    void BuildCodexWidget()
+    {
+        codexButton = new Button
+        {
+            Text = "",
+            AnchorLeft = 0f, AnchorRight = 0f, AnchorTop = 1f, AnchorBottom = 1f,
+            OffsetLeft = 324f, OffsetRight = 374f, OffsetTop = -68f, OffsetBottom = -22f,
+            FocusMode = Control.FocusModeEnum.None,
+            TooltipText = "Almanaque do Cassino",
+        };
+        CasinoUiTheme.StyleButton(codexButton, UiTone.Purple, fontSize: 15, minHeight: 46f);
+
+        var bookIcon = new TextureRect
+        {
+            Texture = BuildBookIconTexture(),
+            AnchorLeft = 0f, AnchorRight = 1f, AnchorTop = 0f, AnchorBottom = 1f,
+            OffsetLeft = 8f, OffsetRight = -8f, OffsetTop = 7f, OffsetBottom = -9f,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        codexButton.AddChild(bookIcon);
+
+        codexBadge = CasinoUiTheme.AttachNotificationBadge(codexButton, offsetX: 8f, offsetY: -10f);
+        codexButton.Pressed += () =>
+        {
+            if (LoungeModalUI.IsOpen || SlotMachineUI.IsOpen || CodexUI.IsOpen) return;
+            CodexUI.Open(this, pauseWhileOpen: true);
+        };
+        AddChild(codexButton);
+
+        codexToast = new Label
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            AnchorLeft = 0f, AnchorRight = 0f, AnchorTop = 1f, AnchorBottom = 1f,
+            OffsetLeft = 152f, OffsetRight = 680f, OffsetTop = -98f, OffsetBottom = -72f,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            Visible = false,
+        };
+        codexToast.AddThemeFontSizeOverride("font_size", 15);
+        codexToast.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+        codexToast.AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
+        CasinoUiTheme.ApplyOutline(codexToast, 4);
+        AddChild(codexToast);
+
+        RefreshCodexWidget();
+    }
+
+    static Texture2D cachedBookIcon;
+    static Texture2D BuildBookIconTexture()
+    {
+        if (cachedBookIcon != null) return cachedBookIcon;
+        // Ícone pixel art 16×16 nítido de um livro de cassino (capa roxa/dourada, páginas creme e fita vermelha)
+        string[] art =
+        {
+            "....GGGGGGGGGG..",
+            "...GPPPGGPPPPPG.",
+            "..GPPGGPPGGPPPG.",
+            "..GPPPGGGGPPPPG.",
+            "..GPPPGGGGPPPPG.",
+            "..GPPPPPPPPPPPG.",
+            "..GPPGGGGGGPPPG.",
+            "..GPPPPPPPPPPPG.",
+            "..GPPPGGGGPPPPG.",
+            "..GPPPPPPPPPPPG.",
+            "..GWWWWWWWWWWWG.",
+            "..GWCCCCCCCCWWG.",
+            "..GWWWWWWWWWWWG.",
+            "...GGGGGGGRRGG..",
+            "..........RR....",
+            "..........R.....",
+        };
+        var img = Image.CreateEmpty(16, 16, false, Image.Format.Rgba8);
+        for (int y = 0; y < 16; y++)
+        {
+            for (int x = 0; x < 16; x++)
+            {
+                Color c = art[y][x] switch
+                {
+                    'G' => new Color(1.00f, 0.84f, 0.22f, 1f),
+                    'P' => new Color(0.50f, 0.20f, 0.78f, 1f),
+                    'W' => new Color(0.98f, 0.95f, 0.86f, 1f),
+                    'C' => new Color(0.76f, 0.68f, 0.56f, 1f),
+                    'R' => new Color(0.98f, 0.22f, 0.34f, 1f),
+                    _ => new Color(0f, 0f, 0f, 0f),
+                };
+                img.SetPixel(x, y, c);
+            }
+        }
+        cachedBookIcon = ImageTexture.CreateFromImage(img);
+        return cachedBookIcon;
+    }
+
+    void RefreshCodexWidget()
+    {
+        if (codexBadge != null) codexBadge.SetCount(CodexProgress.UnreadCount);
+    }
+
+    void OnCodexDiscoveryNotified(string label, bool fullUnlock, int rewardDollars)
+    {
+        RefreshCodexWidget();
+        if (codexToast == null || !IsInstanceValid(codexToast) || string.IsNullOrEmpty(label)) return;
+        string bonus = rewardDollars > 0 ? $"  (clique p/ +${rewardDollars}!)" : string.Empty;
+        codexToast.Text = fullUnlock
+            ? $"Almanaque: {label}{bonus}"
+            : $"Avistado: {label} (derrote 1×)";
+        codexToast.Visible = true;
+        codexToastTimer = 4.0f;
+    }
+
+    void TickCodexToast(float dt)
+    {
+        if (codexToastTimer <= 0f || codexToast == null) return;
+        codexToastTimer -= dt;
+        if (codexToastTimer <= 0f) codexToast.Visible = false;
+    }
+
+    void RefreshCriticalHpVignette(float dt)
+    {
+        if (criticalVignette == null) return;
+        var gm = GameManager.Instance;
+        var player = PlayerController.Instance;
+        bool active = gm != null && gm.State == GameState.Playing && !GetTree().Paused &&
+            player != null && IsInstanceValid(player) && IsCriticalHp(player.CurrentHp, player.MaxHp);
+        criticalVignette.Visible = active;
+        if (!active) return;
+
+        float frac = Mathf.Clamp(player.CurrentHp / Mathf.Max(1f, player.MaxHp), 0f, CriticalHpThreshold);
+        float urgency = 1f - frac / CriticalHpThreshold; // 0 em 25% -> 1 perto de 0%
+        criticalPulsePhase += dt * (4.2f + 3.2f * urgency);
+        float pulse = 0.5f + 0.5f * Mathf.Sin(criticalPulsePhase);
+        float alpha = Mathf.Lerp(0.30f + 0.25f * urgency, 0.65f + 0.35f * urgency, pulse);
+        Color tint = RunState.Has(Passive.SangueFrio)
+            ? new Color(1f, 0.22f, 0.42f, alpha)
+            : new Color(1f, 0.14f, 0.18f, alpha);
+        criticalVignette.Modulate = tint;
+    }
+
+    void RefreshDashBadge()
+    {
+        if (dashBadge == null) return;
+        var player = PlayerController.Instance;
+        if (player == null || !IsInstanceValid(player)) return;
+
+        float barW = dashBadgeBarBg.Size.X > 1f ? dashBadgeBarBg.Size.X : 138f;
+        bool ready = player.IsRollReady;
+        bool bluffReady = RunState.IsPerfectBluffReady;
+        float progress = ready ? 1f : player.RollCooldownProgress;
+        dashBadgeBarFill.OffsetRight = barW * Mathf.Clamp(progress, 0f, 1f);
+
+        if (ready && bluffReady)
+        {
+            dashBadgeLabel.Text = "DASH · BLEFE!";
+            dashBadgeLabel.AddThemeColorOverride("font_color", GameFeel.Gold);
+            dashBadgeBarFill.Color = GameFeel.Gold;
+            dashBadgeStyle.BorderColor = GameFeel.Gold;
+        }
+        else if (ready)
+        {
+            dashBadgeLabel.Text = "DASH [ESPAÇO]";
+            dashBadgeLabel.AddThemeColorOverride("font_color", GameFeel.Cyan);
+            dashBadgeBarFill.Color = GameFeel.Cyan;
+            dashBadgeStyle.BorderColor = GameFeel.Cyan;
+        }
+        else
+        {
+            dashBadgeLabel.Text = $"DASH {player.RollCooldownRemaining:0.0}s";
+            dashBadgeLabel.AddThemeColorOverride("font_color", new Color(0.74f, 0.72f, 0.84f));
+            dashBadgeBarFill.Color = new Color(0.42f, 0.65f, 0.92f);
+            dashBadgeStyle.BorderColor = new Color(0.38f, 0.34f, 0.52f, 0.85f);
+        }
+    }
+
+    void RefreshManualReticle(float dt)
+    {
+        if (manualReticle == null) return;
+        var gm = GameManager.Instance;
+        bool show = ShouldShowManualReticle(
+            AimSettings.Auto,
+            gm?.State ?? GameState.Paused,
+            GetTree().Paused,
+            gm?.InLounge ?? false);
+        SetCursorHidden(show);
+        manualReticle.Visible = show;
+        if (!show) return;
+
+        WeaponInstance current = null;
+        if (WeaponSystem != null && IsInstanceValid(WeaponSystem) && WeaponSystem.Weapons.Count > 0)
+            current = WeaponSystem.Weapons[Mathf.Clamp(WeaponSystem.Selected, 0, WeaponSystem.Weapons.Count - 1)];
+
+        manualReticle.UpdateState(
+            GetViewport().GetMousePosition(),
+            dt,
+            current?.IsReloading ?? false,
+            current?.ReloadProgress ?? 1f,
+            current?.IsGolden ?? false);
+    }
+}
+
+/// <summary>Retícula neon customizada desenhada sobre o cursor no Modo Manual (#59).</summary>
+public partial class ManualReticle : Control
+{
+    Vector2 pointer;
+    float kick;
+    float reloadProgress = 1f;
+    bool reloading;
+    bool golden;
+
+    public void Kick() => kick = 1f;
+
+    public void UpdateState(Vector2 mousePos, float dt, bool isReloading, float progress, bool isGolden)
+    {
+        pointer = mousePos;
+        reloading = isReloading;
+        reloadProgress = Mathf.Clamp(progress, 0f, 1f);
+        golden = isGolden;
+        if (kick > 0f) kick = Mathf.Max(0f, kick - dt * 6.5f);
+        QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        Color accent = reloading
+            ? new Color(1f, 0.52f, 0.25f)
+            : golden ? GameFeel.Gold : GameFeel.Cyan;
+        Color outline = new Color(0.02f, 0.01f, 0.05f, 0.9f);
+        float gap = 6f + kick * 7f;
+        float len = 9f;
+
+        // Cruz neon com contorno escuro para contraste sobre qualquer carpete/explosão.
+        Vector2[] dirs = { Vector2.Right, Vector2.Left, Vector2.Up, Vector2.Down };
+        for (int i = 0; i < dirs.Length; i++)
+        {
+            Vector2 a = pointer + dirs[i] * gap;
+            Vector2 b = pointer + dirs[i] * (gap + len);
+            DrawLine(a, b, outline, 4.5f, antialiased: true);
+            DrawLine(a, b, accent, 2.2f, antialiased: true);
+        }
+
+        DrawCircle(pointer, 3.4f, outline);
+        DrawCircle(pointer, 2.0f, accent);
+
+        if (reloading)
+        {
+            float r = 21f;
+            DrawArc(pointer, r, 0f, Mathf.Tau, 28, new Color(0.08f, 0.04f, 0.14f, 0.78f), 4.5f, antialiased: true);
+            float endAngle = -Mathf.Pi * 0.5f + Mathf.Tau * reloadProgress;
+            DrawArc(pointer, r, -Mathf.Pi * 0.5f, endAngle, 28, accent, 2.8f, antialiased: true);
+        }
     }
 }

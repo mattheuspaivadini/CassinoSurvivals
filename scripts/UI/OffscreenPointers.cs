@@ -26,7 +26,7 @@ public partial class OffscreenPointers : Node2D
         {
             if (horde.IsCleared && horde.Exit != null)
                 Point(horde.Exit.GlobalPosition, ExitColor, true, ref used);
-            else if (horde.AllSpawned && horde.Remaining <= MaxEnemyPointers)
+            else if (horde.CanShowLastEnemyPointers(MaxEnemyPointers))
                 foreach (var e in EnemySpawner.Instance.Active)
                     Point(e.GlobalPosition, EnemyColor, false, ref used);
         }

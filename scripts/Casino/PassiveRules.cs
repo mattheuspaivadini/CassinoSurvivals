@@ -9,11 +9,11 @@ public static class PassiveRules
     // 1. Calibre Pesado
     public const int CalibrePesadoExtraPierce = 1;
 
-    // 2. Efeito Dominó
-    public const float DominoRadiusUnits = 1.85f;
-    public const float DominoDamageFraction = 0.35f;
-    public const float DominoMinDamage = 18f;
-    public const float DominoMaxDamage = 80f;
+    // 2. Efeito Dominó (sem reação em cadeia)
+    public const float DominoRadiusUnits = 1.50f;
+    public const float DominoDamageFraction = 0.25f;
+    public const float DominoMinDamage = 10f;
+    public const float DominoMaxDamage = 55f;
 
     // 3. Gelo no Copo
     public const float SlowSpeedMultiplier = 0.70f; // -30% velocidade
@@ -28,7 +28,9 @@ public static class PassiveRules
     public const float AllInKnockbackSpeedPx = 260f;
 
     // 6. Saque Rápido
-    public const float QuickDrawDelay = 2.0f;
+    public const float QuickDrawDelay = 0.8f;
+    public const float QuickDrawBuffDuration = 1.5f;
+    public const float QuickDrawDamageBonus = 0.25f;
 
     // 7. Virar a Mesa
     public const float FlipTableRadiusUnits = 3.0f;

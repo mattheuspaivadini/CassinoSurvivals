@@ -42,7 +42,9 @@ public partial class Enemy : RigidBody2D
 
     AnimatedSprite2D sprite;
     CollisionShape2D shape;
+    EnemyHpBarOverlay hpBarOverlay;
     Vector2 baseSpriteScale = Vector2.One;
+    public float HpBarTopOffset { get; private set; } = 36f;
     string currentAnim, overrideAnim;
     float hp, hpMultiplierUsed = 1f, damageMultiplierUsed = 1f, contactTimer, flashTimer, flankAngle, fuseTimer, overrideAnimTimer;
     float slowTimer, statusVisualTimer;
@@ -54,11 +56,15 @@ public partial class Enemy : RigidBody2D
     Vector2 knockbackVelocity;
     Vector2 entry;
     bool entering, fusing, dead;
+    int plannedSplitCount = -1;
+    bool splitPrecounted;
 
     public override void _Ready()
     {
         sprite = GetNode<AnimatedSprite2D>("Sprite");
         shape = GetNode<CollisionShape2D>("Shape");
+        hpBarOverlay = new EnemyHpBarOverlay(this) { ZIndex = 20, ZAsRelative = false };
+        AddChild(hpBarOverlay);
     }
 
     /// <summary>Chamar depois de AddChild (precisa dos nós filhos).</summary>
@@ -73,6 +79,8 @@ public partial class Enemy : RigidBody2D
         Mass = data.Mass;
         dead = false;
         fusing = false;
+        plannedSplitCount = -1;
+        splitPrecounted = false;
         fuseTimer = 0f;
         contactTimer = 0f;
         flashTimer = 0f;
@@ -116,6 +124,9 @@ public partial class Enemy : RigidBody2D
 
         ZIndex = data.IsBoss ? 2 : 1;
         Radius = data.Scale * 0.5f * Units.Px;
+        float frameH = data.FrameHeight > 0 ? data.FrameHeight : frameW;
+        float visualHalfH = frameH * s * 0.5f;
+        HpBarTopOffset = Mathf.Max(Radius, visualHalfH) + (data.IsGolden ? 14f : 11f);
         shape.Shape = new CircleShape2D { Radius = Radius }; // um shape por inimigo: o raio varia com o tipo
         flankAngle = GD.Randf() * Mathf.Tau;
         entering = false;
@@ -123,6 +134,7 @@ public partial class Enemy : RigidBody2D
         Brain = EnemyBrain.Create(data.Behavior);
         Brain?.Attach(this);
         QueueRedraw();
+        hpBarOverlay?.QueueRedraw();
     }
 
     void PlayAnim(string name)
@@ -337,8 +349,15 @@ public partial class Enemy : RigidBody2D
         sprite.Play(name);
     }
 
-    /// <summary>Morte sem recompensa e sem explosão (invocados quando o dono cai ou limpeza do Sandbox).</summary>
-    public void Kill() => ResolveDeath(killedByPlayer: false, explode: false);
+    /// <summary>Define a quantidade pré-sorteada de filhos do "Troco" (Fichona), já somada no total da fase.</summary>
+    public void SetPlannedSplit(int count, bool precountedInTotal)
+    {
+        plannedSplitCount = Mathf.Max(0, count);
+        splitPrecounted = precountedInTotal;
+    }
+
+    /// <summary>Morte silenciosa sem recompensa, sem explosão e sem divisão "Troco" (limpeza de arena/encerrar fase).</summary>
+    public void Kill() => ResolveDeath(killedByPlayer: false, explode: false, allowSplit: false, allowGuaranteedDrop: false);
 
     /// <summary>Modo Sandbox (#23): ajusta o HP atual para testar transições de Trava de Fase e Fúria.</summary>
     public void SetHpForDebug(float newHp)
@@ -504,7 +523,15 @@ public partial class Enemy : RigidBody2D
         DrawArc(Vector2.Zero, blastR, 0f, Mathf.Tau, 40, new Color(warnColor, 0.92f), 3f);
     }
 
-    public void TakeDamage(float amount, bool isCrit = false, bool fromDot = false)
+    /// <summary>Regra pura da mini-barra de HP acima de qualquer inimigo não-boss ferido (#59).</summary>
+    public static bool ShouldDrawHpBar(bool isDead, EnemyData data, float currentHp, float maxHp) =>
+        !isDead && data != null && !data.IsBoss && maxHp > 0f && currentHp > 0f && currentHp < maxHp - 0.01f;
+
+    /// <summary>Regra pura da mini-barra dourada destacada em Elites Dourados feridos (#59).</summary>
+    public static bool ShouldDrawGoldenHpBar(bool isDead, EnemyData data, float currentHp, float maxHp) =>
+        ShouldDrawHpBar(isDead, data, currentHp, maxHp) && data.IsGolden;
+
+    public void TakeDamage(float amount, bool isCrit = false, bool fromDot = false, bool allowDomino = true)
     {
         if (dead || hp <= 0f) return;
         if (Brain != null) amount = Brain.FilterDamage(amount);
@@ -517,11 +544,12 @@ public partial class Enemy : RigidBody2D
         hp -= amount;
         sprite.Modulate = isCrit ? GameFeel.Gold : fromDot ? new Color(1f, 0.52f, 0.14f) : Colors.White;
         flashTimer = fromDot ? 0.04f : 0.06f;
+        if (Data != null && !Data.IsBoss) hpBarOverlay?.QueueRedraw();
         if (!fromDot) AudioManager.Instance?.PlayEnemyHit();
-        if (hp <= 0f) ResolveDeath(killedByPlayer: true);
+        if (hp <= 0f) ResolveDeath(killedByPlayer: true, allowDomino: allowDomino);
     }
 
-    void ResolveDeath(bool killedByPlayer, bool explode = true)
+    void ResolveDeath(bool killedByPlayer, bool explode = true, bool allowSplit = true, bool allowGuaranteedDrop = true, bool allowDomino = true)
     {
         if (dead) return;
         dead = true;
@@ -530,6 +558,7 @@ public partial class Enemy : RigidBody2D
         burn.Clear();
         knockbackVelocity = Vector2.Zero;
         QueueRedraw();
+        hpBarOverlay?.QueueRedraw();
         Brain?.OnDeath();
         sprite.Offset = Vector2.Zero;
 
@@ -537,6 +566,8 @@ public partial class Enemy : RigidBody2D
 
         if (killedByPlayer)
         {
+            GameManager.Instance?.RegisterKill(Data.IsGolden, Data.IsBoss);
+            CodexProgress.RecordEnemyKill(Data);
             GameManager.Instance?.AddScore(Data.Points);
             GameManager.Instance?.AddDollars(Data.Dollars);
             DropManager.Instance?.RollDrops(Data, GlobalPosition);
@@ -546,10 +577,10 @@ public partial class Enemy : RigidBody2D
             if (healFrac > 0f && PlayerController.Instance != null && IsInstanceValid(PlayerController.Instance))
                 PlayerController.Instance.Heal(PlayerController.Instance.MaxHp * healFrac);
 
-            // Efeito Dominó (passiva #2): explosão curta em área ao abater.
-            if (RunState.Has(Passive.EfeitoDomino)) TriggerDominoExplosion();
+            // Efeito Dominó (passiva #2): explosão curta em área ao abater (não dispara em cadeia).
+            if (allowDomino && RunState.Has(Passive.EfeitoDomino)) TriggerDominoExplosion();
         }
-        else if (Data.GuaranteedChip)
+        else if (Data.GuaranteedChip && allowGuaranteedDrop)
         {
             // PDF (Garrafa Dourada): caso exploda por conta própria, a ficha cai em cima da poça.
             GameManager.Instance?.AddDollars(Data.Dollars);
@@ -558,13 +589,17 @@ public partial class Enemy : RigidBody2D
 
         if (Data.Explodes && explode) TriggerExplosion(dealBlastDamage: !killedByPlayer);
 
-        // Importante: spawna o "Troco" ANTES do Despawn para o HordeDirector somar os novos alvos antes de checar fim do round.
-        if (Data.SplitEnemy != null && Data.SplitMaxCount > 0)
+        // Importante: spawna o "Troco" ANTES do Despawn para manter contagem/spawn consistentes antes do fim da fase.
+        if (allowSplit && Data.SplitEnemy != null && Data.SplitMaxCount > 0)
         {
             float splitRadius = Mathf.Max(Radius * 1.4f, Data.SplitMaxCount * 0.55f * Units.Px);
             GameFeel.PulseRing(this, GlobalPosition, splitRadius, new Color(1f, 0.78f, 0.22f), 0.24f);
             GameFeel.WorldBurst(this, GlobalPosition, new Color(1f, 0.82f, 0.25f), 14, 220f);
             SpawnTrocoMinions();
+        }
+        else if (!allowSplit && splitPrecounted && plannedSplitCount > 0)
+        {
+            HordeDirector.Instance?.OnPrecountedSplitCancelled(plannedSplitCount);
         }
 
         bool boss = Data.IsBoss;
@@ -622,7 +657,7 @@ public partial class Enemy : RigidBody2D
         for (int i = 0; i < victims.Count; i++)
         {
             var v = victims[i];
-            if (IsInstanceValid(v) && !v.IsDead) v.TakeDamage(dmg);
+            if (IsInstanceValid(v) && !v.IsDead) v.TakeDamage(dmg, allowDomino: false);
         }
     }
 
@@ -657,7 +692,7 @@ public partial class Enemy : RigidBody2D
 
         int min = Mathf.Max(1, Data.SplitMinCount);
         int max = Mathf.Max(min, Data.SplitMaxCount);
-        int count = GD.RandRange(min, max);
+        int count = plannedSplitCount >= 0 ? plannedSplitCount : GD.RandRange(min, max);
         var minionData = EnemyData.CreateTrocoMinion(Data.SplitEnemy);
         float baseAngle = GD.Randf() * Mathf.Tau;
         float offset = 0.55f * Units.Px;
@@ -670,7 +705,52 @@ public partial class Enemy : RigidBody2D
                 Rect2 inner = Arena.Instance.Bounds.Grow(-1.1f * Units.Px);
                 spawnPos = spawnPos.Clamp(inner.Position, inner.End);
             }
-            spawner.Spawn(minionData, spawnPos, hpMultiplierUsed, isExtra: true, damageMultiplier: damageMultiplierUsed);
+            spawner.Spawn(minionData, spawnPos, hpMultiplierUsed, isExtra: !splitPrecounted, damageMultiplier: damageMultiplierUsed, precountedSplit: splitPrecounted);
         }
+    }
+}
+
+/// <summary>
+/// Overlay de barra de HP desenhado acima dos sprites dos inimigos não-boss feridos (#59),
+/// garantindo visibilidade total mesmo em inimigos altos (Fichona, Paus, Garrafa) sobre o carpete vermelho.
+/// </summary>
+public partial class EnemyHpBarOverlay : Node2D
+{
+    readonly Enemy owner;
+
+    public EnemyHpBarOverlay() { }
+    public EnemyHpBarOverlay(Enemy enemy) => owner = enemy;
+
+    public override void _Draw()
+    {
+        if (owner == null || !IsInstanceValid(owner)) return;
+        if (!Enemy.ShouldDrawHpBar(owner.IsDead, owner.Data, owner.Hp, owner.MaxHp)) return;
+
+        bool golden = owner.Data.IsGolden;
+        float barW = golden ? Mathf.Clamp(owner.Radius * 2.15f, 52f, 84f) : Mathf.Clamp(owner.Radius * 1.85f, 42f, 72f);
+        float barH = golden ? 8.5f : 6.5f;
+        float y = -owner.HpBarTopOffset - barH;
+        var bg = new Rect2(-barW * 0.5f, y, barW, barH);
+
+        // Sombra escura externa para contraste sobre o carpete vermelho do cassino
+        DrawRect(bg.Grow(1.5f), new Color(0.02f, 0.01f, 0.04f, 0.92f));
+        DrawRect(bg, new Color(0.10f, 0.04f, 0.16f, 0.95f));
+
+        float frac = Mathf.Clamp(owner.Hp / owner.MaxHp, 0f, 1f);
+        Color fillCol = golden
+            ? (frac <= 0.30f ? new Color(1f, 0.42f, 0.16f) : GameFeel.Gold)
+            : (frac <= 0.30f ? new Color(1f, 0.34f, 0.18f) : new Color(0.28f, 0.95f, 0.48f));
+        float pad = 1.0f;
+        float fillW = frac * (barW - pad * 2f);
+        if (fillW > 0.5f)
+        {
+            DrawRect(new Rect2(-barW * 0.5f + pad, y + pad, fillW, barH - pad * 2f), fillCol);
+            DrawRect(new Rect2(-barW * 0.5f + pad, y + pad, fillW, 1.6f), new Color(1f, 1f, 1f, 0.35f));
+        }
+
+        Color borderCol = golden
+            ? new Color(1f, 0.90f, 0.32f, 0.98f)
+            : new Color(0.92f, 0.90f, 0.98f, 0.80f);
+        DrawRect(bg, borderCol, filled: false, width: golden ? 1.5f : 1.1f);
     }
 }

@@ -32,11 +32,11 @@ public static class PassiveCatalog
     static readonly string[] Descriptions =
     {
         "Todas as armas ganham +1 de perfuração",
-        "Inimigos abatidos explodem em área curta",
+        "Inimigos abatidos por você explodem em área curta",
         "Projéteis aplicam -30% de velocidade por 1,5s",
         "Projéteis queimam: +30% do dano ao longo de 1,5s",
         "Todas as balas aplicam empurrão",
-        "A arma guardada recarrega após 2s fora da mão",
+        "Arma guardada recarrega em 0,8s e +25% dano ao trocar (1,5s)",
         "Ao sofrer dano, libera um pulso que empurra inimigos",
         "A cada 15s, o próximo dash atravessa sem dano",
         "Bebidas 50% mais eficientes",

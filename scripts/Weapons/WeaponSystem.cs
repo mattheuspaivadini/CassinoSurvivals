@@ -128,6 +128,7 @@ public partial class WeaponSystem : Node
         if (w != null)
         {
             w.AddLevels(levels);
+            CodexProgress.RecordWeapon(data);
             EmitSignal(SignalName.WeaponsChanged);
             return true;
         }
@@ -135,6 +136,7 @@ public partial class WeaponSystem : Node
         if (!sandboxMode && Weapons.Count >= MaxSlots) return false;
 
         Weapons.Add(new WeaponInstance(data, levels));
+        CodexProgress.RecordWeapon(data);
         EmitSignal(SignalName.WeaponsChanged);
         return true;
     }
@@ -145,6 +147,7 @@ public partial class WeaponSystem : Node
         if (data == null || slotIndex < 0 || slotIndex >= Weapons.Count) return false;
         Weapons[slotIndex] = new WeaponInstance(data, level);
         Selected = slotIndex;
+        CodexProgress.RecordWeapon(data);
         EmitSignal(SignalName.WeaponsChanged);
         return true;
     }
@@ -158,6 +161,17 @@ public partial class WeaponSystem : Node
         {
             AimSettings.Auto = !AimSettings.Auto;
             EmitSignal(SignalName.WeaponsChanged);
+            return;
+        }
+
+        if (e.IsActionPressed("reload"))
+        {
+            var current = Weapons[Mathf.Clamp(Selected, 0, Weapons.Count - 1)];
+            if (current.TryManualReload())
+            {
+                AudioManager.Instance?.PlayWeaponReload();
+                EmitSignal(SignalName.WeaponsChanged);
+            }
             return;
         }
 
@@ -176,16 +190,24 @@ public partial class WeaponSystem : Node
             }
         }
 
-        // Scroll para cima = arma anterior, para baixo = próxima.
+        // Scroll para cima = arma anterior, para baixo = próxima (bloqueado quando o cursor está sobre painéis roláveis do HUD).
         if (Weapons.Count <= 1) return;
         int step = e.IsActionPressed("weapon_next") ? 1 : e.IsActionPressed("weapon_prev") ? -1 : 0;
-        if (step != 0) Cycle(step);
+        if (step != 0)
+        {
+            if (HUD.Instance != null && HUD.Instance.IsPointerOverScrollUi()) return;
+            Cycle(step);
+        }
     }
 
     void Select(int index)
     {
-        Selected = Mathf.Clamp(index, 0, Weapons.Count - 1);
+        int next = Mathf.Clamp(index, 0, Weapons.Count - 1);
+        bool switched = next != Selected;
+        Selected = next;
         Weapons[Selected].ResetHolsterTimer();
+        if (switched && RunState.Has(Passive.SaqueRapido))
+            Weapons[Selected].ActivateQuickDrawBuff();
         EmitSignal(SignalName.WeaponsChanged);
     }
 
@@ -324,7 +346,7 @@ public partial class WeaponSystem : Node
     }
 
     static float ReloadElapsed(WeaponInstance w) =>
-        w.IsReloading ? w.ReloadProgress * w.Data.ReloadTime(w.Level) : 0f;
+        w.IsReloading ? w.ReloadProgress * w.ReloadDuration : 0f;
 
     Enemy autoTarget;
     ulong autoTargetFrame = ulong.MaxValue;
@@ -391,8 +413,9 @@ public partial class WeaponSystem : Node
         for (int i = 0; i < n; i++)
         {
             bool isCrit = hasCrit && RunState.Rng.NextDouble() < PassiveRules.CritChance;
-            // Fórmula aditiva (PDF, seção 4): DanoBase × (1 + BônusNível + Arsenal + MelhoriasDano + BebidaDano) × Crítico.
-            float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, RunState.DamageBonus, isCrit ? PassiveRules.CritMultiplier : 1f);
+            // Fórmula aditiva (PDF, seção 4): DanoBase × (1 + BônusNível + Arsenal + MelhoriasDano + BebidaDano + SaqueRápido) × Crítico.
+            float extraBonus = RunState.DamageBonus + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
+            float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f);
 
             // Leque uniforme para múltiplos projéteis; dispersão leve quando arma de tiro único tem SpreadAngle > 0.
             float offset;
@@ -406,7 +429,8 @@ public partial class WeaponSystem : Node
             var v = baseDir.Rotated(offset) * d.ProjectileSpeed; // ProjectileSpeed já é px/s
             var p = ProjectileScene.Instantiate<Projectile>();
             GetTree().CurrentScene.AddChild(p);
-            p.Launch(muzzle, v, damage, d.ProjectileLifetime, GetProjectileTexture(d), d.ProjectileScale, pierce, isCrit);
+            // Passa player.GlobalPosition como origem da varredura inicial para acertar inimigos colados ao jogador (queima-roupa).
+            p.Launch(muzzle, v, damage, d.ProjectileLifetime, GetProjectileTexture(d), d.ProjectileScale, pierce, isCrit, sweepOrigin: player.GlobalPosition);
         }
         PlayFireSound(d);
     }

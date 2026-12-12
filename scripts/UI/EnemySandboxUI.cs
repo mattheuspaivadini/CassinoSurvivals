@@ -8,18 +8,42 @@ using Godot;
 /// </summary>
 public partial class EnemySandboxUI : CanvasLayer
 {
+    static EnemySandboxUI activeInstance;
+    public static bool IsPanelVisible =>
+        activeInstance != null && IsInstanceValid(activeInstance) && activeInstance.panel != null && activeInstance.panel.Visible;
+
+    public static bool IsCollapsedPillVisible =>
+        activeInstance != null && IsInstanceValid(activeInstance) && activeInstance.collapsedPill != null && activeInstance.collapsedPill.Visible;
+
+    public static bool IsPointerOverUi()
+    {
+        if (activeInstance == null || !IsInstanceValid(activeInstance)) return false;
+        var vp = activeInstance.GetViewport();
+        if (vp == null) return false;
+        Vector2 mouse = vp.GetMousePosition();
+        if (activeInstance.panel != null && activeInstance.panel.Visible && activeInstance.panel.GetGlobalRect().HasPoint(mouse))
+            return true;
+        if (activeInstance.collapsedPill != null && activeInstance.collapsedPill.Visible && activeInstance.collapsedPill.GetGlobalRect().HasPoint(mouse))
+            return true;
+        return false;
+    }
+
     PanelContainer panel;
     Button collapsedPill;
-    Button goldenButton, godModeButton, forceLockButton, forceFuryButton;
+    Button goldenButton, godModeButton, forceLockButton, forceFuryButton, finishStageButton;
     Label statusLabel, stageLabel, bossInfoLabel;
 
     const int StatStepPercent = 10;
-    static readonly Color TabActiveColor = new Color(0.35f, 0.95f, 1f);
+    static readonly int[] SpawnMultipliers = { 1, 10, 50, 100 };
+    readonly Button[] spawnMultButtons = new Button[4];
+    int spawnMultiplier = 1;
 
     readonly List<VBoxContainer> pages = new List<VBoxContainer>();
     readonly List<Button> pageTabs = new List<Button>();
     readonly Button[] passiveButtons = new Button[PassiveCatalog.Count];
+    readonly Label[] passiveLabels = new Label[PassiveCatalog.Count];
     readonly Label[] statLabels = new Label[System.Enum.GetValues(typeof(UpgradeStat)).Length];
+    readonly Dictionary<string, Texture2D> frameCache = new Dictionary<string, Texture2D>();
 
     bool goldenMode;
     bool godMode;
@@ -36,9 +60,15 @@ public partial class EnemySandboxUI : CanvasLayer
             return;
         }
 
+        activeInstance = this;
         Layer = 8;
         BuildUi();
         RefreshStateLabels();
+    }
+
+    public override void _ExitTree()
+    {
+        if (activeInstance == this) activeInstance = null;
     }
 
     static WeaponSystem CurrentWeapons() => PlayerController.Instance?.GetNodeOrNull<WeaponSystem>("WeaponSystem");
@@ -96,27 +126,20 @@ public partial class EnemySandboxUI : CanvasLayer
         {
             Text = "SANDBOX [F1]",
             AnchorLeft = 1f, AnchorRight = 1f, AnchorTop = 0f, AnchorBottom = 0f,
-            OffsetLeft = -180f, OffsetRight = -16f, OffsetTop = 200f, OffsetBottom = 238f,
+            OffsetLeft = -182f, OffsetRight = -16f, OffsetTop = 148f, OffsetBottom = 188f,
             FocusMode = Control.FocusModeEnum.None,
             Visible = false,
         };
-        collapsedPill.AddThemeFontSizeOverride("font_size", 16);
+        CasinoUiTheme.StyleButton(collapsedPill, UiTone.Cyan, fontSize: 15, minHeight: 40f);
         collapsedPill.Pressed += TogglePanel;
         AddChild(collapsedPill);
 
         panel = new PanelContainer
         {
             AnchorLeft = 1f, AnchorRight = 1f, AnchorTop = 0f, AnchorBottom = 1f,
-            OffsetLeft = -340f, OffsetRight = -16f, OffsetTop = 196f, OffsetBottom = -140f,
+            OffsetLeft = -362f, OffsetRight = -16f, OffsetTop = 148f, OffsetBottom = -140f,
         };
-        panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = new Color(0.06f, 0.02f, 0.11f, 0.90f),
-            BorderColor = new Color(0.35f, 0.92f, 1f, 0.85f),
-            BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
-            CornerRadiusTopLeft = 10, CornerRadiusTopRight = 10, CornerRadiusBottomLeft = 10, CornerRadiusBottomRight = 10,
-            ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 10, ContentMarginBottom = 10,
-        });
+        CasinoUiTheme.StylePanel(panel, CasinoUiTheme.Cyan, marginH: 12, marginV: 10, bgAlpha: 0.95f);
         AddChild(panel);
 
         var scroll = new ScrollContainer
@@ -132,53 +155,52 @@ public partial class EnemySandboxUI : CanvasLayer
         scroll.AddChild(col);
 
         var headerRow = new HBoxContainer();
+        headerRow.AddThemeConstantOverride("separation", 6);
         col.AddChild(headerRow);
-        var title = MakeLabel("SANDBOX / DEBUG", 19, new Color(0.35f, 0.95f, 1f));
+        var title = CasinoUiTheme.MakeSectionHeader("SANDBOX / DEBUG", CasinoUiTheme.Cyan, 18);
         title.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         headerRow.AddChild(title);
-        var hideBtn = MakeSmallButton("F1 −", TogglePanel);
+        var hideBtn = MakeSmallButton("F1 −", TogglePanel, UiTone.Slate);
         headerRow.AddChild(hideBtn);
 
-        statusLabel = MakeLabel("Pronto · [1-2/Scroll] troca de arma", 13, new Color(0.78f, 0.84f, 0.92f));
+        statusLabel = MakeLabel("Pronto · [1-2/Scroll] troca de arma", 13, CasinoUiTheme.TextSecondary);
         col.AddChild(statusLabel);
 
         // Opções de spawn e jogador
         var optRow = new HBoxContainer();
         optRow.AddThemeConstantOverride("separation", 6);
         col.AddChild(optRow);
-        goldenButton = MakeButton("DOURADO: OFF [G]", ToggleGolden);
-        godModeButton = MakeButton("GOD: OFF [I]", ToggleGodMode);
+        goldenButton = MakeButton("DOURADO: OFF [G]", ToggleGolden, UiTone.Slate, 12);
+        godModeButton = MakeButton("GOD: OFF [I]", ToggleGodMode, UiTone.Slate, 12);
         optRow.AddChild(goldenButton);
         optRow.AddChild(godModeButton);
 
         var stageRow = new HBoxContainer();
         stageRow.AddThemeConstantOverride("separation", 6);
         col.AddChild(stageRow);
-        stageRow.AddChild(MakeSmallButton("-", () => ChangeStage(-1)));
-        stageLabel = MakeLabel("Escala F1 (1,00x)", 14, Colors.White);
+        stageRow.AddChild(MakeSmallButton("-", () => ChangeStage(-1), UiTone.Slate));
+        stageLabel = MakeLabel("Escala F1 (1,00x)", 13, CasinoUiTheme.TextPrimary);
         stageLabel.HorizontalAlignment = HorizontalAlignment.Center;
         stageLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         stageRow.AddChild(stageLabel);
-        stageRow.AddChild(MakeSmallButton("+", () => ChangeStage(1)));
-        stageRow.AddChild(MakeSmallButton("CURAR [H]", HealPlayer));
+        stageRow.AddChild(MakeSmallButton("+", () => ChangeStage(1), UiTone.Slate));
+        stageRow.AddChild(MakeSmallButton("CURAR [H]", HealPlayer, UiTone.Emerald));
 
         var chipsRow = new HBoxContainer();
         chipsRow.AddThemeConstantOverride("separation", 6);
         col.AddChild(chipsRow);
-        var chipsButton = MakeButton("+10 FICHAS", () => GiveChips(10));
-        chipsButton.AddThemeColorOverride("font_color", GameFeel.Gold);
-        chipsRow.AddChild(chipsButton);
-        chipsRow.AddChild(MakeButton("+50 FICHAS", () => GiveChips(50)));
+        chipsRow.AddChild(MakeButton("+10 FICHAS", () => GiveChips(10), UiTone.Gold, 13));
+        chipsRow.AddChild(MakeButton("+50 FICHAS", () => GiveChips(50), UiTone.Gold, 13));
 
         var tabRow = new GridContainer { Columns = 3 };
-        tabRow.AddThemeConstantOverride("h_separation", 4);
-        tabRow.AddThemeConstantOverride("v_separation", 4);
+        tabRow.AddThemeConstantOverride("h_separation", 5);
+        tabRow.AddThemeConstantOverride("v_separation", 5);
         col.AddChild(tabRow);
         var enemiesPage = AddPage(col, tabRow, "INIMIGOS");
         var weaponsPage = AddPage(col, tabRow, "ARMAS");
         var passivesPage = AddPage(col, tabRow, "PASSIVAS");
         var statsPage = AddPage(col, tabRow, "ATRIBUTOS");
-        var roomsPage = AddPage(col, tabRow, "SALAS");
+        var roomsPage = AddPage(col, tabRow, "FASES");
         BuildPassivesPage(passivesPage);
         BuildStatsPage(statsPage);
         BuildRoomsPage(roomsPage);
@@ -189,30 +211,49 @@ public partial class EnemySandboxUI : CanvasLayer
         {
             var data = GD.Load<WeaponData>(path);
             if (data == null) continue;
+            var card = new PanelContainer();
+            CasinoUiTheme.StyleCard(card, new Color(0.42f, 0.34f, 0.65f, 0.72f), CasinoUiTheme.CardBgDark, padH: 6, padV: 4, radius: 8);
+            weaponsPage.AddChild(card);
+
             var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", 4);
-            weaponsPage.AddChild(row);
-            var name = MakeLabel(data.WeaponName, 13, new Color(0.85f, 0.85f, 0.9f));
+            row.AddThemeConstantOverride("separation", 6);
+            card.AddChild(row);
+
+            row.AddChild(MakeThumb(CasinoUiTheme.LoadTexture(SlotMachineUI.WeaponFramePath(data)), 28));
+            var name = MakeLabel(data.WeaponName, 13, CasinoUiTheme.TextPrimary);
             name.AutowrapMode = TextServer.AutowrapMode.Off;
             name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            name.VerticalAlignment = VerticalAlignment.Center;
             row.AddChild(name);
-            row.AddChild(MakeSmallButton("Pegar", () => GiveWeapon(data, 0)));
-            row.AddChild(MakeSmallButton("+1", () => GiveWeapon(data, 1)));
-            row.AddChild(MakeSmallButton("Máx ★", () => GiveWeapon(data, WeaponInstance.MaxLevel)));
+            row.AddChild(MakeSmallButton("Pegar", () => GiveWeapon(data, 0), UiTone.Cyan));
+            row.AddChild(MakeSmallButton("+1", () => GiveWeapon(data, 1), UiTone.Purple));
+            row.AddChild(MakeSmallButton("★", () => GiveWeapon(data, WeaponInstance.MaxLevel), UiTone.Gold));
         }
 
         var levelRow = new HBoxContainer();
         levelRow.AddThemeConstantOverride("separation", 6);
         weaponsPage.AddChild(levelRow);
-        var levelLabel = MakeLabel("Na mão:", 13, new Color(0.85f, 0.85f, 0.9f));
+        var levelLabel = MakeLabel("Na mão:", 13, CasinoUiTheme.TextSecondary);
         levelLabel.AutowrapMode = TextServer.AutowrapMode.Off;
+        levelLabel.VerticalAlignment = VerticalAlignment.Center;
         levelRow.AddChild(levelLabel);
-        levelRow.AddChild(MakeButton("Nv 1", () => SetSelectedWeaponLevel(1)));
-        levelRow.AddChild(MakeButton("Nv 5", () => SetSelectedWeaponLevel(5)));
-        levelRow.AddChild(MakeButton("Nv 10 ★", () => SetSelectedWeaponLevel(10)));
+        levelRow.AddChild(MakeButton("Nv 1", () => SetSelectedWeaponLevel(1), UiTone.Slate, 12));
+        levelRow.AddChild(MakeButton("Nv 5", () => SetSelectedWeaponLevel(5), UiTone.Cyan, 12));
+        levelRow.AddChild(MakeButton("Nv 10 ★", () => SetSelectedWeaponLevel(10), UiTone.Gold, 12));
 
-        // 7 arquétipos de inimigos
-        enemiesPage.AddChild(MakeSectionHeader("INIMIGOS (7 ARQUÉTIPOS)"));
+        // 7 arquétipos de inimigos com seletor de quantidade (1x, 10x, 50x, 100x) e ícones reais
+        enemiesPage.AddChild(MakeSectionHeader("INIMIGOS (QUANTIDADE POR CLIQUE)"));
+        var multRow = new HBoxContainer();
+        multRow.AddThemeConstantOverride("separation", 5);
+        enemiesPage.AddChild(multRow);
+        for (int i = 0; i < SpawnMultipliers.Length; i++)
+        {
+            int mult = SpawnMultipliers[i];
+            var mb = MakeButton($"{mult}×", () => SetSpawnMultiplier(mult), mult == spawnMultiplier ? UiTone.Gold : UiTone.Slate, 13);
+            multRow.AddChild(mb);
+            spawnMultButtons[i] = mb;
+        }
+
         var enemyGrid = new GridContainer { Columns = 2 };
         enemyGrid.AddThemeConstantOverride("h_separation", 6);
         enemyGrid.AddThemeConstantOverride("v_separation", 6);
@@ -220,34 +261,35 @@ public partial class EnemySandboxUI : CanvasLayer
         foreach (var opt in EnemySandboxRules.Enemies)
         {
             var captured = opt;
-            enemyGrid.AddChild(MakeButton(captured.Label, () => SpawnEnemy(captured)));
+            enemyGrid.AddChild(MakeEntityButton(captured.Label, EnemyIcon(captured.Kind), () => SpawnEnemy(captured), UiTone.Slate, 28));
         }
 
-        // 3 Bosses
+        // 3 Bosses com ícones reais
         enemiesPage.AddChild(MakeSectionHeader("BOSSES (OFICIAIS)"));
         foreach (var bossOpt in EnemySandboxRules.Bosses)
         {
             var captured = bossOpt;
-            enemiesPage.AddChild(MakeButton($"Invocar {captured.Label}", () => SpawnBoss(captured)));
+            enemiesPage.AddChild(MakeEntityButton($"Invocar {captured.Label}", BossIcon(captured.Boss), () => SpawnBoss(captured), UiTone.Purple, 32));
         }
 
         // Transições de Trava de Fase / Fúria
         enemiesPage.AddChild(MakeSectionHeader("TRANSIÇÕES DO BOSS"));
-        bossInfoLabel = MakeLabel("Nenhum boss ativo", 13, new Color(0.85f, 0.8f, 0.7f));
+        bossInfoLabel = MakeLabel("Nenhum boss ativo", 13, CasinoUiTheme.TextSecondary);
         enemiesPage.AddChild(bossInfoLabel);
 
         var bossCtrlRow = new HBoxContainer();
         bossCtrlRow.AddThemeConstantOverride("separation", 6);
         enemiesPage.AddChild(bossCtrlRow);
-        forceLockButton = MakeButton("TRAVA [F6]", ForceBossLock);
-        forceFuryButton = MakeButton("FÚRIA [F7]", ForceBossFury);
+        forceLockButton = MakeButton("TRAVA [F6]", ForceBossLock, UiTone.Gold, 13);
+        forceFuryButton = MakeButton("FÚRIA [F7]", ForceBossFury, UiTone.Crimson, 13);
         bossCtrlRow.AddChild(forceLockButton);
         bossCtrlRow.AddChild(forceFuryButton);
 
-        // Limpar arena
-        var clearBtn = MakeButton("LIMPAR ARENA [F8 / Backspace]", ClearArena);
-        clearBtn.AddThemeColorOverride("font_color", new Color(1f, 0.45f, 0.45f));
-        enemiesPage.AddChild(clearBtn);
+        // Encerrar fase (quando rodando fase real) + Limpar arena
+        finishStageButton = MakeButton("ENCERRAR FASE AGORA", FinishStageNow, UiTone.Gold, 13);
+        finishStageButton.Visible = HordeDirector.Instance?.IsSandboxStageRunning == true;
+        enemiesPage.AddChild(finishStageButton);
+        enemiesPage.AddChild(MakeButton("LIMPAR ARENA [F8 / Backspace]", ClearArena, UiTone.Crimson, 13));
     }
 
     VBoxContainer AddPage(VBoxContainer parent, GridContainer tabRow, string title)
@@ -258,8 +300,7 @@ public partial class EnemySandboxUI : CanvasLayer
         parent.AddChild(page);
         pages.Add(page);
 
-        var tab = MakeButton(title, () => ShowPage(index));
-        tab.AddThemeFontSizeOverride("font_size", 12);
+        var tab = MakeButton(title, () => ShowPage(index), UiTone.Tab, 12);
         tabRow.AddChild(tab);
         pageTabs.Add(tab);
         return page;
@@ -271,7 +312,7 @@ public partial class EnemySandboxUI : CanvasLayer
         {
             bool active = i == index;
             pages[i].Visible = active;
-            pageTabs[i].AddThemeColorOverride("font_color", active ? TabActiveColor : new Color(0.7f, 0.7f, 0.78f));
+            CasinoUiTheme.StyleButton(pageTabs[i], active ? UiTone.TabActive : UiTone.Tab, fontSize: 12, minHeight: 32f);
         }
         RefreshPassives();
         RefreshStats();
@@ -283,11 +324,16 @@ public partial class EnemySandboxUI : CanvasLayer
         for (int i = 0; i < PassiveCatalog.Count; i++)
         {
             var passive = (Passive)i;
-            var button = MakeButton(PassiveCatalog.Name(passive), () => TogglePassive(passive));
-            button.TooltipText = PassiveCatalog.Description(passive);
+            var (button, lbl) = MakeEntityButtonWithLabel(
+                PassiveCatalog.Name(passive),
+                CasinoUiTheme.LoadTexture(LoungeModalUI.PassiveFramePath(passive)),
+                () => TogglePassive(passive),
+                UiTone.Slate,
+                30);
             page.AddChild(button);
             passiveButtons[i] = button;
-            var description = MakeLabel(PassiveCatalog.Description(passive), 11, new Color(0.68f, 0.68f, 0.76f));
+            passiveLabels[i] = lbl;
+            var description = MakeLabel(PassiveCatalog.Description(passive), 11, CasinoUiTheme.TextSecondary);
             page.AddChild(description);
         }
     }
@@ -301,52 +347,94 @@ public partial class EnemySandboxUI : CanvasLayer
             var row = new HBoxContainer();
             row.AddThemeConstantOverride("separation", 4);
             page.AddChild(row);
-            var label = MakeLabel("", 13, new Color(0.85f, 0.85f, 0.9f));
+            var label = MakeLabel("", 13, CasinoUiTheme.TextPrimary);
             label.AutowrapMode = TextServer.AutowrapMode.Off;
+            label.VerticalAlignment = VerticalAlignment.Center;
             label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             row.AddChild(label);
             statLabels[(int)stat] = label;
-            row.AddChild(MakeSmallButton($"-{StatStepPercent}%", () => ChangeStat(captured, -StatStepPercent)));
-            row.AddChild(MakeSmallButton($"+{StatStepPercent}%", () => ChangeStat(captured, StatStepPercent)));
+            row.AddChild(MakeSmallButton($"-{StatStepPercent}%", () => ChangeStat(captured, -StatStepPercent), UiTone.Slate));
+            row.AddChild(MakeSmallButton($"+{StatStepPercent}%", () => ChangeStat(captured, StatStepPercent), UiTone.Cyan));
         }
 
         page.AddChild(MakeSectionHeader("BEBIDAS"));
-        var drinkRow = new HBoxContainer();
-        drinkRow.AddThemeConstantOverride("separation", 4);
-        page.AddChild(drinkRow);
         foreach (DrinkType drink in System.Enum.GetValues(typeof(DrinkType)))
         {
             var captured = drink;
-            drinkRow.AddChild(MakeButton(DrinkRules.Name(captured), () =>
+            string iconPath = captured switch
+            {
+                DrinkType.Heal => "res://assets/molduras/bar/cura.png",
+                DrinkType.Damage => "res://assets/molduras/bar/dano.png",
+                _ => "res://assets/molduras/bar/velocidade.png",
+            };
+            page.AddChild(MakeEntityButton($"Tomar Bebida de {DrinkRules.Name(captured)}", CasinoUiTheme.LoadTexture(iconPath), () =>
             {
                 RunState.Consume(captured);
                 SetStatus($"Bebida: {DrinkRules.Name(captured)}");
-            }));
+            }, UiTone.Purple, 26));
         }
     }
 
     void BuildRoomsPage(VBoxContainer page)
     {
-        page.AddChild(MakeSectionHeader("IR PARA A SALA (SEM HORDA, MANTÉM A BUILD)"));
+        page.AddChild(MakeSectionHeader("EXECUTAR FASE REAL (1 A 15, COM SANDBOX)"));
+        var stageGrid = new GridContainer { Columns = 5 };
+        stageGrid.AddThemeConstantOverride("h_separation", 5);
+        stageGrid.AddThemeConstantOverride("v_separation", 5);
+        page.AddChild(stageGrid);
+        for (int s = 1; s <= CampaignRules.TotalStages; s++)
+        {
+            int capturedStage = s;
+            bool isBoss = RoundRules.IsBossRound(s);
+            var btn = MakeButton(isBoss ? $"F{s}★" : $"F{s}", () => GameManager.Instance?.SandboxRunStage(capturedStage),
+                isBoss ? UiTone.Crimson : UiTone.Cyan, 12);
+            btn.CustomMinimumSize = new Vector2(0f, 34f);
+            stageGrid.AddChild(btn);
+        }
+        page.AddChild(MakeButton("ENCERRAR FASE AGORA", FinishStageNow, UiTone.Gold, 13));
+        page.AddChild(MakeLabel("Ao concluir ou encerrar, você permanece livre no mapa escolhido.", 11, CasinoUiTheme.TextSecondary));
+
+        page.AddChild(MakeSectionHeader("SALAS LIVRES (SEM HORDA, MANTÉM A BUILD)"));
         for (int act = 1; act <= 3; act++)
         {
             var theme = CampaignRules.GetActTheme(act);
-            page.AddChild(MakeButton($"Ato {act}: {theme.Name}", () => GoToRoom(theme.NormalScenePath)));
+            page.AddChild(MakeButton($"Ato {act}: {theme.Name}", () => GoToRoom(theme.NormalScenePath), UiTone.Slate, 13));
         }
-        page.AddChild(MakeButton("Arena do Boss", () => GoToRoom(CampaignRules.BossScenePath)));
-        page.AddChild(MakeButton("Sala de Descanso", () => GoToRoom(GameManager.LoungeScenePath)));
-        page.AddChild(MakeLabel("A porta de saída de qualquer sala volta para a Arena do Boss.", 11, new Color(0.68f, 0.68f, 0.76f)));
+        page.AddChild(MakeButton("Arena do Boss (Livre)", () => GoToRoom(CampaignRules.BossScenePath), UiTone.Purple, 13));
+        page.AddChild(MakeButton("Sala de Descanso", () => GoToRoom(GameManager.LoungeScenePath), UiTone.Emerald, 13));
 
         page.AddChild(MakeSectionHeader("RECURSOS (PARA AS ESTAÇÕES DA SALA)"));
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 4);
+        row.AddThemeConstantOverride("separation", 6);
         page.AddChild(row);
-        row.AddChild(MakeButton("+10 fichas", () => GiveChips(10)));
+        row.AddChild(MakeButton("+10 fichas", () => GiveChips(10), UiTone.Gold, 13));
         row.AddChild(MakeButton("+$100", () =>
         {
             GameManager.Instance?.AddDollars(100);
             SetStatus($"$ da run: {GameManager.Instance?.RunDollars}");
-        }));
+        }, UiTone.Emerald, 13));
+    }
+
+    void SetSpawnMultiplier(int mult)
+    {
+        spawnMultiplier = mult;
+        for (int i = 0; i < SpawnMultipliers.Length; i++)
+            if (spawnMultButtons[i] != null)
+                CasinoUiTheme.StyleButton(spawnMultButtons[i], SpawnMultipliers[i] == mult ? UiTone.Gold : UiTone.Slate, fontSize: 13, minHeight: 34f);
+        SetStatus($"Multiplicador de spawn: {mult}×");
+    }
+
+    void FinishStageNow()
+    {
+        if (HordeDirector.Instance != null)
+        {
+            HordeDirector.Instance.DebugFinishStageNow();
+            SetStatus("Fase encerrada imediatamente!");
+        }
+        else
+        {
+            ClearArena();
+        }
     }
 
     void GiveChips(int amount)
@@ -399,8 +487,12 @@ public partial class EnemySandboxUI : CanvasLayer
             var button = passiveButtons[i];
             if (button == null) continue;
             bool on = RunState.Has((Passive)i);
-            button.Text = on ? $"✓ {PassiveCatalog.Name((Passive)i)}" : PassiveCatalog.Name((Passive)i);
-            button.AddThemeColorOverride("font_color", on ? GameFeel.Gold : Colors.White);
+            CasinoUiTheme.StyleOptionCardButton(button, on ? CasinoUiTheme.Gold : new Color(0.42f, 0.34f, 0.65f, 0.78f), highlighted: on);
+            if (passiveLabels[i] != null)
+            {
+                passiveLabels[i].Text = on ? $"✓ {PassiveCatalog.Name((Passive)i)}" : PassiveCatalog.Name((Passive)i);
+                passiveLabels[i].AddThemeColorOverride("font_color", on ? CasinoUiTheme.GoldBright : CasinoUiTheme.TextPrimary);
+            }
         }
     }
 
@@ -421,28 +513,23 @@ public partial class EnemySandboxUI : CanvasLayer
         return l;
     }
 
-    static Label MakeSectionHeader(string text)
-    {
-        var l = MakeLabel(text, 13, new Color(1f, 0.85f, 0.25f));
-        l.HorizontalAlignment = HorizontalAlignment.Left;
-        return l;
-    }
+    static Label MakeSectionHeader(string text) => CasinoUiTheme.MakeSectionHeader(text, CasinoUiTheme.Gold, 13);
 
-    static Button MakeButton(string text, System.Action onPressed)
+    static Button MakeButton(string text, System.Action onPressed, UiTone tone = UiTone.Slate, int fontSize = 13)
     {
         var b = new Button
         {
             Text = text,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            CustomMinimumSize = new Vector2(0f, 32f),
+            CustomMinimumSize = new Vector2(0f, 34f),
             FocusMode = Control.FocusModeEnum.None,
         };
-        b.AddThemeFontSizeOverride("font_size", 14);
+        CasinoUiTheme.StyleButton(b, tone, fontSize: fontSize, minHeight: 34f);
         b.Pressed += onPressed;
         return b;
     }
 
-    static Button MakeSmallButton(string text, System.Action onPressed)
+    static Button MakeSmallButton(string text, System.Action onPressed, UiTone tone = UiTone.Slate)
     {
         var b = new Button
         {
@@ -450,10 +537,104 @@ public partial class EnemySandboxUI : CanvasLayer
             CustomMinimumSize = new Vector2(36f, 30f),
             FocusMode = Control.FocusModeEnum.None,
         };
-        b.AddThemeFontSizeOverride("font_size", 13);
+        CasinoUiTheme.StyleButton(b, tone, fontSize: 12, minHeight: 30f);
         b.Pressed += onPressed;
         return b;
     }
+
+    static TextureRect MakeThumb(Texture2D tex, int size) => new TextureRect
+    {
+        Texture = tex,
+        CustomMinimumSize = new Vector2(size, size),
+        SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+        TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+        MouseFilter = Control.MouseFilterEnum.Ignore,
+    };
+
+    static Button MakeEntityButton(string text, Texture2D icon, System.Action onPressed, UiTone tone, int iconSize)
+    {
+        var (btn, _) = MakeEntityButtonWithLabel(text, icon, onPressed, tone, iconSize);
+        return btn;
+    }
+
+    static (Button Button, Label Label) MakeEntityButtonWithLabel(string text, Texture2D icon, System.Action onPressed, UiTone tone, int iconSize)
+    {
+        var b = new Button
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(0f, iconSize + 12f),
+            FocusMode = Control.FocusModeEnum.None,
+        };
+        Color border = tone switch
+        {
+            UiTone.Purple => CasinoUiTheme.PurpleAccent,
+            UiTone.Gold => CasinoUiTheme.Gold,
+            UiTone.Cyan => CasinoUiTheme.Cyan,
+            _ => new Color(0.48f, 0.38f, 0.72f, 0.85f),
+        };
+        CasinoUiTheme.StyleOptionCardButton(b, border, highlighted: tone == UiTone.Purple || tone == UiTone.Gold);
+        b.Pressed += onPressed;
+
+        var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        row.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        row.OffsetLeft = 8f; row.OffsetRight = -8f;
+        row.OffsetTop = 4f; row.OffsetBottom = -6f;
+        row.AddThemeConstantOverride("separation", 8);
+        b.AddChild(row);
+
+        if (icon != null) row.AddChild(MakeThumb(icon, iconSize));
+
+        var lbl = new Label
+        {
+            Text = text,
+            VerticalAlignment = VerticalAlignment.Center,
+            ClipText = true,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        lbl.AddThemeFontSizeOverride("font_size", 13);
+        lbl.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+        lbl.AddThemeColorOverride("font_color", CasinoUiTheme.TextPrimary);
+        CasinoUiTheme.ApplyOutline(lbl, 3, shadow: false);
+        row.AddChild(lbl);
+
+        return (b, lbl);
+    }
+
+    Texture2D LoadFirstFrame(string path, int fw, int fh)
+    {
+        string key = $"{path}|{fw}x{fh}";
+        if (frameCache.TryGetValue(key, out var cached)) return cached;
+        var raw = CasinoUiTheme.LoadTexture(path);
+        if (raw == null) return null;
+        Texture2D result = raw;
+        if (fw > 0 && fh > 0 && raw.GetWidth() >= fw && raw.GetHeight() >= fh)
+            result = new AtlasTexture { Atlas = raw, Region = new Rect2(0, 0, fw, fh) };
+        frameCache[key] = result;
+        return result;
+    }
+
+    Texture2D EnemyIcon(EnemyKind kind) => kind switch
+    {
+        EnemyKind.Ficha => LoadFirstFrame("res://assets/Dicehead and Casino Asset Pack/Enemies/Poker_Chip/Poker_Chip_Chase.png", 32, 32),
+        EnemyKind.Fichona => LoadFirstFrame("res://assets/Dicehead and Casino Asset Pack/Enemies/Poker_Chip_Boss/Boss_Chase.png", 64, 64),
+        EnemyKind.Champanhe => LoadFirstFrame("res://assets/Dicehead and Casino Asset Pack/Enemies/Bottle/Bottle_Chase.png", 32, 32),
+        EnemyKind.CartaEspadas => LoadFirstFrame("res://assets/sprites/spritesheet_encapuzado_frente.png", 40, 40),
+        EnemyKind.CartaOuros => LoadFirstFrame("res://assets/sprites/spritesheet_losango_frente.png", 40, 40),
+        EnemyKind.CartaPaus => LoadFirstFrame("res://assets/sprites/spritesheet_chefe_paus_frente.png", 32, 51),
+        EnemyKind.CartaCopas => LoadFirstFrame("res://assets/sprites/spritesheet_coracao_grande_frente.png", 40, 40),
+        _ => null,
+    };
+
+    Texture2D BossIcon(BossKind boss) => boss switch
+    {
+        BossKind.Rainha => LoadFirstFrame("res://assets/sprites/spritesheet_rainha_frente.png", 32, 51),
+        BossKind.Rei => LoadFirstFrame("res://assets/sprites/spritesheet_tigre_frente.png", 32, 51),
+        BossKind.MaquinaCacaNiquel => LoadFirstFrame("res://assets/sprites/spritesheet_niquel_frente.png", 32, 61),
+        _ => null,
+    };
 
     void TogglePanel()
     {
@@ -527,9 +708,16 @@ public partial class EnemySandboxUI : CanvasLayer
         if (data == null) return;
 
         var (hpScale, dmgScale) = EnemySandboxRules.StageScaling(stageScale);
-        Vector2 pos = FindSafeSpawnPosition();
-        spawner.Spawn(data, pos, hpScale, isExtra: false, damageMultiplier: dmgScale);
-        SetStatus($"Invocado: {data.EnemyName} (F{stageScale})");
+        int count = Mathf.Max(1, spawnMultiplier);
+        int spawned = 0;
+        for (int i = 0; i < count; i++)
+        {
+            if (spawner.Active.Count >= spawner.MaxAlive) break;
+            Vector2 pos = FindSafeSpawnPosition();
+            spawner.Spawn(data, pos, hpScale, isExtra: false, damageMultiplier: dmgScale);
+            spawned++;
+        }
+        SetStatus($"Invocado: {spawned}× {data.EnemyName} (F{stageScale})");
     }
 
     void SpawnBoss(EnemySandboxRules.BossOption opt)
@@ -583,16 +771,21 @@ public partial class EnemySandboxUI : CanvasLayer
 
     void ClearArena()
     {
+        HordeDirector.Instance?.ClearPendingDoors();
         int removed = 0;
         var spawner = EnemySpawner.Instance;
         if (spawner != null)
         {
-            var copy = new List<Enemy>(spawner.Active);
-            for (int i = 0; i < copy.Count; i++)
+            int guard = 0;
+            while (spawner.Active.Count > 0 && guard++ < 16)
             {
-                if (!IsInstanceValid(copy[i]) || copy[i].IsDead) continue;
-                copy[i].Kill();
-                removed++;
+                var copy = new List<Enemy>(spawner.Active);
+                for (int i = 0; i < copy.Count; i++)
+                {
+                    if (!IsInstanceValid(copy[i]) || copy[i].IsDead) continue;
+                    copy[i].Kill();
+                    removed++;
+                }
             }
         }
 
@@ -657,10 +850,10 @@ public partial class EnemySandboxUI : CanvasLayer
     void RefreshStateLabels()
     {
         goldenButton.Text = goldenMode ? "DOURADO: ON ★ [G]" : "DOURADO: OFF [G]";
-        goldenButton.AddThemeColorOverride("font_color", goldenMode ? GameFeel.Gold : Colors.White);
+        CasinoUiTheme.StyleButton(goldenButton, goldenMode ? UiTone.Gold : UiTone.Slate, fontSize: 12, minHeight: 34f);
 
         godModeButton.Text = godMode ? "GOD: ON [I]" : "GOD: OFF [I]";
-        godModeButton.AddThemeColorOverride("font_color", godMode ? new Color(0.35f, 1f, 0.95f) : Colors.White);
+        CasinoUiTheme.StyleButton(godModeButton, godMode ? UiTone.Cyan : UiTone.Slate, fontSize: 12, minHeight: 34f);
 
         var (hpScale, dmgScale) = EnemySandboxRules.StageScaling(stageScale);
         stageLabel.Text = $"F{stageScale} (HP {hpScale:0.00}x · Dano {dmgScale:0.00}x)";
@@ -668,6 +861,9 @@ public partial class EnemySandboxUI : CanvasLayer
 
     void RefreshBossInfo()
     {
+        if (finishStageButton != null)
+            finishStageButton.Visible = HordeDirector.Instance?.IsSandboxStageRunning == true;
+
         var boss = FindActiveBoss();
         if (boss == null)
         {

@@ -24,8 +24,10 @@ public partial class ShopPanel : VBoxContainer
         AddThemeConstantOverride("separation", Compact ? 8 : 12);
 
         balance = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        balance.AddThemeFontSizeOverride("font_size", Compact ? 28 : 32);
-        balance.AddThemeColorOverride("font_color", new Color(0.45f, 1f, 0.5f));
+        balance.AddThemeFontSizeOverride("font_size", Compact ? 26 : 30);
+        balance.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+        balance.AddThemeColorOverride("font_color", CasinoUiTheme.Emerald);
+        CasinoUiTheme.ApplyOutline(balance, 4);
         AddChild(balance);
 
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
@@ -74,8 +76,9 @@ public partial class ShopPanel : VBoxContainer
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
             nameLbl.AddThemeFontSizeOverride("font_size", Compact ? 18 : 20);
-            nameLbl.AddThemeFontOverride("font", new SystemFont { FontWeight = 700 });
-            nameLbl.AddThemeColorOverride("font_color", new Color(1f, 0.85f, 0.2f));
+            nameLbl.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+            nameLbl.AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
+            CasinoUiTheme.ApplyOutline(nameLbl, 3, shadow: false);
             inner.AddChild(nameLbl);
 
             var lvlLbl = new Label
@@ -84,7 +87,8 @@ public partial class ShopPanel : VBoxContainer
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
             lvlLbl.AddThemeFontSizeOverride("font_size", Compact ? 15 : 16);
-            lvlLbl.AddThemeColorOverride("font_color", new Color(0.75f, 0.92f, 1f));
+            lvlLbl.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
+            lvlLbl.AddThemeColorOverride("font_color", CasinoUiTheme.Cyan);
             inner.AddChild(lvlLbl);
 
             var descLbl = new Label
@@ -97,7 +101,7 @@ public partial class ShopPanel : VBoxContainer
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
             descLbl.AddThemeFontSizeOverride("font_size", Compact ? 13 : 14);
-            descLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.84f, 0.9f));
+            descLbl.AddThemeColorOverride("font_color", CasinoUiTheme.TextSecondary);
             inner.AddChild(descLbl);
 
             var priceLbl = new Label
@@ -106,7 +110,8 @@ public partial class ShopPanel : VBoxContainer
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
             priceLbl.AddThemeFontSizeOverride("font_size", Compact ? 18 : 20);
-            priceLbl.AddThemeFontOverride("font", new SystemFont { FontWeight = 700 });
+            priceLbl.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+            CasinoUiTheme.ApplyOutline(priceLbl, 3, shadow: false);
             inner.AddChild(priceLbl);
 
             row.AddChild(b);
@@ -174,10 +179,16 @@ public partial class ShopPanel : VBoxContainer
             cardLevels[i].Text = $"Nv {lvl}/{MetaProgress.MaxLevel}";
             cardPrices[i].Text = price;
             cardPrices[i].AddThemeColorOverride("font_color",
-                cost < 0 ? new Color(1f, 0.85f, 0.2f)
-                : canBuy ? new Color(0.45f, 1f, 0.5f)
-                : new Color(0.85f, 0.45f, 0.45f));
+                cost < 0 ? CasinoUiTheme.GoldBright
+                : canBuy ? CasinoUiTheme.Emerald
+                : CasinoUiTheme.Crimson);
 
+            Color border = cost < 0
+                ? CasinoUiTheme.Gold
+                : canBuy
+                    ? CasinoUiTheme.Emerald
+                    : new Color(0.45f, 0.36f, 0.62f, 0.78f);
+            CasinoUiTheme.StyleOptionCardButton(buyButtons[i], border, highlighted: canBuy || cost < 0);
             buyButtons[i].Disabled = !canBuy;
         }
     }
