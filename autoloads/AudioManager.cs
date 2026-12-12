@@ -28,12 +28,25 @@ public partial class AudioManager : Node
     [Export] public AudioStream DodgeRoll { get; set; }
     [Export] public AudioStream RouletteSpin { get; set; }
     [Export] public AudioStream StageClear { get; set; }
+    /// <summary>Carga do leque da Rainha; é cortada pelo QueenRelease quando ela atira.</summary>
+    [Export] public AudioStream QueenCharge { get; set; }
+    [Export] public AudioStream QueenRelease { get; set; }
+    [Export] public AudioStream QueenSpiral { get; set; }
+    /// <summary>Barra de carga de qualquer inimigo comum (a Rainha tem a dela).</summary>
+    [Export] public AudioStream EnemyCharge { get; set; }
+    [Export] public AudioStream KingFoots { get; set; }
+    [Export] public AudioStream KingStop { get; set; }
+    /// <summary>Clique de escolha de item nas máquinas da sala de descanso.</summary>
+    [Export] public AudioStream Select { get; set; }
+    [Export] public AudioStream EnterRoom { get; set; }
 
     [ExportGroup("Música")]
     /// <summary>Trilha de fundo em loop. Toca desde o início e não para no reload da cena.</summary>
     [Export] public AudioStream Music { get; set; }
     /// <summary>Trilha dos rounds de boss.</summary>
     [Export] public AudioStream BossMusic { get; set; }
+    /// <summary>Trilha da Rainha: substitui a principal desde que ela aparece até morrer.</summary>
+    [Export] public AudioStream QueenMusic { get; set; }
     /// <summary>Volume da trilha de boss.</summary>
     [Export] public float MusicVolumeDb { get; set; } = -4f;
     /// <summary>Volume da trilha principal (a gravação é mais baixa que a do boss).</summary>
@@ -44,7 +57,7 @@ public partial class AudioManager : Node
     /// <summary>Tempo de troca entre as trilhas (s).</summary>
     [Export] public float MusicFade { get; set; } = 0.8f;
 
-    AudioStreamPlayer source, music, slotSpin;
+    AudioStreamPlayer source, music, slotSpin, queenCharge, kingFoots;
 
     public const string MusicBus = "Music";
     public const string SfxBus = "SFX";
@@ -66,6 +79,12 @@ public partial class AudioManager : Node
         if (spinClip is AudioStreamMP3 spinMp3) spinMp3.Loop = true;
         slotSpin = new AudioStreamPlayer { Bus = SfxBus, Stream = spinClip };
         AddChild(slotSpin);
+        queenCharge = new AudioStreamPlayer { Bus = SfxBus, Stream = QueenCharge };
+        AddChild(queenCharge);
+        var footsClip = (AudioStream)KingFoots?.Duplicate();
+        if (footsClip is AudioStreamMP3 footsMp3) footsMp3.Loop = true;
+        kingFoots = new AudioStreamPlayer { Bus = SfxBus, Stream = footsClip };
+        AddChild(kingFoots);
         StartMusic();
     }
 
@@ -84,7 +103,7 @@ public partial class AudioManager : Node
     public void PlayMainMusic() => SwitchMusic(Music, true);
 
     /// <summary>Trilha de boss (cai na normal se não houver).</summary>
-    public void PlayBossMusic() => SwitchMusic(BossMusic ?? Music, true);
+    public void PlayBossMusic(bool queen = false) => SwitchMusic((queen ? QueenMusic : null) ?? BossMusic ?? Music, true);
 
     void SwitchMusic(AudioStream stream, bool fade)
     {
@@ -189,4 +208,12 @@ public partial class AudioManager : Node
     public void PlayDodgeRoll() => Play(DodgeRoll);
     public void PlayRouletteSpin() => Play(RouletteSpin);
     public void PlayStageClear() => Play(StageClear);
+    public void PlayEnemyCharge() => Play(EnemyCharge);
+    public void PlaySelect() => Play(Select);
+    public void PlayEnterRoom() => Play(EnterRoom);
+    public void StartKingFoots() { if (!kingFoots.Playing) kingFoots.Play(); }
+    public void PlayKingStop() { kingFoots.Stop(); Play(KingStop); }
+    public void StartQueenCharge() => queenCharge.Play();
+    public void PlayQueenSpiral() { queenCharge.Stop(); Play(QueenSpiral); }
+    public void PlayQueenRelease() { queenCharge.Stop(); Play(QueenRelease); }
 }

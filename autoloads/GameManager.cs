@@ -483,6 +483,7 @@ public partial class GameManager : Node
         }
         if (transitioning) return;
         transitioning = true;
+        AudioManager.Instance?.PlayEnterRoom();
         TransitionAsync(path);
     }
 

@@ -1,8 +1,13 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=26 format=3]
 
 [ext_resource type="Script" path="res://autoloads/AudioManager.cs" id="1_am"]
 [ext_resource type="AudioStream" path="res://assets/sounds/musica_tema.mp3" id="2_music"]
 [ext_resource type="AudioStream" path="res://assets/sounds/boss_theme.mp3" id="3_boss"]
+[ext_resource type="AudioStream" path="res://assets/sounds/queen_music.mp3" id="17_queen"]
+[ext_resource type="AudioStream" path="res://assets/sounds/queen_charge.mp3" id="18_qcharge"]
+[ext_resource type="AudioStream" path="res://assets/sounds/queen_release.mp3" id="19_qrelease"]
+[ext_resource type="AudioStream" path="res://assets/sounds/queen_spiral.mp3" id="20_qspiral"]
+[ext_resource type="AudioStream" path="res://assets/sounds/enemy_charge.mp3" id="21_echarge"]
 [ext_resource type="AudioStream" path="res://assets/sounds/enemy_hit.mp3" id="4_enemy_hit"]
 [ext_resource type="AudioStream" path="res://assets/sounds/enemy_death.mp3" id="5_enemy_death"]
 [ext_resource type="AudioStream" path="res://assets/sounds/player_hurt.mp3" id="6_player_hurt"]
@@ -16,11 +21,24 @@
 [ext_resource type="AudioStream" path="res://assets/sounds/healing.mp3" id="14_healing"]
 [ext_resource type="AudioStream" path="res://assets/sounds/normal_victory.mp3" id="15_normal_victory"]
 [ext_resource type="AudioStream" path="res://assets/sounds/drink.mp3" id="16_drink"]
+[ext_resource type="AudioStream" path="res://assets/sounds/king_foots.mp3" id="22_kfoots"]
+[ext_resource type="AudioStream" path="res://assets/sounds/king_stop.mp3" id="23_kstop"]
+[ext_resource type="AudioStream" path="res://assets/sounds/select.mp3" id="24_select"]
+[ext_resource type="AudioStream" path="res://assets/sounds/entrar_sala.mp3" id="25_enter"]
 
 [node name="AudioManager" type="Node"]
 script = ExtResource("1_am")
 Music = ExtResource("2_music")
 BossMusic = ExtResource("3_boss")
+QueenMusic = ExtResource("17_queen")
+QueenCharge = ExtResource("18_qcharge")
+QueenRelease = ExtResource("19_qrelease")
+QueenSpiral = ExtResource("20_qspiral")
+EnemyCharge = ExtResource("21_echarge")
+KingFoots = ExtResource("22_kfoots")
+KingStop = ExtResource("23_kstop")
+Select = ExtResource("24_select")
+EnterRoom = ExtResource("25_enter")
 EnemyHit = ExtResource("4_enemy_hit")
 EnemyDeath = ExtResource("5_enemy_death")
 PlayerHurt = ExtResource("6_player_hurt")

@@ -226,7 +226,7 @@ public abstract class BossBrain : EnemyBrain
     }
 
     /// <summary>Investida em linha: aviso e depois corrida até a parede; acerta o jogador 1x na passagem.</summary>
-    protected void ChargeAttack(Vector2 dir, float warnSeconds, float speedUnits, float maxUnits, float damageScale, float stunSeconds, string chargeAnim = null, string stunAnim = null)
+    protected void ChargeAttack(Vector2 dir, float warnSeconds, float speedUnits, float maxUnits, float damageScale, float stunSeconds, string chargeAnim = null, string stunAnim = null, bool kingSfx = false)
     {
         Vector2 from = Self.GlobalPosition;
         float len = FreeDistance(from, dir, maxUnits * Units.Px);
@@ -236,6 +236,7 @@ public abstract class BossBrain : EnemyBrain
         Then(chargeTime, () =>
         {
             ContactDamage = false;
+            if (kingSfx) AudioManager.Instance?.StartKingFoots();
             if (chargeAnim != null) Self.PlaySpecialAnim(chargeAnim, chargeTime);
         }, (dt, toPlayer) =>
         {
@@ -252,7 +253,8 @@ public abstract class BossBrain : EnemyBrain
         {
             ContactDamage = true;
             if (stunAnim != null) Self.PlaySpecialAnim(stunAnim, stunSeconds);
-            AudioManager.Instance?.PlayEnemyHit();
+            if (kingSfx) AudioManager.Instance?.PlayKingStop();
+            else AudioManager.Instance?.PlayEnemyHit();
         });
     }
 
