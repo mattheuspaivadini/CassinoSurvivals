@@ -61,8 +61,24 @@ public static class CasinoUiTheme
     static SystemFont boldFont;
     static SystemFont heavyFont;
 
-    public static Font BoldFont => boldFont ??= new SystemFont { FontWeight = 800 };
-    public static Font HeavyFont => heavyFont ??= new SystemFont { FontWeight = 900 };
+    /// <summary>
+    /// Cadeia explícita de fontes de sistema. O Windows resolve por Segoe UI/Segoe UI Symbol e o Linux cai
+    /// para Noto/DejaVu Sans, garantindo os glifos decorativos (★ ▶ ● ✓ — × · ♠ ♥ ♦ ♣) nos dois sistemas.
+    /// </summary>
+    static readonly string[] SystemFontNames =
+    {
+        "Segoe UI", "Segoe UI Symbol", "Noto Sans", "Noto Sans Symbols2", "DejaVu Sans", "Arial", "Liberation Sans",
+    };
+
+    static SystemFont CreateSystemFont(int weight) => new SystemFont
+    {
+        FontNames = SystemFontNames,
+        FontWeight = weight,
+        AllowSystemFallback = true,
+    };
+
+    public static Font BoldFont => boldFont ??= CreateSystemFont(800);
+    public static Font HeavyFont => heavyFont ??= CreateSystemFont(900);
 
     public static void ClearTextureCache() => texCache.Clear();
 

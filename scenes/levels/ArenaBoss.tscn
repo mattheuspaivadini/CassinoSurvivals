@@ -362,7 +362,7 @@ region_enabled = true
 region_rect = Rect2(615, 318, 36, 67)
 
 [node name="SlotRow_E" type="StaticBody2D" parent="Obstacles" unique_id=2070871840 groups=["solid"]]
-position = Vector2(970, -600)
+position = Vector2(970, -665)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/SlotRow_E" unique_id=742598673]
@@ -456,7 +456,7 @@ region_enabled = true
 region_rect = Rect2(752, 17, 19, 42)
 
 [node name="SlotRow_W" type="StaticBody2D" parent="Obstacles" unique_id=1795598823 groups=["solid"]]
-position = Vector2(-970, -600)
+position = Vector2(-970, -665)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/SlotRow_W" unique_id=1299768908]

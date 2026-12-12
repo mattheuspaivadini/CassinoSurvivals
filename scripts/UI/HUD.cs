@@ -226,7 +226,7 @@ public partial class HUD : CanvasLayer
         lbl.OffsetTop = top; lbl.OffsetBottom = top + 30f;
         lbl.HorizontalAlignment = HorizontalAlignment.Right;
         lbl.AddThemeFontSizeOverride("font_size", fontSize);
-        lbl.AddThemeFontOverride("font", new SystemFont { FontWeight = 800 });
+        lbl.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
         lbl.AddThemeColorOverride("font_color", color);
         ApplyHudOutline(lbl, 5);
     }
@@ -314,7 +314,7 @@ public partial class HUD : CanvasLayer
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         dashBadgeLabel.AddThemeFontSizeOverride("font_size", 13);
-        dashBadgeLabel.AddThemeFontOverride("font", new SystemFont { FontWeight = 800 });
+        dashBadgeLabel.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
         dashBadgeLabel.AddThemeColorOverride("font_color", GameFeel.Cyan);
         col.AddChild(dashBadgeLabel);
 
@@ -371,7 +371,7 @@ public partial class HUD : CanvasLayer
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         tag.AddThemeFontSizeOverride("font_size", 16);
-        tag.AddThemeFontOverride("font", new SystemFont { FontWeight = 900 });
+        tag.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
         tag.AddThemeColorOverride("font_color", new Color(1f, 0.38f, 0.44f));
         ApplyHudOutline(tag, 4);
         AddChild(tag);

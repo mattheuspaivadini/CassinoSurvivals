@@ -370,6 +370,7 @@ public partial class CodexUI : CanvasLayer
             BbcodeEnabled = true,
             FitContent = true,
             ScrollActive = false,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
         detailBody.AddThemeFontSizeOverride("normal_font_size", 16);

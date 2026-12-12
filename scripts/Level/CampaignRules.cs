@@ -470,7 +470,7 @@ public static class CampaignRules
             return false;
         }
 
-        return ValidateSolidsAndDoorClearance(doorPositionsUnits, solidRectsPx, out error);
+        return ValidateSolidsAndDoorClearance(doorPositionsUnits, solidRectsPx, out error, MinCorridorUnits, MinDoorFrontClearUnits);
     }
 
     /// <summary>Valida métricas espaciais, 6 portas e vãos mínimos das arenas normais (Blockout 1).</summary>
@@ -480,7 +480,9 @@ public static class CampaignRules
         Vector2 exitUnits,
         IReadOnlyList<Vector2> doorPositionsUnits,
         IReadOnlyList<Rect2> solidRectsPx,
-        out string error)
+        out string error,
+        float? minCorridorUnits = null,
+        float? minDoorClearUnits = null)
     {
         float width = halfExtentsUnits.X * 2f;
         float height = halfExtentsUnits.Y * 2f;
@@ -518,15 +520,17 @@ public static class CampaignRules
             return false;
         }
 
-        return ValidateSolidsAndDoorClearance(doorPositionsUnits, solidRectsPx, out error);
+        return ValidateSolidsAndDoorClearance(doorPositionsUnits, solidRectsPx, out error, minCorridorUnits ?? MinCorridorUnits, minDoorClearUnits ?? MinDoorFrontClearUnits);
     }
 
     static bool ValidateSolidsAndDoorClearance(
         IReadOnlyList<Vector2> doorPositionsUnits,
         IReadOnlyList<Rect2> solidRectsPx,
-        out string error)
+        out string error,
+        float minCorridorUnits,
+        float minDoorClearUnits)
     {
-        float minGapPx = MinCorridorUnits * Units.Px;
+        float minGapPx = minCorridorUnits * Units.Px;
         for (int i = 0; i < solidRectsPx.Count; i++)
         {
             for (int j = i + 1; j < solidRectsPx.Count; j++)
@@ -534,13 +538,13 @@ public static class CampaignRules
                 float dist = RectDistance(solidRectsPx[i], solidRectsPx[j]);
                 if (dist < minGapPx)
                 {
-                    error = $"Vão insuficiente entre obstáculos {i} e {j}: {dist / Units.Px:0.00}u < {MinCorridorUnits:0.00}u";
+                    error = $"Vão insuficiente entre obstáculos {i} e {j}: {dist / Units.Px:0.00}u < {minCorridorUnits:0.00}u";
                     return false;
                 }
             }
         }
 
-        float minDoorClearPx = MinDoorFrontClearUnits * Units.Px;
+        float minDoorClearPx = minDoorClearUnits * Units.Px;
         for (int d = 0; d < doorPositionsUnits.Count; d++)
         {
             Vector2 doorPx = doorPositionsUnits[d] * Units.Px;
@@ -549,7 +553,7 @@ public static class CampaignRules
                 float dist = PointToRectDistance(doorPx, solidRectsPx[s]);
                 if (dist < minDoorClearPx)
                 {
-                    error = $"Obstáculo {s} bloqueia a frente da porta {d + 1}: {dist / Units.Px:0.00}u < {MinDoorFrontClearUnits:0.00}u";
+                    error = $"Obstáculo {s} bloqueia a frente da porta {d + 1}: {dist / Units.Px:0.00}u < {minDoorClearUnits:0.00}u";
                     return false;
                 }
             }
