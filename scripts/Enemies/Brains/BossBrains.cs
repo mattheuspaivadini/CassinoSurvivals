@@ -58,6 +58,7 @@ public class RainhaBrain : BossBrain
             Then(0.6f, () =>
             {
                 Self.PlayAttack(0.95f);
+                AudioManager.Instance?.StartQueenCharge();
                 aim = PlayerPos - Self.GlobalPosition;
                 float coneLen = Mathf.Max(4f * Units.Px, ProjectileDistance(Self.GlobalPosition, aim, ShotSpeed * 4f * Units.Px));
                 // Piscada do sprite durante a mira
@@ -65,9 +66,10 @@ public class RainhaBrain : BossBrain
                 Telegraph.Cone(Self, Self.GlobalPosition, aim, coneLen, 50f, 0.6f, () =>
                 {
                     TelegraphTint = null;
+                    AudioManager.Instance?.PlayQueenRelease();
                     foreach (var d in EnemyRules.FanDirections(aim, 5, 50f))
                         FireCard(d, ShotSpeed);
-                }, () => Self.IsDead);
+                }, () => Self.IsDead, sfx: false);
             });
             Hold(0.35f);
         }
@@ -80,14 +82,16 @@ public class RainhaBrain : BossBrain
         Then(1.2f, () =>
         {
             Self.PlayAttack(1.2f);
+            AudioManager.Instance?.StartQueenCharge();
             TelegraphTint = Self.Data.Color.Lerp(new Color(1f, 0.15f, 0.15f), 0.6f);
-            Telegraph.Circle(Self, Self.GlobalPosition, 3.5f * Units.Px, 1.2f, null, () => Self.IsDead, follow: Self);
+            Telegraph.Circle(Self, Self.GlobalPosition, 3.5f * Units.Px, 1.2f, null, () => Self.IsDead, follow: Self, sfx: false);
         });
         
         float angle = 0f, shotTimer = 0f;
         Then(seconds, () =>
         {
             TelegraphTint = null;
+            AudioManager.Instance?.PlayQueenSpiral();
             Self.PlayAttack(seconds);
         }, (dt, _) =>
         {
