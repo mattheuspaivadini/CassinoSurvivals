@@ -1,35 +1,37 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cvpxticwont4d"]
 
-[ext_resource type="Texture2D" path="res://assets/levels/fase1/carpet_red.png" id="t_red"]
-[ext_resource type="Texture2D" path="res://assets/levels/fase1/carpet_blue.png" id="t_blue"]
-[ext_resource type="Texture2D" path="res://assets/levels/fase1/wall_face.png" id="t_wallface"]
-[ext_resource type="Texture2D" path="res://assets/levels/fase1/exit_arch.png" id="t_arch"]
-[ext_resource type="Texture2D" path="res://assets/sprites/Square.png" id="2_tex"]
-[ext_resource type="Texture2D" path="res://assets/sprites/Circle.png" id="14_tex"]
-[ext_resource type="Texture2D" path="res://assets/sprites/Diamond.png" id="13_tex"]
-[ext_resource type="Texture2D" path="res://assets/sprites/Triangle.png" id="t_tri"]
-[ext_resource type="Texture2D" path="res://assets/2D Top Down Pixel Art Tileset Casino/2D_TopDown_Tileset_Casino_1024x512.png" id="t_jephed"]
-[ext_resource type="Texture2D" path="res://assets/Dicehead and Casino Asset Pack/Tilesheet_Environment/Tilesheet.png" id="t_dice"]
-[ext_resource type="Texture2D" path="res://assets/Dicehead and Casino Asset Pack/Tilesheet_Environment/Poker_Table.png" id="t_poker"]
-[ext_resource type="Texture2D" path="res://assets/Dicehead and Casino Asset Pack/Tilesheet_Environment/Craps_Table.png" id="t_craps"]
-[ext_resource type="PackedScene" path="res://scenes/Player.tscn" id="3_pac"]
-[ext_resource type="Script" path="res://scripts/Resources/EnemyData.cs" id="4_scr"]
-[ext_resource type="Script" path="res://scripts/Enemies/EnemySpawner.cs" id="5_scr"]
-[ext_resource type="Resource" path="res://resources/enemies/Capanga.tres" id="6_res"]
+[ext_resource type="Texture2D" uid="uid://6qbhgxsfntpu" path="res://assets/sprites/Square.png" id="2_tex"]
+[ext_resource type="PackedScene" uid="uid://cskvhm6j0h26o" path="res://scenes/Player.tscn" id="3_pac"]
+[ext_resource type="Script" uid="uid://bxd3u7a47ougq" path="res://scripts/Resources/EnemyData.cs" id="4_scr"]
+[ext_resource type="Script" uid="uid://cmgq3cy4illot" path="res://scripts/Enemies/EnemySpawner.cs" id="5_scr"]
 [ext_resource type="Resource" path="res://resources/enemies/Garrafa.tres" id="6b_res"]
+[ext_resource type="Resource" path="res://resources/enemies/Capanga.tres" id="6_res"]
 [ext_resource type="Resource" path="res://resources/enemies/CrupieVeloz.tres" id="7_res"]
 [ext_resource type="Resource" path="res://resources/enemies/SegurancaElite.tres" id="8_res"]
 [ext_resource type="Resource" path="res://resources/enemies/Tigrinho.tres" id="9_res"]
 [ext_resource type="PackedScene" path="res://scenes/Enemy.tscn" id="10_pac"]
-[ext_resource type="Script" path="res://scripts/Helpers/DropManager.cs" id="11_scr"]
+[ext_resource type="Script" uid="uid://dn1li4rv3qtqr" path="res://scripts/Helpers/DropManager.cs" id="11_scr"]
 [ext_resource type="PackedScene" path="res://scenes/Drop.tscn" id="12_pac"]
-[ext_resource type="Script" path="res://scripts/UI/HUD.cs" id="17_scr"]
-[ext_resource type="Script" path="res://scripts/UI/EndScreenUI.cs" id="25_scr"]
-[ext_resource type="Script" path="res://scripts/Level/Arena.cs" id="s_arena"]
-[ext_resource type="Script" path="res://scripts/Level/SpawnDoor.cs" id="s_door"]
-[ext_resource type="Script" path="res://scripts/Level/HordeDirector.cs" id="s_horde"]
-[ext_resource type="Script" path="res://scripts/Level/ExitDoor.cs" id="s_exit"]
-[ext_resource type="Script" path="res://scripts/UI/OffscreenPointers.cs" id="s_pointers"]
+[ext_resource type="Texture2D" uid="uid://ctpvihgocmyco" path="res://assets/sprites/Diamond.png" id="13_tex"]
+[ext_resource type="Texture2D" uid="uid://dsp8be0rrkr8e" path="res://assets/sprites/Circle.png" id="14_tex"]
+[ext_resource type="Script" uid="uid://bxx6sc7glvjwp" path="res://scripts/UI/HUD.cs" id="17_scr"]
+[ext_resource type="Script" uid="uid://f1l6hoj6c647" path="res://scripts/UI/EndScreenUI.cs" id="25_scr"]
+[ext_resource type="Script" uid="uid://kiyoq5qvxsr0" path="res://scripts/Level/Arena.cs" id="s_arena"]
+[ext_resource type="Script" uid="uid://6kfg64opypqj" path="res://scripts/Level/SpawnDoor.cs" id="s_door"]
+[ext_resource type="Script" uid="uid://b0c4qruthj5rg" path="res://scripts/Level/ExitDoor.cs" id="s_exit"]
+[ext_resource type="Script" uid="uid://bjxm45f1ydfq4" path="res://scripts/Level/HordeDirector.cs" id="s_horde"]
+[ext_resource type="Script" uid="uid://ctmmgmjq0nfgq" path="res://scripts/UI/OffscreenPointers.cs" id="s_pointers"]
+[ext_resource type="Texture2D" uid="uid://cnox0p5arse6j" path="res://assets/levels/fase1/exit_arch.png" id="t_arch"]
+[ext_resource type="Texture2D" uid="uid://dt5ao7gocaf6y" path="res://assets/levels/fase1/carpet_blue.png" id="t_blue"]
+[ext_resource type="Texture2D" uid="uid://77ls5wvugkk8" path="res://assets/Dicehead and Casino Asset Pack/Tilesheet_Environment/Craps_Table.png" id="t_craps"]
+[ext_resource type="Texture2D" uid="uid://mmrj4tmxj35r" path="res://assets/2D Top Down Pixel Art Tileset Casino/Casino_Tileset_1024x512_Vibrante.png" id="t_jephed"]
+[ext_resource type="Texture2D" uid="uid://dnweqmxltjjnm" path="res://assets/Dicehead and Casino Asset Pack/Tilesheet_Environment/Poker_Table.png" id="t_poker"]
+[ext_resource type="Texture2D" uid="uid://dyhs3nj2epsbs" path="res://assets/levels/fase1/carpet_red.png" id="t_red"]
+[ext_resource type="Texture2D" uid="uid://isphlrscrovn" path="res://assets/sprites/Triangle.png" id="t_tri"]
+[ext_resource type="Texture2D" uid="uid://csnqnuqtrksvv" path="res://assets/levels/fase1/wall_face.png" id="t_wallface"]
+
+[sub_resource type="CompressedTexture2D" id="CompressedTexture2D_580j1"]
+load_path = "res://.godot/imported/carpet_red.png-3ca3bf3f6c913c4e0ce168076f1217c6.ctex"
 
 [sub_resource type="RectangleShape2D" id="rect_1"]
 size = Vector2(120, 3360)
@@ -49,17 +51,17 @@ size = Vector2(360, 60)
 [sub_resource type="RectangleShape2D" id="rect_6"]
 size = Vector2(140, 248)
 
-[sub_resource type="RectangleShape2D" id="rect_7"]
-size = Vector2(74, 58)
-
-[sub_resource type="RectangleShape2D" id="rect_8"]
-size = Vector2(360, 264)
+[sub_resource type="RectangleShape2D" id="rect_10"]
+size = Vector2(320, 126)
 
 [sub_resource type="RectangleShape2D" id="rect_9"]
 size = Vector2(600, 300)
 
-[sub_resource type="RectangleShape2D" id="rect_10"]
-size = Vector2(320, 126)
+[sub_resource type="RectangleShape2D" id="rect_8"]
+size = Vector2(360, 264)
+
+[sub_resource type="RectangleShape2D" id="rect_7"]
+size = Vector2(74, 58)
 
 [sub_resource type="RectangleShape2D" id="rect_11"]
 size = Vector2(240, 60)
@@ -67,1312 +69,1231 @@ size = Vector2(240, 60)
 [sub_resource type="RectangleShape2D" id="rect_12"]
 size = Vector2(210, 150)
 
-[node name="ArenaAto3" type="Node2D"]
+[sub_resource type="RectangleShape2D" id="rect_slotrow"]
+size = Vector2(880, 150)
+
+[node name="ArenaAto3" type="Node2D" unique_id=1962647924]
 script = ExtResource("s_arena")
 HalfExtents = Vector2(22, 26)
 ActNumber = 3
 
-[node name="Floor" type="Node2D" parent="."]
+[node name="Floor" type="Node2D" parent="." unique_id=1043903350]
 z_index = -10
 
-[node name="Carpet" type="Sprite2D" parent="Floor"]
-z_index = 0
+[node name="Carpet" type="Sprite2D" parent="Floor" unique_id=2116916285]
+modulate = Color(0.48, 0.26, 0.66, 1)
 texture_filter = 1
-position = Vector2(0, 0)
-texture = ExtResource("t_red")
+texture_repeat = 2
 scale = Vector2(3.75, 3.75)
+texture = SubResource("CompressedTexture2D_580j1")
 region_enabled = true
 region_rect = Rect2(0, 0, 704, 832)
-texture_repeat = 2
-modulate = Color(0.48, 0.26, 0.66, 1.0)
 
-[node name="RugVIPCenter" type="Sprite2D" parent="Floor"]
+[node name="RugVIPCenter" type="Sprite2D" parent="Floor" unique_id=408584918]
+modulate = Color(1, 0.78, 0.26, 1)
 z_index = 1
 texture_filter = 1
+texture_repeat = 2
 position = Vector2(0, 120)
-texture = ExtResource("t_blue")
 scale = Vector2(3.75, 3.75)
+texture = ExtResource("t_blue")
 region_enabled = true
 region_rect = Rect2(0, 0, 176, 112)
-texture_repeat = 2
-modulate = Color(1.0, 0.78, 0.26, 1.0)
 
-[node name="RugVIPRoulettes" type="Sprite2D" parent="Floor"]
+[node name="RugVIPRoulettes" type="Sprite2D" parent="Floor" unique_id=221958800]
+modulate = Color(1, 0.78, 0.26, 1)
 z_index = 1
 texture_filter = 1
+texture_repeat = 2
 position = Vector2(0, -450)
-texture = ExtResource("t_blue")
 scale = Vector2(3.75, 3.75)
+texture = ExtResource("t_blue")
 region_enabled = true
 region_rect = Rect2(0, 0, 448, 96)
-texture_repeat = 2
-modulate = Color(1.0, 0.78, 0.26, 1.0)
 
-[node name="RugAisle" type="Sprite2D" parent="Floor"]
+[node name="RugAisle" type="Sprite2D" parent="Floor" unique_id=1470244488]
+modulate = Color(1, 0.78, 0.26, 1)
 z_index = 1
 texture_filter = 1
+texture_repeat = 2
 position = Vector2(0, 900)
-texture = ExtResource("t_blue")
 scale = Vector2(3.75, 3.75)
+texture = ExtResource("t_blue")
 region_enabled = true
 region_rect = Rect2(0, 0, 64, 336)
-texture_repeat = 2
-modulate = Color(1.0, 0.78, 0.26, 1.0)
 
-[node name="CorridorCarpet" type="Sprite2D" parent="Floor"]
-z_index = 0
+[node name="CorridorCarpet" type="Sprite2D" parent="Floor" unique_id=1589302099]
+modulate = Color(0.48, 0.26, 0.66, 1)
 texture_filter = 1
+texture_repeat = 2
 position = Vector2(0, -1680)
-texture = ExtResource("t_red")
 scale = Vector2(3.75, 3.75)
+texture = ExtResource("t_red")
 region_enabled = true
 region_rect = Rect2(0, 0, 64, 64)
-texture_repeat = 2
-modulate = Color(0.48, 0.26, 0.66, 1.0)
 
-[node name="Walls" type="Node2D" parent="."]
+[node name="Walls" type="Node2D" parent="." unique_id=2024863827]
 z_index = -5
 
-[node name="Wall_W" type="StaticBody2D" parent="Walls"]
+[node name="Wall_W" type="StaticBody2D" parent="Walls" unique_id=1371955254]
 position = Vector2(-1380, 0)
-collision_layer = 1
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Walls/Wall_W"]
+[node name="Shape" type="CollisionShape2D" parent="Walls/Wall_W" unique_id=333374927]
 shape = SubResource("rect_1")
 
-[node name="Sprite" type="Sprite2D" parent="Walls/Wall_W"]
-z_index = 0
+[node name="Sprite" type="Sprite2D" parent="Walls/Wall_W" unique_id=1104225074]
+modulate = Color(0.1, 0.05, 0.18, 1)
 texture_filter = 1
-position = Vector2(0, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 1200)
-modulate = Color(0.10, 0.05, 0.18, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Trim" type="Sprite2D" parent="Walls/Wall_W"]
+[node name="Trim" type="Sprite2D" parent="Walls/Wall_W" unique_id=2116577590]
+modulate = Color(0.25, 0.92, 1, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(56.4, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(1.8, 1140)
-modulate = Color(0.25, 0.92, 1.0, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Wall_E" type="StaticBody2D" parent="Walls"]
+[node name="Wall_E" type="StaticBody2D" parent="Walls" unique_id=2033593626]
 position = Vector2(1380, 0)
-collision_layer = 1
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Walls/Wall_E"]
+[node name="Shape" type="CollisionShape2D" parent="Walls/Wall_E" unique_id=1688073085]
 shape = SubResource("rect_1")
 
-[node name="Sprite" type="Sprite2D" parent="Walls/Wall_E"]
-z_index = 0
+[node name="Sprite" type="Sprite2D" parent="Walls/Wall_E" unique_id=386679556]
+modulate = Color(0.1, 0.05, 0.18, 1)
 texture_filter = 1
-position = Vector2(0, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 1200)
-modulate = Color(0.10, 0.05, 0.18, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Trim" type="Sprite2D" parent="Walls/Wall_E"]
+[node name="Trim" type="Sprite2D" parent="Walls/Wall_E" unique_id=1948932901]
+modulate = Color(0.25, 0.92, 1, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-56.4, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(1.8, 1140)
-modulate = Color(0.25, 0.92, 1.0, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Wall_S" type="StaticBody2D" parent="Walls"]
+[node name="Wall_S" type="StaticBody2D" parent="Walls" unique_id=434055239]
 position = Vector2(0, 1620)
-collision_layer = 1
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Walls/Wall_S"]
+[node name="Shape" type="CollisionShape2D" parent="Walls/Wall_S" unique_id=974506909]
 shape = SubResource("rect_2")
 
-[node name="Sprite" type="Sprite2D" parent="Walls/Wall_S"]
-z_index = 0
+[node name="Sprite" type="Sprite2D" parent="Walls/Wall_S" unique_id=1698394794]
+modulate = Color(0.1, 0.05, 0.18, 1)
 texture_filter = 1
-position = Vector2(0, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(900, 30)
-modulate = Color(0.10, 0.05, 0.18, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Trim" type="Sprite2D" parent="Walls/Wall_S"]
+[node name="Trim" type="Sprite2D" parent="Walls/Wall_S" unique_id=615222474]
+modulate = Color(0.25, 0.92, 1, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(0, -56.4)
-texture = ExtResource("2_tex")
 scale = Vector2(840, 1.8)
-modulate = Color(0.25, 0.92, 1.0, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Wall_NW" type="StaticBody2D" parent="Walls"]
+[node name="Wall_NW" type="StaticBody2D" parent="Walls" unique_id=748463467]
 position = Vector2(-780, -1680)
-collision_layer = 1
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Walls/Wall_NW"]
+[node name="Shape" type="CollisionShape2D" parent="Walls/Wall_NW" unique_id=470724270]
 shape = SubResource("rect_3")
 
-[node name="Sprite" type="Sprite2D" parent="Walls/Wall_NW"]
-z_index = 0
+[node name="Sprite" type="Sprite2D" parent="Walls/Wall_NW" unique_id=952691635]
+modulate = Color(0.1, 0.05, 0.18, 1)
 texture_filter = 1
-position = Vector2(0, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(420, 60)
-modulate = Color(0.10, 0.05, 0.18, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Wall_NE" type="StaticBody2D" parent="Walls"]
+[node name="Wall_NE" type="StaticBody2D" parent="Walls" unique_id=144096208]
 position = Vector2(780, -1680)
-collision_layer = 1
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Walls/Wall_NE"]
+[node name="Shape" type="CollisionShape2D" parent="Walls/Wall_NE" unique_id=850833626]
 shape = SubResource("rect_3")
 
-[node name="Sprite" type="Sprite2D" parent="Walls/Wall_NE"]
-z_index = 0
+[node name="Sprite" type="Sprite2D" parent="Walls/Wall_NE" unique_id=756336772]
+modulate = Color(0.1, 0.05, 0.18, 1)
 texture_filter = 1
-position = Vector2(0, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(420, 60)
-modulate = Color(0.10, 0.05, 0.18, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Corridor_W" type="StaticBody2D" parent="Walls"]
+[node name="Corridor_W" type="StaticBody2D" parent="Walls" unique_id=818710250]
 position = Vector2(-150, -1680)
-collision_layer = 1
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Walls/Corridor_W"]
+[node name="Shape" type="CollisionShape2D" parent="Walls/Corridor_W" unique_id=601085347]
 shape = SubResource("rect_4")
 
-[node name="Sprite" type="Sprite2D" parent="Walls/Corridor_W"]
-z_index = 0
+[node name="Sprite" type="Sprite2D" parent="Walls/Corridor_W" unique_id=185795005]
+modulate = Color(0.1, 0.05, 0.18, 1)
 texture_filter = 1
-position = Vector2(0, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(15, 60)
-modulate = Color(0.10, 0.05, 0.18, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Corridor_E" type="StaticBody2D" parent="Walls"]
+[node name="Corridor_E" type="StaticBody2D" parent="Walls" unique_id=201534153]
 position = Vector2(150, -1680)
-collision_layer = 1
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Walls/Corridor_E"]
+[node name="Shape" type="CollisionShape2D" parent="Walls/Corridor_E" unique_id=1597914100]
 shape = SubResource("rect_4")
 
-[node name="Sprite" type="Sprite2D" parent="Walls/Corridor_E"]
-z_index = 0
+[node name="Sprite" type="Sprite2D" parent="Walls/Corridor_E" unique_id=1800965728]
+modulate = Color(0.1, 0.05, 0.18, 1)
 texture_filter = 1
-position = Vector2(0, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(15, 60)
-modulate = Color(0.10, 0.05, 0.18, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Corridor_Back" type="StaticBody2D" parent="Walls"]
+[node name="Corridor_Back" type="StaticBody2D" parent="Walls" unique_id=1140891437]
 position = Vector2(0, -1830)
-collision_layer = 1
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Walls/Corridor_Back"]
+[node name="Shape" type="CollisionShape2D" parent="Walls/Corridor_Back" unique_id=1623599130]
 shape = SubResource("rect_5")
 
-[node name="Sprite" type="Sprite2D" parent="Walls/Corridor_Back"]
-z_index = 0
+[node name="Sprite" type="Sprite2D" parent="Walls/Corridor_Back" unique_id=1734637173]
+modulate = Color(0.1, 0.05, 0.18, 1)
 texture_filter = 1
-position = Vector2(0, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(90, 15)
-modulate = Color(0.10, 0.05, 0.18, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="NorthFace" type="Sprite2D" parent="Walls"]
+[node name="NorthFace" type="Sprite2D" parent="Walls" unique_id=1731421394]
 z_index = 1
 texture_filter = 1
+texture_repeat = 2
 position = Vector2(0, -1680)
-texture = ExtResource("t_wallface")
 scale = Vector2(3.75, 3.75)
+texture = ExtResource("t_wallface")
 region_enabled = true
 region_rect = Rect2(0, 0, 704, 64)
-texture_repeat = 2
 
-[node name="NorthTrim" type="Sprite2D" parent="Walls"]
+[node name="NorthTrim" type="Sprite2D" parent="Walls" unique_id=1726280339]
+modulate = Color(0.25, 0.92, 1, 1)
 z_index = 2
 texture_filter = 1
 position = Vector2(0, -1556.4)
-texture = ExtResource("2_tex")
 scale = Vector2(660, 1.8)
-modulate = Color(0.25, 0.92, 1.0, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Obstacles" type="Node2D" parent="."]
-z_index = 0
+[node name="Obstacles" type="Node2D" parent="." unique_id=345974356]
 
-[node name="P1" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+[node name="P1" type="StaticBody2D" parent="Obstacles" unique_id=1334077086 groups=["solid"]]
 position = Vector2(-710, -990)
-collision_layer = 1
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Obstacles/P1"]
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/P1" unique_id=210842560]
 shape = SubResource("rect_6")
 
-[node name="Sprite" type="Sprite2D" parent="Obstacles/P1"]
-z_index = 0
+[node name="Sprite" type="Sprite2D" parent="Obstacles/P1" unique_id=730876071]
 texture_filter = 1
-position = Vector2(0, 0)
-texture = ExtResource("t_jephed")
 scale = Vector2(10, 10)
+texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(657, 342, 14, 24)
 
-[node name="P2" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+[node name="P2" type="StaticBody2D" parent="Obstacles" unique_id=1617127189 groups=["solid"]]
 position = Vector2(710, -990)
-collision_layer = 1
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Obstacles/P2"]
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/P2" unique_id=616962800]
 shape = SubResource("rect_6")
 
-[node name="Sprite" type="Sprite2D" parent="Obstacles/P2"]
-z_index = 0
+[node name="Sprite" type="Sprite2D" parent="Obstacles/P2" unique_id=1588706038]
 texture_filter = 1
-position = Vector2(0, 0)
-texture = ExtResource("t_jephed")
 scale = Vector2(10, 10)
+texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(657, 342, 14, 24)
 
-[node name="Counter_NW" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+[node name="Counter_NW" type="StaticBody2D" parent="Obstacles" unique_id=1639098968 groups=["solid"]]
 position = Vector2(-1140, -780)
-collision_layer = 1
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Obstacles/Counter_NW"]
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/Counter_NW" unique_id=1401885795]
 shape = SubResource("rect_10")
 
-[node name="Table" type="Sprite2D" parent="Obstacles/Counter_NW"]
-z_index = 0
+[node name="Table" type="Sprite2D" parent="Obstacles/Counter_NW" unique_id=949246278]
 texture_filter = 1
 position = Vector2(-55, 0)
-texture = ExtResource("t_craps")
 scale = Vector2(3.4, 3.4)
+texture = ExtResource("t_craps")
 region_enabled = true
 region_rect = Rect2(0, 14, 64, 50)
 
-[node name="Palm" type="Sprite2D" parent="Obstacles/Counter_NW"]
+[node name="Palm" type="Sprite2D" parent="Obstacles/Counter_NW" unique_id=769482142]
 z_index = 2
 texture_filter = 1
 position = Vector2(120, -54)
+scale = Vector2(3, 3)
 texture = ExtResource("t_jephed")
-scale = Vector2(3.0, 3.0)
 region_enabled = true
 region_rect = Rect2(615, 318, 36, 67)
 
-[node name="Counter_NE" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+[node name="Counter_NE" type="StaticBody2D" parent="Obstacles" unique_id=526688798 groups=["solid"]]
 position = Vector2(1140, -780)
-collision_layer = 1
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Obstacles/Counter_NE"]
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/Counter_NE" unique_id=1069200205]
 shape = SubResource("rect_10")
 
-[node name="Table" type="Sprite2D" parent="Obstacles/Counter_NE"]
-z_index = 0
+[node name="Table" type="Sprite2D" parent="Obstacles/Counter_NE" unique_id=934511165]
 texture_filter = 1
 position = Vector2(55, 0)
-texture = ExtResource("t_craps")
 scale = Vector2(3.4, 3.4)
+texture = ExtResource("t_craps")
 region_enabled = true
 region_rect = Rect2(0, 14, 64, 50)
 
-[node name="Palm" type="Sprite2D" parent="Obstacles/Counter_NE"]
+[node name="Palm" type="Sprite2D" parent="Obstacles/Counter_NE" unique_id=710556524]
 z_index = 2
 texture_filter = 1
 position = Vector2(-120, -54)
+scale = Vector2(3, 3)
 texture = ExtResource("t_jephed")
-scale = Vector2(3.0, 3.0)
+flip_h = true
 region_enabled = true
 region_rect = Rect2(615, 318, 36, 67)
-flip_h = true
 
-[node name="Roulette_NW" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+[node name="Roulette_NW" type="StaticBody2D" parent="Obstacles" unique_id=1721575186 groups=["solid"]]
 position = Vector2(-460, -450)
-collision_layer = 1
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Obstacles/Roulette_NW"]
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/Roulette_NW" unique_id=882287522]
 shape = SubResource("rect_9")
 
-[node name="Sprite" type="Sprite2D" parent="Obstacles/Roulette_NW"]
-z_index = 0
+[node name="Sprite" type="Sprite2D" parent="Obstacles/Roulette_NW" unique_id=79696427]
 texture_filter = 1
-position = Vector2(0, 0)
-texture = ExtResource("t_jephed")
 scale = Vector2(5.2, 5.2)
+texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(905, 132, 119, 60)
 
-[node name="Roulette_NE" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+[node name="Roulette_NE" type="StaticBody2D" parent="Obstacles" unique_id=834135596 groups=["solid"]]
 position = Vector2(460, -450)
-collision_layer = 1
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Obstacles/Roulette_NE"]
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/Roulette_NE" unique_id=546081289]
 shape = SubResource("rect_9")
 
-[node name="Sprite" type="Sprite2D" parent="Obstacles/Roulette_NE"]
-z_index = 0
+[node name="Sprite" type="Sprite2D" parent="Obstacles/Roulette_NE" unique_id=1333375677]
 texture_filter = 1
-position = Vector2(0, 0)
-texture = ExtResource("t_jephed")
 scale = Vector2(5.4, 5.4)
+texture = ExtResource("t_jephed")
+flip_h = true
 region_enabled = true
 region_rect = Rect2(912, 196, 112, 60)
-flip_h = true
 
-[node name="Poker_Center" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+[node name="Poker_Center" type="StaticBody2D" parent="Obstacles" unique_id=415521201 groups=["solid"]]
 position = Vector2(0, 120)
-collision_layer = 1
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Obstacles/Poker_Center"]
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/Poker_Center" unique_id=1168975962]
 shape = SubResource("rect_8")
 
-[node name="Sprite" type="Sprite2D" parent="Obstacles/Poker_Center"]
-z_index = 0
+[node name="Sprite" type="Sprite2D" parent="Obstacles/Poker_Center" unique_id=431582718]
 texture_filter = 1
-position = Vector2(0, 0)
-texture = ExtResource("t_poker")
 scale = Vector2(7.5, 7.5)
+texture = ExtResource("t_poker")
 region_enabled = true
 region_rect = Rect2(8, 14, 48, 37)
 
-[node name="Counter_SW" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+[node name="Counter_SW" type="StaticBody2D" parent="Obstacles" unique_id=1022478999 groups=["solid"]]
 position = Vector2(-1140, 660)
-collision_layer = 1
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Obstacles/Counter_SW"]
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/Counter_SW" unique_id=133279071]
 shape = SubResource("rect_10")
 
-[node name="Table" type="Sprite2D" parent="Obstacles/Counter_SW"]
-z_index = 0
+[node name="Table" type="Sprite2D" parent="Obstacles/Counter_SW" unique_id=569007119]
 texture_filter = 1
 position = Vector2(-50, 0)
-texture = ExtResource("t_jephed")
 scale = Vector2(2.5, 2.6)
+texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(928, 369, 96, 50)
 
-[node name="Palm" type="Sprite2D" parent="Obstacles/Counter_SW"]
+[node name="Palm" type="Sprite2D" parent="Obstacles/Counter_SW" unique_id=1087932383]
 z_index = 2
 texture_filter = 1
 position = Vector2(120, -54)
+scale = Vector2(3, 3)
 texture = ExtResource("t_jephed")
-scale = Vector2(3.0, 3.0)
 region_enabled = true
 region_rect = Rect2(615, 318, 36, 67)
 
-[node name="Counter_SE" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+[node name="Counter_SE" type="StaticBody2D" parent="Obstacles" unique_id=1121864875 groups=["solid"]]
 position = Vector2(1140, 660)
-collision_layer = 1
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Obstacles/Counter_SE"]
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/Counter_SE" unique_id=897625473]
 shape = SubResource("rect_10")
 
-[node name="Table" type="Sprite2D" parent="Obstacles/Counter_SE"]
-z_index = 0
+[node name="Table" type="Sprite2D" parent="Obstacles/Counter_SE" unique_id=1255517601]
 texture_filter = 1
 position = Vector2(50, 0)
-texture = ExtResource("t_jephed")
 scale = Vector2(2.5, 2.6)
+texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(928, 369, 96, 50)
 
-[node name="Palm" type="Sprite2D" parent="Obstacles/Counter_SE"]
+[node name="Palm" type="Sprite2D" parent="Obstacles/Counter_SE" unique_id=661192026]
 z_index = 2
 texture_filter = 1
 position = Vector2(-120, -54)
+scale = Vector2(3, 3)
 texture = ExtResource("t_jephed")
-scale = Vector2(3.0, 3.0)
-region_enabled = true
-region_rect = Rect2(615, 318, 36, 67)
 flip_h = true
+region_enabled = true
+region_rect = Rect2(615, 318, 36, 67)
 
-[node name="P3" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+[node name="P3" type="StaticBody2D" parent="Obstacles" unique_id=1755943170 groups=["solid"]]
 position = Vector2(-520, 780)
-collision_layer = 1
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Obstacles/P3"]
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/P3" unique_id=301718564]
 position = Vector2(0, 14)
 shape = SubResource("rect_7")
 
-[node name="Sprite" type="Sprite2D" parent="Obstacles/P3"]
+[node name="Sprite" type="Sprite2D" parent="Obstacles/P3" unique_id=111756194]
 z_index = 3
 texture_filter = 1
 position = Vector2(0, -96)
-texture = ExtResource("t_jephed")
 scale = Vector2(4.2, 4.2)
+texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(615, 318, 36, 67)
 
-[node name="P4" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+[node name="P4" type="StaticBody2D" parent="Obstacles" unique_id=973602217 groups=["solid"]]
 position = Vector2(520, 780)
-collision_layer = 1
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Obstacles/P4"]
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/P4" unique_id=608765752]
 position = Vector2(0, 14)
 shape = SubResource("rect_7")
 
-[node name="Sprite" type="Sprite2D" parent="Obstacles/P4"]
+[node name="Sprite" type="Sprite2D" parent="Obstacles/P4" unique_id=230949341]
 z_index = 3
 texture_filter = 1
 position = Vector2(0, -96)
-texture = ExtResource("t_jephed")
 scale = Vector2(4.2, 4.2)
+texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(615, 318, 36, 67)
 
-
-[node name="Doors" type="Node2D" parent="."]
+[node name="Doors" type="Node2D" parent="." unique_id=1144859182]
 z_index = 1
 
-[node name="Porta1" type="Node2D" parent="Doors"]
+[node name="Porta1" type="Node2D" parent="Doors" unique_id=2072333813]
 position = Vector2(-1320, -1260)
-rotation = 0
 script = ExtResource("s_door")
-Inward = Vector2(1, 0)
 
-[node name="Mat" type="Sprite2D" parent="Doors/Porta1"]
+[node name="Mat" type="Sprite2D" parent="Doors/Porta1" unique_id=390213913]
+modulate = Color(0.06, 0.02, 0.08, 0.55)
 z_index = -2
 texture_filter = 1
 position = Vector2(39, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(19.5, 51)
-modulate = Color(0.06, 0.02, 0.08, 0.55)
+texture = ExtResource("2_tex")
 
-[node name="Opening" type="Sprite2D" parent="Doors/Porta1"]
-z_index = 0
+[node name="Opening" type="Sprite2D" parent="Doors/Porta1" unique_id=810802499]
+modulate = Color(0.02, 0.01, 0.04, 1)
 texture_filter = 1
 position = Vector2(-60, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 48)
-modulate = Color(0.02, 0.01, 0.04, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Frame0" type="Sprite2D" parent="Doors/Porta1"]
+[node name="Frame0" type="Sprite2D" parent="Doors/Porta1" unique_id=716130807]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-60, -102)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 3.3)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Post0" type="Sprite2D" parent="Doors/Porta1"]
+[node name="Post0" type="Sprite2D" parent="Doors/Porta1" unique_id=2122963875]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-7.2, -102)
-texture = ExtResource("2_tex")
 scale = Vector2(5.4, 7.5)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Frame1" type="Sprite2D" parent="Doors/Porta1"]
+[node name="Frame1" type="Sprite2D" parent="Doors/Porta1" unique_id=72770525]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-60, 102)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 3.3)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Post1" type="Sprite2D" parent="Doors/Porta1"]
+[node name="Post1" type="Sprite2D" parent="Doors/Porta1" unique_id=1327853724]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-7.2, 102)
-texture = ExtResource("2_tex")
 scale = Vector2(5.4, 7.5)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="PanelA" type="Node2D" parent="Doors/Porta1"]
+[node name="PanelA" type="Node2D" parent="Doors/Porta1" unique_id=867292786]
 position = Vector2(-33, -96)
 
-[node name="Leaf" type="Sprite2D" parent="Doors/Porta1/PanelA"]
-z_index = 0
+[node name="Leaf" type="Sprite2D" parent="Doors/Porta1/PanelA" unique_id=533814937]
+modulate = Color(0.42, 0.36, 0.52, 1)
 texture_filter = 1
 position = Vector2(0, 48)
-texture = ExtResource("2_tex")
 scale = Vector2(7.5, 24)
-modulate = Color(0.42, 0.36, 0.52, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Neon" type="Sprite2D" parent="Doors/Porta1/PanelA"]
+[node name="Neon" type="Sprite2D" parent="Doors/Porta1/PanelA" unique_id=1081842855]
+modulate = Color(0.25, 0.92, 1, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(13.2, 48)
-texture = ExtResource("2_tex")
 scale = Vector2(1.2, 24)
-modulate = Color(0.25, 0.92, 1.0, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="PanelB" type="Node2D" parent="Doors/Porta1"]
+[node name="PanelB" type="Node2D" parent="Doors/Porta1" unique_id=1721933946]
 position = Vector2(-33, 96)
 
-[node name="Leaf" type="Sprite2D" parent="Doors/Porta1/PanelB"]
-z_index = 0
+[node name="Leaf" type="Sprite2D" parent="Doors/Porta1/PanelB" unique_id=1254219290]
+modulate = Color(0.42, 0.36, 0.52, 1)
 texture_filter = 1
 position = Vector2(0, -48)
-texture = ExtResource("2_tex")
 scale = Vector2(7.5, 24)
-modulate = Color(0.42, 0.36, 0.52, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Neon" type="Sprite2D" parent="Doors/Porta1/PanelB"]
+[node name="Neon" type="Sprite2D" parent="Doors/Porta1/PanelB" unique_id=955002311]
+modulate = Color(0.25, 0.92, 1, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(13.2, -48)
-texture = ExtResource("2_tex")
 scale = Vector2(1.2, 24)
-modulate = Color(0.25, 0.92, 1.0, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Lamp" type="Sprite2D" parent="Doors/Porta1"]
+[node name="Lamp" type="Sprite2D" parent="Doors/Porta1" unique_id=1438324916]
+modulate = Color(0.35, 0.08, 0.1, 1)
 z_index = 2
 texture_filter = 1
 position = Vector2(-60, -141)
-texture = ExtResource("14_tex")
 scale = Vector2(0.516, 0.516)
-modulate = Color(0.35, 0.08, 0.1, 1.0)
-[node name="Alert" type="Sprite2D" parent="Doors/Porta1"]
+texture = ExtResource("14_tex")
+
+[node name="Alert" type="Sprite2D" parent="Doors/Porta1" unique_id=485483391]
+modulate = Color(1, 0.15, 0.2, 0.6)
 z_index = -1
 texture_filter = 1
 position = Vector2(72, 0)
-texture = ExtResource("14_tex")
 scale = Vector2(2, 2)
-modulate = Color(1.0, 0.15, 0.2, 0.6)
+texture = ExtResource("14_tex")
 
-[node name="Porta2" type="Node2D" parent="Doors"]
+[node name="Porta2" type="Node2D" parent="Doors" unique_id=1387491823]
 position = Vector2(-1320, -120)
-rotation = 0
 script = ExtResource("s_door")
-Inward = Vector2(1, 0)
 
-[node name="Mat" type="Sprite2D" parent="Doors/Porta2"]
+[node name="Mat" type="Sprite2D" parent="Doors/Porta2" unique_id=446066662]
+modulate = Color(0.06, 0.02, 0.08, 0.55)
 z_index = -2
 texture_filter = 1
 position = Vector2(39, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(19.5, 51)
-modulate = Color(0.06, 0.02, 0.08, 0.55)
+texture = ExtResource("2_tex")
 
-[node name="Opening" type="Sprite2D" parent="Doors/Porta2"]
-z_index = 0
+[node name="Opening" type="Sprite2D" parent="Doors/Porta2" unique_id=1603189852]
+modulate = Color(0.02, 0.01, 0.04, 1)
 texture_filter = 1
 position = Vector2(-60, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 48)
-modulate = Color(0.02, 0.01, 0.04, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Frame0" type="Sprite2D" parent="Doors/Porta2"]
+[node name="Frame0" type="Sprite2D" parent="Doors/Porta2" unique_id=720312627]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-60, -102)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 3.3)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Post0" type="Sprite2D" parent="Doors/Porta2"]
+[node name="Post0" type="Sprite2D" parent="Doors/Porta2" unique_id=156592538]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-7.2, -102)
-texture = ExtResource("2_tex")
 scale = Vector2(5.4, 7.5)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Frame1" type="Sprite2D" parent="Doors/Porta2"]
+[node name="Frame1" type="Sprite2D" parent="Doors/Porta2" unique_id=514521638]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-60, 102)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 3.3)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Post1" type="Sprite2D" parent="Doors/Porta2"]
+[node name="Post1" type="Sprite2D" parent="Doors/Porta2" unique_id=208106965]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-7.2, 102)
-texture = ExtResource("2_tex")
 scale = Vector2(5.4, 7.5)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="PanelA" type="Node2D" parent="Doors/Porta2"]
+[node name="PanelA" type="Node2D" parent="Doors/Porta2" unique_id=1778154455]
 position = Vector2(-33, -96)
 
-[node name="Leaf" type="Sprite2D" parent="Doors/Porta2/PanelA"]
-z_index = 0
+[node name="Leaf" type="Sprite2D" parent="Doors/Porta2/PanelA" unique_id=1780766733]
+modulate = Color(0.42, 0.36, 0.52, 1)
 texture_filter = 1
 position = Vector2(0, 48)
-texture = ExtResource("2_tex")
 scale = Vector2(7.5, 24)
-modulate = Color(0.42, 0.36, 0.52, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Neon" type="Sprite2D" parent="Doors/Porta2/PanelA"]
+[node name="Neon" type="Sprite2D" parent="Doors/Porta2/PanelA" unique_id=2118781765]
+modulate = Color(0.25, 0.92, 1, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(13.2, 48)
-texture = ExtResource("2_tex")
 scale = Vector2(1.2, 24)
-modulate = Color(0.25, 0.92, 1.0, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="PanelB" type="Node2D" parent="Doors/Porta2"]
+[node name="PanelB" type="Node2D" parent="Doors/Porta2" unique_id=1422173086]
 position = Vector2(-33, 96)
 
-[node name="Leaf" type="Sprite2D" parent="Doors/Porta2/PanelB"]
-z_index = 0
+[node name="Leaf" type="Sprite2D" parent="Doors/Porta2/PanelB" unique_id=1503977933]
+modulate = Color(0.42, 0.36, 0.52, 1)
 texture_filter = 1
 position = Vector2(0, -48)
-texture = ExtResource("2_tex")
 scale = Vector2(7.5, 24)
-modulate = Color(0.42, 0.36, 0.52, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Neon" type="Sprite2D" parent="Doors/Porta2/PanelB"]
+[node name="Neon" type="Sprite2D" parent="Doors/Porta2/PanelB" unique_id=139696304]
+modulate = Color(0.25, 0.92, 1, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(13.2, -48)
-texture = ExtResource("2_tex")
 scale = Vector2(1.2, 24)
-modulate = Color(0.25, 0.92, 1.0, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Lamp" type="Sprite2D" parent="Doors/Porta2"]
+[node name="Lamp" type="Sprite2D" parent="Doors/Porta2" unique_id=472389663]
+modulate = Color(0.35, 0.08, 0.1, 1)
 z_index = 2
 texture_filter = 1
 position = Vector2(-60, -141)
-texture = ExtResource("14_tex")
 scale = Vector2(0.516, 0.516)
-modulate = Color(0.35, 0.08, 0.1, 1.0)
-[node name="Alert" type="Sprite2D" parent="Doors/Porta2"]
+texture = ExtResource("14_tex")
+
+[node name="Alert" type="Sprite2D" parent="Doors/Porta2" unique_id=946106074]
+modulate = Color(1, 0.15, 0.2, 0.6)
 z_index = -1
 texture_filter = 1
 position = Vector2(72, 0)
-texture = ExtResource("14_tex")
 scale = Vector2(2, 2)
-modulate = Color(1.0, 0.15, 0.2, 0.6)
+texture = ExtResource("14_tex")
 
-[node name="Porta3" type="Node2D" parent="Doors"]
+[node name="Porta3" type="Node2D" parent="Doors" unique_id=1808077522]
 position = Vector2(-1320, 1140)
-rotation = 0
 script = ExtResource("s_door")
-Inward = Vector2(1, 0)
 
-[node name="Mat" type="Sprite2D" parent="Doors/Porta3"]
+[node name="Mat" type="Sprite2D" parent="Doors/Porta3" unique_id=1486238525]
+modulate = Color(0.06, 0.02, 0.08, 0.55)
 z_index = -2
 texture_filter = 1
 position = Vector2(39, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(19.5, 51)
-modulate = Color(0.06, 0.02, 0.08, 0.55)
+texture = ExtResource("2_tex")
 
-[node name="Opening" type="Sprite2D" parent="Doors/Porta3"]
-z_index = 0
+[node name="Opening" type="Sprite2D" parent="Doors/Porta3" unique_id=1671683171]
+modulate = Color(0.02, 0.01, 0.04, 1)
 texture_filter = 1
 position = Vector2(-60, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 48)
-modulate = Color(0.02, 0.01, 0.04, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Frame0" type="Sprite2D" parent="Doors/Porta3"]
+[node name="Frame0" type="Sprite2D" parent="Doors/Porta3" unique_id=1078441250]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-60, -102)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 3.3)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Post0" type="Sprite2D" parent="Doors/Porta3"]
+[node name="Post0" type="Sprite2D" parent="Doors/Porta3" unique_id=259667640]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-7.2, -102)
-texture = ExtResource("2_tex")
 scale = Vector2(5.4, 7.5)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Frame1" type="Sprite2D" parent="Doors/Porta3"]
+[node name="Frame1" type="Sprite2D" parent="Doors/Porta3" unique_id=1860075243]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-60, 102)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 3.3)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Post1" type="Sprite2D" parent="Doors/Porta3"]
+[node name="Post1" type="Sprite2D" parent="Doors/Porta3" unique_id=1539453631]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-7.2, 102)
-texture = ExtResource("2_tex")
 scale = Vector2(5.4, 7.5)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="PanelA" type="Node2D" parent="Doors/Porta3"]
+[node name="PanelA" type="Node2D" parent="Doors/Porta3" unique_id=1502866291]
 position = Vector2(-33, -96)
 
-[node name="Leaf" type="Sprite2D" parent="Doors/Porta3/PanelA"]
-z_index = 0
+[node name="Leaf" type="Sprite2D" parent="Doors/Porta3/PanelA" unique_id=1964471443]
+modulate = Color(0.42, 0.36, 0.52, 1)
 texture_filter = 1
 position = Vector2(0, 48)
-texture = ExtResource("2_tex")
 scale = Vector2(7.5, 24)
-modulate = Color(0.42, 0.36, 0.52, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Neon" type="Sprite2D" parent="Doors/Porta3/PanelA"]
+[node name="Neon" type="Sprite2D" parent="Doors/Porta3/PanelA" unique_id=2115909997]
+modulate = Color(0.25, 0.92, 1, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(13.2, 48)
-texture = ExtResource("2_tex")
 scale = Vector2(1.2, 24)
-modulate = Color(0.25, 0.92, 1.0, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="PanelB" type="Node2D" parent="Doors/Porta3"]
+[node name="PanelB" type="Node2D" parent="Doors/Porta3" unique_id=2090421906]
 position = Vector2(-33, 96)
 
-[node name="Leaf" type="Sprite2D" parent="Doors/Porta3/PanelB"]
-z_index = 0
+[node name="Leaf" type="Sprite2D" parent="Doors/Porta3/PanelB" unique_id=1187814496]
+modulate = Color(0.42, 0.36, 0.52, 1)
 texture_filter = 1
 position = Vector2(0, -48)
-texture = ExtResource("2_tex")
 scale = Vector2(7.5, 24)
-modulate = Color(0.42, 0.36, 0.52, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Neon" type="Sprite2D" parent="Doors/Porta3/PanelB"]
+[node name="Neon" type="Sprite2D" parent="Doors/Porta3/PanelB" unique_id=1220297042]
+modulate = Color(0.25, 0.92, 1, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(13.2, -48)
-texture = ExtResource("2_tex")
 scale = Vector2(1.2, 24)
-modulate = Color(0.25, 0.92, 1.0, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Lamp" type="Sprite2D" parent="Doors/Porta3"]
+[node name="Lamp" type="Sprite2D" parent="Doors/Porta3" unique_id=1937114747]
+modulate = Color(0.35, 0.08, 0.1, 1)
 z_index = 2
 texture_filter = 1
 position = Vector2(-60, -141)
-texture = ExtResource("14_tex")
 scale = Vector2(0.516, 0.516)
-modulate = Color(0.35, 0.08, 0.1, 1.0)
-[node name="Alert" type="Sprite2D" parent="Doors/Porta3"]
+texture = ExtResource("14_tex")
+
+[node name="Alert" type="Sprite2D" parent="Doors/Porta3" unique_id=720135385]
+modulate = Color(1, 0.15, 0.2, 0.6)
 z_index = -1
 texture_filter = 1
 position = Vector2(72, 0)
-texture = ExtResource("14_tex")
 scale = Vector2(2, 2)
-modulate = Color(1.0, 0.15, 0.2, 0.6)
+texture = ExtResource("14_tex")
 
-[node name="Porta4" type="Node2D" parent="Doors"]
+[node name="Porta4" type="Node2D" parent="Doors" unique_id=635015416]
 position = Vector2(1320, -1260)
 rotation = 3.141593
 script = ExtResource("s_door")
 Inward = Vector2(-1, 0)
 
-[node name="Mat" type="Sprite2D" parent="Doors/Porta4"]
+[node name="Mat" type="Sprite2D" parent="Doors/Porta4" unique_id=207960947]
+modulate = Color(0.06, 0.02, 0.08, 0.55)
 z_index = -2
 texture_filter = 1
 position = Vector2(39, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(19.5, 51)
-modulate = Color(0.06, 0.02, 0.08, 0.55)
+texture = ExtResource("2_tex")
 
-[node name="Opening" type="Sprite2D" parent="Doors/Porta4"]
-z_index = 0
+[node name="Opening" type="Sprite2D" parent="Doors/Porta4" unique_id=736438510]
+modulate = Color(0.02, 0.01, 0.04, 1)
 texture_filter = 1
 position = Vector2(-60, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 48)
-modulate = Color(0.02, 0.01, 0.04, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Frame0" type="Sprite2D" parent="Doors/Porta4"]
+[node name="Frame0" type="Sprite2D" parent="Doors/Porta4" unique_id=725754378]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-60, -102)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 3.3)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Post0" type="Sprite2D" parent="Doors/Porta4"]
+[node name="Post0" type="Sprite2D" parent="Doors/Porta4" unique_id=981719027]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-7.2, -102)
-texture = ExtResource("2_tex")
 scale = Vector2(5.4, 7.5)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Frame1" type="Sprite2D" parent="Doors/Porta4"]
+[node name="Frame1" type="Sprite2D" parent="Doors/Porta4" unique_id=138361468]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-60, 102)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 3.3)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Post1" type="Sprite2D" parent="Doors/Porta4"]
+[node name="Post1" type="Sprite2D" parent="Doors/Porta4" unique_id=300288142]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-7.2, 102)
-texture = ExtResource("2_tex")
 scale = Vector2(5.4, 7.5)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="PanelA" type="Node2D" parent="Doors/Porta4"]
+[node name="PanelA" type="Node2D" parent="Doors/Porta4" unique_id=1302655272]
 position = Vector2(-33, -96)
 
-[node name="Leaf" type="Sprite2D" parent="Doors/Porta4/PanelA"]
-z_index = 0
+[node name="Leaf" type="Sprite2D" parent="Doors/Porta4/PanelA" unique_id=829918558]
+modulate = Color(0.42, 0.36, 0.52, 1)
 texture_filter = 1
 position = Vector2(0, 48)
-texture = ExtResource("2_tex")
 scale = Vector2(7.5, 24)
-modulate = Color(0.42, 0.36, 0.52, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Neon" type="Sprite2D" parent="Doors/Porta4/PanelA"]
+[node name="Neon" type="Sprite2D" parent="Doors/Porta4/PanelA" unique_id=2088299266]
+modulate = Color(0.25, 0.92, 1, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(13.2, 48)
-texture = ExtResource("2_tex")
 scale = Vector2(1.2, 24)
-modulate = Color(0.25, 0.92, 1.0, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="PanelB" type="Node2D" parent="Doors/Porta4"]
+[node name="PanelB" type="Node2D" parent="Doors/Porta4" unique_id=375562421]
 position = Vector2(-33, 96)
 
-[node name="Leaf" type="Sprite2D" parent="Doors/Porta4/PanelB"]
-z_index = 0
+[node name="Leaf" type="Sprite2D" parent="Doors/Porta4/PanelB" unique_id=651272813]
+modulate = Color(0.42, 0.36, 0.52, 1)
 texture_filter = 1
 position = Vector2(0, -48)
-texture = ExtResource("2_tex")
 scale = Vector2(7.5, 24)
-modulate = Color(0.42, 0.36, 0.52, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Neon" type="Sprite2D" parent="Doors/Porta4/PanelB"]
+[node name="Neon" type="Sprite2D" parent="Doors/Porta4/PanelB" unique_id=376006213]
+modulate = Color(0.25, 0.92, 1, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(13.2, -48)
-texture = ExtResource("2_tex")
 scale = Vector2(1.2, 24)
-modulate = Color(0.25, 0.92, 1.0, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Lamp" type="Sprite2D" parent="Doors/Porta4"]
+[node name="Lamp" type="Sprite2D" parent="Doors/Porta4" unique_id=420384063]
+modulate = Color(0.35, 0.08, 0.1, 1)
 z_index = 2
 texture_filter = 1
 position = Vector2(-60, -141)
-texture = ExtResource("14_tex")
 scale = Vector2(0.516, 0.516)
-modulate = Color(0.35, 0.08, 0.1, 1.0)
-[node name="Alert" type="Sprite2D" parent="Doors/Porta4"]
+texture = ExtResource("14_tex")
+
+[node name="Alert" type="Sprite2D" parent="Doors/Porta4" unique_id=1843412448]
+modulate = Color(1, 0.15, 0.2, 0.6)
 z_index = -1
 texture_filter = 1
 position = Vector2(72, 0)
-texture = ExtResource("14_tex")
 scale = Vector2(2, 2)
-modulate = Color(1.0, 0.15, 0.2, 0.6)
+texture = ExtResource("14_tex")
 
-[node name="Porta5" type="Node2D" parent="Doors"]
+[node name="Porta5" type="Node2D" parent="Doors" unique_id=666670627]
 position = Vector2(1320, -120)
 rotation = 3.141593
 script = ExtResource("s_door")
 Inward = Vector2(-1, 0)
 
-[node name="Mat" type="Sprite2D" parent="Doors/Porta5"]
+[node name="Mat" type="Sprite2D" parent="Doors/Porta5" unique_id=1038783168]
+modulate = Color(0.06, 0.02, 0.08, 0.55)
 z_index = -2
 texture_filter = 1
 position = Vector2(39, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(19.5, 51)
-modulate = Color(0.06, 0.02, 0.08, 0.55)
+texture = ExtResource("2_tex")
 
-[node name="Opening" type="Sprite2D" parent="Doors/Porta5"]
-z_index = 0
+[node name="Opening" type="Sprite2D" parent="Doors/Porta5" unique_id=1828061368]
+modulate = Color(0.02, 0.01, 0.04, 1)
 texture_filter = 1
 position = Vector2(-60, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 48)
-modulate = Color(0.02, 0.01, 0.04, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Frame0" type="Sprite2D" parent="Doors/Porta5"]
+[node name="Frame0" type="Sprite2D" parent="Doors/Porta5" unique_id=1973031558]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-60, -102)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 3.3)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Post0" type="Sprite2D" parent="Doors/Porta5"]
+[node name="Post0" type="Sprite2D" parent="Doors/Porta5" unique_id=2122644188]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-7.2, -102)
-texture = ExtResource("2_tex")
 scale = Vector2(5.4, 7.5)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Frame1" type="Sprite2D" parent="Doors/Porta5"]
+[node name="Frame1" type="Sprite2D" parent="Doors/Porta5" unique_id=1159986752]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-60, 102)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 3.3)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Post1" type="Sprite2D" parent="Doors/Porta5"]
+[node name="Post1" type="Sprite2D" parent="Doors/Porta5" unique_id=1868344183]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-7.2, 102)
-texture = ExtResource("2_tex")
 scale = Vector2(5.4, 7.5)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="PanelA" type="Node2D" parent="Doors/Porta5"]
+[node name="PanelA" type="Node2D" parent="Doors/Porta5" unique_id=1373517544]
 position = Vector2(-33, -96)
 
-[node name="Leaf" type="Sprite2D" parent="Doors/Porta5/PanelA"]
-z_index = 0
+[node name="Leaf" type="Sprite2D" parent="Doors/Porta5/PanelA" unique_id=193394700]
+modulate = Color(0.42, 0.36, 0.52, 1)
 texture_filter = 1
 position = Vector2(0, 48)
-texture = ExtResource("2_tex")
 scale = Vector2(7.5, 24)
-modulate = Color(0.42, 0.36, 0.52, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Neon" type="Sprite2D" parent="Doors/Porta5/PanelA"]
+[node name="Neon" type="Sprite2D" parent="Doors/Porta5/PanelA" unique_id=621357409]
+modulate = Color(0.25, 0.92, 1, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(13.2, 48)
-texture = ExtResource("2_tex")
 scale = Vector2(1.2, 24)
-modulate = Color(0.25, 0.92, 1.0, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="PanelB" type="Node2D" parent="Doors/Porta5"]
+[node name="PanelB" type="Node2D" parent="Doors/Porta5" unique_id=858708295]
 position = Vector2(-33, 96)
 
-[node name="Leaf" type="Sprite2D" parent="Doors/Porta5/PanelB"]
-z_index = 0
+[node name="Leaf" type="Sprite2D" parent="Doors/Porta5/PanelB" unique_id=684326852]
+modulate = Color(0.42, 0.36, 0.52, 1)
 texture_filter = 1
 position = Vector2(0, -48)
-texture = ExtResource("2_tex")
 scale = Vector2(7.5, 24)
-modulate = Color(0.42, 0.36, 0.52, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Neon" type="Sprite2D" parent="Doors/Porta5/PanelB"]
+[node name="Neon" type="Sprite2D" parent="Doors/Porta5/PanelB" unique_id=1870669942]
+modulate = Color(0.25, 0.92, 1, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(13.2, -48)
-texture = ExtResource("2_tex")
 scale = Vector2(1.2, 24)
-modulate = Color(0.25, 0.92, 1.0, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Lamp" type="Sprite2D" parent="Doors/Porta5"]
+[node name="Lamp" type="Sprite2D" parent="Doors/Porta5" unique_id=223066830]
+modulate = Color(0.35, 0.08, 0.1, 1)
 z_index = 2
 texture_filter = 1
 position = Vector2(-60, -141)
-texture = ExtResource("14_tex")
 scale = Vector2(0.516, 0.516)
-modulate = Color(0.35, 0.08, 0.1, 1.0)
-[node name="Alert" type="Sprite2D" parent="Doors/Porta5"]
+texture = ExtResource("14_tex")
+
+[node name="Alert" type="Sprite2D" parent="Doors/Porta5" unique_id=2041513568]
+modulate = Color(1, 0.15, 0.2, 0.6)
 z_index = -1
 texture_filter = 1
 position = Vector2(72, 0)
-texture = ExtResource("14_tex")
 scale = Vector2(2, 2)
-modulate = Color(1.0, 0.15, 0.2, 0.6)
+texture = ExtResource("14_tex")
 
-[node name="Porta6" type="Node2D" parent="Doors"]
+[node name="Porta6" type="Node2D" parent="Doors" unique_id=878188605]
 position = Vector2(1320, 1140)
 rotation = 3.141593
 script = ExtResource("s_door")
 Inward = Vector2(-1, 0)
 
-[node name="Mat" type="Sprite2D" parent="Doors/Porta6"]
+[node name="Mat" type="Sprite2D" parent="Doors/Porta6" unique_id=337141349]
+modulate = Color(0.06, 0.02, 0.08, 0.55)
 z_index = -2
 texture_filter = 1
 position = Vector2(39, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(19.5, 51)
-modulate = Color(0.06, 0.02, 0.08, 0.55)
+texture = ExtResource("2_tex")
 
-[node name="Opening" type="Sprite2D" parent="Doors/Porta6"]
-z_index = 0
+[node name="Opening" type="Sprite2D" parent="Doors/Porta6" unique_id=2139059609]
+modulate = Color(0.02, 0.01, 0.04, 1)
 texture_filter = 1
 position = Vector2(-60, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 48)
-modulate = Color(0.02, 0.01, 0.04, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Frame0" type="Sprite2D" parent="Doors/Porta6"]
+[node name="Frame0" type="Sprite2D" parent="Doors/Porta6" unique_id=1803884244]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-60, -102)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 3.3)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Post0" type="Sprite2D" parent="Doors/Porta6"]
+[node name="Post0" type="Sprite2D" parent="Doors/Porta6" unique_id=666944719]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-7.2, -102)
-texture = ExtResource("2_tex")
 scale = Vector2(5.4, 7.5)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Frame1" type="Sprite2D" parent="Doors/Porta6"]
+[node name="Frame1" type="Sprite2D" parent="Doors/Porta6" unique_id=288688622]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-60, 102)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 3.3)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Post1" type="Sprite2D" parent="Doors/Porta6"]
+[node name="Post1" type="Sprite2D" parent="Doors/Porta6" unique_id=1066768985]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-7.2, 102)
-texture = ExtResource("2_tex")
 scale = Vector2(5.4, 7.5)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="PanelA" type="Node2D" parent="Doors/Porta6"]
+[node name="PanelA" type="Node2D" parent="Doors/Porta6" unique_id=1410059338]
 position = Vector2(-33, -96)
 
-[node name="Leaf" type="Sprite2D" parent="Doors/Porta6/PanelA"]
-z_index = 0
+[node name="Leaf" type="Sprite2D" parent="Doors/Porta6/PanelA" unique_id=918846926]
+modulate = Color(0.42, 0.36, 0.52, 1)
 texture_filter = 1
 position = Vector2(0, 48)
-texture = ExtResource("2_tex")
 scale = Vector2(7.5, 24)
-modulate = Color(0.42, 0.36, 0.52, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Neon" type="Sprite2D" parent="Doors/Porta6/PanelA"]
+[node name="Neon" type="Sprite2D" parent="Doors/Porta6/PanelA" unique_id=1248366473]
+modulate = Color(0.25, 0.92, 1, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(13.2, 48)
-texture = ExtResource("2_tex")
 scale = Vector2(1.2, 24)
-modulate = Color(0.25, 0.92, 1.0, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="PanelB" type="Node2D" parent="Doors/Porta6"]
+[node name="PanelB" type="Node2D" parent="Doors/Porta6" unique_id=1677462851]
 position = Vector2(-33, 96)
 
-[node name="Leaf" type="Sprite2D" parent="Doors/Porta6/PanelB"]
-z_index = 0
+[node name="Leaf" type="Sprite2D" parent="Doors/Porta6/PanelB" unique_id=647038777]
+modulate = Color(0.42, 0.36, 0.52, 1)
 texture_filter = 1
 position = Vector2(0, -48)
-texture = ExtResource("2_tex")
 scale = Vector2(7.5, 24)
-modulate = Color(0.42, 0.36, 0.52, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Neon" type="Sprite2D" parent="Doors/Porta6/PanelB"]
+[node name="Neon" type="Sprite2D" parent="Doors/Porta6/PanelB" unique_id=309489859]
+modulate = Color(0.25, 0.92, 1, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(13.2, -48)
-texture = ExtResource("2_tex")
 scale = Vector2(1.2, 24)
-modulate = Color(0.25, 0.92, 1.0, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Lamp" type="Sprite2D" parent="Doors/Porta6"]
+[node name="Lamp" type="Sprite2D" parent="Doors/Porta6" unique_id=651143360]
+modulate = Color(0.35, 0.08, 0.1, 1)
 z_index = 2
 texture_filter = 1
 position = Vector2(-60, -141)
-texture = ExtResource("14_tex")
 scale = Vector2(0.516, 0.516)
-modulate = Color(0.35, 0.08, 0.1, 1.0)
-[node name="Alert" type="Sprite2D" parent="Doors/Porta6"]
+texture = ExtResource("14_tex")
+
+[node name="Alert" type="Sprite2D" parent="Doors/Porta6" unique_id=1229549260]
+modulate = Color(1, 0.15, 0.2, 0.6)
 z_index = -1
 texture_filter = 1
 position = Vector2(72, 0)
-texture = ExtResource("14_tex")
 scale = Vector2(2, 2)
-modulate = Color(1.0, 0.15, 0.2, 0.6)
+texture = ExtResource("14_tex")
 
-[node name="Entrance" type="Node2D" parent="Doors"]
+[node name="Entrance" type="Node2D" parent="Doors" unique_id=1298017274]
 position = Vector2(0, 1560)
 rotation = -1.570796
 
-[node name="Mat" type="Sprite2D" parent="Doors/Entrance"]
+[node name="Mat" type="Sprite2D" parent="Doors/Entrance" unique_id=1104187882]
+modulate = Color(0.06, 0.02, 0.08, 0.55)
 z_index = -2
 texture_filter = 1
 position = Vector2(39, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(19.5, 51)
-modulate = Color(0.06, 0.02, 0.08, 0.55)
+texture = ExtResource("2_tex")
 
-[node name="Opening" type="Sprite2D" parent="Doors/Entrance"]
-z_index = 0
+[node name="Opening" type="Sprite2D" parent="Doors/Entrance" unique_id=1417210711]
+modulate = Color(0.02, 0.01, 0.04, 1)
 texture_filter = 1
 position = Vector2(-60, 0)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 48)
-modulate = Color(0.02, 0.01, 0.04, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Frame0" type="Sprite2D" parent="Doors/Entrance"]
+[node name="Frame0" type="Sprite2D" parent="Doors/Entrance" unique_id=1683103197]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-60, -102)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 3.3)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Post0" type="Sprite2D" parent="Doors/Entrance"]
+[node name="Post0" type="Sprite2D" parent="Doors/Entrance" unique_id=1205958939]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-7.2, -102)
-texture = ExtResource("2_tex")
 scale = Vector2(5.4, 7.5)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Frame1" type="Sprite2D" parent="Doors/Entrance"]
+[node name="Frame1" type="Sprite2D" parent="Doors/Entrance" unique_id=675501357]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-60, 102)
-texture = ExtResource("2_tex")
 scale = Vector2(30, 3.3)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Post1" type="Sprite2D" parent="Doors/Entrance"]
+[node name="Post1" type="Sprite2D" parent="Doors/Entrance" unique_id=856730783]
+modulate = Color(1, 0.78, 0.2, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(-7.2, 102)
-texture = ExtResource("2_tex")
 scale = Vector2(5.4, 7.5)
-modulate = Color(1.0, 0.78, 0.2, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="PanelA" type="Node2D" parent="Doors/Entrance"]
+[node name="PanelA" type="Node2D" parent="Doors/Entrance" unique_id=96575742]
 position = Vector2(-33, -96)
 
-[node name="Leaf" type="Sprite2D" parent="Doors/Entrance/PanelA"]
-z_index = 0
+[node name="Leaf" type="Sprite2D" parent="Doors/Entrance/PanelA" unique_id=512120]
+modulate = Color(0.42, 0.36, 0.52, 1)
 texture_filter = 1
 position = Vector2(0, 48)
-texture = ExtResource("2_tex")
 scale = Vector2(7.5, 24)
-modulate = Color(0.42, 0.36, 0.52, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Neon" type="Sprite2D" parent="Doors/Entrance/PanelA"]
+[node name="Neon" type="Sprite2D" parent="Doors/Entrance/PanelA" unique_id=1925641004]
+modulate = Color(0.25, 0.92, 1, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(13.2, 48)
-texture = ExtResource("2_tex")
 scale = Vector2(1.2, 24)
-modulate = Color(0.25, 0.92, 1.0, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="PanelB" type="Node2D" parent="Doors/Entrance"]
+[node name="PanelB" type="Node2D" parent="Doors/Entrance" unique_id=2004882428]
 position = Vector2(-33, 96)
 
-[node name="Leaf" type="Sprite2D" parent="Doors/Entrance/PanelB"]
-z_index = 0
+[node name="Leaf" type="Sprite2D" parent="Doors/Entrance/PanelB" unique_id=1028884514]
+modulate = Color(0.42, 0.36, 0.52, 1)
 texture_filter = 1
 position = Vector2(0, -48)
-texture = ExtResource("2_tex")
 scale = Vector2(7.5, 24)
-modulate = Color(0.42, 0.36, 0.52, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Neon" type="Sprite2D" parent="Doors/Entrance/PanelB"]
+[node name="Neon" type="Sprite2D" parent="Doors/Entrance/PanelB" unique_id=970516632]
+modulate = Color(0.25, 0.92, 1, 1)
 z_index = 1
 texture_filter = 1
 position = Vector2(13.2, -48)
-texture = ExtResource("2_tex")
 scale = Vector2(1.2, 24)
-modulate = Color(0.25, 0.92, 1.0, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Lamp" type="Sprite2D" parent="Doors/Entrance"]
+[node name="Lamp" type="Sprite2D" parent="Doors/Entrance" unique_id=2146753531]
+modulate = Color(0.35, 0.08, 0.1, 1)
 z_index = 2
 texture_filter = 1
 position = Vector2(-60, -141)
-texture = ExtResource("14_tex")
 scale = Vector2(0.516, 0.516)
-modulate = Color(0.35, 0.08, 0.1, 1.0)
+texture = ExtResource("14_tex")
 
-
-[node name="Exit" type="StaticBody2D" parent="."]
+[node name="Exit" type="StaticBody2D" parent="." unique_id=1047575073]
+z_index = 1
 position = Vector2(0, -1590)
-collision_layer = 1
 collision_mask = 0
 script = ExtResource("s_exit")
-z_index = 1
 
-[node name="Shape" type="CollisionShape2D" parent="Exit"]
+[node name="Shape" type="CollisionShape2D" parent="Exit" unique_id=437463654]
 shape = SubResource("rect_11")
 
-[node name="Arch" type="Sprite2D" parent="Exit"]
-z_index = 0
+[node name="Arch" type="Sprite2D" parent="Exit" unique_id=46074353]
 texture_filter = 1
 position = Vector2(0, -90)
-texture = ExtResource("t_arch")
 scale = Vector2(3.75, 3.75)
+texture = ExtResource("t_arch")
 
-[node name="Bars" type="Node2D" parent="Exit"]
+[node name="Bars" type="Node2D" parent="Exit" unique_id=1983521238]
 z_index = 1
 
-[node name="Bar0" type="Sprite2D" parent="Exit/Bars"]
-z_index = 0
+[node name="Bar0" type="Sprite2D" parent="Exit/Bars" unique_id=432266768]
+modulate = Color(1, 0.2, 0.45, 1)
 texture_filter = 1
 position = Vector2(-96, -72)
-texture = ExtResource("2_tex")
 scale = Vector2(2.25, 51)
-modulate = Color(1.0, 0.2, 0.45, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Bar1" type="Sprite2D" parent="Exit/Bars"]
-z_index = 0
+[node name="Bar1" type="Sprite2D" parent="Exit/Bars" unique_id=1590167806]
+modulate = Color(1, 0.2, 0.45, 1)
 texture_filter = 1
 position = Vector2(-48, -72)
-texture = ExtResource("2_tex")
 scale = Vector2(2.25, 51)
-modulate = Color(1.0, 0.2, 0.45, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Bar2" type="Sprite2D" parent="Exit/Bars"]
-z_index = 0
+[node name="Bar2" type="Sprite2D" parent="Exit/Bars" unique_id=1725677621]
+modulate = Color(1, 0.2, 0.45, 1)
 texture_filter = 1
 position = Vector2(0, -72)
-texture = ExtResource("2_tex")
 scale = Vector2(2.25, 51)
-modulate = Color(1.0, 0.2, 0.45, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Bar3" type="Sprite2D" parent="Exit/Bars"]
-z_index = 0
+[node name="Bar3" type="Sprite2D" parent="Exit/Bars" unique_id=515832747]
+modulate = Color(1, 0.2, 0.45, 1)
 texture_filter = 1
 position = Vector2(48, -72)
-texture = ExtResource("2_tex")
 scale = Vector2(2.25, 51)
-modulate = Color(1.0, 0.2, 0.45, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Bar4" type="Sprite2D" parent="Exit/Bars"]
-z_index = 0
+[node name="Bar4" type="Sprite2D" parent="Exit/Bars" unique_id=659149331]
+modulate = Color(1, 0.2, 0.45, 1)
 texture_filter = 1
 position = Vector2(96, -72)
-texture = ExtResource("2_tex")
 scale = Vector2(2.25, 51)
-modulate = Color(1.0, 0.2, 0.45, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="BarTop" type="Sprite2D" parent="Exit/Bars"]
-z_index = 0
+[node name="BarTop" type="Sprite2D" parent="Exit/Bars" unique_id=543283618]
+modulate = Color(1, 0.2, 0.45, 1)
 texture_filter = 1
 position = Vector2(0, -12)
-texture = ExtResource("2_tex")
 scale = Vector2(54, 3)
-modulate = Color(1.0, 0.2, 0.45, 1.0)
+texture = ExtResource("2_tex")
 
-[node name="Trigger" type="Area2D" parent="Exit"]
+[node name="Trigger" type="Area2D" parent="Exit" unique_id=1260169882]
 position = Vector2(0, -120)
 collision_layer = 0
 collision_mask = 2
 
-[node name="Shape" type="CollisionShape2D" parent="Exit/Trigger"]
+[node name="Shape" type="CollisionShape2D" parent="Exit/Trigger" unique_id=1638627319]
 shape = SubResource("rect_12")
 
-[node name="Player" parent="." instance=ExtResource("3_pac")]
+[node name="Player" parent="." unique_id=1030451668 instance=ExtResource("3_pac")]
 position = Vector2(0, 1380)
 
-[node name="Managers" type="Node" parent="."]
+[node name="Managers" type="Node" parent="." unique_id=102067087]
 
-[node name="EnemySpawner" type="Node" parent="Managers"]
+[node name="EnemySpawner" type="Node" parent="Managers" unique_id=1975622139]
 script = ExtResource("5_scr")
 AutoSpawn = false
 EnemyScene = ExtResource("10_pac")
 
-[node name="DropManager" type="Node" parent="Managers"]
+[node name="DropManager" type="Node" parent="Managers" unique_id=1042035318]
 script = ExtResource("11_scr")
 DropScene = ExtResource("12_pac")
 ChipSprite = ExtResource("13_tex")
 HealSprite = ExtResource("14_tex")
 PointsSprite = ExtResource("2_tex")
 
-[node name="HordeDirector" type="Node" parent="Managers" node_paths=PackedStringArray("DoorsRoot", "Exit")]
+[node name="HordeDirector" type="Node" parent="Managers" unique_id=2082135335 node_paths=PackedStringArray("DoorsRoot", "Exit")]
 script = ExtResource("s_horde")
 CommonTypes = Array[ExtResource("4_scr")]([ExtResource("7_res"), ExtResource("7_res"), ExtResource("7_res"), ExtResource("6b_res"), ExtResource("6_res")])
 FichaType = ExtResource("7_res")
@@ -1382,122 +1303,91 @@ EliteType = ExtResource("8_res")
 BossType = ExtResource("9_res")
 StartStage = 11
 EndStage = 14
-LowerDoors = Array[int]([2, 5])
 DoorsRoot = NodePath("../../Doors")
 Exit = NodePath("../../Exit")
 StageLabel = "ATO 3 â€” FASE 1/5"
 
-[node name="Canvas_Static" type="CanvasLayer" parent="."]
+[node name="Canvas_Static" type="CanvasLayer" parent="." unique_id=577019984]
 
-[node name="HpBarBG" type="ColorRect" parent="Canvas_Static"]
-anchor_left = 0
-anchor_top = 0
-anchor_right = 0
-anchor_bottom = 0
+[node name="HpBarBG" type="ColorRect" parent="Canvas_Static" unique_id=1657206142]
 offset_left = 30.0
 offset_top = 30.0
 offset_right = 450.0
 offset_bottom = 64.0
-color = Color(0.1, 0.05, 0.15, 0.9)
 mouse_filter = 2
+color = Color(0.1, 0.05, 0.15, 0.9)
 
-[node name="Canvas_HUD" type="CanvasLayer" parent="." node_paths=PackedStringArray("WeaponSystem", "Horde")]
-layer = 1
+[node name="Canvas_HUD" type="CanvasLayer" parent="." unique_id=735946572 node_paths=PackedStringArray("WeaponSystem", "Horde")]
 script = ExtResource("17_scr")
 WeaponSystem = NodePath("../Player/WeaponSystem")
 Horde = NodePath("../Managers/HordeDirector")
 
-[node name="HpFill" type="ColorRect" parent="Canvas_HUD"]
-anchor_left = 0
-anchor_top = 0
-anchor_right = 0
-anchor_bottom = 0
+[node name="HpFill" type="ColorRect" parent="Canvas_HUD" unique_id=575134974]
 offset_left = 34.0
 offset_top = 34.0
 offset_right = 446.0
 offset_bottom = 60.0
-color = Color(1, 0.3, 0.8, 1.0)
 mouse_filter = 2
+color = Color(1, 0.3, 0.8, 1)
 
-[node name="HpText" type="Label" parent="Canvas_HUD"]
-anchor_left = 0
-anchor_top = 0
-anchor_right = 0
-anchor_bottom = 0
+[node name="HpText" type="Label" parent="Canvas_HUD" unique_id=821226250]
 offset_left = 30.0
 offset_top = 30.0
 offset_right = 450.0
 offset_bottom = 64.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 22
 horizontal_alignment = 1
 vertical_alignment = 1
-text = ""
-mouse_filter = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1.0)
-theme_override_font_sizes/font_size = 22
 
-[node name="Score" type="Label" parent="Canvas_HUD"]
-anchor_left = 1
-anchor_top = 0
-anchor_right = 1
-anchor_bottom = 0
+[node name="Score" type="Label" parent="Canvas_HUD" unique_id=239941242]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
 offset_left = -530.0
 offset_top = 30.0
 offset_right = -30.0
 offset_bottom = 70.0
-horizontal_alignment = 2
-vertical_alignment = 0
-text = ""
-mouse_filter = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1.0)
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 32
+horizontal_alignment = 2
 
-[node name="Chips" type="Label" parent="Canvas_HUD"]
-anchor_left = 1
-anchor_top = 0
-anchor_right = 1
-anchor_bottom = 0
+[node name="Chips" type="Label" parent="Canvas_HUD" unique_id=884522398]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
 offset_left = -530.0
 offset_top = 75.0
 offset_right = -30.0
 offset_bottom = 115.0
-horizontal_alignment = 2
-vertical_alignment = 0
-text = ""
-mouse_filter = 2
-theme_override_colors/font_color = Color(1, 0.85, 0.15, 1.0)
+theme_override_colors/font_color = Color(1, 0.85, 0.15, 1)
 theme_override_font_sizes/font_size = 32
+horizontal_alignment = 2
 
-[node name="TimerLabel" type="Label" parent="Canvas_HUD"]
+[node name="TimerLabel" type="Label" parent="Canvas_HUD" unique_id=193320692]
+anchors_preset = 5
 anchor_left = 0.5
-anchor_top = 0
 anchor_right = 0.5
-anchor_bottom = 0
 offset_left = -350.0
 offset_top = 30.0
 offset_right = 350.0
 offset_bottom = 70.0
-horizontal_alignment = 1
-vertical_alignment = 0
-text = ""
-mouse_filter = 2
-theme_override_colors/font_color = Color(1, 0.6, 0.2, 1.0)
+theme_override_colors/font_color = Color(1, 0.6, 0.2, 1)
 theme_override_font_sizes/font_size = 30
+horizontal_alignment = 1
 
-[node name="Weapons" type="RichTextLabel" parent="Canvas_HUD"]
-anchor_left = 0
-anchor_top = 0
-anchor_right = 0
-anchor_bottom = 0
+[node name="Weapons" type="RichTextLabel" parent="Canvas_HUD" unique_id=338892233]
 offset_left = 30.0
 offset_top = 80.0
 offset_right = 830.0
 offset_bottom = 480.0
-bbcode_enabled = true
-scroll_active = false
 mouse_filter = 2
 theme_override_font_sizes/normal_font_size = 24
+bbcode_enabled = true
+scroll_active = false
 
-[node name="Banner" type="Label" parent="Canvas_HUD"]
+[node name="Banner" type="Label" parent="Canvas_HUD" unique_id=1983598035]
+anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
@@ -1506,26 +1396,24 @@ offset_left = -700.0
 offset_top = -270.0
 offset_right = 700.0
 offset_bottom = -170.0
+theme_override_colors/font_color = Color(1, 0.5, 0, 1)
+theme_override_font_sizes/font_size = 64
 horizontal_alignment = 1
 vertical_alignment = 1
-text = ""
-mouse_filter = 2
-theme_override_colors/font_color = Color(1, 0.5, 0, 1.0)
-theme_override_font_sizes/font_size = 64
 
-[node name="Canvas_Pointers" type="CanvasLayer" parent="."]
+[node name="Canvas_Pointers" type="CanvasLayer" parent="." unique_id=82372241]
 layer = 2
 
-[node name="Pointers" type="Node2D" parent="Canvas_Pointers"]
+[node name="Pointers" type="Node2D" parent="Canvas_Pointers" unique_id=1869806927]
 script = ExtResource("s_pointers")
 ArrowTexture = ExtResource("t_tri")
 
-[node name="Canvas_EndScreen" type="CanvasLayer" parent="."]
+[node name="Canvas_EndScreen" type="CanvasLayer" parent="." unique_id=1430508615]
 layer = 20
 script = ExtResource("25_scr")
 VictoryTitle = "ATO 3 CONCLUÃDO!"
 
-[node name="Panel" type="ColorRect" parent="Canvas_EndScreen"]
+[node name="Panel" type="ColorRect" parent="Canvas_EndScreen" unique_id=998641797]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -1533,7 +1421,8 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 0, 0, 0.85)
 
-[node name="Title" type="Label" parent="Canvas_EndScreen/Panel"]
+[node name="Title" type="Label" parent="Canvas_EndScreen/Panel" unique_id=1725518227]
+layout_mode = 0
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
@@ -1542,14 +1431,13 @@ offset_left = -800.0
 offset_top = -205.0
 offset_right = 800.0
 offset_bottom = -75.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 80
 horizontal_alignment = 1
 vertical_alignment = 1
-text = ""
-mouse_filter = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1.0)
-theme_override_font_sizes/font_size = 80
 
-[node name="Stats" type="Label" parent="Canvas_EndScreen/Panel"]
+[node name="Stats" type="Label" parent="Canvas_EndScreen/Panel" unique_id=1577821359]
+layout_mode = 0
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
@@ -1558,14 +1446,13 @@ offset_left = -500.0
 offset_top = -70.0
 offset_right = 500.0
 offset_bottom = 50.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 36
 horizontal_alignment = 1
 vertical_alignment = 1
-text = ""
-mouse_filter = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1.0)
-theme_override_font_sizes/font_size = 36
 
-[node name="Restart" type="Button" parent="Canvas_EndScreen/Panel"]
+[node name="Restart" type="Button" parent="Canvas_EndScreen/Panel" unique_id=659952535]
+layout_mode = 0
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
@@ -1576,26 +1463,1074 @@ offset_right = 190.0
 offset_bottom = 195.0
 flat = true
 
-[node name="Color" type="ColorRect" parent="Canvas_EndScreen/Panel/Restart"]
-anchors_preset = 15
+[node name="Color" type="ColorRect" parent="Canvas_EndScreen/Panel/Restart" unique_id=1946046324]
+layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(1, 0.3, 0.8, 1.0)
 mouse_filter = 2
+color = Color(1, 0.3, 0.8, 1)
 
-[node name="Label" type="Label" parent="Canvas_EndScreen/Panel/Restart"]
-anchors_preset = 15
+[node name="Label" type="Label" parent="Canvas_EndScreen/Panel/Restart" unique_id=424851492]
+layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 36
+text = "REINICIAR"
 horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 3
-text = "REINICIAR"
-mouse_filter = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1.0)
-theme_override_font_sizes/font_size = 36
 
+[node name="Decor" type="Node2D" parent="."]
+
+[node name="ChairN0" type="Sprite2D" parent="Decor"]
+z_index = -1
+texture_filter = 1
+position = Vector2(-90, -70)
+scale = Vector2(3.6, 3.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(658, 292, 13, 28)
+
+[node name="ChairN1" type="Sprite2D" parent="Decor"]
+z_index = -1
+texture_filter = 1
+position = Vector2(90, -70)
+scale = Vector2(3.6, 3.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(658, 292, 13, 28)
+
+[node name="ChairS0" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-90, 330)
+scale = Vector2(3.6, 3.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="ChairS1" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(90, 330)
+scale = Vector2(3.6, 3.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="Shadow_Poker" type="Sprite2D" parent="Decor"]
+modulate = Color(0, 0, 0, 0.42)
+z_index = 3
+texture_filter = 1
+position = Vector2(0, 240)
+scale = Vector2(10, 7.4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="PokerCards" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-60, 150)
+rotation = -0.2
+scale = Vector2(4.2, 4.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="PokerChips0" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(50, 100)
+scale = Vector2(5, 5)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="PokerChips1" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(30, 170)
+rotation = 0.15
+scale = Vector2(5, 5)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="PokerCock" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-150, 110)
+scale = Vector2(3.4, 3.4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(821, 274, 6, 11)
+
+[node name="PokerGlass" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(140, 90)
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(805, 243, 7, 8)
+
+[node name="Shadow_RouletteNW" type="Sprite2D" parent="Decor"]
+modulate = Color(0, 0, 0, 0.42)
+z_index = 3
+texture_filter = 1
+position = Vector2(-460, -370)
+scale = Vector2(14, 8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Shadow_RouletteNE" type="Sprite2D" parent="Decor"]
+modulate = Color(0, 0, 0, 0.42)
+z_index = 3
+texture_filter = 1
+position = Vector2(460, -370)
+scale = Vector2(14, 8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="RoulCockL" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-640, -450)
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(821, 274, 6, 11)
+
+[node name="RoulCardsL" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-300, -500)
+rotation = 0.3
+scale = Vector2(3.4, 3.4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="RoulChipsL" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-620, -410)
+scale = Vector2(5, 5)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="RoulCockR" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(640, -450)
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(804, 274, 6, 11)
+
+[node name="RoulCardsR" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(300, -500)
+rotation = -0.3
+scale = Vector2(3.4, 3.4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="RoulChipsR" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(620, -410)
+scale = Vector2(5, 5)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="RugSuitR0" type="Sprite2D" parent="Decor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(-250, -450)
+scale = Vector2(6, 6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(801, 401, 14, 15)
+
+[node name="RugSuitR1" type="Sprite2D" parent="Decor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(250, -450)
+scale = Vector2(6, 6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(849, 401, 13, 15)
+
+[node name="RugSuitR2" type="Sprite2D" parent="Decor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(0, -530)
+scale = Vector2(6, 6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(817, 401, 14, 15)
+
+[node name="RugSuitR3" type="Sprite2D" parent="Decor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(0, -370)
+scale = Vector2(6, 6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(834, 401, 12, 15)
+
+[node name="RugSuitC0" type="Sprite2D" parent="Decor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(-260, 110)
+scale = Vector2(6, 6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(801, 401, 14, 15)
+
+[node name="RugSuitC1" type="Sprite2D" parent="Decor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(260, 110)
+scale = Vector2(6, 6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(849, 401, 13, 15)
+
+[node name="RugSuitC2" type="Sprite2D" parent="Decor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(-260, 220)
+scale = Vector2(6, 6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(817, 401, 14, 15)
+
+[node name="RugSuitC3" type="Sprite2D" parent="Decor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(260, 220)
+scale = Vector2(6, 6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(834, 401, 12, 15)
+
+[node name="StoolNW0" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-980, -830)
+scale = Vector2(3.6, 3.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(642, 269, 13, 19)
+
+[node name="StoolNW1" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-980, -730)
+scale = Vector2(3.6, 3.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(642, 269, 13, 19)
+
+[node name="CardsNW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1240, -810)
+rotation = 0.12
+scale = Vector2(3.6, 3.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="CockNW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1300, -770)
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(821, 274, 6, 11)
+
+[node name="ChipsNW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1180, -730)
+scale = Vector2(4.6, 4.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="Shadow_CounterNW" type="Sprite2D" parent="Decor"]
+modulate = Color(0, 0, 0, 0.42)
+z_index = 3
+texture_filter = 1
+position = Vector2(-1140, -700)
+scale = Vector2(6.4, 3.4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="StoolNE0" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(980, -830)
+scale = Vector2(3.6, 3.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(642, 269, 13, 19)
+
+[node name="StoolNE1" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(980, -730)
+scale = Vector2(3.6, 3.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(642, 269, 13, 19)
+
+[node name="CardsNE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1240, -810)
+rotation = -0.12
+scale = Vector2(3.6, 3.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="CockNE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1300, -770)
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(821, 274, 6, 11)
+
+[node name="ChipsNE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1180, -730)
+scale = Vector2(4.6, 4.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="Shadow_CounterNE" type="Sprite2D" parent="Decor"]
+modulate = Color(0, 0, 0, 0.42)
+z_index = 3
+texture_filter = 1
+position = Vector2(1140, -700)
+scale = Vector2(6.4, 3.4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="StoolSW0" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-980, 610)
+scale = Vector2(3.6, 3.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(642, 269, 13, 19)
+
+[node name="StoolSW1" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-980, 710)
+scale = Vector2(3.6, 3.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(642, 269, 13, 19)
+
+[node name="CardsSW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1240, 690)
+rotation = 0.12
+scale = Vector2(3.6, 3.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="CockSW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1300, 650)
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(821, 274, 6, 11)
+
+[node name="ChipsSW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1180, 740)
+scale = Vector2(4.6, 4.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="Shadow_CounterSW" type="Sprite2D" parent="Decor"]
+modulate = Color(0, 0, 0, 0.42)
+z_index = 3
+texture_filter = 1
+position = Vector2(-1140, 730)
+scale = Vector2(6.4, 3.4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="StoolSE0" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(980, 610)
+scale = Vector2(3.6, 3.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(642, 269, 13, 19)
+
+[node name="StoolSE1" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(980, 710)
+scale = Vector2(3.6, 3.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(642, 269, 13, 19)
+
+[node name="CardsSE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1240, 690)
+rotation = -0.12
+scale = Vector2(3.6, 3.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="CockSE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1300, 650)
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(821, 274, 6, 11)
+
+[node name="ChipsSE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1180, 740)
+scale = Vector2(4.6, 4.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="Shadow_CounterSE" type="Sprite2D" parent="Decor"]
+modulate = Color(0, 0, 0, 0.42)
+z_index = 3
+texture_filter = 1
+position = Vector2(1140, 730)
+scale = Vector2(6.4, 3.4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Plant_NW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1255, -1480)
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(615, 318, 36, 67)
+
+[node name="Plant_NE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1255, -1480)
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+flip_h = true
+region_enabled = true
+region_rect = Rect2(615, 318, 36, 67)
+
+[node name="Plant_MidW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1255, 900)
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(615, 318, 36, 67)
+
+[node name="Plant_MidE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1255, 900)
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+flip_h = true
+region_enabled = true
+region_rect = Rect2(615, 318, 36, 67)
+
+[node name="Plant_EntradaW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-220, 1478)
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(615, 322, 36, 65)
+
+[node name="Plant_EntradaE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(220, 1478)
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+flip_h = true
+region_enabled = true
+region_rect = Rect2(615, 322, 36, 65)
+
+[node name="Litter0" type="Sprite2D" parent="Decor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(672, 942)
+rotation = -0.76
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter1" type="Sprite2D" parent="Decor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(900, 1055)
+rotation = 0.17
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter2" type="Sprite2D" parent="Decor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(916, 598)
+rotation = 0.99
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter3" type="Sprite2D" parent="Decor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(649, -108)
+rotation = 0.32
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter4" type="Sprite2D" parent="Decor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-1009, 1088)
+rotation = -0.62
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter5" type="Sprite2D" parent="Decor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-535, 1202)
+rotation = 1.17
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter6" type="Sprite2D" parent="Decor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-922, -1107)
+rotation = -0.83
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter7" type="Sprite2D" parent="Decor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-380, 776)
+rotation = -0.65
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter8" type="Sprite2D" parent="Decor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(867, -1332)
+rotation = -0.15
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter9" type="Sprite2D" parent="Decor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-1118, 329)
+rotation = -0.37
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter10" type="Sprite2D" parent="Decor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(391, -873)
+rotation = -1.03
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter11" type="Sprite2D" parent="Decor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(167, -137)
+rotation = 1.09
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter12" type="Sprite2D" parent="Decor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-159, -573)
+rotation = 1.35
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter13" type="Sprite2D" parent="Decor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(918, -305)
+rotation = 0.44
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="SlotRow_E" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+position = Vector2(730, -1470)
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/SlotRow_E"]
+shape = SubResource("rect_slotrow")
+
+[node name="S0" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+texture_filter = 1
+position = Vector2(-400, 0)
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S1" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+texture_filter = 1
+position = Vector2(-320, 0)
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S2" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+texture_filter = 1
+position = Vector2(-240, 0)
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S3" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+texture_filter = 1
+position = Vector2(-160, 0)
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S4" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+texture_filter = 1
+position = Vector2(-80, 0)
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S5" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+texture_filter = 1
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S6" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+texture_filter = 1
+position = Vector2(80, 0)
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S7" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+texture_filter = 1
+position = Vector2(160, 0)
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S8" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+texture_filter = 1
+position = Vector2(240, 0)
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S9" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+texture_filter = 1
+position = Vector2(320, 0)
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S10" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+texture_filter = 1
+position = Vector2(400, 0)
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="SlotRow_W" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+position = Vector2(-730, -1470)
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/SlotRow_W"]
+shape = SubResource("rect_slotrow")
+
+[node name="S0" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+texture_filter = 1
+position = Vector2(400, 0)
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S1" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+texture_filter = 1
+position = Vector2(320, 0)
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S2" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+texture_filter = 1
+position = Vector2(240, 0)
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S3" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+texture_filter = 1
+position = Vector2(160, 0)
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S4" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+texture_filter = 1
+position = Vector2(80, 0)
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S5" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+texture_filter = 1
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S6" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+texture_filter = 1
+position = Vector2(-80, 0)
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S7" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+texture_filter = 1
+position = Vector2(-160, 0)
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S8" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+texture_filter = 1
+position = Vector2(-240, 0)
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S9" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+texture_filter = 1
+position = Vector2(-320, 0)
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S10" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+texture_filter = 1
+position = Vector2(-400, 0)
+scale = Vector2(4, 4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="NStool_W0" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-330, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E0" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(330, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_W1" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-410, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E1" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(410, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_W2" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-490, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E2" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(490, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_W3" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-570, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E3" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(570, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_W4" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-650, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E4" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(650, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_W5" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-730, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E5" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(730, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_W6" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-810, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E6" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(810, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_W7" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-890, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E7" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(890, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_W8" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-970, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E8" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(970, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_W9" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1050, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E9" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1050, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_W10" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1130, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E10" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1130, -1372)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
