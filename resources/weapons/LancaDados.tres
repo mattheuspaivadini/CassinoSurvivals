@@ -7,7 +7,7 @@
 
 [resource]
 script = ExtResource("1_s")
-WeaponName = "Rifle de CaÃ§a"
+WeaponName = "Rifle de Caça"
 ProjectileColor = Color(0.4, 1, 0.3, 1)
 WeaponSprite = ExtResource("2_tex")
 WeaponSpriteScale = 3.1

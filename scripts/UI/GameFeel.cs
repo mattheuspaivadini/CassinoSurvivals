@@ -166,7 +166,7 @@ public static class GameFeel
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         label.AddThemeFontSizeOverride("font_size", fontSize);
-        label.AddThemeFontOverride("font", new SystemFont { FontWeight = 800 });
+        label.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
         label.AddThemeColorOverride("font_color", color);
         label.AddThemeColorOverride("font_outline_color", Colors.Black);
         label.AddThemeConstantOverride("outline_size", 5);

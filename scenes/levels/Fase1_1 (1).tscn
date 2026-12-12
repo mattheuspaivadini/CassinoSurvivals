@@ -3336,7 +3336,7 @@ EliteType = ExtResource("8_res")
 BossType = ExtResource("9_res")
 DoorsRoot = NodePath("../../Doors")
 Exit = NodePath("../../Exit")
-StageLabel = "ATO 1 â€” FASE 1/5"
+StageLabel = "ATO 1 — FASE 1/5"
 
 [node name="Canvas_Static" type="CanvasLayer" parent="." unique_id=2135351419]
 
@@ -3442,7 +3442,7 @@ ArrowTexture = ExtResource("t_tri")
 [node name="Canvas_EndScreen" type="CanvasLayer" parent="." unique_id=136437695]
 layer = 20
 script = ExtResource("25_scr")
-VictoryTitle = "FASE 1 CONCLUÃDA!"
+VictoryTitle = "FASE 1 CONCLUÍDA!"
 
 [node name="Panel" type="ColorRect" parent="Canvas_EndScreen" unique_id=1857125526]
 anchors_preset = 15
