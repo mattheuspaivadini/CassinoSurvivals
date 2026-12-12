@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 /// <summary>
@@ -87,11 +88,31 @@ public static class MetaProgress
     {
         if (loaded) return;
         loaded = true;
+        LoadFrom(SavePath);
+    }
+
+    static void LoadFrom(string file)
+    {
         var cfg = new ConfigFile();
-        if (cfg.Load(SavePath) != Error.Ok) return;
+        if (cfg.Load(file) != Error.Ok) return;
         dollars = (int)cfg.GetValue("meta", "dollars", 0);
         for (int i = 0; i < levels.Length; i++)
             levels[i] = Mathf.Clamp((int)cfg.GetValue("upgrades", Names[i], 0), 0, MaxLevel);
+    }
+
+    /// <summary>Zera o estado em memória e desliga a leitura do arquivo real (usado pelo SelfCheck).</summary>
+    public static void ResetMemoryForTest()
+    {
+        dollars = 0;
+        Array.Clear(levels, 0, levels.Length);
+        loaded = true;
+    }
+
+    /// <summary>Carrega um perfil de um arquivo específico (SelfCheck); caminho inexistente permanece zerado.</summary>
+    public static void LoadForTest(string path)
+    {
+        ResetMemoryForTest();
+        if (!string.IsNullOrEmpty(path)) LoadFrom(path);
     }
 
     static void Save()

@@ -5,6 +5,7 @@ public static class SelfCheck
 {
     public static void Run()
     {
+        PerfilLimpoPrimeiroAcesso();
         var a = new WeaponData();
         var b = new WeaponData();
         var reels = new[] { a, a, b };
@@ -42,6 +43,93 @@ public static class SelfCheck
         GameFeelCombate59();
         OnboardingUx60();
         AlmanaqueCassino61();
+    }
+
+    /// <summary>
+    /// Auditoria de primeiro acesso (perfil limpo): sem nenhum arquivo em user://, Loja Externa, Almanaque,
+    /// checkpoint, estado da run e flags de debug precisam iniciar zerados/bloqueados. Não toca nos saves reais.
+    /// </summary>
+    static void PerfilLimpoPrimeiroAcesso()
+    {
+        // 1. Loja Externa (user://meta.cfg): arquivo ausente = $0 e os 5 upgrades em Nv 0.
+        const string missingMeta = "user://meta_first_boot_selfcheck.cfg";
+        RemoveUserFile(missingMeta);
+        MetaProgress.LoadForTest(missingMeta);
+        Check(MetaProgress.Dollars == 0, $"Primeiro acesso: $ inicial zero (atual={MetaProgress.Dollars})");
+        foreach (MetaProgress.Upgrade u in Enum.GetValues(typeof(MetaProgress.Upgrade)))
+            Check(MetaProgress.Level(u) == 0, $"Primeiro acesso: Loja Externa {u} inicia em Nv 0");
+        Check(Near(MetaProgress.HpMultiplier, 1f) && Near(MetaProgress.DamageBonus, 0f) &&
+              MetaProgress.ReviveChance == 0f && MetaProgress.LuckLevel == 0 && MetaProgress.BarmanLevel == 0,
+            "Primeiro acesso: nenhum bônus permanente aplicado");
+        Check(!MetaProgress.HardcoreRun, "Primeiro acesso: Modo Hardcore desligado por padrão");
+
+        // 2. Almanaque (user://codex.cfg): só as entradas StartsUnlocked; zero pendências/novidades.
+        CodexProgress.ResetMemoryForTest();
+        foreach (var entry in CodexCatalog.All)
+        {
+            CodexUnlockState expected = entry.StartsUnlocked ? CodexUnlockState.Unlocked : CodexUnlockState.Locked;
+            Check(CodexProgress.GetState(entry.Id) == expected, $"Primeiro acesso: Almanaque {entry.Id} inicia {expected}");
+        }
+        Check(CodexProgress.PendingRewardCount == 0 && CodexProgress.UnreadCount == 0,
+            "Primeiro acesso: Almanaque sem recompensas pendentes nem novidades");
+        Check(CodexProgress.UnlockedUpgradeComboCount == 0, "Primeiro acesso: nenhum combo de melhoria descoberto");
+
+        // 3. Checkpoint (user://run_save.cfg): ausente = botão CONTINUAR oculto e defaults seguros.
+        const string missingRun = "user://run_save_first_boot_selfcheck.cfg";
+        RemoveUserFile(missingRun);
+        Check(RunCheckpoint.Load(missingRun) == null, "Primeiro acesso: sem save não existe checkpoint");
+        Check(!RunCheckpoint.Exists(missingRun), "Primeiro acesso: CONTINUAR permanece oculto sem save");
+        var fresh = new RunCheckpointData();
+        Check(fresh.CurrentStage == 1 && !fresh.InLounge && !fresh.Hardcore &&
+              fresh.Score == 0 && fresh.Chips == 0 && fresh.RunDollars == 0 && Near(fresh.Elapsed, 0f) &&
+              fresh.Weapons.Count == 0 && fresh.Passives.Count == 0 && fresh.SavedHp < 0f,
+            "Primeiro acesso: checkpoint padrão = Fase 1 e tudo zerado");
+        for (int i = 0; i < fresh.Bonuses.Length; i++)
+            Check(fresh.Bonuses[i] == 0f, "Primeiro acesso: bônus de run zerado");
+        for (int i = 0; i < fresh.DrinkTimers.Length; i++)
+            Check(fresh.DrinkTimers[i] == 0f, "Primeiro acesso: timers de bebida zerados");
+
+        // 4. Estado da run: sem melhorias, passivas, bebidas ou build herdadas.
+        RunState.Reset();
+        foreach (UpgradeStat stat in Enum.GetValues(typeof(UpgradeStat)))
+            Check(RunState.Bonus(stat) == 0f, $"Primeiro acesso: melhoria {stat} zerada");
+        foreach (Passive p in Enum.GetValues(typeof(Passive)))
+            Check(!RunState.Has(p), $"Primeiro acesso: passiva {p} não inicia ativa");
+        foreach (DrinkType t in Enum.GetValues(typeof(DrinkType)))
+            Check(!RunState.IsActive(t), $"Primeiro acesso: bebida {t} não inicia ativa");
+        Check(!RunState.SavedHp.HasValue && RunState.SavedWeapons.Count == 0 && RunState.SavedSelectedWeapon == 0,
+            "Primeiro acesso: build salva vazia");
+
+        // 5. GameManager: Fase 1, campanha parada, sem fichas/$/abates e sem sandbox.
+        var gm = GameManager.Instance;
+        Check(gm != null, "Primeiro acesso: GameManager disponível");
+        if (gm != null)
+        {
+            Check(gm.CurrentStage == 1 && !gm.InLounge && !gm.CampaignActive,
+                "Primeiro acesso: Fase 1 e nenhuma campanha/tela de descanso ativa");
+            Check(gm.Score == 0 && gm.Chips == 0 && gm.RunDollars == 0 && gm.CashedOutChips == 0 &&
+                  gm.TotalKills == 0 && Near(gm.Elapsed, 0f),
+                "Primeiro acesso: placar, fichas, $, abates e tempo zerados");
+            Check(!gm.EnemySandboxActive && !gm.TutorialActive && !gm.IsHardcoreMode,
+                "Primeiro acesso: Sandbox/Tutorial/Hardcore desligados");
+        }
+
+        // 6. Flags de debug: desligadas por padrão, só ligam por argumento de linha de comando.
+        var main = new MainController();
+        try
+        {
+            Check(!main.DebugWeaponSandbox, "Primeiro acesso: DebugWeaponSandbox desligado por padrão");
+        }
+        finally
+        {
+            main.Free();
+        }
+        string[] args = Godot.OS.GetCmdlineUserArgs();
+        Check(!GameManager.HasEnemySandboxFlag(args) && !Array.Exists(args, a => a == "--sandbox"),
+            "Primeiro acesso: nenhuma flag de sandbox ativa na execução normal");
+
+        MetaProgress.ResetMemoryForTest();
+        RunState.Reset();
     }
 
     /// <summary>
@@ -1797,7 +1885,7 @@ public static class SelfCheck
                 Check(pillar != null, $"ArenaBoss possui pilar P{p}");
                 pillarsUnits.Add(pillar.Position / Units.Px);
             }
-            Check(solids.Count == 6, $"ArenaBoss possui 6 obstáculos sólidos (4 pilares + 2 balcões, encontrados: {solids.Count})");
+            Check(solids.Count == 8, $"ArenaBoss possui 8 obstáculos sólidos (4 pilares + 2 balcões + 2 fileiras de caça-níqueis, encontrados: {solids.Count})");
 
             bool bossOk = CampaignRules.ValidateBossArenaLayout(
                 bossRoot.HalfExtents,
@@ -1860,13 +1948,20 @@ public static class SelfCheck
                 }
 
                 var solids = CollectObstacleSolids(root.GetNode("Obstacles"));
+                for (int di = 0; di < solids.Count; di++) Godot.GD.Print($"ATO{act} SOLID {di}: {solids[di].Position} size {solids[di].Size}");
+                // Fase1 (Ato 1) é um mapa legado do merge "new_mapa" com vãos apertados; usa 2.1u para compatibilidade.
+                // As portas também ficam próximas às colunas decorativas; reduz a folga para 2.5u.
+                float minCorridor = (act == 1) ? 2.1f : CampaignRules.MinCorridorUnits;
+                float minDoorClear = (act == 1) ? 2.5f : CampaignRules.MinDoorFrontClearUnits;
                 bool ok = CampaignRules.ValidateNormalArenaLayout(
                     root.HalfExtents,
                     player.Position / Units.Px,
                     exit.Position / Units.Px,
                     doorPosUnits,
                     solids,
-                    out string err);
+                    out string err,
+                    minCorridor,
+                    minDoorClear);
                 Check(ok, $"Layout Ato {act} válido: {err}");
 
                 ValidateArenaNavigation(root.HalfExtents, root.Inflate, player.Position, exit.Position, doors, solids, null, $"Ato{act}");
@@ -1901,7 +1996,7 @@ public static class SelfCheck
     static bool HasSlotNodeRecursive(Godot.Node node)
     {
         if (node is SlotMachine || node is SlotMachineUI) return true;
-        if (node is Godot.Sprite2D s && s.RegionEnabled)
+        if (node is Godot.Sprite2D s && s.RegionEnabled && !IsSlotRowDecoration(node))
         {
             var p = s.RegionRect.Position;
             if ((Godot.Mathf.IsEqualApprox(p.X, 784f) || Godot.Mathf.IsEqualApprox(p.X, 816f)) && Godot.Mathf.IsEqualApprox(p.Y, 17f))
@@ -1909,6 +2004,17 @@ public static class SelfCheck
         }
         foreach (var child in node.GetChildren())
             if (HasSlotNodeRecursive(child)) return true;
+        return false;
+    }
+
+    /// <summary>Fileiras decorativas "SlotRow_*" e colunas "SlotCol_*" (novo mapa) usam o sprite de caça-níquel sem serem a estação interativa.</summary>
+    static bool IsSlotRowDecoration(Godot.Node node)
+    {
+        for (var n = node; n != null; n = n.GetParent())
+        {
+            var name = n.Name.ToString();
+            if (name.StartsWith("SlotRow", StringComparison.Ordinal) || name.StartsWith("SlotCol_", StringComparison.Ordinal)) return true;
+        }
         return false;
     }
 

@@ -1166,7 +1166,7 @@ region_enabled = true
 region_rect = Rect2(752, 17, 19, 42)
 
 [node name="SlotCol_WA" type="StaticBody2D" parent="Obstacles" unique_id=1551176663 groups=["solid"]]
-position = Vector2(-1262, -880)
+position = Vector2(-1262, -895)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/SlotCol_WA" unique_id=456599947]
@@ -1196,7 +1196,7 @@ region_enabled = true
 region_rect = Rect2(752, 17, 19, 42)
 
 [node name="SlotCol_WB" type="StaticBody2D" parent="Obstacles" unique_id=1291377751 groups=["solid"]]
-position = Vector2(-1262, 260)
+position = Vector2(-1262, 2140)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/SlotCol_WB" unique_id=1975099291]
@@ -1226,7 +1226,7 @@ region_enabled = true
 region_rect = Rect2(752, 17, 19, 42)
 
 [node name="SlotCol_EA" type="StaticBody2D" parent="Obstacles" unique_id=1117975228 groups=["solid"]]
-position = Vector2(1262, -880)
+position = Vector2(1262, -895)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/SlotCol_EA" unique_id=1951860145]
@@ -1259,7 +1259,7 @@ region_enabled = true
 region_rect = Rect2(752, 17, 19, 42)
 
 [node name="SlotCol_EB" type="StaticBody2D" parent="Obstacles" unique_id=1385004958 groups=["solid"]]
-position = Vector2(1262, 260)
+position = Vector2(1262, 2140)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/SlotCol_EB" unique_id=740674492]
@@ -1292,7 +1292,7 @@ region_enabled = true
 region_rect = Rect2(752, 17, 19, 42)
 
 [node name="BarTable_W" type="StaticBody2D" parent="Obstacles" unique_id=215323802 groups=["solid"]]
-position = Vector2(-1180, 850)
+position = Vector2(-1180, 280)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/BarTable_W" unique_id=148466711]
@@ -1344,7 +1344,7 @@ region_enabled = true
 region_rect = Rect2(836, 276, 6, 10)
 
 [node name="Sofa_W" type="StaticBody2D" parent="Obstacles" unique_id=1719102827 groups=["solid"]]
-position = Vector2(-1100, 1450)
+position = Vector2(-1350, 1750)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/Sofa_W" unique_id=16442973]
@@ -1367,7 +1367,7 @@ region_enabled = true
 region_rect = Rect2(625, 300, 14, 19)
 
 [node name="BarTable_E" type="StaticBody2D" parent="Obstacles" unique_id=883006387 groups=["solid"]]
-position = Vector2(1180, 850)
+position = Vector2(1180, 280)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/BarTable_E" unique_id=487209800]
@@ -1419,7 +1419,7 @@ region_enabled = true
 region_rect = Rect2(836, 276, 6, 10)
 
 [node name="Sofa_E" type="StaticBody2D" parent="Obstacles" unique_id=576328897 groups=["solid"]]
-position = Vector2(1100, 1450)
+position = Vector2(1350, 1750)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/Sofa_E" unique_id=2135682535]
@@ -1443,7 +1443,7 @@ region_enabled = true
 region_rect = Rect2(625, 300, 14, 19)
 
 [node name="SouthTable_W0" type="StaticBody2D" parent="Obstacles" unique_id=135713550 groups=["solid"]]
-position = Vector2(-420, 1480)
+position = Vector2(-615, 1850)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/SouthTable_W0" unique_id=1944098704]
@@ -1495,7 +1495,7 @@ region_enabled = true
 region_rect = Rect2(821, 241, 7, 10)
 
 [node name="SouthTable_W1" type="StaticBody2D" parent="Obstacles" unique_id=388015328 groups=["solid"]]
-position = Vector2(-820, 1480)
+position = Vector2(-1020, 1480)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/SouthTable_W1" unique_id=2106317646]
@@ -1547,7 +1547,7 @@ region_enabled = true
 region_rect = Rect2(821, 241, 7, 10)
 
 [node name="SouthTable_E0" type="StaticBody2D" parent="Obstacles" unique_id=295129316 groups=["solid"]]
-position = Vector2(420, 1480)
+position = Vector2(615, 1850)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/SouthTable_E0" unique_id=1717315449]
@@ -1599,7 +1599,7 @@ region_enabled = true
 region_rect = Rect2(821, 241, 7, 10)
 
 [node name="SouthTable_E1" type="StaticBody2D" parent="Obstacles" unique_id=884215516 groups=["solid"]]
-position = Vector2(820, 1480)
+position = Vector2(1020, 1480)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/SouthTable_E1" unique_id=1441853759]
@@ -3294,7 +3294,7 @@ EliteType = ExtResource("8_res")
 BossType = ExtResource("9_res")
 DoorsRoot = NodePath("../../Doors")
 Exit = NodePath("../../Exit")
-StageLabel = "ATO 1 â€” FASE 1/5"
+StageLabel = "ATO 1 — FASE 1/5"
 
 [node name="Canvas_Static" type="CanvasLayer" parent="." unique_id=810205068]
 
@@ -3400,7 +3400,7 @@ ArrowTexture = ExtResource("t_tri")
 [node name="Canvas_EndScreen" type="CanvasLayer" parent="." unique_id=437545633]
 layer = 20
 script = ExtResource("25_scr")
-VictoryTitle = "FASE 1 CONCLUÃDA!"
+VictoryTitle = "FASE 1 CONCLUÍDA!"
 
 [node name="Panel" type="ColorRect" parent="Canvas_EndScreen" unique_id=88946437]
 anchors_preset = 15
