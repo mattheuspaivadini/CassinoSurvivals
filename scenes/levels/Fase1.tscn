@@ -8,7 +8,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/Circle.png" id="14_tex"]
 [ext_resource type="Texture2D" path="res://assets/sprites/Diamond.png" id="13_tex"]
 [ext_resource type="Texture2D" path="res://assets/sprites/Triangle.png" id="t_tri"]
-[ext_resource type="Texture2D" path="res://assets/2D Top Down Pixel Art Tileset Casino/2D_TopDown_Tileset_Casino_1024x512.png" id="t_jephed"]
+[ext_resource type="Texture2D" path="res://assets/2D Top Down Pixel Art Tileset Casino/Casino_Tileset_1024x512_Vibrante.png" id="t_jephed"]
 [ext_resource type="Texture2D" path="res://assets/Dicehead and Casino Asset Pack/Tilesheet_Environment/Tilesheet.png" id="t_dice"]
 [ext_resource type="Texture2D" path="res://assets/Dicehead and Casino Asset Pack/Tilesheet_Environment/Poker_Table.png" id="t_poker"]
 [ext_resource type="PackedScene" path="res://scenes/Player.tscn" id="3_pac"]
@@ -65,6 +65,18 @@ size = Vector2(240, 60)
 
 [sub_resource type="RectangleShape2D" id="rect_12"]
 size = Vector2(210, 150)
+
+[sub_resource type="RectangleShape2D" id="rect_n1"]
+size = Vector2(880, 150)
+
+[sub_resource type="RectangleShape2D" id="rect_n2"]
+size = Vector2(84, 430)
+
+[sub_resource type="RectangleShape2D" id="rect_n3"]
+size = Vector2(170, 110)
+
+[sub_resource type="RectangleShape2D" id="rect_n4"]
+size = Vector2(150, 90)
 
 [node name="Fase1" type="Node2D"]
 script = ExtResource("s_arena")
@@ -123,6 +135,352 @@ scale = Vector2(3.75, 3.75)
 region_enabled = true
 region_rect = Rect2(0, 0, 64, 64)
 texture_repeat = 2
+
+[node name="PokerRug" type="Sprite2D" parent="Floor"]
+z_index = 2
+texture_filter = 1
+position = Vector2(0, -900)
+rotation = 1.5708
+texture = ExtResource("t_jephed")
+scale = Vector2(12, 12)
+region_enabled = true
+region_rect = Rect2(950, 66, 36, 51)
+
+[node name="RugSuit0" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(-250, -1040)
+texture = ExtResource("t_jephed")
+scale = Vector2(6, 6)
+region_enabled = true
+region_rect = Rect2(801, 401, 14, 15)
+
+[node name="RugSuit1" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(250, -1040)
+texture = ExtResource("t_jephed")
+scale = Vector2(6, 6)
+region_enabled = true
+region_rect = Rect2(849, 401, 13, 15)
+
+[node name="RugSuit2" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(-250, -760)
+texture = ExtResource("t_jephed")
+scale = Vector2(6, 6)
+region_enabled = true
+region_rect = Rect2(817, 401, 14, 15)
+
+[node name="RugSuit3" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(250, -760)
+texture = ExtResource("t_jephed")
+scale = Vector2(6, 6)
+region_enabled = true
+region_rect = Rect2(834, 401, 12, 15)
+
+[node name="Shadow_Poker" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(0, -868)
+texture = ExtResource("t_jephed")
+scale = Vector2(10, 7.4)
+modulate = Color(0, 0, 0, 0.42)
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Shadow_RouletteL" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(-460, 282)
+texture = ExtResource("t_jephed")
+scale = Vector2(14, 8)
+modulate = Color(0, 0, 0, 0.42)
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Shadow_RouletteR" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(460, 282)
+texture = ExtResource("t_jephed")
+scale = Vector2(14, 8)
+modulate = Color(0, 0, 0, 0.42)
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Shadow_CounterNW" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(-1190, -478)
+texture = ExtResource("t_jephed")
+scale = Vector2(6.4, 3.4)
+modulate = Color(0, 0, 0, 0.42)
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Shadow_CounterNE" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(1190, -478)
+texture = ExtResource("t_jephed")
+scale = Vector2(6.4, 3.4)
+modulate = Color(0, 0, 0, 0.42)
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Shadow_CounterSW" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(-1190, 582)
+texture = ExtResource("t_jephed")
+scale = Vector2(6.4, 3.4)
+modulate = Color(0, 0, 0, 0.42)
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Shadow_CounterSE" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(1190, 582)
+texture = ExtResource("t_jephed")
+scale = Vector2(6.4, 3.4)
+modulate = Color(0, 0, 0, 0.42)
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Shadow_DiceP1" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(-660, -780)
+texture = ExtResource("t_jephed")
+scale = Vector2(4.2, 2.2)
+modulate = Color(0, 0, 0, 0.42)
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Shadow_DiceP2" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(660, -780)
+texture = ExtResource("t_jephed")
+scale = Vector2(4.2, 2.2)
+modulate = Color(0, 0, 0, 0.42)
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Shadow_DiceP5" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(-600, 1520)
+texture = ExtResource("t_jephed")
+scale = Vector2(4.2, 2.2)
+modulate = Color(0, 0, 0, 0.42)
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Shadow_DiceP6" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(600, 1520)
+texture = ExtResource("t_jephed")
+scale = Vector2(4.2, 2.2)
+modulate = Color(0, 0, 0, 0.42)
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Litter0" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(672, 942)
+rotation = -0.76
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter2" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(900, 1055)
+rotation = 0.17
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter4" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(916, 598)
+rotation = 0.99
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter6" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(649, -108)
+rotation = 0.32
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter8" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-1009, 1088)
+rotation = -0.62
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter10" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-535, 1202)
+rotation = 1.17
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter12" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-922, -1107)
+rotation = -0.83
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter14" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-190, 1106)
+rotation = -1.35
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter16" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-380, 776)
+rotation = -0.65
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter18" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(867, -1332)
+rotation = -0.15
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter20" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(1077, -1010)
+rotation = -1.23
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter22" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(403, -1077)
+rotation = -0.91
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter24" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-1118, 329)
+rotation = -0.37
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter26" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-409, 482)
+rotation = 0.2
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter28" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(391, -873)
+rotation = -1.03
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter30" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(434, 1115)
+rotation = -0.39
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter32" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(167, -137)
+rotation = 1.09
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter34" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-159, -573)
+rotation = 1.35
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter36" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(918, -305)
+rotation = 0.44
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
 
 [node name="Walls" type="Node2D" parent="."]
 z_index = -5
@@ -526,6 +884,1499 @@ texture = ExtResource("t_jephed")
 scale = Vector2(3.0, 3.0)
 region_enabled = true
 region_rect = Rect2(615, 318, 36, 67)
+flip_h = true
+
+[node name="P5" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+position = Vector2(-600, 1400)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/P5"]
+shape = SubResource("rect_6")
+
+[node name="Sprite" type="Sprite2D" parent="Obstacles/P5"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(10, 10)
+region_enabled = true
+region_rect = Rect2(657, 342, 14, 24)
+
+[node name="P6" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+position = Vector2(600, 1400)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/P6"]
+shape = SubResource("rect_6")
+
+[node name="Sprite" type="Sprite2D" parent="Obstacles/P6"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(10, 10)
+region_enabled = true
+region_rect = Rect2(657, 342, 14, 24)
+
+[node name="SlotRow_W" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+position = Vector2(-730, -1470)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/SlotRow_W"]
+shape = SubResource("rect_n1")
+
+[node name="S0" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+z_index = 0
+texture_filter = 1
+position = Vector2(400, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S1" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+z_index = 0
+texture_filter = 1
+position = Vector2(320, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S2" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+z_index = 0
+texture_filter = 1
+position = Vector2(240, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S3" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+z_index = 0
+texture_filter = 1
+position = Vector2(160, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S4" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+z_index = 0
+texture_filter = 1
+position = Vector2(80, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S5" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S6" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+z_index = 0
+texture_filter = 1
+position = Vector2(-80, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S7" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+z_index = 0
+texture_filter = 1
+position = Vector2(-160, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S8" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+z_index = 0
+texture_filter = 1
+position = Vector2(-240, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S9" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+z_index = 0
+texture_filter = 1
+position = Vector2(-320, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S10" type="Sprite2D" parent="Obstacles/SlotRow_W"]
+z_index = 0
+texture_filter = 1
+position = Vector2(-400, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="SlotRow_E" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+position = Vector2(730, -1470)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/SlotRow_E"]
+shape = SubResource("rect_n1")
+
+[node name="S0" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+z_index = 0
+texture_filter = 1
+position = Vector2(-400, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S1" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+z_index = 0
+texture_filter = 1
+position = Vector2(-320, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S2" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+z_index = 0
+texture_filter = 1
+position = Vector2(-240, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S3" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+z_index = 0
+texture_filter = 1
+position = Vector2(-160, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S4" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+z_index = 0
+texture_filter = 1
+position = Vector2(-80, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S5" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S6" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+z_index = 0
+texture_filter = 1
+position = Vector2(80, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S7" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+z_index = 0
+texture_filter = 1
+position = Vector2(160, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S8" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+z_index = 0
+texture_filter = 1
+position = Vector2(240, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S9" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+z_index = 0
+texture_filter = 1
+position = Vector2(320, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S10" type="Sprite2D" parent="Obstacles/SlotRow_E"]
+z_index = 0
+texture_filter = 1
+position = Vector2(400, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4, 4)
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="SlotCol_WA" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+position = Vector2(-1262, -880)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/SlotCol_WA"]
+shape = SubResource("rect_n2")
+
+[node name="S0" type="Sprite2D" parent="Obstacles/SlotCol_WA"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, -130)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S1" type="Sprite2D" parent="Obstacles/SlotCol_WA"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.4, 2.4)
+region_enabled = true
+region_rect = Rect2(864, 240, 32, 61)
+
+[node name="S2" type="Sprite2D" parent="Obstacles/SlotCol_WA"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, 130)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="SlotCol_WB" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+position = Vector2(-1262, 260)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/SlotCol_WB"]
+shape = SubResource("rect_n2")
+
+[node name="S0" type="Sprite2D" parent="Obstacles/SlotCol_WB"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, -140)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="S1" type="Sprite2D" parent="Obstacles/SlotCol_WB"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+
+[node name="S2" type="Sprite2D" parent="Obstacles/SlotCol_WB"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, 140)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+
+[node name="SlotCol_EA" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+position = Vector2(1262, -880)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/SlotCol_EA"]
+shape = SubResource("rect_n2")
+
+[node name="S0" type="Sprite2D" parent="Obstacles/SlotCol_EA"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, -130)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+flip_h = true
+
+[node name="S1" type="Sprite2D" parent="Obstacles/SlotCol_EA"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.4, 2.4)
+region_enabled = true
+region_rect = Rect2(864, 240, 32, 61)
+flip_h = true
+
+[node name="S2" type="Sprite2D" parent="Obstacles/SlotCol_EA"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, 130)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+flip_h = true
+
+[node name="SlotCol_EB" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+position = Vector2(1262, 260)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/SlotCol_EB"]
+shape = SubResource("rect_n2")
+
+[node name="S0" type="Sprite2D" parent="Obstacles/SlotCol_EB"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, -140)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+flip_h = true
+
+[node name="S1" type="Sprite2D" parent="Obstacles/SlotCol_EB"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(784, 17, 19, 42)
+flip_h = true
+
+[node name="S2" type="Sprite2D" parent="Obstacles/SlotCol_EB"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, 140)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(752, 17, 19, 42)
+flip_h = true
+
+[node name="BarTable_W" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+position = Vector2(-1180, 850)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/BarTable_W"]
+shape = SubResource("rect_n3")
+
+[node name="Stool0" type="Sprite2D" parent="Obstacles/BarTable_W"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-62, 28)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(642, 269, 13, 19)
+
+[node name="Stool1" type="Sprite2D" parent="Obstacles/BarTable_W"]
+z_index = 1
+texture_filter = 1
+position = Vector2(62, 28)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(642, 269, 13, 19)
+flip_h = true
+
+[node name="Table" type="Sprite2D" parent="Obstacles/BarTable_W"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, -6)
+texture = ExtResource("t_jephed")
+scale = Vector2(6, 6)
+region_enabled = true
+region_rect = Rect2(624, 268, 16, 20)
+
+[node name="Cock" type="Sprite2D" parent="Obstacles/BarTable_W"]
+z_index = 2
+texture_filter = 1
+position = Vector2(-18, -28)
+texture = ExtResource("t_jephed")
+scale = Vector2(3, 3)
+region_enabled = true
+region_rect = Rect2(804, 274, 6, 11)
+
+[node name="Wine" type="Sprite2D" parent="Obstacles/BarTable_W"]
+z_index = 2
+texture_filter = 1
+position = Vector2(18, -26)
+texture = ExtResource("t_jephed")
+scale = Vector2(3, 3)
+region_enabled = true
+region_rect = Rect2(836, 276, 6, 10)
+
+[node name="Sofa_W" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+position = Vector2(-1100, 1450)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/Sofa_W"]
+shape = SubResource("rect_n4")
+
+[node name="Sofa" type="Sprite2D" parent="Obstacles/Sofa_W"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4.6, 4.6)
+region_enabled = true
+region_rect = Rect2(657, 262, 31, 26)
+
+[node name="Barrel" type="Sprite2D" parent="Obstacles/Sofa_W"]
+z_index = 1
+texture_filter = 1
+position = Vector2(100, 8)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(625, 300, 14, 19)
+
+[node name="BarTable_E" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+position = Vector2(1180, 850)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/BarTable_E"]
+shape = SubResource("rect_n3")
+
+[node name="Stool0" type="Sprite2D" parent="Obstacles/BarTable_E"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-62, 28)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(642, 269, 13, 19)
+
+[node name="Stool1" type="Sprite2D" parent="Obstacles/BarTable_E"]
+z_index = 1
+texture_filter = 1
+position = Vector2(62, 28)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(642, 269, 13, 19)
+flip_h = true
+
+[node name="Table" type="Sprite2D" parent="Obstacles/BarTable_E"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, -6)
+texture = ExtResource("t_jephed")
+scale = Vector2(6, 6)
+region_enabled = true
+region_rect = Rect2(624, 268, 16, 20)
+
+[node name="Cock" type="Sprite2D" parent="Obstacles/BarTable_E"]
+z_index = 2
+texture_filter = 1
+position = Vector2(-18, -28)
+texture = ExtResource("t_jephed")
+scale = Vector2(3, 3)
+region_enabled = true
+region_rect = Rect2(804, 274, 6, 11)
+
+[node name="Wine" type="Sprite2D" parent="Obstacles/BarTable_E"]
+z_index = 2
+texture_filter = 1
+position = Vector2(18, -26)
+texture = ExtResource("t_jephed")
+scale = Vector2(3, 3)
+region_enabled = true
+region_rect = Rect2(836, 276, 6, 10)
+
+[node name="Sofa_E" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+position = Vector2(1100, 1450)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/Sofa_E"]
+shape = SubResource("rect_n4")
+
+[node name="Sofa" type="Sprite2D" parent="Obstacles/Sofa_E"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, 0)
+texture = ExtResource("t_jephed")
+scale = Vector2(4.6, 4.6)
+region_enabled = true
+region_rect = Rect2(657, 262, 31, 26)
+flip_h = true
+
+[node name="Barrel" type="Sprite2D" parent="Obstacles/Sofa_E"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-100, 8)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(625, 300, 14, 19)
+
+[node name="SouthTable_W0" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+position = Vector2(-420, 1480)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/SouthTable_W0"]
+shape = SubResource("rect_n3")
+
+[node name="Stool0" type="Sprite2D" parent="Obstacles/SouthTable_W0"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-62, 26)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(642, 269, 13, 19)
+
+[node name="Stool1" type="Sprite2D" parent="Obstacles/SouthTable_W0"]
+z_index = 1
+texture_filter = 1
+position = Vector2(62, 26)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(642, 269, 13, 19)
+flip_h = true
+
+[node name="Table" type="Sprite2D" parent="Obstacles/SouthTable_W0"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, -6)
+texture = ExtResource("t_jephed")
+scale = Vector2(6, 6)
+region_enabled = true
+region_rect = Rect2(624, 268, 16, 20)
+
+[node name="CockA" type="Sprite2D" parent="Obstacles/SouthTable_W0"]
+z_index = 2
+texture_filter = 1
+position = Vector2(-18, -28)
+texture = ExtResource("t_jephed")
+scale = Vector2(3, 3)
+region_enabled = true
+region_rect = Rect2(821, 274, 6, 11)
+
+[node name="Glass" type="Sprite2D" parent="Obstacles/SouthTable_W0"]
+z_index = 2
+texture_filter = 1
+position = Vector2(18, -28)
+texture = ExtResource("t_jephed")
+scale = Vector2(3, 3)
+region_enabled = true
+region_rect = Rect2(821, 241, 7, 10)
+
+[node name="SouthTable_W1" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+position = Vector2(-820, 1480)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/SouthTable_W1"]
+shape = SubResource("rect_n3")
+
+[node name="Stool0" type="Sprite2D" parent="Obstacles/SouthTable_W1"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-62, 26)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(642, 269, 13, 19)
+
+[node name="Stool1" type="Sprite2D" parent="Obstacles/SouthTable_W1"]
+z_index = 1
+texture_filter = 1
+position = Vector2(62, 26)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(642, 269, 13, 19)
+flip_h = true
+
+[node name="Table" type="Sprite2D" parent="Obstacles/SouthTable_W1"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, -6)
+texture = ExtResource("t_jephed")
+scale = Vector2(6, 6)
+region_enabled = true
+region_rect = Rect2(624, 268, 16, 20)
+
+[node name="CockA" type="Sprite2D" parent="Obstacles/SouthTable_W1"]
+z_index = 2
+texture_filter = 1
+position = Vector2(-18, -28)
+texture = ExtResource("t_jephed")
+scale = Vector2(3, 3)
+region_enabled = true
+region_rect = Rect2(804, 274, 6, 11)
+
+[node name="Glass" type="Sprite2D" parent="Obstacles/SouthTable_W1"]
+z_index = 2
+texture_filter = 1
+position = Vector2(18, -28)
+texture = ExtResource("t_jephed")
+scale = Vector2(3, 3)
+region_enabled = true
+region_rect = Rect2(821, 241, 7, 10)
+
+[node name="SouthTable_E0" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+position = Vector2(420, 1480)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/SouthTable_E0"]
+shape = SubResource("rect_n3")
+
+[node name="Stool0" type="Sprite2D" parent="Obstacles/SouthTable_E0"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-62, 26)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(642, 269, 13, 19)
+
+[node name="Stool1" type="Sprite2D" parent="Obstacles/SouthTable_E0"]
+z_index = 1
+texture_filter = 1
+position = Vector2(62, 26)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(642, 269, 13, 19)
+flip_h = true
+
+[node name="Table" type="Sprite2D" parent="Obstacles/SouthTable_E0"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, -6)
+texture = ExtResource("t_jephed")
+scale = Vector2(6, 6)
+region_enabled = true
+region_rect = Rect2(624, 268, 16, 20)
+
+[node name="CockA" type="Sprite2D" parent="Obstacles/SouthTable_E0"]
+z_index = 2
+texture_filter = 1
+position = Vector2(-18, -28)
+texture = ExtResource("t_jephed")
+scale = Vector2(3, 3)
+region_enabled = true
+region_rect = Rect2(821, 274, 6, 11)
+
+[node name="Glass" type="Sprite2D" parent="Obstacles/SouthTable_E0"]
+z_index = 2
+texture_filter = 1
+position = Vector2(18, -28)
+texture = ExtResource("t_jephed")
+scale = Vector2(3, 3)
+region_enabled = true
+region_rect = Rect2(821, 241, 7, 10)
+
+[node name="SouthTable_E1" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+position = Vector2(820, 1480)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/SouthTable_E1"]
+shape = SubResource("rect_n3")
+
+[node name="Stool0" type="Sprite2D" parent="Obstacles/SouthTable_E1"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-62, 26)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(642, 269, 13, 19)
+
+[node name="Stool1" type="Sprite2D" parent="Obstacles/SouthTable_E1"]
+z_index = 1
+texture_filter = 1
+position = Vector2(62, 26)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(642, 269, 13, 19)
+flip_h = true
+
+[node name="Table" type="Sprite2D" parent="Obstacles/SouthTable_E1"]
+z_index = 0
+texture_filter = 1
+position = Vector2(0, -6)
+texture = ExtResource("t_jephed")
+scale = Vector2(6, 6)
+region_enabled = true
+region_rect = Rect2(624, 268, 16, 20)
+
+[node name="CockA" type="Sprite2D" parent="Obstacles/SouthTable_E1"]
+z_index = 2
+texture_filter = 1
+position = Vector2(-18, -28)
+texture = ExtResource("t_jephed")
+scale = Vector2(3, 3)
+region_enabled = true
+region_rect = Rect2(804, 274, 6, 11)
+
+[node name="Glass" type="Sprite2D" parent="Obstacles/SouthTable_E1"]
+z_index = 2
+texture_filter = 1
+position = Vector2(18, -28)
+texture = ExtResource("t_jephed")
+scale = Vector2(3, 3)
+region_enabled = true
+region_rect = Rect2(821, 241, 7, 10)
+
+[node name="Decor" type="Node2D" parent="."]
+z_index = 0
+
+[node name="NStool_W0" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-330, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E0" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(330, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_W1" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-410, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E1" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(410, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_W2" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-490, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E2" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(490, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_W3" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-570, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E3" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(570, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_W4" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-650, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E4" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(650, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_W5" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-730, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E5" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(730, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_W6" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-810, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E6" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(810, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_W7" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-890, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E7" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(890, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_W8" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-970, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E8" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(970, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_W9" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1050, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E9" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1050, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_W10" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1130, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NStool_E10" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1130, -1372)
+texture = ExtResource("t_jephed")
+scale = Vector2(2.8, 2.8)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="NSuit_W0" type="Sprite2D" parent="Decor"]
+z_index = -1
+texture_filter = 1
+position = Vector2(-360, -1650)
+texture = ExtResource("t_jephed")
+scale = Vector2(5.5, 5.5)
+region_enabled = true
+region_rect = Rect2(801, 401, 14, 15)
+
+[node name="NSuit_E0" type="Sprite2D" parent="Decor"]
+z_index = -1
+texture_filter = 1
+position = Vector2(360, -1650)
+texture = ExtResource("t_jephed")
+scale = Vector2(5.5, 5.5)
+region_enabled = true
+region_rect = Rect2(817, 401, 14, 15)
+
+[node name="NSuit_W1" type="Sprite2D" parent="Decor"]
+z_index = -1
+texture_filter = 1
+position = Vector2(-510, -1650)
+texture = ExtResource("t_jephed")
+scale = Vector2(5.5, 5.5)
+region_enabled = true
+region_rect = Rect2(849, 401, 13, 15)
+
+[node name="NSuit_E1" type="Sprite2D" parent="Decor"]
+z_index = -1
+texture_filter = 1
+position = Vector2(510, -1650)
+texture = ExtResource("t_jephed")
+scale = Vector2(5.5, 5.5)
+region_enabled = true
+region_rect = Rect2(834, 401, 12, 15)
+
+[node name="NSuit_W2" type="Sprite2D" parent="Decor"]
+z_index = -1
+texture_filter = 1
+position = Vector2(-660, -1650)
+texture = ExtResource("t_jephed")
+scale = Vector2(5.5, 5.5)
+region_enabled = true
+region_rect = Rect2(817, 401, 14, 15)
+
+[node name="NSuit_E2" type="Sprite2D" parent="Decor"]
+z_index = -1
+texture_filter = 1
+position = Vector2(660, -1650)
+texture = ExtResource("t_jephed")
+scale = Vector2(5.5, 5.5)
+region_enabled = true
+region_rect = Rect2(801, 401, 14, 15)
+
+[node name="NSuit_W3" type="Sprite2D" parent="Decor"]
+z_index = -1
+texture_filter = 1
+position = Vector2(-810, -1650)
+texture = ExtResource("t_jephed")
+scale = Vector2(5.5, 5.5)
+region_enabled = true
+region_rect = Rect2(834, 401, 12, 15)
+
+[node name="NSuit_E3" type="Sprite2D" parent="Decor"]
+z_index = -1
+texture_filter = 1
+position = Vector2(810, -1650)
+texture = ExtResource("t_jephed")
+scale = Vector2(5.5, 5.5)
+region_enabled = true
+region_rect = Rect2(849, 401, 13, 15)
+
+[node name="NSuit_W4" type="Sprite2D" parent="Decor"]
+z_index = -1
+texture_filter = 1
+position = Vector2(-960, -1650)
+texture = ExtResource("t_jephed")
+scale = Vector2(5.5, 5.5)
+region_enabled = true
+region_rect = Rect2(801, 401, 14, 15)
+
+[node name="NSuit_E4" type="Sprite2D" parent="Decor"]
+z_index = -1
+texture_filter = 1
+position = Vector2(960, -1650)
+texture = ExtResource("t_jephed")
+scale = Vector2(5.5, 5.5)
+region_enabled = true
+region_rect = Rect2(817, 401, 14, 15)
+
+[node name="NSuit_W5" type="Sprite2D" parent="Decor"]
+z_index = -1
+texture_filter = 1
+position = Vector2(-1110, -1650)
+texture = ExtResource("t_jephed")
+scale = Vector2(5.5, 5.5)
+region_enabled = true
+region_rect = Rect2(849, 401, 13, 15)
+
+[node name="NSuit_E5" type="Sprite2D" parent="Decor"]
+z_index = -1
+texture_filter = 1
+position = Vector2(1110, -1650)
+texture = ExtResource("t_jephed")
+scale = Vector2(5.5, 5.5)
+region_enabled = true
+region_rect = Rect2(834, 401, 12, 15)
+
+[node name="ChairN0" type="Sprite2D" parent="Decor"]
+z_index = -1
+texture_filter = 1
+position = Vector2(-110, -1085)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(658, 292, 13, 28)
+
+[node name="ChairN1" type="Sprite2D" parent="Decor"]
+z_index = -1
+texture_filter = 1
+position = Vector2(110, -1085)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(658, 292, 13, 28)
+
+[node name="ChairS0" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-110, -715)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="ChairS1" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(110, -715)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(674, 296, 13, 24)
+
+[node name="PokerCards" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-70, -905)
+rotation = -0.2
+texture = ExtResource("t_jephed")
+scale = Vector2(4.2, 4.2)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="PokerChips0" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(60, -880)
+texture = ExtResource("t_jephed")
+scale = Vector2(5, 5)
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="PokerChips1" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-30, -835)
+rotation = 0.15
+texture = ExtResource("t_jephed")
+scale = Vector2(5, 5)
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="PokerCockY" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-150, -930)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.4, 3.4)
+region_enabled = true
+region_rect = Rect2(804, 274, 6, 11)
+
+[node name="PokerCockR" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(145, -860)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.4, 3.4)
+region_enabled = true
+region_rect = Rect2(821, 274, 6, 11)
+
+[node name="PokerGlass" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(120, -940)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(805, 243, 7, 8)
+
+[node name="RoulChipsL0" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-520, 300)
+texture = ExtResource("t_jephed")
+scale = Vector2(5, 5)
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="RoulChipsL1" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-400, 215)
+rotation = 0.2
+texture = ExtResource("t_jephed")
+scale = Vector2(5, 5)
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="RoulCockL" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-600, 330)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(821, 274, 6, 11)
+
+[node name="RoulCardsL" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-340, 310)
+rotation = 0.3
+texture = ExtResource("t_jephed")
+scale = Vector2(3.4, 3.4)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="RoulChipsR0" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(520, 300)
+texture = ExtResource("t_jephed")
+scale = Vector2(5, 5)
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="RoulChipsR1" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(400, 215)
+rotation = 0.2
+texture = ExtResource("t_jephed")
+scale = Vector2(5, 5)
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="RoulCockR" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(600, 330)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(821, 274, 6, 11)
+
+[node name="RoulCardsR" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(340, 310)
+rotation = 0.3
+texture = ExtResource("t_jephed")
+scale = Vector2(3.4, 3.4)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="BJCards_NW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1220, -504)
+rotation = 0.12
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="BJChips0_NW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1165, -486)
+texture = ExtResource("t_jephed")
+scale = Vector2(4.6, 4.6)
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="BJChips1_NW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1260, -470)
+rotation = -0.2
+texture = ExtResource("t_jephed")
+scale = Vector2(4.6, 4.6)
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="BJCock_NW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1120, -518)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(821, 274, 6, 11)
+
+[node name="BJWine_NW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1290, -520)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(836, 276, 6, 10)
+
+[node name="BJCards_NE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1160, -504)
+rotation = 0.12
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="BJChips0_NE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1215, -486)
+texture = ExtResource("t_jephed")
+scale = Vector2(4.6, 4.6)
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="BJChips1_NE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1120, -470)
+rotation = -0.2
+texture = ExtResource("t_jephed")
+scale = Vector2(4.6, 4.6)
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="BJCock_NE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1260, -518)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(821, 274, 6, 11)
+
+[node name="BJWine_NE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1090, -520)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(836, 276, 6, 10)
+
+[node name="BJCards_SW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1220, 556)
+rotation = 0.12
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="BJChips0_SW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1165, 574)
+texture = ExtResource("t_jephed")
+scale = Vector2(4.6, 4.6)
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="BJChips1_SW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1260, 590)
+rotation = -0.2
+texture = ExtResource("t_jephed")
+scale = Vector2(4.6, 4.6)
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="BJCock_SW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1120, 542)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(821, 274, 6, 11)
+
+[node name="BJWine_SW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1290, 540)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(836, 276, 6, 10)
+
+[node name="BJCards_SE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1160, 556)
+rotation = 0.12
+texture = ExtResource("t_jephed")
+scale = Vector2(3.6, 3.6)
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="BJChips0_SE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1215, 574)
+texture = ExtResource("t_jephed")
+scale = Vector2(4.6, 4.6)
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="BJChips1_SE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1120, 590)
+rotation = -0.2
+texture = ExtResource("t_jephed")
+scale = Vector2(4.6, 4.6)
+region_enabled = true
+region_rect = Rect2(736, 321, 15, 4)
+
+[node name="BJCock_SE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1260, 542)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(821, 274, 6, 11)
+
+[node name="BJWine_SE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1090, 540)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(836, 276, 6, 10)
+
+[node name="Plant_EntradaW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-220, 1478)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(615, 322, 36, 65)
+
+[node name="Plant_EntradaE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(220, 1478)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(615, 322, 36, 65)
+flip_h = true
+
+[node name="Plant_NW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1255, -1480)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(615, 322, 36, 65)
+
+[node name="Plant_NE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1255, -1480)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(615, 322, 36, 65)
+flip_h = true
+
+[node name="Plant_MidW" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(-1255, 670)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(615, 322, 36, 65)
+
+[node name="Plant_MidE" type="Sprite2D" parent="Decor"]
+z_index = 1
+texture_filter = 1
+position = Vector2(1255, 670)
+texture = ExtResource("t_jephed")
+scale = Vector2(3.2, 3.2)
+region_enabled = true
+region_rect = Rect2(615, 322, 36, 65)
 flip_h = true
 
 [node name="Doors" type="Node2D" parent="."]

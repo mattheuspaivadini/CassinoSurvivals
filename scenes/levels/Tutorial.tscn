@@ -8,7 +8,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/Circle.png" id="t_circ"]
 [ext_resource type="Texture2D" path="res://assets/sprites/Diamond.png" id="t_dia"]
 [ext_resource type="Texture2D" path="res://assets/sprites/Triangle.png" id="t_tri"]
-[ext_resource type="Texture2D" path="res://assets/2D Top Down Pixel Art Tileset Casino/2D_TopDown_Tileset_Casino_1024x512.png" id="t_jephed"]
+[ext_resource type="Texture2D" path="res://assets/2D Top Down Pixel Art Tileset Casino/Casino_Tileset_1024x512_Vibrante.png" id="t_jephed"]
 [ext_resource type="PackedScene" path="res://scenes/Player.tscn" id="p_player"]
 [ext_resource type="PackedScene" path="res://scenes/Enemy.tscn" id="p_enemy"]
 [ext_resource type="PackedScene" path="res://scenes/Drop.tscn" id="p_drop"]
