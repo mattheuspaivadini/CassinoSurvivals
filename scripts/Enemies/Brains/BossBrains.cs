@@ -244,7 +244,7 @@ public class ReiBrain : BossBrain
         {
             Vector2 d = PlayerPos - Self.GlobalPosition;
             Vector2 dir = Mathf.Abs(d.X) > Mathf.Abs(d.Y) ? new Vector2(Mathf.Sign(d.X), 0f) : new Vector2(0f, Mathf.Sign(d.Y));
-            ChargeAttack(dir, 0.7f, ChargeSpeed, 20f, 2f, 1f, chargeAnim: "ombrada", stunAnim: "colisao");
+            ChargeAttack(dir, 0.7f, ChargeSpeed, 20f, 2f, 1f, chargeAnim: "ombrada", stunAnim: "colisao", kingSfx: true);
             if (times > 1) Then(0f, () => Avanco(times - 1));
         });
     }
