@@ -43,6 +43,7 @@ public static class SelfCheck
         GameFeelCombate59();
         OnboardingUx60();
         AlmanaqueCassino61();
+        CorrecoesBalanceamento97();
     }
 
     /// <summary>
@@ -2235,6 +2236,98 @@ public static class SelfCheck
             var entryPos = doors[i].Position + doors[i].Inward.Normalized() * doors[i].EntryDistance * Units.Px;
             Check(flow.DistanceAt(grid.ToCell(entryPos)) >= 0, $"{label}: caminho livre até porta {i + 1}");
         }
+    }
+
+    static void CorrecoesBalanceamento97()
+    {
+        // 1. Persistência de slotBonuses no checkpoint + limpeza em RunState.Restore().
+        const string slotSavePath = "user://run_save_slot_bonuses_selfcheck.cfg";
+        RemoveUserFile(slotSavePath);
+        try
+        {
+            RunState.Reset();
+            RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Damage, 20));
+            RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot2, UpgradeStat.Reload, 20)); // 20% * 0.75 = 15%
+            RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot2, UpgradeStat.Magazine, 30));
+
+            var data = new RunCheckpointData { CurrentStage = 4, InLounge = true };
+            for (int slot = 0; slot < 2; slot++)
+            {
+                for (int idx = 0; idx < UpgradeRoll.StatsPerTarget; idx++)
+                {
+                    var stat = UpgradeRoll.StatFor(slot == 0 ? UpgradeTarget.WeaponSlot1 : UpgradeTarget.WeaponSlot2, idx);
+                    data.SlotBonuses[slot * UpgradeRoll.StatsPerTarget + idx] = RunState.RawSlotBonus(slot, stat);
+                }
+            }
+            Check(RunCheckpoint.Save(data, slotSavePath), "PR97: salvar checkpoint com slotBonuses");
+
+            // Simula sujeira em memória de outra run antes de Restore().
+            RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Magazine, 30));
+            var loaded = RunCheckpoint.Load(slotSavePath);
+            Check(loaded != null, "PR97: carregar checkpoint com slotBonuses");
+            RunState.Restore(loaded);
+            Check(Near(RunState.SlotBonus(0, UpgradeStat.Damage), 0.20f), "PR97: Slot 1 Damage restaurado");
+            Check(Near(RunState.SlotBonus(0, UpgradeStat.Magazine), 0f), "PR97: sujeira de Slot 1 Magazine limpa no Restore");
+            Check(Near(RunState.SlotBonus(1, UpgradeStat.Reload), 0.15f), "PR97: Slot 2 Reload restaurado");
+            Check(Near(RunState.SlotBonus(1, UpgradeStat.Magazine), 0.30f), "PR97: Slot 2 Magazine restaurado");
+        }
+        finally
+        {
+            RemoveUserFile(slotSavePath);
+        }
+
+        // 2. Recarga automática no Slot 2 usa WeaponReloadMultiplier(1), não Slot 1.
+        RunState.Reset();
+        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot2, UpgradeStat.Reload, 100)); // +75% -> 1/1.75
+        var gun = new WeaponData { BaseMagazine = 2, BaseReloadTime = 2.0f, FireInterval = 0.1f };
+        var slot1Gun = new WeaponInstance(gun, 1, slotIndex: 0);
+        var slot2Gun = new WeaponInstance(gun, 1, slotIndex: 1);
+        for (int i = 0; i < 2; i++) { slot1Gun.Tick(1f, true); slot2Gun.Tick(1f, true); }
+        Check(slot1Gun.IsReloading && slot2Gun.IsReloading, "PR97: ambos os slots entram em recarga automática");
+        Check(Near(slot1Gun.ReloadDuration, 2.0f) && slot2Gun.ReloadDuration < 1.3f,
+            $"PR97: recarga automática do Slot 2 aplica bônus do Slot 2 (s1={slot1Gun.ReloadDuration:0.00}, s2={slot2Gun.ReloadDuration:0.00})");
+
+        // 3. IsStatAtCap para Reload ignora buff temporário da Bebida de Velocidade.
+        RunState.Reset();
+        RunState.AddRawBonus(UpgradeStat.Reload, 2.5f); // 1/3.5 = 0.2857 (acima de 0.20 permanente)
+        RunState.StartDrink(DrinkType.Speed); // multiplicaria por 0.80 -> 0.228; com Open Bar -> < 0.20
+        RunState.AddPassive(Passive.OpenBar);
+        Check(!RunState.IsStatAtCap(UpgradeTarget.WeaponSlot1, UpgradeStat.Reload),
+            "PR97: Bebida de Velocidade temporária não bloqueia sorteio permanente de Reload");
+
+        // 4. AllDrinksStored verdadeiro apenas com as 3 bebidas guardadas.
+        RunState.Reset();
+        Check(!RunState.AllDrinksStored, "PR97: AllDrinksStored inicia false");
+        RunState.StoreDrink(DrinkType.Heal);
+        RunState.StoreDrink(DrinkType.Damage);
+        Check(!RunState.AllDrinksStored, "PR97: AllDrinksStored false com 2/3 bebidas");
+        RunState.StoreDrink(DrinkType.Speed);
+        Check(RunState.AllDrinksStored, "PR97: AllDrinksStored true com 3/3 bebidas");
+
+        // 5. AddRawBonus do Sandbox aplica valor exato sem escala 0,75x e zera limpo.
+        RunState.Reset();
+        RunState.AddRawBonus(UpgradeStat.MoveSpeed, 0.10f);
+        Check(Near(RunState.Bonus(UpgradeStat.MoveSpeed), 0.10f), "PR97: Sandbox AddRawBonus +10% exato");
+        RunState.AddRawBonus(UpgradeStat.MoveSpeed, -0.10f);
+        Check(Near(RunState.Bonus(UpgradeStat.MoveSpeed), 0f), "PR97: Sandbox AddRawBonus -10% zera limpo");
+
+        // 6. Formatação clara de nível nos rolos do Caça-níquel de Armas.
+        Check(SlotMachineUI.FormatReelLevelLine(1, 2, false, 1, 1) == "Nv 1 → Nv 3 (+2)",
+            "PR97: rolo arma equipada mostra Nv atual -> novo Nv");
+        Check(SlotMachineUI.FormatReelLevelLine(8, 3, false, 8, 1) == "Nv 8 → Nv 10 ★ (+2)",
+            "PR97: rolo atingindo Nv 10 mostra estrela e ganho real");
+        Check(SlotMachineUI.FormatReelLevelLine(10, 1, false, 10, 1) == "Nv 10 (MÁX)",
+            "PR97: rolo Nv 10 mostra MÁX");
+        Check(SlotMachineUI.FormatReelLevelLine(0, 1, false, 1, 1) == "Nova · Nv 1",
+            "PR97: rolo arma nova com slot livre mostra nível inicial");
+        Check(SlotMachineUI.FormatReelLevelLine(0, 2, false, 1, 1) == "Nova · Nv 2 (2x)",
+            "PR97: rolo arma nova 2x com slot livre mostra nível inicial e 2x");
+        Check(SlotMachineUI.FormatReelLevelLine(0, 1, true, 6, 2) == "Nova · Nv 1 ou 3",
+            "PR97: rolo arma nova com 2 slots cheios mostra níveis herdados possíveis");
+        Check(SlotMachineUI.FormatReelLevelLine(0, 1, true, 6, 6) == "Nova · Nv 3 (herda)",
+            "PR97: rolo arma nova com 2 slots iguais mostra nível herdado");
+
+        RunState.Reset();
     }
 
     static void Check(bool ok, string what)
