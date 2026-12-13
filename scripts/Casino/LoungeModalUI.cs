@@ -120,7 +120,7 @@ public partial class LoungeModalUI : CanvasLayer
                 CustomMinimumSize = new Vector2(0f, 26f),
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
-            titleLbl.AddThemeFontSizeOverride("font_size", 18);
+            titleLbl.AddThemeFontSizeOverride("font_size", 20);
             titleLbl.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
             titleLbl.AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
             CasinoUiTheme.ApplyOutline(titleLbl, 3, shadow: false);
@@ -134,7 +134,7 @@ public partial class LoungeModalUI : CanvasLayer
                 SizeFlagsVertical = Control.SizeFlags.ExpandFill,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
-            lbl.AddThemeFontSizeOverride("font_size", 15);
+            lbl.AddThemeFontSizeOverride("font_size", 18);
             lbl.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
             lbl.AddThemeColorOverride("font_color", CasinoUiTheme.TextPrimary);
             CasinoUiTheme.ApplyOutline(lbl, 3, shadow: false);
