@@ -49,7 +49,7 @@ public partial class ChampagnePuddle : Node2D
             float reach = radiusPx + player.RadiusPx * 0.45f;
             if ((player.GlobalPosition - GlobalPosition).LengthSquared() <= reach * reach)
             {
-                player.TakeDamage(damagePerTick);
+                player.TakeDamage(damagePerTick, isPuddle: true);
                 tickTimer = TickInterval;
             }
         }

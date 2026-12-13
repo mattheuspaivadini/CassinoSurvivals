@@ -1218,6 +1218,8 @@ public static class SelfCheck
         try
         {
             Check(Near(player.InvulnerabilityDuration, 0.5f), "i-frames pós-dano = 0,5s");
+            Check(Near(player.RollSpeed, 14.5f) && Near(player.RollDuration, 0.22f) && Near(player.RollCooldown, 1.35f),
+                "parâmetros balanceados do dash (14,5 u/s · 0,22s · 1,35s pós-roll)");
             Check(player.CollisionLayer == 2 && player.CollisionMask == 5, "camadas do jogador compatíveis com ghosting no dash");
         }
         finally
@@ -1563,7 +1565,9 @@ public static class SelfCheck
             RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, UpgradeStat.DashCooldown, 30));
         }
         Check(Near(RunState.MoveSpeedMultiplier, RunState.MaxMoveSpeedMultiplier), "velocidade de movimento com teto de +60%");
-        Check(Near(RunState.DashCooldownMultiplier, 0.2f), "recarga do dash com piso de 20%");
+        Check(Near(RunState.DashCooldownMultiplier, 1f / 2.2f), "recarga do dash segue curva hiperbólica 1/(1+bônus)");
+        for (int i = 0; i < 4; i++) RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, UpgradeStat.DashCooldown, 30));
+        Check(Near(RunState.DashCooldownMultiplier, RunState.MinDashCooldownMultiplier), "recarga do dash respeita piso de 40% (~0,54s)");
         RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Weapon, UpgradeStat.Damage, 15));
         Check(Near(RunState.DamageBonus, 0.15f), "melhoria de dano soma aditiva");
 

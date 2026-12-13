@@ -10,9 +10,9 @@ public partial class PlayerController : RigidBody2D
 
 	[Export] public float MaxHp { get; set; } = 100f;
 	[Export] public float MoveSpeed { get; set; } = 6f;
-	[Export] public float RollSpeed { get; set; } = 15f;
-	[Export] public float RollDuration { get; set; } = 0.25f;
-	[Export] public float RollCooldown { get; set; } = 0.6f;
+	[Export] public float RollSpeed { get; set; } = 14.5f;
+	[Export] public float RollDuration { get; set; } = 0.22f;
+	[Export] public float RollCooldown { get; set; } = 1.35f;
 	/// <summary>Janela de input buffer do Dash (s): apertar Espaço um pouco antes do fim do cooldown ainda dispara (#59).</summary>
 	[Export] public float RollBufferDuration { get; set; } = 0.12f;
 	/// <summary>Invulnerabilidade pós-dano (PDF, seção 3: 0,5s). Evita múltiplos golpes no dash/poças.</summary>
@@ -180,8 +180,6 @@ public partial class PlayerController : RigidBody2D
 		bool canRoll = GameManager.Instance == null || GameManager.Instance.State == GameState.Playing;
 		bool rollPressed = canRoll && Input.IsActionJustPressed("roll");
 
-		if (rollCooldownTimer > 0f) rollCooldownTimer = Mathf.Max(0f, rollCooldownTimer - dt);
-
 		if (rollTimer > 0f)
 		{
 			rollTimer -= dt;
@@ -198,6 +196,10 @@ public partial class PlayerController : RigidBody2D
 				PlayAnim("roll_" + DirName(rollDirection));
 				return;
 			}
+		}
+		else if (rollCooldownTimer > 0f)
+		{
+			rollCooldownTimer = Mathf.Max(0f, rollCooldownTimer - dt);
 		}
 
 		(rollBufferTimer, bool shouldRoll) = StepDashBuffer(rollBufferTimer, dt, rollPressed, canRoll, isRolling: false, rollCooldownTimer, RollBufferDuration);
@@ -402,11 +404,12 @@ public partial class PlayerController : RigidBody2D
 		return toMouse.LengthSquared() < 1f ? Vector2.Right : toMouse.Normalized();
 	}
 
-	public void TakeDamage(float amount, bool isContact = false)
+	public void TakeDamage(float amount, bool isContact = false, bool isPuddle = false)
 	{
 		var gm = GameManager.Instance;
 		if (DebugGodMode || CurrentHp <= 0f || invulnTimer > 0f || (gm != null && (gm.IsTransitioning || gm.State != GameState.Playing))) return;
-		// Blefe Perfeito (passiva #8): dash imune atravessa inimigos sem sofrer dano de contato.
+		// Dash atravessa poças de champanhe sem tomar tick no ar; Blefe Perfeito também protege de contato.
+		if (isPuddle && IsRolling) return;
 		if (isContact && IsBluffImmune) return;
 
 		invulnTimer = InvulnerabilityDuration;

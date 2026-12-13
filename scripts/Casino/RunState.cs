@@ -10,6 +10,7 @@ public static class RunState
 {
     /// <summary>Teto de velocidade de movimento acumulada (PDF, seção 3: +60%).</summary>
     public const float MaxMoveSpeedMultiplier = 1.6f;
+    public const float MinDashCooldownMultiplier = 0.40f;
     const float MinTimeMultiplier = 0.2f;
 
     public static readonly Random Rng = new Random();
@@ -213,7 +214,7 @@ public static class RunState
     public static float FireRateMultiplier => FireRateMultiplierFor(ColdBloodBonus);
     public static float MoveSpeedMultiplier => MoveSpeedMultiplierFor(ColdBloodBonus);
 
-    public static float DashCooldownMultiplier => Math.Max(MinTimeMultiplier, 1f - Bonus(UpgradeStat.DashCooldown));
+    public static float DashCooldownMultiplier => Math.Max(MinDashCooldownMultiplier, 1f / (1f + Math.Max(0f, Bonus(UpgradeStat.DashCooldown))));
     public static float MagazineMultiplier => 1f + Bonus(UpgradeStat.Magazine);
     public static float ReloadMultiplier => Math.Max(MinTimeMultiplier, 1f - Bonus(UpgradeStat.Reload));
     public static float MaxHpBonus => Bonus(UpgradeStat.MaxHp);
