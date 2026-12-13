@@ -254,22 +254,22 @@ public static class RunState
 
     /// <summary>Soma dos bônus de dano da run (melhorias do slot + Bebida de Dano).</summary>
     public static float WeaponDamageBonus(int slotIndex) =>
-        SlotBonus(slotIndex, UpgradeStat.Damage) + (IsActive(DrinkType.Damage) ? DrinkRules.DamageBase * Efficiency : 0f);
+        SlotBonus(slotIndex, UpgradeStat.Damage) + (IsActive(DrinkType.Damage) ? DrinkRules.EffectiveDamageBonus(Efficiency) : 0f);
 
     public static float DamageBonus => WeaponDamageBonus(0);
 
     public static float DrinkCritChance => IsActive(DrinkType.Damage) ? DrinkRules.DamageCritChanceBase : 0f;
 
     public static float DrinkReloadMultiplier =>
-        IsActive(DrinkType.Speed) ? Math.Max(0.50f, 1f - DrinkRules.ReloadReductionBase * Efficiency) : 1f;
+        IsActive(DrinkType.Speed) ? Math.Max(0.50f, 1f - DrinkRules.EffectiveReloadReduction(Efficiency)) : 1f;
 
     public static float FireRateMultiplierFor(float coldBloodBonus) =>
-        1f + (IsActive(DrinkType.Speed) ? DrinkRules.FireRateBase * Efficiency : 0f) + Math.Max(0f, coldBloodBonus);
+        1f + (IsActive(DrinkType.Speed) ? DrinkRules.EffectiveFireRateBonus(Efficiency) : 0f) + Math.Max(0f, coldBloodBonus);
 
     public static float MoveSpeedMultiplierFor(float coldBloodBonus)
     {
         float permanentAndBlood = Math.Min(MaxMoveSpeedMultiplier, 1f + Bonus(UpgradeStat.MoveSpeed) + Math.Max(0f, coldBloodBonus));
-        float drinkSpeed = IsActive(DrinkType.Speed) ? DrinkRules.MoveBase * Efficiency : 0f;
+        float drinkSpeed = IsActive(DrinkType.Speed) ? DrinkRules.EffectiveMoveBonus(Efficiency) : 0f;
         return Math.Min(MaxDrinkMoveSpeedMultiplier, permanentAndBlood + drinkSpeed);
     }
 

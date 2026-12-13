@@ -1075,13 +1075,13 @@ public static class SelfCheck
         Check(Math.Abs(drainedRapid - 150f) < 0.02f && !burn.IsActive,
             $"Mão Quente (rajada rápida): drenou 100% do acumulado ({drainedRapid:0.00})");
 
-        // Cenário 2 camadas com AK-47 (BaseDamage 20) Nv 10 (2,10x) * (1 + Arsenal 25% + 45% + Bebida 66,5% = 2,365x) * Crítico 2x + Mão Quente = 258,35.
-        float drinkDmgMax = DrinkRules.DamageBase * DrinkRules.Efficiency(5, true); // 0.665
+        // Cenário 2 camadas com AK-47 (BaseDamage 20) Nv 10 (2,10x) * (1 + Arsenal 25% + 45% + Bebida 66% = 2,36x) * Crítico 2x + Mão Quente = 257,71.
+        float drinkDmgMax = DrinkRules.EffectiveDamageBonus(DrinkRules.Efficiency(5, true)); // 0.66
         float critShot = ak47.ComputeShotDamage(10, 0.25f, 0.45f + drinkDmgMax, PassiveRules.CritMultiplier);
         burn.Apply(critShot);
         float burnTotal = 0f;
         for (int i = 0; i < 40; i++) burnTotal += burn.Tick(0.05f);
-        Check(Math.Abs(critShot - 198.66f) < 0.02f && Math.Abs(critShot + burnTotal - 258.26f) < 0.02f,
+        Check(Math.Abs(critShot - 198.24f) < 0.02f && Math.Abs(critShot + burnTotal - 257.71f) < 0.02f,
             $"Simulador 2 camadas (AK-47 Nv10 + 777 + Mão Quente = {critShot + burnTotal:0.00})");
 
         // 5. All-In & 7. Virar a Mesa
@@ -1544,10 +1544,10 @@ public static class SelfCheck
     {
         float openBar = DrinkRules.Efficiency(0, true), max = DrinkRules.Efficiency(5, true);
         Check(Near(DrinkRules.Efficiency(0, false), 1f), "eficiência base 1.0");
-        Check(Near(DrinkRules.EffectiveHealFraction(openBar), 0.60f) && Near(DrinkRules.DamageBase * openBar, 0.525f), "Open Bar: 60% HP / +52,5% dano");
-        Check(Near(DrinkRules.MoveBase * openBar, 0.33f) && Near(DrinkRules.FireRateBase * openBar, 0.33f), "Open Bar: +33% vel / +33% cadência");
-        Check(Near(DrinkRules.EffectiveHealFraction(max), 0.70f) && Near(DrinkRules.DamageBase * max, 0.665f), "Open Bar + Barman 5: 70% HP (teto) / +66,5% dano");
-        Check(Near(DrinkRules.MoveBase * max, 0.418f) && Near(DrinkRules.FireRateBase * max, 0.418f), "Open Bar + Barman 5: +41,8% vel / +41,8% cadência");
+        Check(Near(DrinkRules.EffectiveHealFraction(openBar), 0.60f) && Near(DrinkRules.EffectiveDamageBonus(openBar), 0.52f), "Open Bar: 60% HP / +52% dano (arredondado p/ baixo)");
+        Check(Near(DrinkRules.EffectiveMoveBonus(openBar), 0.33f) && Near(DrinkRules.EffectiveFireRateBonus(openBar), 0.33f), "Open Bar: +33% vel / +33% cadência");
+        Check(Near(DrinkRules.EffectiveHealFraction(max), 0.70f) && Near(DrinkRules.EffectiveDamageBonus(max), 0.66f), "Open Bar + Barman 5: 70% HP (teto) / +66% dano");
+        Check(Near(DrinkRules.EffectiveMoveBonus(max), 0.41f) && Near(DrinkRules.EffectiveFireRateBonus(max), 0.41f), "Open Bar + Barman 5: +41% vel / +41% cadência");
 
         RunState.Reset();
         RunState.StartDrink(DrinkType.Heal);

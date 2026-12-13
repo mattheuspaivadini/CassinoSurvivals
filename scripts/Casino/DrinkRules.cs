@@ -23,7 +23,16 @@ public static class DrinkRules
 	public static float Efficiency(int barmanLevel, bool openBar) =>
 		1f + BarmanPerLevel * barmanLevel + (openBar ? OpenBarBonus : 0f);
 
-	public static float EffectiveHealFraction(float eff) => Math.Min(MaxHealFraction, HealBase * eff);
+	public static int FloorPercentInt(float fraction) =>
+		Math.Max(0, (int)Math.Floor(fraction * 100.0 + 1e-5));
+
+	public static float FloorFraction(float fraction) => FloorPercentInt(fraction) / 100f;
+
+	public static float EffectiveHealFraction(float eff) => FloorFraction(Math.Min(MaxHealFraction, HealBase * eff));
+	public static float EffectiveDamageBonus(float eff) => FloorFraction(DamageBase * eff);
+	public static float EffectiveMoveBonus(float eff) => FloorFraction(MoveBase * eff);
+	public static float EffectiveFireRateBonus(float eff) => FloorFraction(FireRateBase * eff);
+	public static float EffectiveReloadReduction(float eff) => FloorFraction(Math.Min(0.50f, ReloadReductionBase * eff));
 
 	public static bool IsTimed(DrinkType t) => t != DrinkType.Heal;
 
@@ -37,9 +46,9 @@ public static class DrinkRules
 	public static string Describe(DrinkType t, float eff) => t switch
 	{
 		DrinkType.Heal => $"Recupera {Pct(EffectiveHealFraction(eff))} do HP",
-		DrinkType.Damage => $"+{Pct(DamageBase * eff)} dano e +{Pct(DamageCritChanceBase)} crítico ({Duration:0}s)",
-		_ => $"+{Pct(MoveBase * eff)} mov., +{Pct(FireRateBase * eff)} cad. e -{Pct(Math.Min(0.50f, ReloadReductionBase * eff))} recarga ({Duration:0}s)",
+		DrinkType.Damage => $"+{Pct(EffectiveDamageBonus(eff))} dano e +{Pct(DamageCritChanceBase)} crítico ({Duration:0}s)",
+		_ => $"+{Pct(EffectiveMoveBonus(eff))} mov., +{Pct(EffectiveFireRateBonus(eff))} cad. e -{Pct(EffectiveReloadReduction(eff))} recarga ({Duration:0}s)",
 	};
 
-	static string Pct(float f) => $"{f * 100f:0.#}%";
+	static string Pct(float f) => $"{FloorPercentInt(f)}%";
 }
