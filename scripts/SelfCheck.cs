@@ -1041,11 +1041,14 @@ public static class SelfCheck
         Check(PassiveRules.ExtraPierce(false) == 0 && PassiveRules.ExtraPierce(true) == 1, "Calibre Pesado: +1 perfuração");
         Check(sniper.PierceCount + PassiveRules.ExtraPierce(true) == 4, "Calibre Pesado + Sniper = 4 perfurações (atinge 5)");
 
-        // 2. Efeito Dominó
-        Check(Near(PassiveRules.DominoDamage(24f), PassiveRules.DominoMinDamage) &&
-              Near(PassiveRules.DominoDamage(140f), 35f) &&
-              Near(PassiveRules.DominoDamage(3200f), PassiveRules.DominoMaxDamage),
-            "Efeito Dominó: dano em área com piso/teto");
+        // 2. Efeito Dominó (raio 1,8u, cap 60/110/180 por Ato)
+        Check(Near(PassiveRules.DominoRadiusUnits, 1.80f) &&
+              Near(PassiveRules.DominoDamage(24f, 1), PassiveRules.DominoMinDamage) &&
+              Near(PassiveRules.DominoDamage(140f, 1), 35f) &&
+              Near(PassiveRules.DominoDamage(3200f, 1), PassiveRules.DominoMaxDamageAct1) &&
+              Near(PassiveRules.DominoDamage(3200f, 2), PassiveRules.DominoMaxDamageAct2) &&
+              Near(PassiveRules.DominoDamage(3200f, 3), PassiveRules.DominoMaxDamageAct3),
+            "Efeito Dominó: dano em área com piso 15 e teto por Ato (60/110/180)");
 
         // 3. Gelo no Copo (-30% velocidade por 1,5s)
         Check(Near(PassiveRules.SlowSpeedMultiplier, 0.70f) && Near(PassiveRules.SlowDuration, 1.5f), "Gelo no Copo: -30% vel por 1,5s");

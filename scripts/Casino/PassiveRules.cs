@@ -14,10 +14,12 @@ public static class PassiveRules
         hitIndexZeroBased > nativePierceCount ? CalibrePesadoPierceDamageMultiplier : 1f;
 
     // 2. Efeito Dominó (sem reação em cadeia)
-    public const float DominoRadiusUnits = 1.50f;
+    public const float DominoRadiusUnits = 1.80f;
     public const float DominoDamageFraction = 0.25f;
-    public const float DominoMinDamage = 10f;
-    public const float DominoMaxDamage = 55f;
+    public const float DominoMinDamage = 15f;
+    public const float DominoMaxDamageAct1 = 60f;
+    public const float DominoMaxDamageAct2 = 110f;
+    public const float DominoMaxDamageAct3 = 180f;
 
     // 3. Gelo no Copo
     public const float SlowSpeedMultiplier = 0.70f; // -30% velocidade
@@ -57,8 +59,15 @@ public static class PassiveRules
 
     public static int ExtraPierce(bool hasCalibrePesado) => hasCalibrePesado ? CalibrePesadoExtraPierce : 0;
 
-    public static float DominoDamage(float victimMaxHp) =>
-        Math.Clamp(victimMaxHp * DominoDamageFraction, DominoMinDamage, DominoMaxDamage);
+    public static float DominoMaxDamageForAct(int act) => act switch
+    {
+        <= 1 => DominoMaxDamageAct1,
+        2 => DominoMaxDamageAct2,
+        _ => DominoMaxDamageAct3,
+    };
+
+    public static float DominoDamage(float victimMaxHp, int act = 1) =>
+        Math.Clamp(victimMaxHp * DominoDamageFraction, DominoMinDamage, DominoMaxDamageForAct(act));
 
     /// <summary>Ganho progressivo de 0% (HP cheio) até +35% conforme o HP atual cai.</summary>
     public static float ColdBloodBonus(float currentHp, float maxHp)

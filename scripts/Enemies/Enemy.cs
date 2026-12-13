@@ -648,7 +648,8 @@ public partial class Enemy : RigidBody2D
     void TriggerDominoExplosion()
     {
         float radiusPx = PassiveRules.DominoRadiusUnits * Units.Px;
-        float dmg = PassiveRules.DominoDamage(MaxHp);
+        int act = GameManager.Instance != null ? CampaignRules.ForStage(GameManager.Instance.CurrentStage).Act : 1;
+        float dmg = PassiveRules.DominoDamage(MaxHp, act);
         Vector2 origin = GlobalPosition;
 
         GameFeel.PulseRing(this, origin, radiusPx, new Color(1f, 0.55f, 0.16f), 0.24f);
