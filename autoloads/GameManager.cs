@@ -410,7 +410,10 @@ public partial class GameManager : Node
             data.Bonuses[(int)stat] = RunState.Bonus(stat);
         foreach (var passive in RunState.Passives) data.Passives.Add(passive);
         foreach (DrinkType drink in Enum.GetValues(typeof(DrinkType)))
+        {
             data.DrinkTimers[(int)drink] = RunState.TimeLeft(drink);
+            data.StoredDrinks[(int)drink] = RunState.HasStoredDrink(drink);
+        }
         foreach (var (path, level) in RunState.SavedWeapons) data.Weapons.Add((path, level));
         return data;
     }

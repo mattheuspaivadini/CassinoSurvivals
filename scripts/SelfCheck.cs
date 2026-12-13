@@ -1564,6 +1564,13 @@ public static class SelfCheck
             "Bebida de Cura respeita teto de 70%");
         Check(Near(DropManager.ComputeCommonHealAmount(100f), 18f) && Near(DropManager.ComputeCommonHealAmount(200f), 30f),
             "6.3: drop de cura comum cura 15% do HP máx. (mín. 18 HP)");
+
+        // 6.1: inventário de bebidas (máx. 1 de cada, consumo via Z/X/C).
+        Check(RunState.StoreDrink(DrinkType.Damage) && !RunState.StoreDrink(DrinkType.Damage),
+            "6.1: inventário guarda no máximo 1 bebida de cada tipo");
+        Check(RunState.HasStoredDrink(DrinkType.Damage) && RunState.UseStoredDrink(DrinkType.Damage)
+            && !RunState.HasStoredDrink(DrinkType.Damage) && RunState.IsActive(DrinkType.Damage),
+            "6.1: usar bebida guardada ativa o efeito de 30s e libera o slot");
         RunState.Tick(30.5f);
         Check(!RunState.IsActive(DrinkType.Damage) && !RunState.IsActive(DrinkType.Speed), "bebidas expiram após 30s");
         Check(Near(RunState.DamageBonus, 0f) && Near(RunState.FireRateMultiplier, 1f) && Near(RunState.MoveSpeedMultiplier, 1f), "multiplicadores voltam ao base");

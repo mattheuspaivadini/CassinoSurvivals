@@ -311,39 +311,46 @@ public partial class LoungeModalUI : CanvasLayer
         return player != null && IsInstanceValid(player) && player.CurrentHp >= player.MaxHp - 0.01f;
     }
 
+    static string DrinkKeyLabel(DrinkType t) => t switch
+    {
+        DrinkType.Heal => "Z",
+        DrinkType.Damage => "X",
+        _ => "C",
+    };
+
     void ShowBar()
     {
         actionButton.Visible = false;
         float eff = RunState.Efficiency;
-        body.Text = $"Escolha uma bebida. Tipos diferentes acumulam; repetir só reinicia os {DrinkRules.Duration:0}s.\n{ChipsLine}";
+        body.Text = $"Guarde até 1 bebida de cada para usar quando quiser ([Z] Cura · [X] Dano · [C] Vel.).\n{ChipsLine}";
         SetOptions(DrinkRules.Count, true);
-        bool fullHp = IsPlayerAtFullHp();
         bool canPay = GameManager.Instance != null && station.CanInteract(GameManager.Instance.Chips);
         for (int i = 0; i < DrinkRules.Count; i++)
         {
             var t = (DrinkType)i;
-            bool blockedByFullHp = t == DrinkType.Heal && fullHp;
-            string extra = blockedByFullHp
-                ? "\n(HP cheio)"
-                : (RunState.IsActive(t) ? $"\n(ativa: {Mathf.CeilToInt(RunState.TimeLeft(t))}s)" : "");
+            bool alreadyStored = RunState.HasStoredDrink(t);
+            string extra = alreadyStored
+                ? $"\n(Guardada [{DrinkKeyLabel(t)}])"
+                : (RunState.IsActive(t) ? $"\n(ativa: {Mathf.CeilToInt(RunState.TimeLeft(t))}s)" : $"\n(Atalho [{DrinkKeyLabel(t)}])");
             SetOptionCard(i, $"{DrinkRules.Name(t)}\n{DrinkRules.Describe(t, eff)}{extra}", DrinkFramePath(t));
-            options[i].Disabled = !canPay || blockedByFullHp;
+            options[i].Disabled = !canPay || alreadyStored;
         }
     }
 
     void BuyDrink(DrinkType t)
     {
-        if (t == DrinkType.Heal && IsPlayerAtFullHp())
+        if (RunState.HasStoredDrink(t))
         {
             ShowBar();
-            result.Text = "HP já está cheio!";
+            result.Text = $"Você já tem {DrinkRules.Name(t)} guardada [{DrinkKeyLabel(t)}]!";
             return;
         }
         if (!station.TryPay()) return;
-        RunState.Consume(t);
+        RunState.StoreDrink(t);
+        AudioManager.Instance?.PlaySelect();
         GameManager.Instance?.SaveLoungeCheckpoint();
         ShowBar();
-        result.Text = $"Bebida de {DrinkRules.Name(t)}! {DrinkRules.Describe(t, RunState.Efficiency)}";
+        result.Text = $"{DrinkRules.Name(t)} guardada! Pressione [{DrinkKeyLabel(t)}] em combate para usar.";
     }
 
     // ---------- Caça-níquel de Melhorias ----------

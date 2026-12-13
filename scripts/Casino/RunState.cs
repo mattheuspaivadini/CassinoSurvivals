@@ -20,6 +20,7 @@ public static class RunState
     public static event Action Changed;
 
     static readonly float[] drinkTimers = new float[DrinkRules.Count];
+    static readonly bool[] storedDrinks = new bool[DrinkRules.Count];
     static readonly float[] bonuses = new float[Enum.GetValues(typeof(UpgradeStat)).Length];
     static readonly float[,] slotBonuses = new float[2, UpgradeRoll.StatsPerTarget];
     static readonly HashSet<Passive> passives = new HashSet<Passive>();
@@ -39,6 +40,7 @@ public static class RunState
     public static void Reset()
     {
         Array.Clear(drinkTimers, 0, drinkTimers.Length);
+        Array.Clear(storedDrinks, 0, storedDrinks.Length);
         Array.Clear(bonuses, 0, bonuses.Length);
         Array.Clear(slotBonuses, 0, slotBonuses.Length);
         passives.Clear();
@@ -58,6 +60,7 @@ public static class RunState
     public static void Restore(RunCheckpointData data)
     {
         Array.Clear(drinkTimers, 0, drinkTimers.Length);
+        Array.Clear(storedDrinks, 0, storedDrinks.Length);
         Array.Clear(bonuses, 0, bonuses.Length);
         passives.Clear();
         SavedWeapons.Clear();
@@ -75,6 +78,7 @@ public static class RunState
 
         for (int i = 0; i < bonuses.Length && i < data.Bonuses.Length; i++) bonuses[i] = data.Bonuses[i];
         for (int i = 0; i < drinkTimers.Length && i < data.DrinkTimers.Length; i++) drinkTimers[i] = data.DrinkTimers[i];
+        for (int i = 0; i < storedDrinks.Length && i < data.StoredDrinks.Length; i++) storedDrinks[i] = data.StoredDrinks[i];
         foreach (var passive in data.Passives)
             if (Enum.IsDefined(typeof(Passive), passive)) passives.Add(passive);
 
@@ -112,6 +116,32 @@ public static class RunState
 
     public static float TimeLeft(DrinkType t) => drinkTimers[(int)t];
     public static bool IsActive(DrinkType t) => drinkTimers[(int)t] > 0f;
+    public static bool HasStoredDrink(DrinkType t) => storedDrinks[(int)t];
+
+    /// <summary>Guarda até 1 bebida de cada tipo no inventário para uso tático em combate (Z/X/C).</summary>
+    public static bool StoreDrink(DrinkType t)
+    {
+        if (storedDrinks[(int)t]) return false;
+        storedDrinks[(int)t] = true;
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>Consome uma bebida guardada no inventário; retorna false se vazia ou se Cura com HP cheio.</summary>
+    public static bool UseStoredDrink(DrinkType t)
+    {
+        if (!storedDrinks[(int)t]) return false;
+        if (t == DrinkType.Heal)
+        {
+            var p = PlayerController.Instance;
+            if (p != null && Godot.GodotObject.IsInstanceValid(p) && p.CurrentHp >= p.MaxHp - 0.01f)
+                return false;
+        }
+        storedDrinks[(int)t] = false;
+        Consume(t);
+        Changed?.Invoke();
+        return true;
+    }
 
     /// <summary>Bebidas com duração: tipos diferentes acumulam; a mesma só reinicia os 30s.</summary>
     public static void StartDrink(DrinkType t)
