@@ -59,7 +59,7 @@ size = Vector2(130, 260)
 
 [node name="Tutorial" type="Node2D"]
 script = ExtResource("s_arena")
-HalfExtents = Vector2(15, 8)
+HalfExtents = Vector2(14.5, 7.5)
 Inflate = 0.65
 CameraMargin = 1.0
 CameraTopExtra = 1.6
@@ -646,7 +646,6 @@ offset_left = -460.0
 offset_top = -150.0
 offset_right = -180.0
 offset_bottom = 110.0
-flat = true
 
 [node name="Color" type="ColorRect" parent="Canvas_SlotMachine/Panel/Slot0"]
 anchors_preset = 15
@@ -680,7 +679,6 @@ offset_left = -140.0
 offset_top = -150.0
 offset_right = 140.0
 offset_bottom = 110.0
-flat = true
 
 [node name="Color" type="ColorRect" parent="Canvas_SlotMachine/Panel/Slot1"]
 anchors_preset = 15
@@ -714,7 +712,6 @@ offset_left = 180.0
 offset_top = -150.0
 offset_right = 460.0
 offset_bottom = 110.0
-flat = true
 
 [node name="Color" type="ColorRect" parent="Canvas_SlotMachine/Panel/Slot2"]
 anchors_preset = 15
@@ -809,7 +806,6 @@ offset_left = -190.0
 offset_top = 105.0
 offset_right = 190.0
 offset_bottom = 195.0
-flat = true
 
 [node name="Color" type="ColorRect" parent="Canvas_EndScreen/Panel/Restart"]
 anchors_preset = 15

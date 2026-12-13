@@ -28,7 +28,25 @@ public partial class SpawnDoor : Node2D
     public Vector2 InwardDir => Inward.Normalized();
     public Vector2 EntryPosition => GlobalPosition + Inward.Normalized() * EntryDistance * Units.Px;
 
-    readonly Queue<Action<SpawnDoor>> pending = new Queue<Action<SpawnDoor>>();
+    readonly struct PendingSpawn
+    {
+        public readonly Action<SpawnDoor> Spawn;
+        public readonly int CountWeight;
+        public readonly object Tag;
+        public readonly bool CountsAsQueued;
+        public readonly Action OnCancelled;
+
+        public PendingSpawn(Action<SpawnDoor> spawn, int countWeight, object tag, bool countsAsQueued, Action onCancelled)
+        {
+            Spawn = spawn;
+            CountWeight = countWeight;
+            Tag = tag;
+            CountsAsQueued = countsAsQueued;
+            OnCancelled = onCancelled;
+        }
+    }
+
+    readonly List<PendingSpawn> pending = new List<PendingSpawn>();
     Node2D panelA, panelB;
     CanvasItem alert, lamp;
     Tween slide;
@@ -46,11 +64,23 @@ public partial class SpawnDoor : Node2D
     }
 
     /// <summary>Agenda um spawn; a ação recebe a porta quando ela estiver aberta.</summary>
-    public void Enqueue(Action<SpawnDoor> spawn) => pending.Enqueue(spawn);
+    public void Enqueue(Action<SpawnDoor> spawn, int countWeight = 1, object tag = null, bool countsAsQueued = false, Action onCancelled = null) =>
+        pending.Add(new PendingSpawn(spawn, Mathf.Max(0, countWeight), tag, countsAsQueued, onCancelled));
 
-    /// <summary>Cancela qualquer spawn pendente na porta e fecha as folhas imediatamente.</summary>
-    public void ClearPending()
+    /// <summary>Cancela qualquer spawn pendente na porta, fecha as folhas e retorna o peso total cancelado (spawns + splits pré-contados).</summary>
+    public int ClearPending() => ClearPending(out _);
+
+    /// <summary>Cancela qualquer spawn pendente na porta, retornando o peso total cancelado e a parcela da horda planejada.</summary>
+    public int ClearPending(out int cancelledHordeWeight)
     {
+        int cancelledWeight = 0;
+        cancelledHordeWeight = 0;
+        for (int i = 0; i < pending.Count; i++)
+        {
+            cancelledWeight += pending[i].CountWeight;
+            if (pending[i].CountsAsQueued) cancelledHordeWeight += pending[i].CountWeight;
+            pending[i].OnCancelled?.Invoke();
+        }
         pending.Clear();
         if (alert != null) alert.Visible = false;
         if (lamp != null) lamp.Modulate = LampIdle;
@@ -60,6 +90,31 @@ public partial class SpawnDoor : Node2D
             state = DoorState.Idle;
         }
         timer = 0f;
+        return cancelledWeight;
+    }
+
+    /// <summary>Cancela apenas spawns pendentes associados a <paramref name="tag"/> (ex.: reforços de um Boss derrotado).</summary>
+    public int CancelByTag(object tag)
+    {
+        if (tag == null || pending.Count == 0) return 0;
+        int cancelledWeight = 0;
+        for (int i = pending.Count - 1; i >= 0; i--)
+        {
+            if (!ReferenceEquals(pending[i].Tag, tag)) continue;
+            cancelledWeight += pending[i].CountWeight;
+            var onCancelled = pending[i].OnCancelled;
+            pending.RemoveAt(i);
+            onCancelled?.Invoke();
+        }
+        if (pending.Count == 0 && state != DoorState.Idle)
+        {
+            if (alert != null) alert.Visible = false;
+            if (lamp != null) lamp.Modulate = LampIdle;
+            if (state == DoorState.Open) Slide(false);
+            state = DoorState.Idle;
+            timer = 0f;
+        }
+        return cancelledWeight;
     }
 
     public override void _Process(double delta)
@@ -92,7 +147,9 @@ public partial class SpawnDoor : Node2D
                 if (timer > 0f) return;
                 if (pending.Count > 0)
                 {
-                    pending.Dequeue()(this);
+                    var next = pending[0];
+                    pending.RemoveAt(0);
+                    next.Spawn?.Invoke(this);
                     timer = ReleaseInterval;
                 }
                 else if (timer <= -CloseDelay)

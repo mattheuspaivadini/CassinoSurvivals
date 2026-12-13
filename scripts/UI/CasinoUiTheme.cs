@@ -136,6 +136,7 @@ public static class CasinoUiTheme
     public static void StyleButton(Button btn, UiTone tone, int fontSize = 24, float minHeight = 52f)
     {
         if (btn == null) return;
+        btn.Flat = false;
         btn.FocusMode = Control.FocusModeEnum.None;
         if (minHeight > 0f && btn.CustomMinimumSize.Y < minHeight)
             btn.CustomMinimumSize = new Vector2(btn.CustomMinimumSize.X, minHeight);
@@ -165,6 +166,7 @@ public static class CasinoUiTheme
     public static void StyleOptionCardButton(Button btn, Color accentBorder, bool highlighted = false)
     {
         if (btn == null) return;
+        btn.Flat = false;
         btn.FocusMode = Control.FocusModeEnum.None;
         Color bg = highlighted ? new Color(0.19f, 0.11f, 0.28f, 0.97f) : new Color(0.12f, 0.05f, 0.20f, 0.96f);
         Color hover = bg.Lightened(0.12f);

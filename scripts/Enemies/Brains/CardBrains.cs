@@ -49,7 +49,7 @@ public class EspadasBrain : EnemyBrain
         {
             state = State.Aim;
             timer = AimTime;
-            chargeDir = toPlayer.Normalized();
+            chargeDir = toPlayer.LengthSquared() > 1e-6f ? toPlayer.Normalized() : Vector2.Right;
             float len = Mathf.Min(ChargeDistance * Units.Px, FreeDistance(Self.GlobalPosition, chargeDir, ChargeDistance * Units.Px));
             Telegraph.Line(Self, Self.GlobalPosition, Self.GlobalPosition + chargeDir * len, Self.Radius, AimTime, null, () => Self.IsDead);
             return Vector2.Zero;
@@ -106,7 +106,7 @@ public class OurosBrain : EnemyBrain
         {
             fireTimer = FireInterval;
             aimTimer = AimWarnTime;
-            aimDir = toPlayer.Normalized();
+            aimDir = toPlayer.LengthSquared() > 1e-6f ? toPlayer.Normalized() : Vector2.Right;
             float len = Mathf.Min(range, FreeDistance(Self.GlobalPosition, aimDir, range));
             // Linha de aviso curta antes do tiro (limitada por paredes sólidas)
             Telegraph.Line(Self, Self.GlobalPosition, Self.GlobalPosition + aimDir * len, Self.Radius * 0.5f, AimWarnTime, null, () => Self.IsDead);
@@ -215,7 +215,7 @@ public class PausBrain : EnemyBrain
         SnapVelocity = true;
         ContactScale = 1f;
         TelegraphTint = null;
-        Vector2 d = dir.LengthSquared() > 0.001f ? dir.Normalized() : Vector2.Down;
+        Vector2 d = dir.LengthSquared() > 1e-6f ? dir.Normalized() : Vector2.Right;
         slamCenter = Self.GlobalPosition + d * (Self.Radius * 0.75f);
         timer = SlamAnimDuration;
         slamHitDone = false;
@@ -291,7 +291,7 @@ public class PausBrain : EnemyBrain
         {
             state = State.Aim;
             timer = AimTime;
-            chargeDir = toPlayer.Normalized();
+            chargeDir = toPlayer.LengthSquared() > 1e-6f ? toPlayer.Normalized() : Vector2.Right;
             float len = Mathf.Max(Self.Radius * 2f, Mathf.Min(ChargeDistance * Units.Px, FreeDistance(Self.GlobalPosition, chargeDir, ChargeDistance * Units.Px)));
             // Cone de aviso limitado por paredes sólidas mostrando a área real da investida
             Telegraph.Cone(Self, Self.GlobalPosition, chargeDir, len, 35f, AimTime, null, () => Self.IsDead);

@@ -51,6 +51,26 @@ public partial class DropManager : Node
         EnsureDropVisuals();
     }
 
+    public override void _ExitTree()
+    {
+        if (Instance == this) Instance = null;
+    }
+
+    /// <summary>Conta drops de Ficha ainda pendentes no chão ou em voo (não coletados).</summary>
+    public static int CountPendingChips()
+    {
+        int count = 0;
+        for (int i = 0; i < Drop.All.Count; i++)
+        {
+            var d = Drop.All[i];
+            if (d != null && IsInstanceValid(d) && !d.IsQueuedForDeletion() && d.Type == DropType.Chip)
+                count++;
+        }
+        return count;
+    }
+
+    public bool HasPendingChips() => CountPendingChips() > 0;
+
     static Texture2D LoadTexture(string resPath)
     {
         var tex = ResourceLoader.Exists(resPath) ? GD.Load<Texture2D>(resPath) : null;
@@ -108,10 +128,13 @@ public partial class DropManager : Node
             return;
         }
 
+        // No Tutorial, apenas inimigos com drop garantido (Elite Dourado) soltam fichas.
+        float chipChance = GameManager.Instance?.TutorialActive == true ? 0f : data.ChipDropChance;
+
         // Uma única rolagem: no máximo 1 drop por inimigo comum.
         float r = GD.Randf();
-        if (r < data.ChipDropChance) Spawn(DropType.Chip, pos);
-        else if ((r -= data.ChipDropChance) < data.HealDropChance) Spawn(DropType.Heal, pos);
+        if (r < chipChance) Spawn(DropType.Chip, pos);
+        else if ((r -= chipChance) < data.HealDropChance) Spawn(DropType.Heal, pos);
         else if ((r -= data.HealDropChance) < data.PointsDropChance) Spawn(DropType.Points, pos);
         else if (!data.IsBoss && r - data.PointsDropChance < data.DrinkDropChance) Spawn(DropType.Drink, pos);
     }

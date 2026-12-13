@@ -94,6 +94,26 @@ public partial class CodexPreviewStage : Control
         LoadAuxiliarySprites();
     }
 
+    public override void _ExitTree()
+    {
+        PausePreview(releaseFrames: true);
+    }
+
+    /// <summary>Pausa a animação do palco (evita AnimatedSprite2D rodar em background com ProcessMode = Always).</summary>
+    public void PausePreview(bool releaseFrames = false)
+    {
+        if (animSprite != null && IsInstanceValid(animSprite))
+        {
+            animSprite.Stop();
+            animSprite.Visible = false;
+            if (releaseFrames) animSprite.SpriteFrames = null;
+        }
+        if (liveTag != null && IsInstanceValid(liveTag))
+            liveTag.Visible = false;
+        projectiles.Clear();
+        currentAnim = string.Empty;
+    }
+
     void LoadAuxiliarySprites()
     {
         if (playerFrames == null)

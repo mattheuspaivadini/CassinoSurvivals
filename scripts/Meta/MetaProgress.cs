@@ -37,6 +37,9 @@ public static class MetaProgress
     static readonly int[] levels = new int[Names.Length];
     static bool loaded;
 
+    /// <summary>Impede gravação em user://meta.cfg durante --selfcheck.</summary>
+    public static bool SuppressDefaultDiskSave { get; set; }
+
     /// <summary>
     /// Modo Hardcore (issue #30): quando ativo, a meta-progressão da Loja Externa é ignorada durante a run
     /// (Status 100% base, Sorte Nv 0 e sem Imortalidade). Ligado/desligado pelo GameManager ao iniciar/terminar a run.
@@ -68,6 +71,7 @@ public static class MetaProgress
     /// <summary>Soma o ganho da partida ao saldo e salva.</summary>
     public static void Bank(int amount)
     {
+        if (amount <= 0) return;
         Load();
         Dollars += amount;
         Save();
@@ -91,13 +95,37 @@ public static class MetaProgress
         LoadFrom(SavePath);
     }
 
+    static int ReadInt(ConfigFile cfg, string section, string key, int fallback = 0)
+    {
+        try
+        {
+            Variant val = cfg.GetValue(section, key, fallback);
+            if (val.VariantType == Variant.Type.Int) return (int)val;
+            if (val.VariantType == Variant.Type.Float) return Mathf.RoundToInt((float)val);
+            return fallback;
+        }
+        catch
+        {
+            return fallback;
+        }
+    }
+
     static void LoadFrom(string file)
     {
-        var cfg = new ConfigFile();
-        if (cfg.Load(file) != Error.Ok) return;
-        dollars = (int)cfg.GetValue("meta", "dollars", 0);
-        for (int i = 0; i < levels.Length; i++)
-            levels[i] = Mathf.Clamp((int)cfg.GetValue("upgrades", Names[i], 0), 0, MaxLevel);
+        try
+        {
+            var cfg = new ConfigFile();
+            if (cfg.Load(file) != Error.Ok) return;
+            dollars = Math.Max(0, ReadInt(cfg, "meta", "dollars", 0));
+            for (int i = 0; i < levels.Length; i++)
+                levels[i] = Mathf.Clamp(ReadInt(cfg, "upgrades", Names[i], 0), 0, MaxLevel);
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning($"[MetaProgress] Falha ao carregar '{file}', usando valores padrão: {e.Message}");
+            dollars = 0;
+            Array.Clear(levels, 0, levels.Length);
+        }
     }
 
     /// <summary>Zera o estado em memória e desliga a leitura do arquivo real (usado pelo SelfCheck).</summary>
@@ -117,6 +145,7 @@ public static class MetaProgress
 
     static void Save()
     {
+        if (SuppressDefaultDiskSave) return;
         var cfg = new ConfigFile();
         cfg.SetValue("meta", "dollars", Dollars);
         for (int i = 0; i < levels.Length; i++) cfg.SetValue("upgrades", Names[i], levels[i]);

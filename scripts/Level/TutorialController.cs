@@ -29,7 +29,17 @@ public partial class TutorialController : Node
     [Export] public EnemyData FichonaType { get; set; }
     [Export] public NodePath ExitPath { get; set; }
 
+    public static TutorialController Instance { get; private set; }
+
     public TutorialStep Step { get; private set; } = TutorialStep.Move;
+
+    /// <summary>Estação exigida pela etapa atual do Tutorial (para o Wayfinder priorizar).</summary>
+    public LoungeStationType? RequiredStation => Step switch
+    {
+        TutorialStep.UseBar => LoungeStationType.Bar,
+        TutorialStep.UseWeaponSlot => LoungeStationType.WeaponSlot,
+        _ => null,
+    };
 
     const float RequiredMoveDistance = 240f;
     const int RequiredNewWeaponKills = 2;
@@ -79,6 +89,7 @@ public partial class TutorialController : Node
 
     public override void _Ready()
     {
+        Instance = this;
         FichaType ??= GD.Load<EnemyData>("res://resources/enemies/CrupieVeloz.tres");
         FichonaType ??= GD.Load<EnemyData>("res://resources/enemies/Capanga.tres");
 
@@ -96,18 +107,25 @@ public partial class TutorialController : Node
         if (EnemySpawner.Instance != null)
             EnemySpawner.Instance.EnemyRemoved += OnEnemyRemoved;
 
+        CallDeferred(nameof(ShowWelcomeBanner));
+    }
+
+    void ShowWelcomeBanner()
+    {
+        if (!IsInstanceValid(this) || !IsInsideTree()) return;
         HUD.Instance?.ShowBanner("BEM-VINDO À FASE 0 — TUTORIAL!\nSIGA AS MISSÕES NO CANTO SUPERIOR ESQUERDO", CasinoUiTheme.Cyan, 3.8f);
     }
 
     public override void _ExitTree()
     {
+        if (Instance == this) Instance = null;
         if (EnemySpawner.Instance != null && IsInstanceValid(EnemySpawner.Instance))
             EnemySpawner.Instance.EnemyRemoved -= OnEnemyRemoved;
     }
 
     void BuildTrackerUi()
     {
-        uiLayer = new CanvasLayer { Layer = 15, ProcessMode = ProcessModeEnum.Always };
+        uiLayer = new CanvasLayer { Layer = 5, ProcessMode = ProcessModeEnum.Pausable };
         AddChild(uiLayer);
 
         // Cartão compacto no canto superior esquerdo (livre das estações e da barra de HP)
@@ -139,9 +157,15 @@ public partial class TutorialController : Node
         {
             Text = "PULAR",
             CustomMinimumSize = new Vector2(80f, 30f),
+            FocusMode = Control.FocusModeEnum.None,
         };
         CasinoUiTheme.StyleButton(skipBtn, UiTone.Slate, fontSize: 12, minHeight: 30f);
-        skipBtn.Pressed += () => GameManager.Instance?.FinishTutorial(skipped: true);
+        skipBtn.Pressed += () =>
+        {
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
+            if (SlotMachineUI.IsOpen || LoungeModalUI.IsOpen || GetTree().Paused) return;
+            GameManager.Instance?.FinishTutorial(skipped: true);
+        };
         headerRow.AddChild(skipBtn);
 
         // Cartão da missão ATIVA com a dica imediatamente abaixo do título!
@@ -245,10 +269,10 @@ public partial class TutorialController : Node
                 break;
             case TutorialStep.GoldenAndChips:
                 if (!goldenSpawned) SpawnTrainingGolden();
-                if (goldenDead && gm.Chips >= 3) CompleteCurrentStep();
+                if (goldenDead && DropManager.CountPendingChips() == 0) CompleteCurrentStep();
                 break;
             case TutorialStep.UseBar:
-                if (HasUsedStation(LoungeStationType.Bar)) CompleteCurrentStep();
+                TickUseBar(player, gm);
                 break;
             case TutorialStep.UseWeaponSlot:
                 TickUseWeaponSlot(player, gm);
@@ -301,13 +325,23 @@ public partial class TutorialController : Node
         }
     }
 
+    /// <summary>Cria cópia em memória de EnemyData sem drop aleatório de fichas (sem mutar o .tres em disco).</summary>
+    static EnemyData CreateTrainingEnemy(EnemyData source)
+    {
+        var clone = source.CloneWithSharedFrames();
+        clone.GuaranteedChip = false;
+        clone.ChipDrops = 0;
+        clone.ChipDropChance = 0f;
+        return clone;
+    }
+
     void SpawnTrainingFichona()
     {
         fichonaSpawned = true;
         var spawner = EnemySpawner.Instance;
         if (spawner == null || FichonaType == null) return;
         // HP 100% real para o jogador acompanhar a barra de vida e ver o Troco ao abater!
-        spawner.Spawn(FichonaType, new Vector2(80f, -150f), hpMultiplier: 1.0f, isExtra: false, damageMultiplier: 0.50f);
+        spawner.Spawn(CreateTrainingEnemy(FichonaType), new Vector2(80f, -150f), hpMultiplier: 1.0f, isExtra: false, damageMultiplier: 0.50f);
         HUD.Instance?.ShowBanner("UMA FICHONA APARECEU!\nAO MORRER ELA SE DIVIDE EM FICHAS MENORES", CasinoUiTheme.Gold, 3.0f);
     }
 
@@ -353,6 +387,23 @@ public partial class TutorialController : Node
         return false;
     }
 
+    void TickUseBar(PlayerController player, GameManager gm)
+    {
+        if (HasUsedStation(LoungeStationType.Bar) && !LoungeModalUI.IsOpen)
+        {
+            CompleteCurrentStep();
+            return;
+        }
+        // Proteção anti-softlock caso o jogador fique sem fichas antes de usar o Bar (ex.: gastou no Caça-níquel)
+        if (!LoungeModalUI.IsOpen && !SlotMachineUI.IsOpen && gm.Chips < LoungeRules.BarCost && DropManager.CountPendingChips() == 0)
+        {
+            int missing = LoungeRules.BarCost - gm.Chips;
+            gm.AddChips(missing);
+            string label = missing == 1 ? "TREINO: +1 FICHA!" : $"TREINO: +{missing} FICHAS!";
+            GameFeel.FloatingText(player, player.GlobalPosition + new Vector2(0f, -42f), label, CasinoUiTheme.Gold, 18);
+        }
+    }
+
     void TickUseWeaponSlot(PlayerController player, GameManager gm)
     {
         var ws = player.GetNodeOrNull<WeaponSystem>("WeaponSystem");
@@ -362,10 +413,13 @@ public partial class TutorialController : Node
             return;
         }
         // Proteção anti-softlock caso o jogador recuse o giro do Caça-níquel de Armas
-        if (!SlotMachineUI.IsOpen && gm.Chips < LoungeRules.WeaponSlotCost && (ws == null || ws.Weapons.Count < 2))
+        if (!SlotMachineUI.IsOpen && !LoungeModalUI.IsOpen && gm.Chips < LoungeRules.WeaponSlotCost
+            && (ws == null || ws.Weapons.Count < 2) && DropManager.CountPendingChips() == 0)
         {
-            gm.AddChips(LoungeRules.WeaponSlotCost - gm.Chips);
-            GameFeel.FloatingText(player, player.GlobalPosition + new Vector2(0f, -42f), "TREINO: +2 FICHAS!", CasinoUiTheme.Gold, 18);
+            int missing = LoungeRules.WeaponSlotCost - gm.Chips;
+            gm.AddChips(missing);
+            string label = missing == 1 ? "TREINO: +1 FICHA!" : $"TREINO: +{missing} FICHAS!";
+            GameFeel.FloatingText(player, player.GlobalPosition + new Vector2(0f, -42f), label, CasinoUiTheme.Gold, 18);
         }
     }
 
@@ -383,8 +437,9 @@ public partial class TutorialController : Node
         var spawner = EnemySpawner.Instance;
         if (spawner == null || FichaType == null) return;
 
-        spawner.Spawn(FichaType, new Vector2(-180f, -140f), hpMultiplier: 1.0f, isExtra: false, damageMultiplier: 0.50f);
-        spawner.Spawn(FichaType, new Vector2(180f, -140f), hpMultiplier: 1.0f, isExtra: false, damageMultiplier: 0.50f);
+        var trainingFicha = CreateTrainingEnemy(FichaType);
+        spawner.Spawn(trainingFicha, new Vector2(-180f, -140f), hpMultiplier: 1.0f, isExtra: false, damageMultiplier: 0.50f);
+        spawner.Spawn(trainingFicha, new Vector2(180f, -140f), hpMultiplier: 1.0f, isExtra: false, damageMultiplier: 0.50f);
     }
 
     void OpenTutorialExit()

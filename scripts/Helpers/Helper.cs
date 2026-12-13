@@ -28,7 +28,7 @@ public partial class Helper : Node2D
     public override void _Process(double delta)
     {
         var player = PlayerController.Instance;
-        if (player == null) return;
+        if (player == null || !IsInstanceValid(player)) return;
         Vector2 pos = GlobalPosition;
 
         if (!rescued)
@@ -52,8 +52,11 @@ public partial class Helper : Node2D
         if (healTimer <= 0f)
         {
             healTimer = HealInterval;
-            player.Heal(HealAmount);
-            pulse = 1f;
+            if (player.CurrentHp < player.MaxHp - 0.01f)
+            {
+                player.Heal(HealAmount);
+                pulse = 1f;
+            }
         }
 
         if (pulse > 0f)

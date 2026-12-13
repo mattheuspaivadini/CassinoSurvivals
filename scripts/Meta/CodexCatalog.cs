@@ -139,7 +139,7 @@ public static class CodexCatalog
             "enemy_ficha", "Ficha", "Inimigo Comum · Ato 1+",
             EnemyKind.Ficha,
             "res://assets/Dicehead and Casino Asset Pack/Enemies/Poker_Chip/Poker_Chip_Chase.png", 32, 32,
-            "Inimigo padrão ágil. Usa flanqueamento para cercar o jogador em vez de marchar em fila única.\n\nRecompensa: $1 ao abater (pode dropar cura, pontos ou bebidas)."));
+            "Inimigo padrão ágil. Usa flanqueamento para cercar o jogador em vez de marchar em fila única.\n\nRecompensa: até $1 (rateado pelo orçamento de $ da fase; também pode dropar cura, pontos ou bebidas)."));
 
         list.Add(MakeEnemyEntry(
             "enemy_fichona", "Fichona", "Tanque · Ato 1+",
@@ -175,7 +175,7 @@ public static class CodexCatalog
             "enemy_copas", "Carta de Copas (♥)", "Naipe · Invocadora",
             EnemyKind.CartaCopas,
             "res://assets/sprites/spritesheet_coracao_grande_frente.png", 40, 40,
-            "Invoca Coraçõezinhos velozes (HP base 12, até 6 ativos simultaneamente; valem $0). Todos os Coraçõezinhos morrem junto com ela.\n\nDica: priorize eliminar a invocadora para limpar os lacaios de uma vez."));
+            "Invoca Coraçõezinhos velozes (HP base 12, até 10 ativos simultaneamente; valem $0). Todos os Coraçõezinhos morrem junto com ela.\n\nDica: priorize eliminar a invocadora para limpar os lacaios de uma vez."));
 
         list.Add(new CodexEntry
         {
@@ -381,7 +381,8 @@ public static class CodexCatalog
             {
                 var d = EnemyCatalog.Load(kind);
                 if (d == null) return string.Empty;
-                return $"HP base: {d.MaxHp:0}  ·  Dano contato: {d.ContactDamage:0}  ·  Vel.: {d.MoveSpeed:0.0} u/s  ·  Recompensa: ${d.Dollars}";
+                string reward = d.Dollars > 0 ? $"até ${d.Dollars} (rateio da fase)" : "$0";
+                return $"HP base: {d.MaxHp:0}  ·  Dano contato: {d.ContactDamage:0}  ·  Vel.: {d.MoveSpeed:0.0} u/s  ·  Recompensa: {reward}";
             },
             Description = description,
         };

@@ -40,14 +40,18 @@ public partial class EnemyProjectile : Node2D
         if (life <= 0f) { QueueFree(); return; }
 
         Vector2 previous = GlobalPosition;
-        GlobalPosition += velocity * dt;
+        Vector2 targetPos = GlobalPosition + velocity * dt;
+        var arena = Arena.Instance;
+        bool hitSolid = Projectile.TrySweepSolid(arena, previous, targetPos, out Vector2 freeEnd);
+        if (hitSolid) targetPos = freeEnd;
+        GlobalPosition = targetPos;
 
         var player = PlayerController.Instance;
         if (player != null && IsInstanceValid(player))
         {
             float reach = radius + player.RadiusPx;
-            Vector2 closest = Geometry2D.GetClosestPointToSegment(player.GlobalPosition, previous, GlobalPosition);
-            if (player.GlobalPosition.DistanceSquaredTo(closest) <= reach * reach)
+            Vector2 closest = Geometry2D.GetClosestPointToSegment(player.GlobalPosition, previous, targetPos);
+            if ((arena == null || !arena.IsSolid(closest)) && player.GlobalPosition.DistanceSquaredTo(closest) <= reach * reach)
             {
                 player.TakeDamage(damage);
                 QueueFree();
@@ -55,7 +59,7 @@ public partial class EnemyProjectile : Node2D
             }
         }
 
-        if (Arena.Instance != null && Arena.Instance.IsSolid(GlobalPosition)) QueueFree();
+        if (hitSolid) QueueFree();
     }
 
     public override void _Draw()

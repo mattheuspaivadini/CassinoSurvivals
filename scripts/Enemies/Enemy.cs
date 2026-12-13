@@ -315,7 +315,10 @@ public partial class Enemy : RigidBody2D
     public Vector2 SteerTo(Vector2 target, float speedUnits)
     {
         var arena = Arena.Instance;
-        Vector2 dir = arena == null ? (target - GlobalPosition).Normalized() : arena.Steer(GlobalPosition, target);
+        Vector2 delta = target - GlobalPosition;
+        Vector2 dir = arena == null
+            ? (delta.LengthSquared() > 1e-6f ? delta.Normalized() : Vector2.Zero)
+            : arena.Steer(GlobalPosition, target);
         return WithSeparation(dir, speedUnits);
     }
 
@@ -393,7 +396,14 @@ public partial class Enemy : RigidBody2D
             target += Vector2.FromAngle(flankAngle) * FlankRadius * Units.Px;
 
         var arena = Arena.Instance;
-        return arena == null ? (target - pos).Normalized() : arena.Steer(pos, target);
+        if (arena == null)
+        {
+            Vector2 delta = target - pos;
+            return delta.LengthSquared() > 1e-6f ? delta.Normalized() : Vector2.Zero;
+        }
+        if (target != playerPos && !arena.Grid.LineClear(pos, target))
+            return arena.Steer(pos, playerPos);
+        return arena.Steer(pos, target);
     }
 
     /// <summary>Gelo no Copo (passiva #3): -30% de velocidade por 1,5s (novos acertos reiniciam).</summary>
@@ -531,15 +541,15 @@ public partial class Enemy : RigidBody2D
     public static bool ShouldDrawGoldenHpBar(bool isDead, EnemyData data, float currentHp, float maxHp) =>
         ShouldDrawHpBar(isDead, data, currentHp, maxHp) && data.IsGolden;
 
-    public void TakeDamage(float amount, bool isCrit = false, bool fromDot = false, bool allowDomino = true)
+    public float TakeDamage(float amount, bool isCrit = false, bool fromDot = false, bool allowDomino = true)
     {
-        if (dead || hp <= 0f) return;
+        if (dead || hp <= 0f) return 0f;
         if (Brain != null) amount = Brain.FilterDamage(amount);
         if (amount <= 0f)
         {
             sprite.Modulate = new Color(1f, 0.85f, 0.3f); // invulnerável: brilho dourado em vez do flash
             flashTimer = 0.06f;
-            return;
+            return 0f;
         }
         hp -= amount;
         sprite.Modulate = isCrit ? GameFeel.Gold : fromDot ? new Color(1f, 0.52f, 0.14f) : Colors.White;
@@ -547,6 +557,7 @@ public partial class Enemy : RigidBody2D
         if (Data != null && !Data.IsBoss) hpBarOverlay?.QueueRedraw();
         if (!fromDot) AudioManager.Instance?.PlayEnemyHit();
         if (hp <= 0f) ResolveDeath(killedByPlayer: true, allowDomino: allowDomino);
+        return amount;
     }
 
     void ResolveDeath(bool killedByPlayer, bool explode = true, bool allowSplit = true, bool allowGuaranteedDrop = true, bool allowDomino = true)
@@ -704,6 +715,7 @@ public partial class Enemy : RigidBody2D
             {
                 Rect2 inner = Arena.Instance.Bounds.Grow(-1.1f * Units.Px);
                 spawnPos = spawnPos.Clamp(inner.Position, inner.End);
+                if (Arena.Instance.IsSolid(spawnPos)) spawnPos = GlobalPosition;
             }
             spawner.Spawn(minionData, spawnPos, hpMultiplierUsed, isExtra: !splitPrecounted, damageMultiplier: damageMultiplierUsed, precountedSplit: splitPrecounted);
         }

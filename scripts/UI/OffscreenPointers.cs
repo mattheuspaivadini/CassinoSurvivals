@@ -22,19 +22,25 @@ public partial class OffscreenPointers : Node2D
         bob += (float)delta;
         int used = 0;
         var horde = HordeDirector.Instance;
-        if (horde != null)
+        if (horde != null && IsInstanceValid(horde))
         {
-            if (horde.IsCleared && horde.Exit != null)
+            if (horde.IsCleared && horde.Exit != null && IsInstanceValid(horde.Exit) && horde.Exit.IsOpen)
                 Point(horde.Exit.GlobalPosition, ExitColor, true, ref used);
             else if (horde.CanShowLastEnemyPointers(MaxEnemyPointers))
-                foreach (var e in EnemySpawner.Instance.Active)
-                    Point(e.GlobalPosition, EnemyColor, false, ref used);
+            {
+                var spawner = EnemySpawner.Instance;
+                if (spawner != null && IsInstanceValid(spawner))
+                    foreach (var e in spawner.Active)
+                        if (e != null && IsInstanceValid(e) && !e.IsDead)
+                            Point(e.GlobalPosition, EnemyColor, false, ref used);
+            }
         }
-        else if (ExitDoor.Instance != null && ExitDoor.Instance.IsOpen)
+        else if (ExitDoor.Instance != null && IsInstanceValid(ExitDoor.Instance) && ExitDoor.Instance.IsOpen)
         {
             Point(ExitDoor.Instance.GlobalPosition, ExitColor, true, ref used);
         }
-        for (int i = used; i < pool.Count; i++) pool[i].Visible = false;
+        for (int i = used; i < pool.Count; i++)
+            if (IsInstanceValid(pool[i])) pool[i].Visible = false;
     }
 
     /// <summary>Fora da tela: seta presa na borda. Dentro: só a saída ganha seta balançando acima dela.</summary>

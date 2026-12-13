@@ -20,17 +20,12 @@ public partial class WeaponData : Resource
 
     [ExportGroup("Dano")]
     [Export] public float BaseDamage { get; set; } = 10f;
-    [Export] public float DamagePerLevel { get; set; } = 4f;
 
     [ExportGroup("Pente")]
     [Export] public int BaseMagazine { get; set; } = 8;
-    /// <summary>Balas extras por nível (fração acumula: 0.5 = +1 a cada 2 níveis).</summary>
-    [Export] public float MagazinePerLevel { get; set; } = 1f;
 
     [ExportGroup("Recarga")]
     [Export] public float BaseReloadTime { get; set; } = 1.5f;
-    /// <summary>Multiplicador aplicado a cada nível (0.9 = 10% mais rápido por nível).</summary>
-    [Export] public float ReloadMultiplierPerLevel { get; set; } = 0.92f;
     [Export] public float MinReloadTime { get; set; } = 0.25f;
 
     [ExportGroup("Disparo")]

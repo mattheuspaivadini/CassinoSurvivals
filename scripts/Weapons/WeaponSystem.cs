@@ -332,7 +332,9 @@ public partial class WeaponSystem : Node
 
         // Tick continua avançando o cooldown/recarga mesmo sem gatilho.
         var w = Weapons[selectedIdx];
-        bool trigger = AimSettings.Auto ? TryGetAutoAim(out _) : Input.IsMouseButtonPressed(MouseButton.Left);
+        bool trigger = AimSettings.Auto
+            ? TryGetAutoAim(out _)
+            : Input.IsMouseButtonPressed(MouseButton.Left) && !IsPointerOverUi();
         float reloadBefore = ReloadElapsed(w);
         bool fired = w.Tick(dt, trigger);
         // Recarga longa: o som repete a cada intervalo completado enquanto ela durar.
@@ -344,6 +346,15 @@ public partial class WeaponSystem : Node
         Fire(w);
         if (w.IsReloading) AudioManager.Instance?.PlayWeaponReload(); // o último tiro do pente inicia a recarga
         EmitSignal(SignalName.WeaponFired);
+    }
+
+    bool IsPointerOverUi()
+    {
+        if (HUD.Instance != null && IsInstanceValid(HUD.Instance))
+            return HUD.Instance.IsPointerOverInteractiveUi();
+        if (EnemySandboxUI.IsPointerOverUi()) return true;
+        var hovered = GetViewport()?.GuiGetHoveredControl();
+        return hovered != null && hovered.Visible && hovered.MouseFilter != Control.MouseFilterEnum.Ignore;
     }
 
     static float ReloadElapsed(WeaponInstance w) =>
@@ -359,13 +370,14 @@ public partial class WeaponSystem : Node
     public bool TryGetAutoAim(out Vector2 target)
     {
         ulong frame = Engine.GetProcessFrames();
-        if (frame != autoTargetFrame)
+        if (frame != autoTargetFrame || (autoTarget != null && (!IsInstanceValid(autoTarget) || autoTarget.IsDead)))
         {
             autoTargetFrame = frame;
             autoTarget = FindAutoTarget();
         }
-        target = autoTarget != null && IsInstanceValid(autoTarget) ? autoTarget.GlobalPosition : Vector2.Zero;
-        return autoTarget != null && IsInstanceValid(autoTarget);
+        bool valid = autoTarget != null && IsInstanceValid(autoTarget) && !autoTarget.IsDead;
+        target = valid ? autoTarget.GlobalPosition : Vector2.Zero;
+        return valid;
     }
 
     Enemy FindAutoTarget()
@@ -381,6 +393,7 @@ public partial class WeaponSystem : Node
         float bestSq = range * range;
         foreach (var e in spawner.Active)
         {
+            if (e == null || !IsInstanceValid(e) || e.IsDead) continue;
             float sq = (e.GlobalPosition - from).LengthSquared();
             if (sq >= bestSq) continue;
             if (arena != null && !arena.ShotClear(from, e.GlobalPosition)) continue;
@@ -399,11 +412,17 @@ public partial class WeaponSystem : Node
         var orbiting = GetOrbitingWeapon();
 
         // Posição e direção vêm exclusivamente da arma orbitante (já atualizadas no frame atual).
-        Vector2 muzzle = orbiting != null ? orbiting.GetMuzzleGlobalPosition() : player.GlobalPosition;
+        bool muzzleBlocked = false;
+        Vector2 muzzle = orbiting != null ? orbiting.GetMuzzleGlobalPosition(out muzzleBlocked) : player.GlobalPosition;
+        if (!muzzleBlocked && Arena.Instance != null && Projectile.TrySweepSolid(Arena.Instance, player.GlobalPosition, muzzle, out Vector2 clampedMuzzle))
+        {
+            muzzle = clampedMuzzle;
+            muzzleBlocked = true;
+        }
         Vector2 baseDir = orbiting != null
             ? orbiting.GetAimDirection()
             : player.GetGlobalMousePosition() - player.GlobalPosition;
-        if (baseDir.LengthSquared() < 1f) baseDir = Vector2.Right;
+        if (baseDir.LengthSquared() < 0.0001f) baseDir = Vector2.Right;
         baseDir = baseDir.Normalized();
 
         int n = Mathf.Max(1, d.ProjectilesPerShot);
@@ -430,8 +449,9 @@ public partial class WeaponSystem : Node
             var v = baseDir.Rotated(offset) * d.ProjectileSpeed; // ProjectileSpeed já é px/s
             var p = ProjectileScene.Instantiate<Projectile>();
             GetTree().CurrentScene.AddChild(p);
-            // Passa player.GlobalPosition como origem da varredura inicial para acertar inimigos colados ao jogador (queima-roupa).
-            p.Launch(muzzle, v, damage, d.ProjectileLifetime, GetProjectileTexture(d), d.ProjectileScale, pierce, isCrit, sweepOrigin: player.GlobalPosition);
+            // Passa player.GlobalPosition como origem da varredura inicial para acertar inimigos colados ao jogador (queima-roupa)
+            // sem atravessar obstáculos sólidos entre o jogador e a ponta do cano.
+            p.Launch(muzzle, v, damage, d.ProjectileLifetime, GetProjectileTexture(d), d.ProjectileScale, pierce, isCrit, sweepOrigin: player.GlobalPosition, blockedBySolid: muzzleBlocked);
         }
         PlayFireSound(d);
     }

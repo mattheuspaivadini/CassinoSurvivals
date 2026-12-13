@@ -4,25 +4,78 @@ using Godot;
 /// <summary>Projétil sem física: move por posição e testa acerto ao longo do segmento percorrido no frame, evitando tunneling e suportando perfuração.</summary>
 public partial class Projectile : Node2D
 {
+    public const float SolidSweepStepPx = 8f;
+
     Sprite2D sprite;
     Vector2 velocity;
     float damage, life, radius;
     int remainingPierce;
     bool isCritical;
+    bool blockedAtSpawn;
     Vector2? initialSweepOrigin;
     HashSet<Enemy> hitEnemies;
     readonly List<(Enemy Enemy, float DistSq)> segmentHits = new List<(Enemy, float)>(8);
 
     public static Vector2 ResolveSweepOrigin(Vector2? origin, Vector2 currentPos) => origin ?? currentPos;
 
+    /// <summary>
+    /// Varre o segmento (from -> to) em passos finos contra Arena.IsSolid.
+    /// Se colidir com um sólido, devolve true e grava em lastFreePoint o último ponto livre
+    /// imediatamente antes da parede (refinado por busca binária), ou from se from já for sólido.
+    /// </summary>
+    public static bool TrySweepSolid(Arena arena, Vector2 from, Vector2 to, out Vector2 lastFreePoint)
+    {
+        lastFreePoint = to;
+        if (arena == null) return false;
+        if (arena.IsSolid(from))
+        {
+            lastFreePoint = from;
+            return true;
+        }
+
+        float dist = from.DistanceTo(to);
+        if (dist <= 0.001f)
+        {
+            if (arena.IsSolid(to))
+            {
+                lastFreePoint = from;
+                return true;
+            }
+            return false;
+        }
+
+        int steps = Mathf.Max(1, Mathf.CeilToInt(dist / SolidSweepStepPx));
+        Vector2 prevFree = from;
+        for (int i = 1; i <= steps; i++)
+        {
+            Vector2 sample = from.Lerp(to, (float)i / steps);
+            if (arena.IsSolid(sample))
+            {
+                Vector2 lo = prevFree;
+                Vector2 hi = sample;
+                for (int r = 0; r < 4; r++)
+                {
+                    Vector2 mid = (lo + hi) * 0.5f;
+                    if (arena.IsSolid(mid)) hi = mid;
+                    else lo = mid;
+                }
+                lastFreePoint = lo;
+                return true;
+            }
+            prevFree = sample;
+        }
+        return false;
+    }
+
     public override void _Ready() => sprite = GetNode<Sprite2D>("Sprite");
 
     /// <summary>Usa o recorte de bala da folha, sem tingir o sprite (exceto 777 Crítico dourado) e com escala em pixels.</summary>
-    public void Launch(Vector2 pos, Vector2 vel, float dmg, float lifetime, AtlasTexture texture, float scale, int pierceCount = 0, bool isCrit = false, Vector2? sweepOrigin = null)
+    public void Launch(Vector2 pos, Vector2 vel, float dmg, float lifetime, AtlasTexture texture, float scale, int pierceCount = 0, bool isCrit = false, Vector2? sweepOrigin = null, bool blockedBySolid = false)
     {
         Position = pos;
         Rotation = vel.Angle(); // a bala aponta para +X, mesma convenção das armas
         isCritical = isCrit;
+        blockedAtSpawn = blockedBySolid;
         initialSweepOrigin = sweepOrigin;
 
         if (sprite != null && texture != null)
@@ -50,11 +103,47 @@ public partial class Projectile : Node2D
         life -= dt;
         if (life <= 0f) { QueueFree(); return; }
 
-        Vector2 previous = ResolveSweepOrigin(initialSweepOrigin, GlobalPosition);
+        Vector2 currentPos = GlobalPosition;
+        bool hadInitialOrigin = initialSweepOrigin.HasValue;
+        Vector2 previous = ResolveSweepOrigin(initialSweepOrigin, currentPos);
         initialSweepOrigin = null;
-        GlobalPosition += velocity * dt;
 
-        CollectSegmentHits(previous, GlobalPosition);
+        Vector2 targetPos;
+        bool hitSolid;
+        if (blockedAtSpawn)
+        {
+            targetPos = currentPos;
+            hitSolid = true;
+            if (TrySweepSolid(Arena.Instance, previous, targetPos, out Vector2 clampedEnd))
+                targetPos = clampedEnd;
+        }
+        else
+        {
+            targetPos = currentPos + velocity * dt;
+            var arena = Arena.Instance;
+            if (hadInitialOrigin)
+            {
+                if (TrySweepSolid(arena, previous, currentPos, out Vector2 spawnFreeEnd))
+                {
+                    hitSolid = true;
+                    targetPos = spawnFreeEnd;
+                }
+                else
+                {
+                    hitSolid = TrySweepSolid(arena, currentPos, targetPos, out Vector2 muzzleFreeEnd);
+                    if (hitSolid) targetPos = muzzleFreeEnd;
+                }
+            }
+            else
+            {
+                hitSolid = TrySweepSolid(arena, previous, targetPos, out Vector2 freeEnd);
+                if (hitSolid) targetPos = freeEnd;
+            }
+        }
+
+        GlobalPosition = targetPos;
+
+        CollectSegmentHits(previous, targetPos);
         if (segmentHits.Count > 0)
         {
             if (segmentHits.Count > 1) segmentHits.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));
@@ -64,18 +153,21 @@ public partial class Projectile : Node2D
                 var enemy = segmentHits[i].Enemy;
                 if (!IsInstanceValid(enemy) || enemy.ActiveIndex < 0 || enemy.IsDead) continue;
 
-                enemy.TakeDamage(damage, isCrit: isCritical);
-                if (isCritical)
+                float applied = enemy.TakeDamage(damage, isCrit: isCritical);
+                if (applied > 0f)
                 {
-                    GameFeel.CritBurst(this, enemy.GlobalPosition);
-                    GameFeel.Shake(4f, 0.1f);
-                    SpawnCritPopup(enemy.GlobalPosition);
-                }
-                if (IsInstanceValid(enemy) && !enemy.IsDead)
-                {
-                    if (RunState.Has(Passive.GeloNoCopo)) enemy.ApplySlow();
-                    if (RunState.Has(Passive.MaoQuente)) enemy.ApplyBurn(damage);
-                    if (RunState.Has(Passive.AllIn)) enemy.ApplyKnockback(hitDir, PassiveRules.AllInKnockbackSpeedPx);
+                    if (isCritical)
+                    {
+                        GameFeel.CritBurst(this, enemy.GlobalPosition);
+                        GameFeel.Shake(4f, 0.1f);
+                        SpawnCritPopup(enemy.GlobalPosition);
+                    }
+                    if (IsInstanceValid(enemy) && !enemy.IsDead)
+                    {
+                        if (RunState.Has(Passive.GeloNoCopo)) enemy.ApplySlow();
+                        if (RunState.Has(Passive.MaoQuente)) enemy.ApplyBurn(applied);
+                        if (RunState.Has(Passive.AllIn)) enemy.ApplyKnockback(hitDir, PassiveRules.AllInKnockbackSpeedPx);
+                    }
                 }
 
                 if (remainingPierce <= 0)
@@ -89,8 +181,8 @@ public partial class Projectile : Node2D
             }
         }
 
-        // Colisão única do PDF: obstáculos da arena também param o tiro.
-        if (Arena.Instance != null && Arena.Instance.IsSolid(GlobalPosition)) QueueFree();
+        // Colisão única do PDF: obstáculos da arena param o tiro no ponto de impacto.
+        if (hitSolid) QueueFree();
     }
 
     void SpawnCritPopup(Vector2 worldPos)

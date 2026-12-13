@@ -182,8 +182,6 @@ public partial class HordeDirector : Node
         Round = initialStage - 1;
         stageSpec = CampaignRules.ForStage(initialStage);
         StageLabel = sandboxStageMode ? $"SANDBOX · {stageSpec.StageLabel}" : stageSpec.StageLabel;
-        if (Arena.Instance != null && (Arena.Instance.IsBossArena || Arena.Instance.ActNumber != stageSpec.Act))
-            Arena.Instance.ApplyActTheme(stageSpec.Act);
 
         AudioManager.Instance?.PlayMainMusic(); // reiniciar no meio de um boss volta à trilha normal
         if (!sandboxStageMode) gm?.SaveStageCheckpoint(); // checkpoint de entrada da fase; nada do combate é salvo depois
@@ -217,36 +215,74 @@ public partial class HordeDirector : Node
         EnemySpeedMultiplier = 1f;
     }
 
-    /// <summary>Cancela qualquer inimigo ainda na fila das portas laterais e fecha as portas.</summary>
-    public void ClearPendingDoors()
+    bool IsActiveCombatPhase() => phase == Phase.Horde || phase == Phase.BossIncoming || phase == Phase.BossFight;
+
+    /// <summary>Cancela qualquer inimigo ainda na fila das portas laterais, desconta de roundTotal e fecha as portas.</summary>
+    public int ClearPendingDoors()
     {
+        int cancelledTotal = 0;
+        int cancelledHorde = 0;
         if (doors != null)
+        {
             for (int i = 0; i < doors.Count; i++)
-                doors[i]?.ClearPending();
+            {
+                if (doors[i] == null) continue;
+                cancelledTotal += doors[i].ClearPending(out int horde);
+                cancelledHorde += horde;
+            }
+        }
         queued = 0;
+        if (cancelledTotal > 0 && IsActiveCombatPhase())
+        {
+            roundTotal = Mathf.Max(roundKilled, roundTotal - cancelledTotal);
+            if (cancelledHorde > 0)
+                plannedHordeTotal = Mathf.Max(0, plannedHordeTotal - cancelledHorde);
+            EvaluateRoundProgress();
+        }
+        return cancelledTotal;
+    }
+
+    /// <summary>Cancela reforços pendentes nas portas pertencentes a <paramref name="owner"/> (ex.: Boss derrotado) e desconta de roundTotal.</summary>
+    public int CancelDoorSummons(object owner)
+    {
+        if (owner == null || doors == null) return 0;
+        int cancelledTotal = 0;
+        for (int i = 0; i < doors.Count; i++)
+        {
+            if (doors[i] == null) continue;
+            cancelledTotal += doors[i].CancelByTag(owner);
+        }
+        if (cancelledTotal > 0 && IsActiveCombatPhase())
+        {
+            roundTotal = Mathf.Max(roundKilled, roundTotal - cancelledTotal);
+            EvaluateRoundProgress();
+        }
+        return cancelledTotal;
     }
 
     /// <summary>
     /// Reforços de boss pelas portas (Guarda da Corte, Decreto, Lacaios): $0, sem drop, nunca Dourados.
     /// Entram no total da fase já na fila, para a sala não fechar com porta pendente. Retorna false se o tipo não existe ou não há portas.
     /// </summary>
-    public bool SummonAtDoors(EnemyKind kind, int count, System.Action<Enemy> onSpawned)
+    public bool SummonAtDoors(EnemyKind kind, int count, System.Action<Enemy> onSpawned, object owner = null, System.Action onCancelled = null)
     {
         if (count <= 0 || doors == null || doors.Count == 0 || !kindLookup.TryGetValue(kind, out var source)) return false;
         var data = EnemyData.CreateSummon(source);
+        bool activeCombat = IsActiveCombatPhase();
         for (int i = 0; i < count; i++)
         {
             int splitCount = RollPlannedSplitCount(data);
-            roundTotal += 1 + splitCount;
+            int weight = 1 + splitCount;
+            if (activeCombat) roundTotal += weight;
             var door = doors[rng.RandiRange(0, doors.Count - 1)];
             door.Enqueue(d =>
             {
                 var e = EnemySpawner.Instance.Spawn(data, d.SpawnPosition, spec.HpMultiplier, damageMultiplier: spec.DamageMultiplier);
-                if (splitCount > 0) e.SetPlannedSplit(splitCount, precountedInTotal: true);
+                if (splitCount > 0) e.SetPlannedSplit(splitCount, precountedInTotal: activeCombat);
                 e.SetEntry(d.EntryPosition);
-                roundSpawned++;
+                if (activeCombat) roundSpawned++;
                 onSpawned?.Invoke(e);
-            });
+            }, countWeight: activeCombat ? weight : 0, tag: owner, countsAsQueued: false, onCancelled: onCancelled);
         }
         return true;
     }
@@ -378,6 +414,7 @@ public partial class HordeDirector : Node
     {
         var entry = plan[index];
         var planned = plannedSpawns[index];
+        int weight = 1 + planned.SplitCount;
         doors[entry.Door].Enqueue(door =>
         {
             var enemy = EnemySpawner.Instance.Spawn(planned.Data, door.SpawnPosition, spec.HpMultiplier, damageMultiplier: spec.DamageMultiplier);
@@ -385,7 +422,7 @@ public partial class HordeDirector : Node
             enemy.SetEntry(door.EntryPosition);
             roundSpawned++;
             queued = Mathf.Max(0, queued - 1);
-        });
+        }, countWeight: weight, tag: null, countsAsQueued: true);
     }
 
     EnemyData ResolveEnemyDataForStage(StageSpec s)
@@ -461,14 +498,22 @@ public partial class HordeDirector : Node
     /// <summary>Desconta splits pré-contados caso uma Fichona seja removida silenciosamente sem se dividir.</summary>
     public void OnPrecountedSplitCancelled(int cancelledCount)
     {
-        if (cancelledCount <= 0 || phase == Phase.Break || phase == Phase.Done) return;
+        if (cancelledCount <= 0 || !IsActiveCombatPhase()) return;
         roundTotal = Mathf.Max(roundKilled, roundTotal - cancelledCount);
+        if (phase == Phase.Horde)
+            plannedHordeTotal = Mathf.Max(0, plannedHordeTotal - cancelledCount);
     }
 
     void OnEnemyRemoved()
     {
-        if (phase != Phase.Horde && phase != Phase.BossIncoming && phase != Phase.BossFight) return;
+        if (!IsActiveCombatPhase()) return;
         roundKilled++;
+        EvaluateRoundProgress();
+    }
+
+    void EvaluateRoundProgress()
+    {
+        if (!IsActiveCombatPhase()) return;
 
         // O boss entra no meio da horda (DifficultyRules.BossEntryFraction) e luta junto com o resto dela.
         if (phase == Phase.Horde && spec.Boss && roundKilled >= DifficultyRules.BossEntryKills(plannedHordeTotal))
@@ -477,6 +522,7 @@ public partial class HordeDirector : Node
             timer = BossDelay;
             return;
         }
+        if (phase == Phase.BossIncoming) return;
         if (roundKilled < roundTotal) return;
         AudioManager.Instance?.PlayStageClear();
 

@@ -49,7 +49,7 @@ public partial class HUD : CanvasLayer
     HBoxContainer weaponSlotsRow;
     readonly WeaponSlotCard[] weaponSlotCards = new WeaponSlotCard[WeaponSystem.MaxSlots];
     readonly Dictionary<string, Texture2D> texCache = new Dictionary<string, Texture2D>();
-    float refreshTimer, bannerTimer;
+    float refreshTimer, tabRefreshTimer, bannerTimer;
     const float PlayerBarScale = 4f;
     const float PlayerFillOffsetX = 9f;
     const float PlayerFillOffsetY = 26f;
@@ -94,6 +94,13 @@ public partial class HUD : CanvasLayer
         timerText = GetNode<Label>("TimerLabel");
         bannerText = GetNode<Label>("Banner");
         weaponsText = GetNode<RichTextLabel>("Weapons");
+        hpFill.MouseFilter = Control.MouseFilterEnum.Ignore;
+        hpText.MouseFilter = Control.MouseFilterEnum.Ignore;
+        scoreText.MouseFilter = Control.MouseFilterEnum.Ignore;
+        chipsText.MouseFilter = Control.MouseFilterEnum.Ignore;
+        timerText.MouseFilter = Control.MouseFilterEnum.Ignore;
+        bannerText.MouseFilter = Control.MouseFilterEnum.Ignore;
+        weaponsText.MouseFilter = Control.MouseFilterEnum.Ignore;
 
         var gm = GameManager.Instance;
         var sceneRoot = GetTree().CurrentScene;
@@ -104,6 +111,7 @@ public partial class HUD : CanvasLayer
         // $ da partida logo abaixo das fichas (mesmo estilo).
         dollarsText = (Label)chipsText.Duplicate();
         dollarsText.Name = "Dollars";
+        dollarsText.MouseFilter = Control.MouseFilterEnum.Ignore;
         dollarsText.AddThemeColorOverride("font_color", new Color(0.50f, 1f, 0.58f));
         AddChild(dollarsText);
         gm.DollarsChanged += UpdateDollars;
@@ -162,6 +170,9 @@ public partial class HUD : CanvasLayer
         weaponsText.OffsetLeft = 24f; weaponsText.OffsetRight = 462f;
         weaponsText.OffsetTop = 16f; weaponsText.OffsetBottom = 74f;
         weaponsText.AddThemeFontSizeOverride("normal_font_size", 16);
+        weaponsText.AddThemeFontSizeOverride("bold_font_size", 16);
+        weaponsText.AddThemeFontOverride("normal_font", CasinoUiTheme.BoldFont);
+        weaponsText.AddThemeFontOverride("bold_font", CasinoUiTheme.HeavyFont);
         weaponsText.AddThemeColorOverride("font_outline_color", Colors.Black);
         weaponsText.AddThemeConstantOverride("outline_size", 4);
 
@@ -215,6 +226,9 @@ public partial class HUD : CanvasLayer
         if (passivesScroll != null && IsInstanceValid(passivesScroll) && passivesScroll.Visible
             && passivesScroll.GetGlobalRect().HasPoint(mouse))
             return true;
+        if (tabBuildPanel != null && IsInstanceValid(tabBuildPanel) && tabBuildPanel.Visible
+            && tabBuildPanel.GetGlobalRect().HasPoint(mouse))
+            return true;
         return EnemySandboxUI.IsPointerOverUi();
     }
 
@@ -240,9 +254,21 @@ public partial class HUD : CanvasLayer
         lbl.AddThemeConstantOverride("shadow_offset_y", 2);
     }
 
-    /// <summary>Regra pura de visibilidade da retícula manual (#59): só liga em combate ativo no Modo Manual.</summary>
-    public static bool ShouldShowManualReticle(bool autoAim, GameState state, bool treePaused, bool inLounge) =>
-        !autoAim && state == GameState.Playing && !treePaused && !inLounge;
+    /// <summary>Regra pura de visibilidade da retícula manual (#59): só liga em combate ativo no Modo Manual fora de UIs interativas.</summary>
+    public static bool ShouldShowManualReticle(bool autoAim, GameState state, bool treePaused, bool inLounge, bool pointerOverUi = false) =>
+        !autoAim && state == GameState.Playing && !treePaused && !inLounge && !pointerOverUi;
+
+    /// <summary>True quando o ponteiro está sobre qualquer controle de UI interativo (Sandbox, Tutorial, botão do Almanaque, etc.).</summary>
+    public bool IsPointerOverInteractiveUi()
+    {
+        if (EnemySandboxUI.IsPointerOverUi()) return true;
+        var hovered = GetViewport()?.GuiGetHoveredControl();
+        if (hovered == null || !hovered.Visible || hovered.MouseFilter == Control.MouseFilterEnum.Ignore) return false;
+        // passivesScroll ocupa uma faixa vertical transparente na borda direita e não é clicável:
+        // não deve esconder a retícula manual nem bloquear o disparo sobre a arena.
+        if (passivesScroll != null && (hovered == passivesScroll || passivesScroll.IsAncestorOf(hovered))) return false;
+        return true;
+    }
 
     /// <summary>Regra pura do limiar de HP crítico (≤ 25%) para alerta periférico na tela (#59).</summary>
     public static bool IsCriticalHp(float currentHp, float maxHp) =>
@@ -515,14 +541,17 @@ public partial class HUD : CanvasLayer
 
             var header = new Label { ClipText = true, MouseFilter = Control.MouseFilterEnum.Ignore };
             header.AddThemeFontSizeOverride("font_size", 18);
+            header.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
             info.AddChild(header);
 
             var levelLabel = new Label { MouseFilter = Control.MouseFilterEnum.Ignore };
             levelLabel.AddThemeFontSizeOverride("font_size", 15);
+            levelLabel.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
             info.AddChild(levelLabel);
 
             var ammoLabel = new Label { MouseFilter = Control.MouseFilterEnum.Ignore };
             ammoLabel.AddThemeFontSizeOverride("font_size", 15);
+            ammoLabel.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
             info.AddChild(ammoLabel);
 
             var barBg = new ColorRect
@@ -554,12 +583,14 @@ public partial class HUD : CanvasLayer
     void RefreshPassives()
     {
         if (passivesRow == null) return;
+        HidePassiveTooltip();
         bluffPassiveIcon = null;
         bluffPassiveBadge = null;
         bloodChangeBadge = null;
         foreach (Node child in passivesRow.GetChildren())
             child.QueueFree();
 
+        int added = 0;
         foreach (Passive p in RunState.Passives)
         {
             var tex = LoadTexture(LoungeModalUI.PassiveFramePath(p));
@@ -586,8 +617,9 @@ public partial class HUD : CanvasLayer
                 bloodChangeBadge = MakePassiveBadge(icon);
             }
             passivesRow.AddChild(icon);
+            added++;
         }
-        if (passivesScroll != null) passivesScroll.Visible = passivesRow.GetChildCount() > 0;
+        if (passivesScroll != null) passivesScroll.Visible = added > 0;
         RefreshPassiveBadges();
     }
 
@@ -659,10 +691,10 @@ public partial class HUD : CanvasLayer
             OffsetLeft = -BossBarWidth / 2f, OffsetRight = BossBarWidth / 2f, OffsetTop = 78f, OffsetBottom = 128f,
             MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false,
         };
-        bossBar.AddChild(new ColorRect { Color = new Color(0f, 0f, 0f, 0.7f), Position = new Vector2(0f, 22f), Size = new Vector2(BossBarWidth, 24f) });
-        bossFill = new ColorRect { Color = new Color(0.9f, 0.15f, 0.2f), Position = new Vector2(3f, 25f), Size = new Vector2(BossBarWidth - 6f, 18f) };
+        bossBar.AddChild(new ColorRect { Color = new Color(0f, 0f, 0f, 0.7f), Position = new Vector2(0f, 22f), Size = new Vector2(BossBarWidth, 24f), MouseFilter = Control.MouseFilterEnum.Ignore });
+        bossFill = new ColorRect { Color = new Color(0.9f, 0.15f, 0.2f), Position = new Vector2(3f, 25f), Size = new Vector2(BossBarWidth - 6f, 18f), MouseFilter = Control.MouseFilterEnum.Ignore };
         bossBar.AddChild(bossFill);
-        bossName = new Label { HorizontalAlignment = HorizontalAlignment.Center, Size = new Vector2(BossBarWidth, 22f) };
+        bossName = new Label { HorizontalAlignment = HorizontalAlignment.Center, Size = new Vector2(BossBarWidth, 22f), MouseFilter = Control.MouseFilterEnum.Ignore };
         bossName.AddThemeFontSizeOverride("font_size", 20);
         bossBar.AddChild(bossName);
         AddChild(bossBar);
@@ -730,9 +762,9 @@ public partial class HUD : CanvasLayer
     {
         Enemy boss = null;
         var spawner = EnemySpawner.Instance;
-        if (spawner != null)
+        if (spawner != null && IsInstanceValid(spawner))
             foreach (var e in spawner.Active)
-                if (e.Data != null && e.Data.IsBoss && !e.IsDead) { boss = e; break; }
+                if (e != null && IsInstanceValid(e) && e.Data != null && e.Data.IsBoss && !e.IsDead) { boss = e; break; }
 
         BossBarView activeCustom = null;
         if (boss != null) customBossBars.TryGetValue(boss.Data.Behavior, out activeCustom);
@@ -773,9 +805,22 @@ public partial class HUD : CanvasLayer
             WeaponSystem.WeaponFired -= OnWeaponFired;
         }
         RunState.Changed -= RefreshPassives;
-        GameManager.Instance.ScoreChanged -= UpdateScore;
-        GameManager.Instance.ChipsChanged -= UpdateChips;
-        GameManager.Instance.DollarsChanged -= UpdateDollars;
+        if (Horde != null && IsInstanceValid(Horde))
+        {
+            Horde.Cleared -= ShowClearedBanner;
+            Horde.RoundStarted -= ShowRoundBanner;
+        }
+        var player = PlayerController.Instance;
+        if (player != null && IsInstanceValid(player))
+            player.HpChanged -= UpdateHp;
+        var gm = GameManager.Instance;
+        if (gm != null && IsInstanceValid(gm))
+        {
+            gm.ScoreChanged -= UpdateScore;
+            gm.ChipsChanged -= UpdateChips;
+            gm.DollarsChanged -= UpdateDollars;
+        }
+        texCache.Clear();
     }
 
     public override void _Process(double delta)
@@ -801,7 +846,7 @@ public partial class HUD : CanvasLayer
         RefreshCriticalHpVignette(dt);
         RefreshDashBadge();
         RefreshPassivesLayout();
-        RefreshTabBuildOverlay();
+        RefreshTabBuildOverlay(dt);
         TickCodexToast(dt);
         RefreshManualReticle(dt);
         RefreshBossBar();
@@ -834,24 +879,30 @@ public partial class HUD : CanvasLayer
 
     void RefreshWeapons()
     {
-        if (WeaponSystem == null) return;
+        if (WeaponSystem == null || !IsInstanceValid(WeaponSystem)) return;
         sb.Clear();
         bool hasDrinks = AppendRunBuffs();
+        var list = WeaponSystem.Weapons;
+        bool showSandboxList = WeaponSystem.SandboxMode && list.Count > WeaponSystem.MaxSlots;
+        float boxBottom = (hasDrinks ? 104f : 76f) + (showSandboxList ? list.Count * 26f + 6f : 0f);
         if (topLeftBackdrop != null)
         {
-            float boxBottom = hasDrinks ? 104f : 76f;
             if (!Mathf.IsEqualApprox(topLeftBackdrop.OffsetBottom, boxBottom))
             {
                 topLeftBackdrop.OffsetBottom = boxBottom;
                 weaponsText.OffsetBottom = boxBottom - 2f;
             }
         }
-        var list = WeaponSystem.Weapons;
-        if (WeaponSystem.SandboxMode && list.Count > WeaponSystem.MaxSlots)
+        else if (!Mathf.IsEqualApprox(weaponsText.OffsetBottom, boxBottom - 2f))
+        {
+            weaponsText.OffsetBottom = boxBottom - 2f;
+        }
+        if (showSandboxList)
         {
             for (int i = 0; i < list.Count; i++)
             {
                 var w = list[i];
+                if (w == null || w.Data == null) continue;
                 sb.Append(i == WeaponSystem.Selected ? "> " : "   ").Append("[color=#").Append(w.ColorHex).Append(']').Append(w.Data.WeaponName).Append("[/color]  Nv ")
                   .Append(w.Level).Append("  ");
                 if (w.IsReloading) sb.Append("[color=#FF5555]RECARREGANDO ").Append((int)(w.ReloadProgress * 100f)).Append("%[/color]");
@@ -894,6 +945,7 @@ public partial class HUD : CanvasLayer
             }
 
             var w = list[i];
+            if (w == null || w.Data == null) continue;
             bool selected = i == WeaponSystem.Selected;
             bool golden = w.IsGolden;
 
@@ -949,18 +1001,21 @@ public partial class HUD : CanvasLayer
             timerText.Text = "FASE 0 — TUTORIAL INTERATIVO";
             return;
         }
+        bool hasHorde = Horde != null && IsInstanceValid(Horde);
+        var spawner = EnemySpawner.Instance;
+        bool hasSpawner = spawner != null && IsInstanceValid(spawner);
         if (gm != null && gm.EnemySandboxActive)
         {
-            if (Horde != null && Horde.IsSandboxStageRunning)
+            if (hasHorde && Horde.IsSandboxStageRunning)
             {
                 timerText.Text = $"{Horde.StageLabel}   |   INIMIGOS: {Horde.Remaining}   |   [F1] PAINEL";
                 return;
             }
-            int alive = EnemySpawner.Instance?.Active.Count ?? 0;
+            int alive = hasSpawner ? spawner.Active.Count : 0;
             timerText.Text = $"SANDBOX / DEBUG   |   INIMIGOS: {alive}   |   [F1] PAINEL";
             return;
         }
-        if (Horde != null)
+        if (hasHorde)
         {
             if (Horde.IsCleared) timerText.Text = "SAÍDA ABERTA! SIGA PARA A PORTA DE CIMA";
             else if (Horde.IsSingleStage)
@@ -975,16 +1030,17 @@ public partial class HUD : CanvasLayer
                 timerText.Text = $"{Horde.StageLabel}   |   FASE {Horde.Round}/{Horde.EndStage}   |   INIMIGOS: {Horde.Remaining}";
             return;
         }
-        if (EnemySpawner.Instance == null)
+        if (!hasSpawner)
         {
-            timerText.Text = gm.CampaignActive && gm.CurrentStage == 14
+            timerText.Text = gm != null && gm.CampaignActive && gm.CurrentStage == 14
                 ? "SALA DE DESCANSO — MÁQUINAS SUMIRAM! SIGA PARA O BOSS FINAL"
-                : gm.CampaignActive
+                : gm != null && gm.CampaignActive
                     ? $"SALA DE DESCANSO (APÓS FASE {gm.CurrentStage}/15)  |  SAÍDA SUPERIOR ABERTA"
                     : "SALA DE DESCANSO  |  SAÍDA SUPERIOR ABERTA";
             return;
         }
-        if (EnemySpawner.Instance.HasBossSpawned) { timerText.Text = "TIGRINHO EM CAMPO!"; return; }
+        if (spawner.HasBossSpawned) { timerText.Text = "TIGRINHO EM CAMPO!"; return; }
+        if (gm == null) return;
         int left = Mathf.Max(0, Mathf.CeilToInt(gm.BossSpawnTime - gm.Elapsed));
         timerText.Text = $"Tigrinho em {left / 60}:{left % 60:00}";
     }
@@ -1080,13 +1136,25 @@ public partial class HUD : CanvasLayer
         AddChild(tabBuildPanel);
     }
 
-    void RefreshTabBuildOverlay()
+    void RefreshTabBuildOverlay(float dt)
     {
         if (tabBuildPanel == null) return;
         var gm = GameManager.Instance;
         bool show = gm != null && gm.State == GameState.Playing && !GetTree().Paused && Input.IsPhysicalKeyPressed(Key.Tab);
-        if (show && (!tabBuildPanel.Visible || refreshTimer <= 0f))
-            tabBuildPanel.Refresh(WeaponSystem);
+        if (show)
+        {
+            bool justOpened = !tabBuildPanel.Visible;
+            tabRefreshTimer -= dt;
+            if (justOpened || tabRefreshTimer <= 0f)
+            {
+                tabRefreshTimer = RefreshInterval;
+                tabBuildPanel.Refresh(WeaponSystem);
+            }
+        }
+        else
+        {
+            tabRefreshTimer = 0f;
+        }
         tabBuildPanel.Visible = show;
     }
 
@@ -1242,6 +1310,9 @@ public partial class HUD : CanvasLayer
     }
 
     static Texture2D cachedBookIcon;
+
+    /// <summary>Libera caches estáticos de texturas do HUD ao encerrar o jogo.</summary>
+    public static void ClearTextureCache() => cachedBookIcon = null;
     static Texture2D BuildBookIconTexture()
     {
         if (cachedBookIcon != null) return cachedBookIcon;
@@ -1374,7 +1445,8 @@ public partial class HUD : CanvasLayer
             AimSettings.Auto,
             gm?.State ?? GameState.Paused,
             GetTree().Paused,
-            gm?.InLounge ?? false);
+            gm?.InLounge ?? false,
+            IsPointerOverInteractiveUi());
         SetCursorHidden(show);
         manualReticle.Visible = show;
         if (!show) return;
@@ -1383,8 +1455,10 @@ public partial class HUD : CanvasLayer
         if (WeaponSystem != null && IsInstanceValid(WeaponSystem) && WeaponSystem.Weapons.Count > 0)
             current = WeaponSystem.Weapons[Mathf.Clamp(WeaponSystem.Selected, 0, WeaponSystem.Weapons.Count - 1)];
 
+        var vp = GetViewport();
+        if (vp == null) return;
         manualReticle.UpdateState(
-            GetViewport().GetMousePosition(),
+            vp.GetMousePosition(),
             dt,
             current?.IsReloading ?? false,
             current?.ReloadProgress ?? 1f,

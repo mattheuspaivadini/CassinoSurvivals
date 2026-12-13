@@ -291,10 +291,18 @@ public partial class OrbitingWeapon : Node2D
     /// <summary>
     /// Boca do cano em coordenadas globais. Espelha o deslocamento vertical quando
     /// a arma mira à esquerda, mantendo a saída acima do corpo em 360°.
+    /// Se houver sólido entre o jogador e o cano, trunca no ponto livre anterior à parede.
     /// Fallback = centro do jogador.
     /// </summary>
-    public Vector2 GetMuzzleGlobalPosition()
+    public Vector2 GetMuzzleGlobalPosition() => GetMuzzleGlobalPosition(out _);
+
+    /// <summary>
+    /// Igual a <see cref="GetMuzzleGlobalPosition()"/>, indicando em <paramref name="blockedBySolid"/>
+    /// se o segmento entre o centro do jogador e a ponta do cano atravessaria um obstáculo sólido.
+    /// </summary>
+    public Vector2 GetMuzzleGlobalPosition(out bool blockedBySolid)
     {
+        blockedBySolid = false;
         Node2D parent = GetParent() as Node2D;
         if (parent == null) return GlobalPosition;
         if (currentData == null || WeaponSprite == null) return parent.GlobalPosition;
@@ -306,7 +314,13 @@ public partial class OrbitingWeapon : Node2D
         float relY = muzzleCenterY + GripOffsetY; // -8 px centralizam o sprite de 16 px
         bool isLeft = Mathf.Cos(GlobalRotation) < 0f;
         float tipLocalY = (isLeft ? -relY : relY) * scale;
-        return ToGlobal(new Vector2(tipLocalX, tipLocalY));
+        Vector2 rawMuzzle = ToGlobal(new Vector2(tipLocalX, tipLocalY));
+        if (Arena.Instance != null && Projectile.TrySweepSolid(Arena.Instance, parent.GlobalPosition, rawMuzzle, out Vector2 clampedMuzzle))
+        {
+            blockedBySolid = true;
+            return clampedMuzzle;
+        }
+        return rawMuzzle;
     }
 
     public override void _Process(double delta)

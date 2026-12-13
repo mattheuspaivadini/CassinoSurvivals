@@ -79,24 +79,57 @@ public partial class AudioManager : Node
         if (spinClip is AudioStreamMP3 spinMp3) spinMp3.Loop = true;
         slotSpin = new AudioStreamPlayer { Bus = SfxBus, Stream = spinClip };
         AddChild(slotSpin);
-        queenCharge = new AudioStreamPlayer { Bus = SfxBus, Stream = QueenCharge };
+        queenCharge = new AudioStreamPlayer { Bus = SfxBus, Stream = QueenCharge, ProcessMode = ProcessModeEnum.Pausable };
         AddChild(queenCharge);
         var footsClip = (AudioStream)KingFoots?.Duplicate();
         if (footsClip is AudioStreamMP3 footsMp3) footsMp3.Loop = true;
-        kingFoots = new AudioStreamPlayer { Bus = SfxBus, Stream = footsClip };
+        kingFoots = new AudioStreamPlayer { Bus = SfxBus, Stream = footsClip, ProcessMode = ProcessModeEnum.Pausable };
         AddChild(kingFoots);
         StartMusic();
     }
 
     Tween musicFade;
+    AudioStream targetStream;
 
     void StartMusic()
     {
         music = new AudioStreamPlayer { Bus = MusicBus };
         AddChild(music);
         // Loop garantido mesmo se a flag do MP3 não pegar: ao terminar, recomeça a mesma faixa.
-        music.Finished += () => music.Play(StartOf(music.Stream));
+        music.Finished += OnMusicFinished;
         SwitchMusic(Music, fade: false);
+    }
+
+    void OnMusicFinished()
+    {
+        if (music == null || music.Stream == null || !IsInsideTree()) return;
+        music.Play(StartOf(music.Stream));
+    }
+
+    public override void _ExitTree()
+    {
+        musicFade?.Kill();
+        musicFade = null;
+        targetStream = null;
+
+        if (music != null)
+        {
+            music.Finished -= OnMusicFinished;
+            StopAndClear(music);
+        }
+        StopAndClear(source);
+        StopAndClear(slotSpin);
+        StopAndClear(queenCharge);
+        StopAndClear(kingFoots);
+
+        if (Instance == this) Instance = null;
+    }
+
+    static void StopAndClear(AudioStreamPlayer player)
+    {
+        if (player == null) return;
+        player.Stop();
+        player.Stream = null;
     }
 
     /// <summary>Trilha normal da fase.</summary>
@@ -108,10 +141,26 @@ public partial class AudioManager : Node
     void SwitchMusic(AudioStream stream, bool fade)
     {
         if (music == null || stream == null) return;
-        if (music.Stream == stream && music.Playing) return;
+        if (AudioServer.GetDriverName() == "Dummy" || System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--selfcheck") >= 0) return;
+        if (targetStream == stream && music.Playing) return;
         if (stream is AudioStreamMP3 mp3) mp3.Loop = true;
 
+        targetStream = stream;
         musicFade?.Kill();
+        musicFade = null;
+
+        if (music.Stream == stream && music.Playing)
+        {
+            if (!fade)
+            {
+                music.VolumeDb = VolumeOf(stream);
+                return;
+            }
+            musicFade = CreateTween();
+            musicFade.TweenProperty(music, "volume_db", VolumeOf(stream), MusicFade * 0.5f);
+            return;
+        }
+
         if (!fade || !music.Playing)
         {
             music.Stream = stream;
@@ -121,7 +170,12 @@ public partial class AudioManager : Node
         }
         musicFade = CreateTween();
         musicFade.TweenProperty(music, "volume_db", -40f, MusicFade * 0.5f);
-        musicFade.TweenCallback(Callable.From(() => { music.Stream = stream; music.Play(StartOf(stream)); }));
+        musicFade.TweenCallback(Callable.From(() =>
+        {
+            if (music == null || !IsInstanceValid(music) || !IsInsideTree()) return;
+            music.Stream = stream;
+            music.Play(StartOf(stream));
+        }));
         musicFade.TweenProperty(music, "volume_db", VolumeOf(stream), MusicFade * 0.5f);
     }
 
@@ -158,10 +212,24 @@ public partial class AudioManager : Node
 
     static void LoadVolumes()
     {
-        var cfg = new ConfigFile();
-        if (cfg.Load(SettingsPath) != Error.Ok) return;
-        foreach (string bus in VolumeBuses)
-            SetVolume(bus, (float)cfg.GetValue("audio", bus, 1f), save: false);
+        try
+        {
+            var cfg = new ConfigFile();
+            if (cfg.Load(SettingsPath) != Error.Ok) return;
+            foreach (string bus in VolumeBuses)
+            {
+                Variant val = cfg.GetValue("audio", bus, 1f);
+                float linear = val.VariantType == Variant.Type.Float ? (float)val
+                    : val.VariantType == Variant.Type.Int ? (int)val
+                    : 1f;
+                if (float.IsNaN(linear) || float.IsInfinity(linear)) linear = 1f;
+                SetVolume(bus, linear, save: false);
+            }
+        }
+        catch (System.Exception e)
+        {
+            GD.PushWarning($"[AudioManager] Falha ao ler volumes de '{SettingsPath}', usando padrão: {e.Message}");
+        }
     }
 
     static void SaveVolumes()
@@ -184,9 +252,10 @@ public partial class AudioManager : Node
 
     void Play(AudioStream clip, float volumeDb = 0f)
     {
-        if (clip == null) return;
+        if (clip == null || source == null || source.Stream == null) return;
         if (!source.Playing) source.Play();
-        ((AudioStreamPlaybackPolyphonic)source.GetStreamPlayback()).PlayStream(clip, volumeDb: volumeDb);
+        if (source.GetStreamPlayback() is AudioStreamPlaybackPolyphonic poly)
+            poly.PlayStream(clip, volumeDb: volumeDb);
     }
 
     public void PlayShoot() => Play(Shoot);
@@ -195,8 +264,8 @@ public partial class AudioManager : Node
     public void PlayPlayerHurt() => Play(PlayerHurt);
     public void PlayPickup() => Play(Pickup);
     public void PlayHeal() => Play(Heal);
-    public void StartSlotSpin() => slotSpin.Play();
-    public void StopSlotSpin() => slotSpin.Stop();
+    public void StartSlotSpin() => slotSpin?.Play();
+    public void StopSlotSpin() => slotSpin?.Stop();
     public void PlaySlotWin() => Play(SlotWin, SlotWinVolumeDb);
     public void PlayDrink() => Play(Drink, DrinkVolumeDb);
     public void PlayJackpot() => Play(Jackpot);
@@ -211,9 +280,16 @@ public partial class AudioManager : Node
     public void PlayEnemyCharge() => Play(EnemyCharge);
     public void PlaySelect() => Play(Select);
     public void PlayEnterRoom() => Play(EnterRoom);
-    public void StartKingFoots() { if (!kingFoots.Playing) kingFoots.Play(); }
-    public void PlayKingStop() { kingFoots.Stop(); Play(KingStop); }
-    public void StartQueenCharge() => queenCharge.Play();
-    public void PlayQueenSpiral() { queenCharge.Stop(); Play(QueenSpiral); }
-    public void PlayQueenRelease() { queenCharge.Stop(); Play(QueenRelease); }
+    public void StartKingFoots() { if (kingFoots != null && !kingFoots.Playing) kingFoots.Play(); }
+    public void PlayKingStop() { kingFoots?.Stop(); Play(KingStop); }
+    public void StartQueenCharge() => queenCharge?.Play();
+    public void PlayQueenSpiral() { queenCharge?.Stop(); Play(QueenSpiral); }
+    public void PlayQueenRelease() { queenCharge?.Stop(); Play(QueenRelease); }
+
+    /// <summary>Para loops/cargas contínuas de combate (Rei, Rainha) sem afetar música ou UI.</summary>
+    public void StopCombatLoops()
+    {
+        kingFoots?.Stop();
+        queenCharge?.Stop();
+    }
 }
