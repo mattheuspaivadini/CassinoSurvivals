@@ -441,11 +441,11 @@ public partial class WeaponSystem : Node
         int n = Mathf.Max(1, d.ProjectilesPerShot);
         // Calibre Pesado (+1 perfuração) e 777 Crítico (20% chance de 2x dano).
         int pierce = d.PierceCount + PassiveRules.ExtraPierce(RunState.Has(Passive.CalibrePesado));
-        bool hasCrit = RunState.Has(Passive.Critico777);
+        float critChance = (RunState.Has(Passive.Critico777) ? PassiveRules.CritChance : 0f) + RunState.DrinkCritChance;
 
         for (int i = 0; i < n; i++)
         {
-            bool isCrit = hasCrit && RunState.Rng.NextDouble() < PassiveRules.CritChance;
+            bool isCrit = critChance > 0f && RunState.Rng.NextDouble() < critChance;
             // Fórmula aditiva (PDF, seção 4): DanoBase × (1 + BônusNível + Arsenal + MelhoriasDano + BebidaDano + SaqueRápido) × Crítico.
             float extraBonus = RunState.WeaponDamageBonus(w.SlotIndex) + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
             float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f);

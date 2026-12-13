@@ -1075,13 +1075,13 @@ public static class SelfCheck
         Check(Math.Abs(drainedRapid - 150f) < 0.02f && !burn.IsActive,
             $"Mão Quente (rajada rápida): drenou 100% do acumulado ({drainedRapid:0.00})");
 
-        // Cenário 2 camadas com AK-47 (BaseDamage 20) Nv 10 (2,10x) * (1 + Arsenal 25% + 45% + Bebida 76% = 2,46x) * Crítico 2x + Mão Quente = 268,63.
-        float drinkDmgMax = DrinkRules.DamageBase * DrinkRules.Efficiency(5, true); // 0.76
+        // Cenário 2 camadas com AK-47 (BaseDamage 20) Nv 10 (2,10x) * (1 + Arsenal 25% + 45% + Bebida 66,5% = 2,365x) * Crítico 2x + Mão Quente = 258,35.
+        float drinkDmgMax = DrinkRules.DamageBase * DrinkRules.Efficiency(5, true); // 0.665
         float critShot = ak47.ComputeShotDamage(10, 0.25f, 0.45f + drinkDmgMax, PassiveRules.CritMultiplier);
         burn.Apply(critShot);
         float burnTotal = 0f;
         for (int i = 0; i < 40; i++) burnTotal += burn.Tick(0.05f);
-        Check(Math.Abs(critShot - 206.64f) < 0.02f && Math.Abs(critShot + burnTotal - 268.63f) < 0.02f,
+        Check(Math.Abs(critShot - 198.66f) < 0.02f && Math.Abs(critShot + burnTotal - 258.26f) < 0.02f,
             $"Simulador 2 camadas (AK-47 Nv10 + 777 + Mão Quente = {critShot + burnTotal:0.00})");
 
         // 5. All-In & 7. Virar a Mesa
@@ -1544,10 +1544,10 @@ public static class SelfCheck
     {
         float openBar = DrinkRules.Efficiency(0, true), max = DrinkRules.Efficiency(5, true);
         Check(Near(DrinkRules.Efficiency(0, false), 1f), "eficiência base 1.0");
-        Check(Near(DrinkRules.HealBase * openBar, 0.525f) && Near(DrinkRules.DamageBase * openBar, 0.60f), "Open Bar: 52,5% HP / +60% dano");
-        Check(Near(DrinkRules.MoveBase * openBar, 0.375f) && Near(DrinkRules.FireRateBase * openBar, 0.45f), "Open Bar: +37,5% vel / +45% cadência");
-        Check(Near(DrinkRules.HealBase * max, 0.665f) && Near(DrinkRules.DamageBase * max, 0.76f), "Open Bar + Barman 5: 66,5% HP / +76% dano");
-        Check(Near(DrinkRules.MoveBase * max, 0.475f) && Near(DrinkRules.FireRateBase * max, 0.57f), "Open Bar + Barman 5: +47,5% vel / +57% cadência");
+        Check(Near(DrinkRules.EffectiveHealFraction(openBar), 0.60f) && Near(DrinkRules.DamageBase * openBar, 0.525f), "Open Bar: 60% HP / +52,5% dano");
+        Check(Near(DrinkRules.MoveBase * openBar, 0.33f) && Near(DrinkRules.FireRateBase * openBar, 0.33f), "Open Bar: +33% vel / +33% cadência");
+        Check(Near(DrinkRules.EffectiveHealFraction(max), 0.70f) && Near(DrinkRules.DamageBase * max, 0.665f), "Open Bar + Barman 5: 70% HP (teto) / +66,5% dano");
+        Check(Near(DrinkRules.MoveBase * max, 0.418f) && Near(DrinkRules.FireRateBase * max, 0.418f), "Open Bar + Barman 5: +41,8% vel / +41,8% cadência");
 
         RunState.Reset();
         RunState.StartDrink(DrinkType.Heal);
@@ -1558,7 +1558,10 @@ public static class SelfCheck
         Check(Near(RunState.TimeLeft(DrinkType.Damage), DrinkRules.Duration), "mesma bebida só reinicia os 30s");
         RunState.StartDrink(DrinkType.Speed);
         Check(RunState.IsActive(DrinkType.Damage) && RunState.IsActive(DrinkType.Speed), "tipos diferentes acumulam");
-        Check(RunState.DamageBonus > 0.39f && RunState.FireRateMultiplier > 1.29f && RunState.MoveSpeedMultiplier > 1.24f, "bebidas ativas alimentam os multiplicadores");
+        Check(RunState.DamageBonus > 0.34f && Near(RunState.DrinkCritChance, 0.15f) && RunState.FireRateMultiplier > 1.21f && RunState.MoveSpeedMultiplier > 1.21f && Near(RunState.WeaponReloadMultiplier(0), 0.80f),
+            "bebidas ativas alimentam dano, +15% crítico, mov., cadência e -20% recarga");
+        Check(Near(DrinkRules.EffectiveHealFraction(DrinkRules.Efficiency(5, true)), DrinkRules.MaxHealFraction),
+            "Bebida de Cura respeita teto de 70%");
         RunState.Tick(30.5f);
         Check(!RunState.IsActive(DrinkType.Damage) && !RunState.IsActive(DrinkType.Speed), "bebidas expiram após 30s");
         Check(Near(RunState.DamageBonus, 0f) && Near(RunState.FireRateMultiplier, 1f) && Near(RunState.MoveSpeedMultiplier, 1f), "multiplicadores voltam ao base");
@@ -1614,7 +1617,7 @@ public static class SelfCheck
         RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Damage, 15));
         Check(Near(RunState.DamageBonus, 0.15f), "melhoria de dano soma aditiva");
         RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Reload, 20));
-        Check(Near(RunState.WeaponReloadMultiplier(0), 1f / 1.15f), "5.3: recarga segue curva hiperbólica 1/(1+bônus) com escala 0,75x");
+        Check(Near(RunState.WeaponReloadMultiplier(0), (1f / 1.15f) * 0.80f), "5.3 + 6.2: recarga hiperbólica 1/(1+bônus) combinada com -20% da Bebida de Velocidade");
 
         RunState.Reset();
         Check(new WeaponInstance(new WeaponData(), 1).MagazineSize == 8 && Near(RunState.DamageBonus, 0f), "Reset zera melhorias");

@@ -257,7 +257,7 @@ public static class CodexCatalog
             IconPath = "res://assets/molduras/bar/cura.png",
             StartsUnlocked = true,
             StatsProvider = () => $"Efeito base: {DrinkRules.Describe(DrinkType.Heal, 1f)}  ·  Bar: {LoungeRules.BarCost} Ficha",
-            Description = "Recupera HP imediatamente. Sua eficiência aumenta com Barman (+8%/nível na Loja Externa) e com a passiva Open Bar (+50%).",
+            Description = "Recupera HP imediatamente (40% base, teto de 70% do HP máx.). Sua eficiência aumenta com Barman (+8%/nível na Loja Externa) e com a passiva Open Bar (+50%).",
         });
         list.Add(new CodexEntry
         {
@@ -268,7 +268,7 @@ public static class CodexCatalog
             IconPath = "res://assets/molduras/bar/dano.png",
             StartsUnlocked = true,
             StatsProvider = () => $"Efeito base: {DrinkRules.Describe(DrinkType.Damage, 1f)}  ·  Bar: {LoungeRules.BarCost} Ficha",
-            Description = "Soma bônus aditivo de dano a todas as armas durante 30s. Acumula com Bebida de Velocidade; repetir a mesma bebida reinicia os 30s.",
+            Description = "Concede +35% de dano (multiplicando o nível da arma) e +15% de chance de crítico durante 30s. Acumula com Bebida de Velocidade; repetir a mesma bebida reinicia os 30s.",
         });
         list.Add(new CodexEntry
         {
@@ -279,7 +279,7 @@ public static class CodexCatalog
             IconPath = "res://assets/molduras/bar/velocidade.png",
             StartsUnlocked = true,
             StatsProvider = () => $"Efeito base: {DrinkRules.Describe(DrinkType.Speed, 1f)}  ·  Bar: {LoungeRules.BarCost} Ficha",
-            Description = "Aumenta velocidade de movimento (respeitando o teto de +60%) e cadência de tiro por 30s. Eficiência ampliada por Barman e Open Bar.",
+            Description = "Aumenta velocidade de movimento (+22%, extrapolando até +70%), cadência de tiro (+22%) e reduz o tempo de recarga (-20%) por 30s. Eficiência ampliada por Barman e Open Bar.",
         });
 
         // ---------- 5. Estações da Sala de Descanso (4 entradas) ----------

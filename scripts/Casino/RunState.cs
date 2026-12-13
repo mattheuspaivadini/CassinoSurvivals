@@ -126,7 +126,7 @@ public static class RunState
         if (t == DrinkType.Heal)
         {
             var p = PlayerController.Instance;
-            if (p != null && Godot.GodotObject.IsInstanceValid(p)) p.Heal(p.MaxHp * DrinkRules.HealBase * Efficiency);
+            if (p != null && Godot.GodotObject.IsInstanceValid(p)) p.Heal(p.MaxHp * DrinkRules.EffectiveHealFraction(Efficiency));
             return;
         }
         StartDrink(t);
@@ -228,6 +228,11 @@ public static class RunState
 
     public static float DamageBonus => WeaponDamageBonus(0);
 
+    public static float DrinkCritChance => IsActive(DrinkType.Damage) ? DrinkRules.DamageCritChanceBase : 0f;
+
+    public static float DrinkReloadMultiplier =>
+        IsActive(DrinkType.Speed) ? Math.Max(0.50f, 1f - DrinkRules.ReloadReductionBase * Efficiency) : 1f;
+
     public static float FireRateMultiplierFor(float coldBloodBonus) =>
         1f + (IsActive(DrinkType.Speed) ? DrinkRules.FireRateBase * Efficiency : 0f) + Math.Max(0f, coldBloodBonus);
 
@@ -245,7 +250,7 @@ public static class RunState
     public static float WeaponMagazineMultiplier(int slotIndex) => 1f + SlotBonus(slotIndex, UpgradeStat.Magazine);
     public static float MagazineMultiplier => WeaponMagazineMultiplier(0);
     public static float WeaponReloadMultiplier(int slotIndex) =>
-        Math.Max(MinTimeMultiplier, 1f / (1f + Math.Max(0f, SlotBonus(slotIndex, UpgradeStat.Reload))));
+        Math.Max(MinTimeMultiplier, (1f / (1f + Math.Max(0f, SlotBonus(slotIndex, UpgradeStat.Reload)))) * DrinkReloadMultiplier);
     public static float ReloadMultiplier => WeaponReloadMultiplier(0);
     public static float MaxHpBonus => Bonus(UpgradeStat.MaxHp);
 
