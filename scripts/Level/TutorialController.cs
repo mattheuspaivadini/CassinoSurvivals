@@ -68,6 +68,7 @@ public partial class TutorialController : Node
     bool initialAutoAim;
     bool goldenSpawned;
     bool goldenDead;
+    int storedDrinksAtStepStart;
     int prevSelectedWeapon;
     bool newWeaponMobsSpawned;
     int newWeaponKills;
@@ -310,8 +311,12 @@ public partial class TutorialController : Node
 
         if (Step == TutorialStep.ToggleAim)
             initialAutoAim = AimSettings.Auto;
-        else if (Step == TutorialStep.UseDrink && !AnyStoredDrink())
-            RunState.StoreDrink(DrinkType.Damage);
+        else if (Step == TutorialStep.UseDrink)
+        {
+            if (CountStoredDrinks() == 0)
+                RunState.StoreDrink(DrinkType.Damage);
+            storedDrinksAtStepStart = CountStoredDrinks();
+        }
         else if (Step == TutorialStep.SwitchWeapon && ws != null)
             prevSelectedWeapon = ws.Selected;
         else if (Step == TutorialStep.ExitDoor)
@@ -418,14 +423,18 @@ public partial class TutorialController : Node
         }
     }
 
-    static bool AnyStoredDrink() =>
-        RunState.HasStoredDrink(DrinkType.Heal)
-        || RunState.HasStoredDrink(DrinkType.Damage)
-        || RunState.HasStoredDrink(DrinkType.Speed);
+    static int CountStoredDrinks()
+    {
+        int count = 0;
+        for (int i = 0; i < DrinkRules.Count; i++)
+            if (RunState.HasStoredDrink((DrinkType)i)) count++;
+        return count;
+    }
 
     void TickUseDrink()
     {
-        if (!AnyStoredDrink())
+        int current = CountStoredDrinks();
+        if (current == 0 || current < storedDrinksAtStepStart)
             CompleteCurrentStep();
     }
 

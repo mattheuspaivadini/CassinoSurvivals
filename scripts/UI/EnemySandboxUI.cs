@@ -478,9 +478,10 @@ public partial class EnemySandboxUI : CanvasLayer
         int current = Mathf.RoundToInt(RunState.Bonus(stat) * 100f);
         int delta = Mathf.Max(percent, -current);
         if (delta == 0) return;
-        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, stat, delta));
+        RunState.AddRawBonus(stat, delta / 100f);
         RefreshStats();
-        SetStatus($"{StatName(stat)}: +{current + delta}%");
+        int updated = Mathf.RoundToInt(RunState.Bonus(stat) * 100f);
+        SetStatus($"{StatName(stat)}: +{updated}%");
     }
 
     void RefreshPassives()

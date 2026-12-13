@@ -136,7 +136,7 @@ public partial class LoungeStation : Node2D
 
     public bool CanInteract(int currentChips)
     {
-        if (IsRemoved || NoPassivesLeft) return false;
+        if (IsRemoved || NoPassivesLeft || BarInventoryFull) return false;
         if (SandboxIgnoresLimits) return currentChips >= Cost;
         int usesInRun = StationType == LoungeStationType.Roulette ? RouletteUsesInRun : 0;
         int runLimit = MaxUsesPerRun > 0 ? MaxUsesPerRun : LoungeRules.RouletteDefaultRunLimit;
@@ -157,6 +157,9 @@ public partial class LoungeStation : Node2D
     /// <summary>Roleta sem passivas restantes no catálogo fica indisponível.</summary>
     bool NoPassivesLeft => StationType == LoungeStationType.Roulette && PassiveCatalog.Remaining(RunState.Passives) <= 0;
 
+    /// <summary>Bar com as 3 bebidas já guardadas no inventário fica indisponível até o jogador consumir alguma.</summary>
+    bool BarInventoryFull => StationType == LoungeStationType.Bar && RunState.AllDrinksStored;
+
     /// <summary>Cobra as fichas e conta o uso. Chamado pelo modal no momento do giro/compra.</summary>
     public bool TryPay()
     {
@@ -173,6 +176,11 @@ public partial class LoungeStation : Node2D
         if (NoPassivesLeft)
         {
             text = "SEM PASSIVAS RESTANTES";
+            return 2;
+        }
+        if (BarInventoryFull)
+        {
+            text = "BEBIDAS CHEIAS (Z/X/C)";
             return 2;
         }
         int usesInRun = StationType == LoungeStationType.Roulette ? RouletteUsesInRun : 0;
