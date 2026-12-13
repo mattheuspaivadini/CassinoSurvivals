@@ -1478,6 +1478,7 @@ public partial class HUD : CanvasLayer
     HBoxContainer drinkInventoryRow;
     readonly DrinkSlotWidget[] drinkSlotWidgets = new DrinkSlotWidget[DrinkRules.Count];
     static readonly string[] DrinkKeys = { "Z", "X", "C" };
+    static readonly string[] DrinkShortNames = { "CURA", "DANO", "VELOCIDADE" };
     static readonly string[] DrinkIconPaths =
     {
         "res://assets/molduras/bar/cura.png",
@@ -1486,9 +1487,9 @@ public partial class HUD : CanvasLayer
     };
     static readonly Color[] DrinkSlotColors =
     {
-        new Color(1f, 0.48f, 0.78f),
-        new Color(1f, 0.42f, 0.24f),
-        new Color(0.72f, 0.50f, 1f),
+        new Color(0.24f, 0.92f, 0.45f), // Cura: verde
+        new Color(0.96f, 0.25f, 0.28f), // Dano: vermelho
+        new Color(0.25f, 0.72f, 1.00f), // Velocidade: azul
     };
 
     void BuildDrinkInventoryBar()
@@ -1506,10 +1507,11 @@ public partial class HUD : CanvasLayer
 
         for (int i = 0; i < DrinkRules.Count; i++)
         {
+            var c = DrinkSlotColors[i];
             var style = new StyleBoxFlat
             {
-                BgColor = new Color(0.06f, 0.03f, 0.11f, 0.88f),
-                BorderColor = DrinkSlotColors[i],
+                BgColor = new Color(c.R * 0.14f, c.G * 0.14f, c.B * 0.14f, 0.90f),
+                BorderColor = c,
                 BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
                 CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8, CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8,
                 ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 4, ContentMarginBottom = 4,
@@ -1557,6 +1559,8 @@ public partial class HUD : CanvasLayer
             {
                 Text = "",
                 HorizontalAlignment = HorizontalAlignment.Center,
+                ClipText = true,
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
             statusLbl.AddThemeFontSizeOverride("font_size", 11);
@@ -1597,10 +1601,10 @@ public partial class HUD : CanvasLayer
             }
             else
             {
-                w.Style.BorderColor = CasinoUiTheme.Gold;
+                w.Style.BorderColor = DrinkSlotColors[i];
                 w.KeyLabel.Visible = true;
-                w.StatusLabel.Text = "USAR";
-                w.StatusLabel.AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
+                w.StatusLabel.Text = DrinkShortNames[i];
+                w.StatusLabel.AddThemeColorOverride("font_color", DrinkSlotColors[i]);
             }
         }
     }
