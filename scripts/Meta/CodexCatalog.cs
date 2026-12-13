@@ -257,7 +257,7 @@ public static class CodexCatalog
             IconPath = "res://assets/molduras/bar/cura.png",
             StartsUnlocked = true,
             StatsProvider = () => $"Efeito base: {DrinkRules.Describe(DrinkType.Heal, 1f)}  ·  Bar: {LoungeRules.BarCost} Ficha",
-            Description = "Recupera HP imediatamente (40% base, teto de 70% do HP máx.). Sua eficiência aumenta com Barman (+8%/nível na Loja Externa) e com a passiva Open Bar (+50%).",
+            Description = "Recupera HP imediatamente (40% base, teto de 70% do HP máx.). Comprada no Bar, fica guardada no inventário para ativar quando quiser com [Z] (máx. 1). Eficiência sobe com Barman e Open Bar.",
         });
         list.Add(new CodexEntry
         {
@@ -268,7 +268,7 @@ public static class CodexCatalog
             IconPath = "res://assets/molduras/bar/dano.png",
             StartsUnlocked = true,
             StatsProvider = () => $"Efeito base: {DrinkRules.Describe(DrinkType.Damage, 1f)}  ·  Bar: {LoungeRules.BarCost} Ficha",
-            Description = "Concede +35% de dano (multiplicando o nível da arma) e +15% de chance de crítico durante 30s. Acumula com Bebida de Velocidade; repetir a mesma bebida reinicia os 30s.",
+            Description = "Concede +35% de dano (multiplicando o nível da arma) e +15% de chance de crítico durante 30s. Comprada no Bar, fica guardada no inventário para ativar em combate com [X] (máx. 1).",
         });
         list.Add(new CodexEntry
         {
@@ -279,7 +279,7 @@ public static class CodexCatalog
             IconPath = "res://assets/molduras/bar/velocidade.png",
             StartsUnlocked = true,
             StatsProvider = () => $"Efeito base: {DrinkRules.Describe(DrinkType.Speed, 1f)}  ·  Bar: {LoungeRules.BarCost} Ficha",
-            Description = "Aumenta velocidade de movimento (+22%, extrapolando até +70%), cadência de tiro (+22%) e reduz o tempo de recarga (-20%) por 30s. Eficiência ampliada por Barman e Open Bar.",
+            Description = "Aumenta velocidade de movimento (+22%, extrapolando até +70%), cadência de tiro (+22%) e reduz o tempo de recarga (-20%) por 30s. Comprada no Bar, fica guardada para ativar com [C] (máx. 1).",
         });
 
         // ---------- 5. Estações da Sala de Descanso (4 entradas) ----------
@@ -292,7 +292,7 @@ public static class CodexCatalog
             IconPath = "res://assets/molduras/bar/dano.png",
             StartsUnlocked = true,
             StatsProvider = () => $"Custo: {LoungeRules.BarCost} Ficha  ·  Uso livre na sala",
-            Description = "Permite escolher diretamente entre Bebida de Cura, Bebida de Dano (30s) ou Bebida de Velocidade (30s). Sair antes de comprar não cobra ficha.",
+            Description = "Permite comprar Bebida de Cura [Z], Dano [X] ou Velocidade [C] e guardar até 1 de cada no inventário para ativar na hora certa em combate. Sair antes de comprar não cobra ficha.",
         });
         list.Add(new CodexEntry
         {

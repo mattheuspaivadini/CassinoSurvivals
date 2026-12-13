@@ -40,6 +40,7 @@ public static class ControlsGuideUI
 
         AddKeyRow(leftCol, "WASD / Setas", "Mover pela arena");
         AddKeyRow(leftCol, "ESPAÇO", "Dash (atravessa inimigos sem travar)");
+        AddKeyRow(leftCol, "Z / X / C", "Usar bebida guardada (Cura / Dano / Vel.)");
         AddKeyRow(leftCol, "T", "Alternar Mira Automática / Mouse");
         AddKeyRow(leftCol, "R", "Recarregar arma manualmente");
         AddKeyRow(leftCol, "1 / 2 · Scroll", "Trocar entre os 2 Slots de Arma");
@@ -72,7 +73,7 @@ public static class ControlsGuideUI
         rightCol.AddChild(CasinoUiTheme.MakeSectionHeader("SALA DE DESCANSO (4 ESTAÇÕES)", CasinoUiTheme.Magenta, 19));
 
         AddIconInfoRow(rightCol, "res://assets/molduras/bar/cura.png", "Balcão do Bar · 1 Ficha",
-            "Escolhe Bebida de Cura, Dano (30s) ou Velocidade (30s).",
+            "Guarde até 1 de cada bebida e ative no combate com [Z], [X] ou [C].",
             CasinoUiTheme.Magenta);
         AddIconInfoRow(rightCol, "res://assets/molduras/o_que/dano.png", "Melhorias · 1 Ficha",
             "Bônus permanente na run (5% a 30%) para Jogador ou Arma.",

@@ -518,7 +518,7 @@ public partial class TutorialController : Node
             TutorialStep.Reload => "Aperte [R] para recarregar sua arma antes do pente zerar.",
             TutorialStep.ToggleAim => "Aperte [T] para alternar entre Mira Automática e Mira do Mouse (clique atira).",
             TutorialStep.GoldenAndChips => "Elites Dourados brilham em ouro e soltam Fichas usadas nas estações!",
-            TutorialStep.UseBar => "Siga a seta amarela até o Balcão do Bar (à direita, 1 Ficha) e aperte [E].",
+            TutorialStep.UseBar => "Vá ao Balcão do Bar [E] e guarde uma bebida (ative em combate com [Z] Cura, [X] Dano ou [C] Vel.)!",
             TutorialStep.UseWeaponSlot => "Vá até o Caça-níquel de Armas (à esquerda, 2 Fichas), aperte [E] e escolha uma arma.",
             TutorialStep.SwitchWeapon => "Aperte [2] (ou use o Scroll do mouse) para equipar sua nova arma.",
             TutorialStep.DefeatWithNewWeapon => "Teste o poder de fogo da nova arma derrotando estas 2 Fichas!",
