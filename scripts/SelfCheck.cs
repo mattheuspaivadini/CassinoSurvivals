@@ -1075,13 +1075,13 @@ public static class SelfCheck
         Check(Math.Abs(drainedRapid - 150f) < 0.02f && !burn.IsActive,
             $"Mão Quente (rajada rápida): drenou 100% do acumulado ({drainedRapid:0.00})");
 
-        // Cenário da pág. 1 com AK-47 (BaseDamage 20) Nv 10 + Arsenal 5 + 45% + Bebida Dano (Open Bar + Barman 5 = 76%) + Crítico 2x + Mão Quente = 211,12.
+        // Cenário da pág. 1 com AK-47 (BaseDamage 20) Nv 10 (+110%) + Arsenal 5 + 45% + Bebida Dano (76%) + Crítico 2x + Mão Quente = 185,12.
         float drinkDmgMax = DrinkRules.DamageBase * DrinkRules.Efficiency(5, true); // 0.76
         float critShot = ak47.ComputeShotDamage(10, 0.25f, 0.45f + drinkDmgMax, PassiveRules.CritMultiplier);
         burn.Apply(critShot);
         float burnTotal = 0f;
         for (int i = 0; i < 40; i++) burnTotal += burn.Tick(0.05f);
-        Check(Math.Abs(critShot - 162.40f) < 0.02f && Math.Abs(critShot + burnTotal - 211.12f) < 0.02f,
+        Check(Math.Abs(critShot - 142.40f) < 0.02f && Math.Abs(critShot + burnTotal - 185.12f) < 0.02f,
             $"Simulador pág. 1 (AK-47 Nv10 + 777 + Mão Quente = {critShot + burnTotal:0.00})");
 
         // 5. All-In & 7. Virar a Mesa
@@ -1159,16 +1159,16 @@ public static class SelfCheck
         Check(SlotMachineUI.WeaponFramePath(m4).EndsWith("m4.png"), "moldura M4 mapeada");
         Check(SlotMachineUI.WeaponFramePath(sniper).EndsWith("sniper.png"), "moldura Sniper mapeada");
 
-        // Conferência da tabela oficial de DPS Real (Balanceamento Numérico, pág. 2).
-        Check(Near(pistola.LevelDamageBonus(1), 0f) && Near(pistola.LevelDamageBonus(5), 0.60f) && Near(pistola.LevelDamageBonus(9), 1.20f) && Near(pistola.LevelDamageBonus(10), 1.60f),
-            "progressão de dano +15%/nv + 25% Arma Dourada (260% no Nv 10)");
+        // Conferência da tabela de DPS Real com escala +10%/nv + 20% Nv 10 e recarga -4%/nv.
+        Check(Near(pistola.LevelDamageBonus(1), 0f) && Near(pistola.LevelDamageBonus(5), 0.40f) && Near(pistola.LevelDamageBonus(9), 0.80f) && Near(pistola.LevelDamageBonus(10), 1.10f),
+            "progressão de dano +10%/nv + 20% Arma Dourada (210% no Nv 10)");
         Check(Near(pistola.FireRateBonus(4), 0f) && Near(pistola.FireRateBonus(5), 0.15f), "marco Nv 5: +15% cadência");
         Check(pistola.Magazine(1) == 12 && pistola.Magazine(5) == 17 && pistola.Magazine(10) == 23, "pente Pistola usa ceil(+10%/nv)");
-        Check(Near(pistola.ReloadTime(1), 0.95f) && Near(pistola.ReloadTime(5), 0.76f) && Near(pistola.ReloadTime(10), 0.5225f), "recarga -5%/nv (teto -45%)");
-        Check(Math.Abs(RealDps(pistola, 1) - 35.97f) < 0.05f && Math.Abs(RealDps(pistola, 5) - 71.28f) < 0.05f && Math.Abs(RealDps(pistola, 10) - 124.54f) < 0.05f,
-            $"DPS real da Pistola bate com a planilha ({RealDps(pistola, 1):0.00}/{RealDps(pistola, 5):0.00}/{RealDps(pistola, 10):0.00})");
-        Check(Math.Abs(RealDps(sniper, 1) - 41.64f) < 0.05f && Math.Abs(RealDps(sniper, 5) - 87.26f) < 0.05f && Math.Abs(RealDps(sniper, 10) - 158.70f) < 0.05f,
-            $"DPS real da Sniper bate com a planilha ({RealDps(sniper, 1):0.00}/{RealDps(sniper, 5):0.00}/{RealDps(sniper, 10):0.00})");
+        Check(Near(pistola.ReloadTime(1), 0.95f) && Near(pistola.ReloadTime(5), 0.798f) && Near(pistola.ReloadTime(10), 0.608f), "recarga -4%/nv (teto -36%)");
+        Check(Math.Abs(RealDps(pistola, 1) - 35.97f) < 0.05f && Math.Abs(RealDps(pistola, 5) - 61.93f) < 0.05f && Math.Abs(RealDps(pistola, 10) - 99.32f) < 0.05f,
+            $"DPS real da Pistola bate com a escala ({RealDps(pistola, 1):0.00}/{RealDps(pistola, 5):0.00}/{RealDps(pistola, 10):0.00})");
+        Check(Math.Abs(RealDps(sniper, 1) - 41.64f) < 0.05f && Math.Abs(RealDps(sniper, 5) - 75.52f) < 0.05f && Math.Abs(RealDps(sniper, 10) - 125.57f) < 0.05f,
+            $"DPS real da Sniper bate com a escala ({RealDps(sniper, 1):0.00}/{RealDps(sniper, 5):0.00}/{RealDps(sniper, 10):0.00})");
 
         // Perfuração nativa da Sniper (3 = atinge 4) e Rifle de Caça (1 = atinge 2).
         Check(sniper.PierceCount == 3, "Sniper tem perfuração 3 (atinge 4)");
@@ -1177,8 +1177,8 @@ public static class SelfCheck
 
         // Fórmula aditiva: Base × (1 + Nível + Arsenal + Melhorias + Bebida) × Crítico.
         float additive = pistola.ComputeShotDamage(5, 0.25f, 0.70f, 1f);
-        Check(Near(additive, 14f * (1f + 0.60f + 0.25f + 0.70f)), $"fórmula aditiva de dano ({additive:0.00})");
-        Check(Near(pistola.ComputeShotDamage(10, 0.25f, 0.40f, 2f), 14f * (1f + 1.60f + 0.25f + 0.40f) * 2f), "fórmula aditiva com Arma Dourada + Crítico 2x");
+        Check(Near(additive, 14f * (1f + 0.40f + 0.25f + 0.70f)), $"fórmula aditiva de dano ({additive:0.00})");
+        Check(Near(pistola.ComputeShotDamage(10, 0.25f, 0.40f, 2f), 14f * (1f + 1.10f + 0.25f + 0.40f) * 2f), "fórmula aditiva com Arma Dourada + Crítico 2x");
 
         // 2. Sistema de 2 Slots (preenchimento automático Slot 2, soma em repetida e substituição).
         var ws = new WeaponSystem();

@@ -37,13 +37,13 @@ public partial class WeaponData : Resource
     /// <summary>Alcance em unidades de mundo (1 unidade = Units.Px pixels).</summary>
     [Export] public float Range { get; set; } = 10f;
 
-    public const float DamageBonusPerLevel = 0.15f;
+    public const float DamageBonusPerLevel = 0.10f;
     public const float MagazineBonusPerLevel = 0.10f;
-    public const float ReloadReductionPerLevel = 0.05f;
+    public const float ReloadReductionPerLevel = 0.04f;
     public const int FireRateMilestoneLevel = 5;
     public const float FireRateMilestoneBonus = 0.15f;
     public const int GoldenLevel = 10;
-    public const float GoldenDamageBonus = 0.25f;
+    public const float GoldenDamageBonus = 0.20f;
 
     [ExportGroup("Projétil")]
     /// <summary>Velocidade do projétil em pixels por segundo (já em coordenadas do Godot).</summary>
@@ -63,7 +63,7 @@ public partial class WeaponData : Resource
     /// <summary>Pitch base do disparo (variação aleatória de ±0,04 aplicada na reprodução).</summary>
     [Export] public float FirePitchScale { get; set; } = 1.0f;
 
-    /// <summary>Bônus aditivo de dano por nível (PDF, seção 4): +15%/nv + 25% no Nv 10 (Arma Dourada).</summary>
+    /// <summary>Bônus aditivo de dano por nível: +10%/nv + 20% no Nv 10 (Arma Dourada = 210% do base).</summary>
     public float LevelDamageBonus(int level)
     {
         int lv = Mathf.Clamp(level, 1, WeaponInstance.MaxLevel);
@@ -86,7 +86,7 @@ public partial class WeaponData : Resource
         return Mathf.Max(1, Mathf.CeilToInt(BaseMagazine * (1f + MagazineBonusPerLevel * (lv - 1)) - 0.0001f));
     }
 
-    /// <summary>Recarga por nível (PDF, seção 4): -5% por nível (teto -45% no Nv 10).</summary>
+    /// <summary>Recarga por nível: -4% por nível (teto -36% no Nv 10).</summary>
     public float ReloadTime(int level)
     {
         int lv = Mathf.Clamp(level, 1, WeaponInstance.MaxLevel);

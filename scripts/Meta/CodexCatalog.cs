@@ -435,7 +435,7 @@ public static class CodexCatalog
             IconPath = SlotMachineUI.WeaponFramePath(loaded),
             PreviewWeaponPath = weaponTresPath,
             StatsProvider = () => baseStats,
-            Description = roleDescription + "\n\nEvolução: +15% dano, +10% pente e -5% recarga por nível (teto -45%). Marco Nv 5: +15% cadência. Marco Nv 10 (Arma Dourada): +25% dano extra (260% do base) e brilho dourado.",
+            Description = roleDescription + "\n\nEvolução: +10% dano, +10% pente e -4% recarga por nível (teto -36%). Marco Nv 5: +15% cadência. Marco Nv 10 (Arma Dourada): +20% dano extra (210% do base) e brilho dourado.",
         };
     }
 }
