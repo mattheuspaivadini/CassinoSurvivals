@@ -56,6 +56,7 @@ public partial class PlayerController : RigidBody2D
 	float rollCooldownDuration;
 	float rollBufferTimer;
 	float bluffAuraPhase;
+	float bluffSpeedTimer;
 	uint defaultCollisionLayer;
 	uint defaultCollisionMask;
 	bool ghosting;
@@ -183,6 +184,7 @@ public partial class PlayerController : RigidBody2D
 	public override void _PhysicsProcess(double delta)
 	{
 		float dt = (float)delta;
+		if (bluffSpeedTimer > 0f) bluffSpeedTimer = Mathf.Max(0f, bluffSpeedTimer - dt);
 		Vector2 input = Input.GetVector("move_left", "move_right", "move_up", "move_down");
 		bool canRoll = GameManager.Instance == null || GameManager.Instance.State == GameState.Playing;
 		bool rollPressed = canRoll && Input.IsActionJustPressed("roll");
@@ -230,7 +232,7 @@ public partial class PlayerController : RigidBody2D
 			return;
 		}
 
-		float speedMult = RunState.MoveSpeedMultiplier;
+		float speedMult = RunState.MoveSpeedMultiplier + (bluffSpeedTimer > 0f ? PassiveRules.PerfectBluffSpeedBonus : 0f);
 		Vector2 moveDir = input.LengthSquared() > 0.01f ? ApplyCornerSlide(input) : Vector2.Zero;
 		LinearVelocity = moveDir * MoveSpeed * speedMult * Units.Px;
 		if (input.LengthSquared() > 0.01f)
@@ -305,6 +307,7 @@ public partial class PlayerController : RigidBody2D
 	public override void _Process(double delta)
 	{
 		float dt = (float)delta;
+		if (bluffSpeedTimer > 0f) bluffSpeedTimer = Mathf.Max(0f, bluffSpeedTimer - dt);
 		if (invulnTimer > 0f) invulnTimer = Mathf.Max(0f, invulnTimer - dt);
 		if (flashTimer > 0f) flashTimer = Mathf.Max(0f, flashTimer - dt);
 
@@ -415,9 +418,17 @@ public partial class PlayerController : RigidBody2D
 	{
 		var gm = GameManager.Instance;
 		if (DebugGodMode || CurrentHp <= 0f || invulnTimer > 0f || (gm != null && (gm.IsTransitioning || gm.State != GameState.Playing))) return;
-		// Dash atravessa poças de champanhe sem tomar tick no ar; Blefe Perfeito também protege de contato.
+		// Dash atravessa poças de champanhe sem tomar tick no ar; Blefe Perfeito dá imunidade TOTAL no dash.
 		if (isPuddle && IsRolling) return;
-		if (isContact && IsBluffImmune) return;
+		if (IsBluffImmune)
+		{
+			if (bluffSpeedTimer <= 0f)
+			{
+				bluffSpeedTimer = PassiveRules.PerfectBluffSpeedDuration;
+				GameFeel.FloatingText(this, GlobalPosition + new Vector2(0f, -24f), "BLEFE! +15% VEL", GameFeel.Cyan);
+			}
+			return;
+		}
 
 		invulnTimer = InvulnerabilityDuration;
 		CurrentHp = Mathf.Max(0f, CurrentHp - amount);

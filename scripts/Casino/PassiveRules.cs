@@ -49,7 +49,9 @@ public static class PassiveRules
     public const float FlipTableExtraIFrames = 0.35f;
 
     // 8. Blefe Perfeito
-    public const float PerfectBluffCooldown = 15.0f;
+    public const float PerfectBluffCooldown = 7.0f;
+    public const float PerfectBluffSpeedBonus = 0.15f;
+    public const float PerfectBluffSpeedDuration = 1.5f;
 
     // 10. Troco em Sangue
     public const int BloodChangeCommonKills = 20;

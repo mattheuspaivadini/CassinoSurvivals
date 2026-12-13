@@ -38,7 +38,7 @@ public static class PassiveCatalog
         "Balas aplicam empurrão leve (cooldown de 0,25s por inimigo)",
         "Arma guardada recarrega em 0,8s e +25% dano ao trocar (1,5s)",
         "Ao sofrer dano: empurra inimigos (3,2u), destrói projéteis próximos e dá +0,35s de invulnerabilidade",
-        "A cada 15s, o próximo dash atravessa sem dano",
+        "A cada 7s, o dash ganha imunidade total e +15% de velocidade por 1,5s ao atravessar ataques",
         "Bebidas 50% mais eficientes",
         "Cura 5% a cada 20 abates e 3% por Dourado",
         "20% de chance de crítico (2x de dano)",

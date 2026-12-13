@@ -1107,15 +1107,15 @@ public static class SelfCheck
         wi.Tick(PassiveRules.QuickDrawBuffDuration + 0.1f, false);
         Check(!wi.HasQuickDrawBuff, "Saque Rápido expira bônus após 1,5s");
 
-        // 8. Blefe Perfeito (pronto ao equipar, 15s de recarga após dash)
+        // 8. Blefe Perfeito (pronto ao equipar, 7s de recarga após dash, +15% velocidade ao atravessar)
         Check(!RunState.IsPerfectBluffReady && !RunState.TryConsumePerfectBluff(), "Blefe Perfeito inativo sem a passiva");
         RunState.AddPassive(Passive.BlefePerfeito);
         Check(RunState.IsPerfectBluffReady && RunState.TryConsumePerfectBluff(), "Blefe Perfeito consome no 1º dash");
-        Check(!RunState.IsPerfectBluffReady && Near(RunState.PerfectBluffCooldownLeft, 15f), "Blefe Perfeito entra em recarga de 15s");
-        RunState.Tick(14.5f);
-        Check(!RunState.IsPerfectBluffReady && !RunState.TryConsumePerfectBluff(), "Blefe Perfeito ainda recarregando em 14,5s");
+        Check(!RunState.IsPerfectBluffReady && Near(RunState.PerfectBluffCooldownLeft, 7f), "Blefe Perfeito entra em recarga de 7s");
+        RunState.Tick(6.5f);
+        Check(!RunState.IsPerfectBluffReady && !RunState.TryConsumePerfectBluff(), "Blefe Perfeito ainda recarregando em 6,5s");
         RunState.Tick(0.6f);
-        Check(RunState.IsPerfectBluffReady, "Blefe Perfeito volta pronto após 15s");
+        Check(RunState.IsPerfectBluffReady, "Blefe Perfeito volta pronto após 7s");
 
         // 9. Open Bar (+50% eficiência nas bebidas)
         RunState.AddPassive(Passive.OpenBar);
