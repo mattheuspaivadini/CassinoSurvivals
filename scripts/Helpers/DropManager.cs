@@ -160,9 +160,9 @@ public partial class DropManager : Node
                 else d.Setup(type, 1, pos, ChipSprite, ChipColor, ChipScale);
                 break;
             case DropType.Heal:
-                if (HealSprite != null) d.Setup(type, HealAmount, pos, HealSprite, HealColor, HealScale);
-                else if (drinkFrames[(int)DrinkType.Heal] != null) d.SetupAnimated(type, HealAmount, pos, drinkFrames[(int)DrinkType.Heal], HealColor, HealScale);
-                else d.Setup(type, HealAmount, pos, null, HealColor, HealScale);
+                var healFrames = drinkFrames[(int)DrinkType.Heal];
+                if (healFrames != null) d.SetupAnimated(type, HealAmount, pos, healFrames, HealColor, HealScale);
+                else d.Setup(type, HealAmount, pos, HealSprite, HealColor, HealScale);
                 break;
             case DropType.Drink:
                 int drink = RunState.Rng.Next(DrinkRules.Count);
