@@ -15,8 +15,8 @@ public partial class PlayerController : RigidBody2D
 	[Export] public float RollCooldown { get; set; } = 1.35f;
 	/// <summary>Janela de input buffer do Dash (s): apertar Espaço um pouco antes do fim do cooldown ainda dispara (#59).</summary>
 	[Export] public float RollBufferDuration { get; set; } = 0.12f;
-	/// <summary>Invulnerabilidade pós-dano (PDF, seção 3: 0,5s). Evita múltiplos golpes no dash/poças.</summary>
-	[Export] public float InvulnerabilityDuration { get; set; } = 0.5f;
+	/// <summary>Invulnerabilidade pós-dano (0,6s). Evita derretimento por enxames/combos.</summary>
+	[Export] public float InvulnerabilityDuration { get; set; } = 0.6f;
 	/// <summary>Raio (unidades) usado nas checagens de contato/coleta por distância.</summary>
 	[Export] public float Radius { get; set; } = 0.4f;
 

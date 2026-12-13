@@ -1217,7 +1217,7 @@ public static class SelfCheck
         var player = playerPacked.Instantiate<PlayerController>();
         try
         {
-            Check(Near(player.InvulnerabilityDuration, 0.5f), "i-frames pós-dano = 0,5s");
+            Check(Near(player.InvulnerabilityDuration, 0.6f), "i-frames pós-dano = 0,6s");
             Check(Near(player.RollSpeed, 14.5f) && Near(player.RollDuration, 0.22f) && Near(player.RollCooldown, 1.35f),
                 "parâmetros balanceados do dash (14,5 u/s · 0,22s · 1,35s pós-roll)");
             Check(Near(player.MoveSpeed, 6.2f), "velocidade base do jogador = 6,2 u/s");
