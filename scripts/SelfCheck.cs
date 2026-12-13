@@ -1617,6 +1617,12 @@ public static class SelfCheck
         RunState.Reset();
         Check(new WeaponInstance(new WeaponData(), 1).MagazineSize == 8 && Near(RunState.DamageBonus, 0f), "Reset zera melhorias");
 
+        // 5.2: subir HP Máximo cura o valor total ganho no HP atual.
+        Check(Near(PlayerController.ComputeHpAfterMaxHpChange(100f, 120f, 60f), 80f)
+            && Near(PlayerController.ComputeHpAfterMaxHpChange(100f, 120f, 110f), 120f)
+            && Near(PlayerController.ComputeHpAfterMaxHpChange(120f, 100f, 110f), 100f),
+            "5.2: subir MaxHp cura o ganho total no HP atual");
+
         for (int round = 0; round < PassiveCatalog.Count; round++)
         {
             var offer = PassiveCatalog.Draw(RunState.Passives, 2, rng);

@@ -102,13 +102,20 @@ public partial class PlayerController : RigidBody2D
 	float ComputeMaxHp() => baseMaxHp * (MetaProgress.HpMultiplier + RunState.MaxHpBonus);
 
 	/// <summary>Recalcula o HP máximo após uma melhoria, mantendo a fração de vida atual.</summary>
+	public static float ComputeHpAfterMaxHpChange(float oldMax, float newMax, float currentHp)
+	{
+		float delta = newMax - oldMax;
+		return delta > 0f
+			? Mathf.Min(newMax, currentHp + delta)
+			: Mathf.Min(newMax, currentHp);
+	}
+
 	void RefreshMaxHp()
 	{
 		float max = ComputeMaxHp();
 		if (Mathf.IsEqualApprox(max, MaxHp)) return;
-		float fraction = MaxHp > 0f ? CurrentHp / MaxHp : 1f;
+		CurrentHp = ComputeHpAfterMaxHpChange(MaxHp, max, CurrentHp);
 		MaxHp = max;
-		CurrentHp = Mathf.Min(MaxHp, MaxHp * fraction);
 		EmitSignal(SignalName.HpChanged, CurrentHp, MaxHp);
 	}
 
