@@ -137,12 +137,14 @@ public partial class DropManager : Node
         // No Tutorial, apenas inimigos com drop garantido (Elite Dourado) soltam fichas.
         float chipChance = GameManager.Instance?.TutorialActive == true ? 0f : data.ChipDropChance;
 
-        float drinkChance = data.DrinkDropChance * (RunState.Has(Passive.OpenBar) ? PassiveRules.OpenBarDrinkDropMultiplier : 1f);
+        float floorDropMult = MetaProgress.FloorDropChanceMultiplier;
+        float healChance = data.HealDropChance * floorDropMult;
+        float drinkChance = data.DrinkDropChance * floorDropMult * (RunState.Has(Passive.OpenBar) ? PassiveRules.OpenBarDrinkDropMultiplier : 1f);
         // Uma única rolagem: no máximo 1 drop por inimigo comum.
         float r = GD.Randf();
         if (r < chipChance) Spawn(DropType.Chip, pos);
-        else if ((r -= chipChance) < data.HealDropChance) Spawn(DropType.Heal, pos);
-        else if ((r -= data.HealDropChance) < data.PointsDropChance) Spawn(DropType.Points, pos);
+        else if ((r -= chipChance) < healChance) Spawn(DropType.Heal, pos);
+        else if ((r -= healChance) < data.PointsDropChance) Spawn(DropType.Points, pos);
         else if (!data.IsBoss && r - data.PointsDropChance < drinkChance) Spawn(DropType.Drink, pos);
     }
 

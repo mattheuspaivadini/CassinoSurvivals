@@ -331,11 +331,11 @@ public static class CodexCatalog
         // ---------- 6. Habilidades da Loja Externa (5 entradas com molduras evolutivas) ----------
         string[] metaDetails =
         {
-            "Aumenta permanentemente seu HP máximo em todas as runs normais (+6% por nível, até +30% no Nv 5). Desativado no Modo Hardcore.",
-            "Soma +5% de dano aditivo por nível em todas as armas (até +25% no Nv 5). Desativado no Modo Hardcore.",
-            "Concede +10% de chance por nível de reviver 1 vez ao zerar o HP (até 50% de chance no Nv 5, voltando com 25%–50% de HP). Desativado no Modo Hardcore.",
+            "Aumenta permanentemente seu HP máximo em todas as runs normais (+8% por nível, até +40% no Nv 5). Desativado no Modo Hardcore.",
+            "Soma +5% de dano por nível na camada de bônus de todas as armas (até +25% no Nv 5). Desativado no Modo Hardcore.",
+            "Revive 1 vez de forma garantida já no Nv 1 ao zerar o HP, voltando com 20%–65% de HP, pulso limpa-projéteis e 1,5s de invulnerabilidade. Desativado no Modo Hardcore.",
             "Amplia em +8% por nível a eficiência de todas as Bebidas (até +40% no Nv 5; acumula com Open Bar até +90%). Desativado no Modo Hardcore.",
-            "Eleva sua linha nas Tabelas A e B de Sorte (Nv 0 → Nv 5), aumentando chances de 2x/3x no Caça-níquel de Armas e faixas altas (25%–30%) no de Melhorias. Travada no Nv 0 no Modo Hardcore.",
+            "Eleva sua linha nas Tabelas A e B de Sorte (Nv 0 → Nv 5) e aumenta em +5%/nível a chance de drops de cura e bebida no chão. Travada no Nv 0 no Modo Hardcore.",
         };
         for (int i = 0; i < MetaProgress.Names.Length; i++)
         {

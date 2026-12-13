@@ -469,12 +469,17 @@ public partial class PlayerController : RigidBody2D
 		}
 	}
 
-	/// <summary>Imortalidade (Loja Externa): 1x por partida, chance de voltar com parte do HP.</summary>
+	/// <summary>Imortalidade (Loja Externa): 1x garantido por partida, limpa projéteis próximos e dá 1,5s de i-frames.</summary>
 	bool TryRevive()
 	{
-		if (RunState.ReviveUsed || GD.Randf() >= MetaProgress.ReviveChance) return false;
+		if (RunState.ReviveUsed || MetaProgress.ReviveChance <= 0f || GD.Randf() >= MetaProgress.ReviveChance) return false;
 		RunState.ReviveUsed = true;
 		CurrentHp = MaxHp * MetaProgress.ReviveHpFraction;
+		invulnTimer = 1.5f;
+		float pulseRadius = 5.0f * Units.Px;
+		EnemyProjectile.ClearInRadius(GlobalPosition, pulseRadius);
+		GameFeel.PulseRing(this, GlobalPosition, pulseRadius, GameFeel.Gold, 0.35f);
+		GameFeel.FloatingText(this, GlobalPosition + new Vector2(0f, -28f), "IMORTAL!", GameFeel.Gold);
 		Flash(new Color(1f, 0.85f, 0.15f));
 		EmitSignal(SignalName.HpChanged, CurrentHp, MaxHp);
 		return true;

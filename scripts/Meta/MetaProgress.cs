@@ -15,21 +15,22 @@ public static class MetaProgress
     public static readonly string[] Names = { "Vigor", "Arsenal", "Imortalidade", "Barman", "Sorte" };
     public static readonly string[] Descriptions =
     {
-        "+6% de HP máximo por nível",
+        "+8% de HP máximo por nível",
         "+5% de dano por nível",
-        "+10% de chance por nível de reviver 1x na partida",
+        "Revive 1x garantido (20%–65% HP + limpa projéteis)",
         "+8% de eficiência nas bebidas por nível",
-        "Melhora as chances dos caça-níqueis",
+        "Melhora caça-níqueis e +5%/nv drops de cura/bebida",
     };
-    // Custos do PDF por nível (Nv 1..5).
+    // Custos reequilibrados por nível (Nv 1..5, total $10.310).
     static readonly int[][] Costs =
     {
-        new[] { 100, 220, 400, 700, 1100 },
-        new[] { 120, 250, 480, 800, 1300 },
-        new[] { 180, 360, 650, 1100, 1750 },
-        new[] { 100, 200, 350, 600, 950 },
-        new[] { 150, 300, 550, 900, 1450 },
+        new[] { 80, 170, 310, 500, 740 },
+        new[] { 100, 210, 360, 580, 850 },
+        new[] { 150, 280, 460, 720, 1050 },
+        new[] { 70, 150, 260, 420, 600 },
+        new[] { 110, 220, 380, 620, 920 },
     };
+    static readonly float[] ReviveHpFractions = { 0f, 0.20f, 0.30f, 0.40f, 0.50f, 0.65f };
 
     /// <summary>Saldo salvo; carrega o arquivo na primeira leitura (antes só carregava ao ler um nível).</summary>
     public static int Dollars { get { Load(); return dollars; } private set => dollars = value; }
@@ -77,12 +78,13 @@ public static class MetaProgress
         Save();
     }
 
-    public static float HpMultiplier => HardcoreRun ? 1f : 1f + 0.06f * Level(Upgrade.Vigor);
+    public static float HpMultiplier => HardcoreRun ? 1f : 1f + 0.08f * Level(Upgrade.Vigor);
     public static float DamageBonus => HardcoreRun ? 0f : 0.05f * Level(Upgrade.Arsenal);
     public static float DamageMultiplier => 1f + DamageBonus;
-    public static float ReviveChance => HardcoreRun ? 0f : 0.1f * Level(Upgrade.Imortalidade);
-    /// <summary>Revive com 25% (Nv 1) até 50% (Nv 5) do HP.</summary>
-    public static float ReviveHpFraction => HardcoreRun ? 0f : 0.25f + 0.0625f * Mathf.Max(0, Level(Upgrade.Imortalidade) - 1);
+    public static float ReviveChance => HardcoreRun || Level(Upgrade.Imortalidade) <= 0 ? 0f : 1f;
+    /// <summary>Revive garantido com 20% (Nv 1) até 65% (Nv 5) do HP.</summary>
+    public static float ReviveHpFraction => HardcoreRun ? 0f : ReviveHpFractions[Math.Clamp(Level(Upgrade.Imortalidade), 0, MaxLevel)];
+    public static float FloorDropChanceMultiplier => HardcoreRun ? 1f : 1f + 0.05f * Level(Upgrade.Sorte);
 
     /// <summary>Linha das Tabelas A e B de Sorte (0..5). Único ponto de leitura: o Hardcore força 0 aqui.</summary>
     public static int LuckLevel => HardcoreRun ? 0 : Level(Upgrade.Sorte);

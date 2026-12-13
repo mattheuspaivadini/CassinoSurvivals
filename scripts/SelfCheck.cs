@@ -1320,10 +1320,16 @@ public static class SelfCheck
 
     static void LojaExternaCompleta()
     {
-        int[] barman = { 100, 200, 350, 600, 950 };
-        int[] sorte = { 150, 300, 550, 900, 1450 };
+        int[] vigor = { 80, 170, 310, 500, 740 };
+        int[] arsenal = { 100, 210, 360, 580, 850 };
+        int[] imort = { 150, 280, 460, 720, 1050 };
+        int[] barman = { 70, 150, 260, 420, 600 };
+        int[] sorte = { 110, 220, 380, 620, 920 };
         for (int i = 0; i < 5; i++)
         {
+            Check(MetaProgress.CostOf(MetaProgress.Upgrade.Vigor, i) == vigor[i], $"custo Vigor Nv {i + 1}");
+            Check(MetaProgress.CostOf(MetaProgress.Upgrade.Arsenal, i) == arsenal[i], $"custo Arsenal Nv {i + 1}");
+            Check(MetaProgress.CostOf(MetaProgress.Upgrade.Imortalidade, i) == imort[i], $"custo Imortalidade Nv {i + 1}");
             Check(MetaProgress.CostOf(MetaProgress.Upgrade.Barman, i) == barman[i], $"custo Barman Nv {i + 1}");
             Check(MetaProgress.CostOf(MetaProgress.Upgrade.Sorte, i) == sorte[i], $"custo Sorte Nv {i + 1}");
         }
