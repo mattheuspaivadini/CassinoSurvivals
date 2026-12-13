@@ -47,7 +47,7 @@ public partial class Enemy : RigidBody2D
     public float HpBarTopOffset { get; private set; } = 36f;
     string currentAnim, overrideAnim;
     float hp, hpMultiplierUsed = 1f, damageMultiplierUsed = 1f, contactTimer, flashTimer, flankAngle, fuseTimer, overrideAnimTimer;
-    float slowTimer, statusVisualTimer;
+    float slowTimer, statusVisualTimer, allInKnockbackCooldown;
     float stuckTimer, unstuckTimer, unstuckSign = 1f;
     Vector2 stuckOrigin;
     bool contactWarnActive;
@@ -88,6 +88,7 @@ public partial class Enemy : RigidBody2D
         overrideAnim = null;
         overrideAnimTimer = 0f;
         slowTimer = 0f;
+        allInKnockbackCooldown = 0f;
         statusVisualTimer = 0f;
         stuckTimer = 0f;
         unstuckTimer = 0f;
@@ -422,6 +423,13 @@ public partial class Enemy : RigidBody2D
         QueueRedraw();
     }
 
+    public void ApplyAllInKnockback(Vector2 dir)
+    {
+        if (allInKnockbackCooldown > 0f) return;
+        allInKnockbackCooldown = PassiveRules.AllInCooldownPerEnemy;
+        ApplyKnockback(dir, PassiveRules.AllInKnockbackSpeedPx);
+    }
+
     /// <summary>All-In / Virar a Mesa (passivas #5 e #7): empurrão respeitando Paus e Bosses.</summary>
     public void ApplyKnockback(Vector2 dir, float speedPx, bool ignoreMass = false)
     {
@@ -451,6 +459,7 @@ public partial class Enemy : RigidBody2D
         bool playing = GameManager.Instance == null || GameManager.Instance.State == GameState.Playing;
         if (playing)
         {
+            if (allInKnockbackCooldown > 0f) allInKnockbackCooldown = Mathf.Max(0f, allInKnockbackCooldown - dt);
             bool hadSlow = slowTimer > 0f;
             if (slowTimer > 0f)
             {
@@ -566,6 +575,7 @@ public partial class Enemy : RigidBody2D
         dead = true;
         fusing = false;
         slowTimer = 0f;
+        allInKnockbackCooldown = 0f;
         burn.Clear();
         knockbackVelocity = Vector2.Zero;
         QueueRedraw();

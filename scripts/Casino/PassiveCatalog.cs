@@ -35,7 +35,7 @@ public static class PassiveCatalog
         "Inimigos abatidos explodem em área (1,8u) causando 25% do HP máx. (teto 60/110/180 por Ato)",
         "Projéteis aplicam -30% de velocidade (-15% em Bosses) por 1,5s",
         "Projéteis queimam: +25% do dano ao longo de 1,5s",
-        "Todas as balas aplicam empurrão",
+        "Balas aplicam empurrão leve (cooldown de 0,25s por inimigo)",
         "Arma guardada recarrega em 0,8s e +25% dano ao trocar (1,5s)",
         "Ao sofrer dano, libera um pulso que empurra inimigos",
         "A cada 15s, o próximo dash atravessa sem dano",

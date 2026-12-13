@@ -35,7 +35,8 @@ public static class PassiveRules
     public const float BurnTickInterval = 0.30f;
 
     // 5. All-In
-    public const float AllInKnockbackSpeedPx = 260f;
+    public const float AllInKnockbackSpeedPx = 160f;
+    public const float AllInCooldownPerEnemy = 0.25f;
 
     // 6. Saque Rápido
     public const float QuickDrawDelay = 0.8f;

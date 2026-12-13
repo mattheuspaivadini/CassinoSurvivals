@@ -168,7 +168,7 @@ public partial class Projectile : Node2D
                     {
                         if (RunState.Has(Passive.GeloNoCopo)) enemy.ApplySlow();
                         if (RunState.Has(Passive.MaoQuente)) enemy.ApplyBurn(applied);
-                        if (RunState.Has(Passive.AllIn)) enemy.ApplyKnockback(hitDir, PassiveRules.AllInKnockbackSpeedPx);
+                        if (RunState.Has(Passive.AllIn)) enemy.ApplyAllInKnockback(hitDir);
                     }
                 }
 
