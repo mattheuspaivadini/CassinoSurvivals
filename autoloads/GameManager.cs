@@ -476,6 +476,7 @@ public partial class GameManager : Node
         if (string.IsNullOrEmpty(path) || transitioning) return;
         PauseMenu.Instance?.ForceClose();
         AudioManager.Instance?.StopCombatLoops();
+        if (path == LoungeScenePath) AudioManager.Instance?.PlayMainMusic();
         bool pausedDestination = path == MainMenuScenePath || path == CutsceneScenePath;
         if (transitionRect == null || !IsInsideTree())
         {

@@ -252,6 +252,9 @@ public abstract class BossBrain : EnemyBrain
         lockPending = false;
         TelegraphTint = null;
         AudioManager.Instance?.StopCombatLoops();
+        var gm = GameManager.Instance;
+        if (gm != null && gm.EnemySandboxActive && gm.SandboxStageToRun <= 0)
+            AudioManager.Instance?.PlayMainMusic();
         // Os reforços (vivos e pendentes nas portas) somem com o chefe para a sala fechar sem caça aos restos nem portas abrindo após a morte.
         defeated = true;
         HordeDirector.Instance?.CancelDoorSummons(this);
