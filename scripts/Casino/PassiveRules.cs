@@ -8,6 +8,10 @@ public static class PassiveRules
 {
     // 1. Calibre Pesado
     public const int CalibrePesadoExtraPierce = 1;
+    public const float CalibrePesadoPierceDamageMultiplier = 0.70f;
+
+    public static float PierceDamageMultiplier(int hitIndexZeroBased, int nativePierceCount) =>
+        hitIndexZeroBased > nativePierceCount ? CalibrePesadoPierceDamageMultiplier : 1f;
 
     // 2. Efeito Dominó (sem reação em cadeia)
     public const float DominoRadiusUnits = 1.50f;

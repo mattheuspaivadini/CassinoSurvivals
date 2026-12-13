@@ -464,7 +464,7 @@ public partial class WeaponSystem : Node
             GetTree().CurrentScene.AddChild(p);
             // Passa player.GlobalPosition como origem da varredura inicial para acertar inimigos colados ao jogador (queima-roupa)
             // sem atravessar obstáculos sólidos entre o jogador e a ponta do cano.
-            p.Launch(muzzle, v, damage, d.ProjectileLifetime, GetProjectileTexture(d), d.ProjectileScale, pierce, isCrit, sweepOrigin: player.GlobalPosition, blockedBySolid: muzzleBlocked);
+            p.Launch(muzzle, v, damage, d.ProjectileLifetime, GetProjectileTexture(d), d.ProjectileScale, pierce, isCrit, sweepOrigin: player.GlobalPosition, blockedBySolid: muzzleBlocked, nativePierce: d.PierceCount);
         }
         PlayFireSound(d);
     }

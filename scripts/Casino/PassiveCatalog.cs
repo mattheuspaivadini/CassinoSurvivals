@@ -31,7 +31,7 @@ public static class PassiveCatalog
 
     static readonly string[] Descriptions =
     {
-        "Todas as armas ganham +1 de perfuração",
+        "Todas as armas ganham +1 de perfuração (70% de dano no alvo extra)",
         "Inimigos abatidos por você explodem em área curta",
         "Projéteis aplicam -30% de velocidade por 1,5s",
         "Projéteis queimam: +30% do dano ao longo de 1,5s",
