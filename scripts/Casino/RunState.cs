@@ -8,8 +8,9 @@ using System.Collections.Generic;
 /// </summary>
 public static class RunState
 {
-    /// <summary>Teto de velocidade de movimento acumulada (PDF, seção 3: +60%).</summary>
-    public const float MaxMoveSpeedMultiplier = 1.6f;
+    /// <summary>Teto de velocidade de movimento acumulada (permanente/Sangue Frio: +55%; Bebidas extrapolam até +70%).</summary>
+    public const float MaxMoveSpeedMultiplier = 1.55f;
+    public const float MaxDrinkMoveSpeedMultiplier = 1.70f;
     public const float MinDashCooldownMultiplier = 0.40f;
     const float MinTimeMultiplier = 0.2f;
 
@@ -208,8 +209,12 @@ public static class RunState
     public static float FireRateMultiplierFor(float coldBloodBonus) =>
         1f + (IsActive(DrinkType.Speed) ? DrinkRules.FireRateBase * Efficiency : 0f) + Math.Max(0f, coldBloodBonus);
 
-    public static float MoveSpeedMultiplierFor(float coldBloodBonus) => Math.Min(MaxMoveSpeedMultiplier,
-        1f + Bonus(UpgradeStat.MoveSpeed) + (IsActive(DrinkType.Speed) ? DrinkRules.MoveBase * Efficiency : 0f) + Math.Max(0f, coldBloodBonus));
+    public static float MoveSpeedMultiplierFor(float coldBloodBonus)
+    {
+        float permanentAndBlood = Math.Min(MaxMoveSpeedMultiplier, 1f + Bonus(UpgradeStat.MoveSpeed) + Math.Max(0f, coldBloodBonus));
+        float drinkSpeed = IsActive(DrinkType.Speed) ? DrinkRules.MoveBase * Efficiency : 0f;
+        return Math.Min(MaxDrinkMoveSpeedMultiplier, permanentAndBlood + drinkSpeed);
+    }
 
     public static float FireRateMultiplier => FireRateMultiplierFor(ColdBloodBonus);
     public static float MoveSpeedMultiplier => MoveSpeedMultiplierFor(ColdBloodBonus);

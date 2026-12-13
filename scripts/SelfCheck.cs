@@ -1129,7 +1129,7 @@ public static class SelfCheck
               Near(PassiveRules.ColdBloodBonus(0f, 100f), 0.35f), "Sangue Frio escala linearmente até +35%");
         RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, UpgradeStat.MoveSpeed, 30));
         RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, UpgradeStat.MoveSpeed, 15)); // +45%
-        Check(Near(RunState.MoveSpeedMultiplierFor(0.35f), RunState.MaxMoveSpeedMultiplier), "Sangue Frio respeita teto global de +60% em movimento");
+        Check(Near(RunState.MoveSpeedMultiplierFor(0.35f), RunState.MaxMoveSpeedMultiplier), "Sangue Frio respeita teto global de +55% em movimento");
         Check(Near(RunState.FireRateMultiplierFor(0.35f), 1.35f), "Sangue Frio soma +35% na cadência");
 
         RunState.Reset();
@@ -1220,6 +1220,7 @@ public static class SelfCheck
             Check(Near(player.InvulnerabilityDuration, 0.5f), "i-frames pós-dano = 0,5s");
             Check(Near(player.RollSpeed, 14.5f) && Near(player.RollDuration, 0.22f) && Near(player.RollCooldown, 1.35f),
                 "parâmetros balanceados do dash (14,5 u/s · 0,22s · 1,35s pós-roll)");
+            Check(Near(player.MoveSpeed, 6.2f), "velocidade base do jogador = 6,2 u/s");
             Check(player.CollisionLayer == 2 && player.CollisionMask == 5, "camadas do jogador compatíveis com ghosting no dash");
         }
         finally
@@ -1564,7 +1565,9 @@ public static class SelfCheck
             RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, UpgradeStat.MoveSpeed, 30));
             RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, UpgradeStat.DashCooldown, 30));
         }
-        Check(Near(RunState.MoveSpeedMultiplier, RunState.MaxMoveSpeedMultiplier), "velocidade de movimento com teto de +60%");
+        Check(Near(RunState.MoveSpeedMultiplier, RunState.MaxMoveSpeedMultiplier), "velocidade de movimento com teto de +55%");
+        RunState.StartDrink(DrinkType.Speed);
+        Check(Near(RunState.MoveSpeedMultiplier, RunState.MaxDrinkMoveSpeedMultiplier), "Bebida de Velocidade extrapola teto até +70%");
         Check(Near(RunState.DashCooldownMultiplier, 1f / 2.2f), "recarga do dash segue curva hiperbólica 1/(1+bônus)");
         for (int i = 0; i < 4; i++) RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, UpgradeStat.DashCooldown, 30));
         Check(Near(RunState.DashCooldownMultiplier, RunState.MinDashCooldownMultiplier), "recarga do dash respeita piso de 40% (~0,54s)");

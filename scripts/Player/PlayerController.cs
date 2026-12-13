@@ -9,7 +9,7 @@ public partial class PlayerController : RigidBody2D
 	public static PlayerController Instance { get; private set; }
 
 	[Export] public float MaxHp { get; set; } = 100f;
-	[Export] public float MoveSpeed { get; set; } = 6f;
+	[Export] public float MoveSpeed { get; set; } = 6.2f;
 	[Export] public float RollSpeed { get; set; } = 14.5f;
 	[Export] public float RollDuration { get; set; } = 0.22f;
 	[Export] public float RollCooldown { get; set; } = 1.35f;
@@ -223,7 +223,7 @@ public partial class PlayerController : RigidBody2D
 			return;
 		}
 
-		float speedMult = Mathf.Min(RunState.MoveSpeedMultiplier, RunState.MaxMoveSpeedMultiplier);
+		float speedMult = RunState.MoveSpeedMultiplier;
 		Vector2 moveDir = input.LengthSquared() > 0.01f ? ApplyCornerSlide(input) : Vector2.Zero;
 		LinearVelocity = moveDir * MoveSpeed * speedMult * Units.Px;
 		if (input.LengthSquared() > 0.01f)
