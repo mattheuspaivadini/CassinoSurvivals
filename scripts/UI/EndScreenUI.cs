@@ -96,6 +96,7 @@ public partial class EndScreenUI : CanvasLayer
         var details = new List<string>(3);
         if (gm.CashedOutChips > 0) details.Add($"{gm.CashedOutChips} ficha(s) x ${GameManager.CashOutPerChip}");
         if (gm.ScoreDollarBonus > 0) details.Add($"+${gm.ScoreDollarBonus} dos pontos");
+        if (gm.HardcoreDollarBonus > 0) details.Add($"+${gm.HardcoreDollarBonus} Hardcore (+30%)");
         string cash = details.Count > 0 ? $" ({string.Join(", ", details)})" : string.Empty;
         string hardcore = gm.IsHardcoreMode ? "   ·   MODO HARDCORE" : string.Empty;
 

@@ -37,8 +37,10 @@ public partial class GameManager : Node
     public int CashedOutChips { get; private set; }
     public const int CashOutPerChip = 15;
     public int ScoreDollarBonus { get; private set; }
+    public int HardcoreDollarBonus { get; private set; }
     public int ScoreMilestoneIndex { get; private set; }
     public const int ScorePerDollar = 100;
+    public const float HardcoreDollarBonusFraction = 0.30f;
     public static readonly int[] ScoreChipMilestones = { 2500, 6000, 12000, 20000 };
     public int CommonKills { get; private set; }
     public int GoldenKills { get; private set; }
@@ -192,6 +194,8 @@ public partial class GameManager : Node
         if (!isolated)
         {
             RunDollars += Chips * CashOutPerChip + ScoreDollarBonus;
+            HardcoreDollarBonus = IsHardcoreMode ? Mathf.RoundToInt(RunDollars * HardcoreDollarBonusFraction) : 0;
+            RunDollars += HardcoreDollarBonus;
             MetaProgress.Bank(RunDollars);
         }
         EmitSignal(SignalName.StateChanged, (int)State);
@@ -211,7 +215,7 @@ public partial class GameManager : Node
         if (transitioning) return;
         if (!EnemySandboxActive && !TutorialActive) RunCheckpoint.Delete(); // Nova Partida descarta o checkpoint anterior
         MetaProgress.HardcoreRun = hardcore;
-        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = ScoreMilestoneIndex = 0;
+        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
         CurrentStage = 1;
@@ -237,7 +241,7 @@ public partial class GameManager : Node
     {
         if (transitioning) return;
         MetaProgress.HardcoreRun = false;
-        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = ScoreMilestoneIndex = 0;
+        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
         CurrentStage = 0;
@@ -264,7 +268,7 @@ public partial class GameManager : Node
         bool returnMenu = tutorialReturnToMenu;
         TutorialActive = false;
         tutorialReturnToMenu = false;
-        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = ScoreMilestoneIndex = 0;
+        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
         RunState.Reset();
@@ -281,7 +285,7 @@ public partial class GameManager : Node
     {
         if (transitioning) return;
         MetaProgress.HardcoreRun = false;
-        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = ScoreMilestoneIndex = 0;
+        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
         CurrentStage = 1;
@@ -324,7 +328,7 @@ public partial class GameManager : Node
     {
         if (transitioning) return;
         MetaProgress.HardcoreRun = false;
-        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = ScoreMilestoneIndex = 0;
+        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
         CurrentStage = 1;
@@ -456,7 +460,7 @@ public partial class GameManager : Node
         Score = data.Score;
         Chips = data.Chips;
         RunDollars = data.RunDollars;
-        CashedOutChips = ScoreDollarBonus = 0;
+        CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = 0;
         SyncScoreMilestoneIndex();
         CommonKills = data.CommonKills;
         GoldenKills = data.GoldenKills;
@@ -575,7 +579,7 @@ public partial class GameManager : Node
             PauseMenu.Instance?.ForceClose();
             AudioManager.Instance?.StopCombatLoops();
             Score = Chips = 0;
-            RunDollars = CashedOutChips = ScoreDollarBonus = ScoreMilestoneIndex = 0;
+            RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
             CommonKills = GoldenKills = BossKills = 0;
             Elapsed = 0f;
             RunState.Reset();

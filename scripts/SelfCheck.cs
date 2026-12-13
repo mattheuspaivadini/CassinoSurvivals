@@ -1361,6 +1361,7 @@ public static class SelfCheck
             Check(Near(MetaProgress.DamageBonus, 0f), "Hardcore: dano 100% base");
             Check(MetaProgress.ReviveChance == 0f && MetaProgress.ReviveHpFraction == 0f, "Hardcore: sem Imortalidade (revive desativado)");
             Check(!MetaProgress.TryBuy(MetaProgress.Upgrade.Sorte), "Hardcore: compra da Loja Externa bloqueada");
+            Check(Near(GameManager.HardcoreDollarBonusFraction, 0.30f), "Hardcore: bônus final de +30% em $");
         }
         finally
         {
