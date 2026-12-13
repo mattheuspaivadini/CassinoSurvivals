@@ -203,6 +203,14 @@ public static class GameFeel
         return g;
     }
 
+    /// <summary>Libera caches estáticos de recursos do GameFeel ao encerrar o jogo.</summary>
+    public static void ClearTextureCache()
+    {
+        if (shakeTween != null && shakeTween.IsValid()) shakeTween.Kill();
+        shakeTween = null;
+        particleTexture = null;
+    }
+
     /// <summary>Textura radial suave compartilhada pelas partículas neon (evita quadradinhos duros).</summary>
     static Texture2D ParticleTexture()
     {

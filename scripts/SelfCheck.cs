@@ -64,7 +64,9 @@ public static class SelfCheck
         Check(!MetaProgress.HardcoreRun, "Primeiro acesso: Modo Hardcore desligado por padrão");
 
         // 2. Almanaque (user://codex.cfg): só as entradas StartsUnlocked; zero pendências/novidades.
-        CodexProgress.ResetMemoryForTest();
+        const string missingCodex = "user://codex_first_boot_selfcheck.cfg";
+        RemoveUserFile(missingCodex);
+        CodexProgress.ReloadFromDisk(missingCodex);
         foreach (var entry in CodexCatalog.All)
         {
             CodexUnlockState expected = entry.StartsUnlocked ? CodexUnlockState.Unlocked : CodexUnlockState.Locked;
@@ -114,7 +116,14 @@ public static class SelfCheck
                 "Primeiro acesso: Sandbox/Tutorial/Hardcore desligados");
         }
 
-        // 6. Flags de debug: desligadas por padrão, só ligam por argumento de linha de comando.
+        // 6. Flags de debug e Modo Desenvolvedor: desligados por padrão.
+        const string missingDevSettings = "user://settings_dev_first_boot_selfcheck.cfg";
+        RemoveUserFile(missingDevSettings);
+        DeveloperSettings.LoadForTest(missingDevSettings);
+        Check(!DeveloperSettings.Enabled, "Primeiro acesso: Modo Desenvolvedor inicia desativado");
+        Check(!MainMenu.ShouldShowSandboxButton(DeveloperSettings.Enabled),
+            "Primeiro acesso: botão Sandbox oculto no Menu Principal por padrão");
+
         var main = new MainController();
         try
         {
@@ -128,6 +137,7 @@ public static class SelfCheck
         Check(!GameManager.HasEnemySandboxFlag(args) && !Array.Exists(args, a => a == "--sandbox"),
             "Primeiro acesso: nenhuma flag de sandbox ativa na execução normal");
 
+        DeveloperSettings.ResetMemoryForTest();
         MetaProgress.ResetMemoryForTest();
         RunState.Reset();
     }
@@ -903,6 +913,69 @@ public static class SelfCheck
         finally
         {
             mainRoot?.Free();
+        }
+
+        // 1b. Modo Desenvolvedor nas Configurações controla a visibilidade do botão Sandbox no Menu Principal.
+        const string devSettingsPath = "user://settings_devmode_selfcheck.cfg";
+        try
+        {
+            RemoveUserFile(devSettingsPath);
+            Check(!DeveloperSettings.LoadEnabled(devSettingsPath, false),
+                "Modo Desenvolvedor: padrão desativado quando settings.cfg não existe");
+            Check(GameFeel.SaveShakeSetting(devSettingsPath, false),
+                "Modo Desenvolvedor: grava chave vizinha antes");
+            Check(DeveloperSettings.SaveEnabled(devSettingsPath, true) && DeveloperSettings.LoadEnabled(devSettingsPath, false),
+                "Modo Desenvolvedor: ativação persiste em disco");
+            Check(!GameFeel.LoadShakeSetting(devSettingsPath, true),
+                "Modo Desenvolvedor: salvar opção preserva demais chaves do settings.cfg");
+            Check(DeveloperSettings.SaveEnabled(devSettingsPath, false) && !DeveloperSettings.LoadEnabled(devSettingsPath, true),
+                "Modo Desenvolvedor: desativação persiste em disco");
+
+            var corruptCfg = new Godot.ConfigFile();
+            corruptCfg.SetValue("developer", "enabled", "invalido");
+            corruptCfg.Save(devSettingsPath);
+            Check(DeveloperSettings.LoadEnabled(devSettingsPath, true) && !DeveloperSettings.LoadEnabled(devSettingsPath, false),
+                "Modo Desenvolvedor: tipo corrompido respeita o fallback sem travar");
+
+            using (var badFile = Godot.FileAccess.Open(devSettingsPath, Godot.FileAccess.ModeFlags.Write))
+                badFile?.StoreString("configuracao invalida");
+            Check(DeveloperSettings.LoadEnabled(devSettingsPath, true) && !DeveloperSettings.LoadEnabled(devSettingsPath, false),
+                "Modo Desenvolvedor: arquivo com sintaxe corrompida respeita o fallback");
+
+            Check(!MainMenu.ShouldShowSandboxButton(false) && MainMenu.ShouldShowSandboxButton(true),
+                "Modo Desenvolvedor: regra pura de visibilidade do botão Sandbox");
+
+            DeveloperSettings.ResetMemoryForTest();
+            var menuPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/MainMenu.tscn");
+            var menuRoot = menuPacked.Instantiate<MainMenu>();
+            var gm = GameManager.Instance;
+            bool prevPaused = gm?.GetTree()?.Paused == true;
+            try
+            {
+                gm.AddChild(menuRoot);
+                var sbBtn = menuRoot.FindChild("SandboxButton", recursive: true, owned: false) as Godot.Button;
+                var devToggle = menuRoot.FindChild("DeveloperModeToggle", recursive: true, owned: false) as Godot.CheckButton;
+                Check(sbBtn != null && devToggle != null, "MainMenu possui SandboxButton e DeveloperModeToggle");
+                Check(!sbBtn.Visible && !devToggle.ButtonPressed, "MainMenu: botão Sandbox oculto e toggle desligado por padrão");
+                devToggle.ButtonPressed = true;
+                Check(DeveloperSettings.Enabled && sbBtn.Visible, "MainMenu: ativar toggle liga Modo Desenvolvedor e exibe botão Sandbox");
+                devToggle.ButtonPressed = false;
+                Check(!DeveloperSettings.Enabled && !sbBtn.Visible, "MainMenu: desativar toggle desliga Modo Desenvolvedor e oculta botão Sandbox");
+            }
+            finally
+            {
+                if (menuRoot != null && Godot.GodotObject.IsInstanceValid(menuRoot))
+                {
+                    if (menuRoot.GetParent() != null) menuRoot.GetParent().RemoveChild(menuRoot);
+                    menuRoot.Free();
+                }
+                if (gm != null) gm.SetPaused(prevPaused);
+                DeveloperSettings.ResetMemoryForTest();
+            }
+        }
+        finally
+        {
+            RemoveUserFile(devSettingsPath);
         }
 
         // 2. Catálogo dos 7 arquétipos (normais e variantes Douradas).
@@ -1948,7 +2021,6 @@ public static class SelfCheck
                 }
 
                 var solids = CollectObstacleSolids(root.GetNode("Obstacles"));
-                for (int di = 0; di < solids.Count; di++) Godot.GD.Print($"ATO{act} SOLID {di}: {solids[di].Position} size {solids[di].Size}");
                 // Fase1 (Ato 1) é um mapa legado do merge "new_mapa" com vãos apertados; usa 2.1u para compatibilidade.
                 // As portas também ficam próximas às colunas decorativas; reduz a folga para 2.5u.
                 float minCorridor = (act == 1) ? 2.1f : CampaignRules.MinCorridorUnits;

@@ -62,6 +62,9 @@ public partial class EnemySandboxUI : CanvasLayer
 
         activeInstance = this;
         Layer = 8;
+        int runningStage = GameManager.Instance?.SandboxStageToRun ?? 0;
+        if (runningStage > 0)
+            stageScale = Mathf.Clamp(runningStage, 1, CampaignRules.TotalStages);
         BuildUi();
         RefreshStateLabels();
     }
@@ -799,6 +802,7 @@ public partial class EnemySandboxUI : CanvasLayer
             }
         }
 
+        AudioManager.Instance?.StopCombatLoops();
         AudioManager.Instance?.PlayMainMusic();
         RefreshBossInfo();
         SetStatus($"Arena limpa ({removed} inimigo(s) removidos)");

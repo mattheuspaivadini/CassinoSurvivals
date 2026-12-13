@@ -7,6 +7,8 @@ using Godot;
 /// </summary>
 public static class ControlsGuideUI
 {
+    const string ResetTutorialButtonName = "ResetTutorialButton";
+
     public static VBoxContainer Build(
         Action onBack,
         string backLabel = "VOLTAR  (ESC)",
@@ -102,15 +104,16 @@ public static class ControlsGuideUI
         {
             var resetBtn = new Button
             {
+                Name = ResetTutorialButtonName,
                 Text = "REVER TUTORIAL NA PRÓXIMA RUN",
                 CustomMinimumSize = new Vector2(360f, 52f),
             };
             CasinoUiTheme.StyleButton(resetBtn, UiTone.Purple, fontSize: 18, minHeight: 52f);
+            RefreshTutorialResetButton(resetBtn, justReactivated: false);
             resetBtn.Pressed += () =>
             {
                 OnboardingGuide.ResetForNextRun();
-                resetBtn.Text = "TUTORIAL REATIVADO!";
-                resetBtn.Disabled = true;
+                RefreshTutorialResetButton(resetBtn, justReactivated: true);
             };
             footerRow.AddChild(resetBtn);
         }
@@ -125,6 +128,25 @@ public static class ControlsGuideUI
         footerRow.AddChild(backBtn);
 
         return root;
+    }
+
+    /// <summary>Atualiza o botão de reativar tutorial conforme OnboardingGuide.Completed.</summary>
+    public static void RefreshTutorialResetButton(Control guideContainer)
+    {
+        if (guideContainer == null || !GodotObject.IsInstanceValid(guideContainer)) return;
+        var resetBtn = guideContainer as Button
+            ?? guideContainer.FindChild(ResetTutorialButtonName, recursive: true, owned: false) as Button;
+        RefreshTutorialResetButton(resetBtn, justReactivated: false);
+    }
+
+    static void RefreshTutorialResetButton(Button resetBtn, bool justReactivated)
+    {
+        if (resetBtn == null || !GodotObject.IsInstanceValid(resetBtn)) return;
+        bool canReset = OnboardingGuide.Completed;
+        resetBtn.Disabled = !canReset;
+        resetBtn.Text = canReset
+            ? "REVER TUTORIAL NA PRÓXIMA RUN"
+            : justReactivated ? "TUTORIAL REATIVADO!" : "TUTORIAL ATIVO NA PRÓXIMA RUN";
     }
 
     static void AddKeyRow(Container parent, string key, string desc)
