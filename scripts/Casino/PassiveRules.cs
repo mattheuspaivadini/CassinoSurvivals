@@ -44,8 +44,9 @@ public static class PassiveRules
     public const float QuickDrawDamageBonus = 0.25f;
 
     // 7. Virar a Mesa
-    public const float FlipTableRadiusUnits = 3.0f;
+    public const float FlipTableRadiusUnits = 3.2f;
     public const float FlipTableKnockbackSpeedPx = 520f;
+    public const float FlipTableExtraIFrames = 0.35f;
 
     // 8. Blefe Perfeito
     public const float PerfectBluffCooldown = 15.0f;

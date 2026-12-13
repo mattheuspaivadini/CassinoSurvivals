@@ -37,7 +37,7 @@ public static class PassiveCatalog
         "Projéteis queimam: +25% do dano ao longo de 1,5s",
         "Balas aplicam empurrão leve (cooldown de 0,25s por inimigo)",
         "Arma guardada recarrega em 0,8s e +25% dano ao trocar (1,5s)",
-        "Ao sofrer dano, libera um pulso que empurra inimigos",
+        "Ao sofrer dano: empurra inimigos (3,2u), destrói projéteis próximos e dá +0,35s de invulnerabilidade",
         "A cada 15s, o próximo dash atravessa sem dano",
         "Bebidas 50% mais eficientes",
         "Cura 5% a cada 20 abates e 3% por Dourado",

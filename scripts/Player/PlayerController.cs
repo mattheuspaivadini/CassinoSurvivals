@@ -425,8 +425,12 @@ public partial class PlayerController : RigidBody2D
 		AudioManager.Instance?.PlayPlayerHurt();
 		GameFeel.Shake(Mathf.Clamp(amount * 0.4f, 4f, 14f), 0.18f);
 
-		// Virar a Mesa (passiva #7): ao sofrer dano (inclusive no dash), empurra inimigos colados.
-		if (RunState.Has(Passive.VirarAMesa)) TriggerFlipTablePulse();
+		// Virar a Mesa (passiva #7): ao sofrer dano (inclusive no dash), empurra inimigos, limpa projéteis e dá +0,35s i-frames.
+		if (RunState.Has(Passive.VirarAMesa))
+		{
+			invulnTimer += PassiveRules.FlipTableExtraIFrames;
+			TriggerFlipTablePulse();
+		}
 
 		if (CurrentHp <= 0f && TryRevive()) return;
 		EmitSignal(SignalName.HpChanged, CurrentHp, MaxHp);
@@ -438,6 +442,7 @@ public partial class PlayerController : RigidBody2D
 		float radiusPx = PassiveRules.FlipTableRadiusUnits * Units.Px;
 		GameFeel.PulseRing(this, GlobalPosition, radiusPx, GameFeel.Neon, 0.28f);
 		GameFeel.WorldBurst(this, GlobalPosition, GameFeel.Neon, 24, 340f);
+		EnemyProjectile.ClearInRadius(GlobalPosition, radiusPx);
 
 		var spawner = EnemySpawner.Instance;
 		if (spawner == null) return;

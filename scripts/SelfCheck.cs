@@ -1091,8 +1091,9 @@ public static class SelfCheck
 
         // 5. All-In & 7. Virar a Mesa
         Check(Near(PassiveRules.AllInKnockbackSpeedPx, 160f) && Near(PassiveRules.AllInCooldownPerEnemy, 0.25f)
+            && Near(PassiveRules.FlipTableRadiusUnits, 3.2f) && Near(PassiveRules.FlipTableExtraIFrames, 0.35f)
             && PassiveRules.FlipTableKnockbackSpeedPx > PassiveRules.AllInKnockbackSpeedPx,
-            "All-In (160 px/s, 0,25s CD) e Virar a Mesa: parâmetros válidos");
+            "All-In (160 px/s, 0,25s CD) e Virar a Mesa (3,2u, +0,35s i-frames): parâmetros válidos");
         Check(EnemyCatalog.Load(EnemyKind.CartaPaus).KnockbackResistant, "Carta de Paus resiste a empurrão");
 
         // 6. Saque Rápido (recarrega slot inativo após 0,8s + bônus de +25% dano por 1,5s ao trocar)
