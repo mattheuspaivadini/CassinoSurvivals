@@ -2327,6 +2327,19 @@ public static class SelfCheck
         Check(SlotMachineUI.FormatReelLevelLine(0, 1, true, 6, 6) == "Nova · Nv 3 (herda)",
             "PR97: rolo arma nova com 2 slots iguais mostra nível herdado");
 
+        // 7. Pausa granular do Sandbox fica sempre bloqueada fora do Sandbox.
+        var gm = new GameManager();
+        try
+        {
+            gm.SetSandboxPause(true, true);
+            Check(!gm.IsSandboxEnemiesPaused && !gm.IsSandboxWeaponsPaused,
+                "PR97: pausa do Sandbox nunca ativa fora do Modo Sandbox");
+        }
+        finally
+        {
+            gm.Free();
+        }
+
         RunState.Reset();
     }
 

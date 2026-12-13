@@ -59,6 +59,18 @@ public partial class GameManager : Node
     public bool EnemySandboxActive { get; private set; }
     /// <summary>Fase (1..15) executada dentro do Modo Sandbox (0 = arena livre sem horda).</summary>
     public int SandboxStageToRun { get; private set; }
+    /// <summary>Sandbox: pausa independente de inimigos/spawns/ataques e de armas do jogador (persiste entre salas do Sandbox).</summary>
+    public bool SandboxPauseEnemies { get; private set; }
+    public bool SandboxPauseWeapons { get; private set; }
+    public bool IsSandboxEnemiesPaused => EnemySandboxActive && SandboxPauseEnemies;
+    public bool IsSandboxWeaponsPaused => EnemySandboxActive && SandboxPauseWeapons;
+
+    public void SetSandboxPause(bool enemies, bool weapons)
+    {
+        SandboxPauseEnemies = EnemySandboxActive && enemies;
+        SandboxPauseWeapons = EnemySandboxActive && weapons;
+        if (SandboxPauseEnemies) AudioManager.Instance?.StopCombatLoops();
+    }
     /// <summary>Modo Hardcore (issue #30): desativa a Loja Externa, trava a Sorte em Nv 0 e remove a Imortalidade.</summary>
     public bool IsHardcoreMode => MetaProgress.HardcoreRun;
     /// <summary>Indica se a cutscene deve levar à Fase 0 (Tutorial) antes da Fase 1 na 1ª run normal.</summary>
@@ -236,6 +248,7 @@ public partial class GameManager : Node
         tutorialReturnToMenu = false;
         EnemySandboxActive = false;
         SandboxStageToRun = 0;
+        SandboxPauseEnemies = SandboxPauseWeapons = false;
         LoungeStation.RouletteUsesInRun = 0;
         LoungeStation.RouletteUsesInCurrentLounge = 0;
         RunState.Reset();
@@ -261,6 +274,7 @@ public partial class GameManager : Node
         CampaignActive = false;
         EnemySandboxActive = false;
         SandboxStageToRun = 0;
+        SandboxPauseEnemies = SandboxPauseWeapons = false;
         TutorialActive = true;
         tutorialReturnToMenu = returnToMenuOnFinish;
         LoungeStation.RouletteUsesInRun = 0;
@@ -309,6 +323,7 @@ public partial class GameManager : Node
         tutorialReturnToMenu = false;
         EnemySandboxActive = true;
         SandboxStageToRun = 0;
+        SandboxPauseEnemies = SandboxPauseWeapons = false;
         LoungeStation.RouletteUsesInRun = 0;
         LoungeStation.RouletteUsesInCurrentLounge = 0;
         RunState.Reset();
@@ -353,6 +368,7 @@ public partial class GameManager : Node
         tutorialReturnToMenu = false;
         EnemySandboxActive = false;
         SandboxStageToRun = 0;
+        SandboxPauseEnemies = SandboxPauseWeapons = false;
         LoungeStation.RouletteUsesInRun = 0;
         LoungeStation.RouletteUsesInCurrentLounge = 0;
         RunState.Reset();
@@ -499,6 +515,7 @@ public partial class GameManager : Node
         tutorialReturnToMenu = false;
         EnemySandboxActive = false;
         SandboxStageToRun = 0;
+        SandboxPauseEnemies = SandboxPauseWeapons = false;
         LoungeStation.RouletteUsesInRun = data.RouletteUsesInRun;
         LoungeStation.RouletteUsesInCurrentLounge = InLounge ? data.RouletteUsesInRoom : 0;
         RunState.Restore(data);

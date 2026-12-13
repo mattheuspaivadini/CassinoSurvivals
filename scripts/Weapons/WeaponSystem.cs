@@ -181,6 +181,7 @@ public partial class WeaponSystem : Node
 
         if (e.IsActionPressed("reload"))
         {
+            if (GameManager.Instance.IsSandboxWeaponsPaused) return;
             var current = Weapons[Mathf.Clamp(Selected, 0, Weapons.Count - 1)];
             if (current.TryManualReload())
             {
@@ -327,7 +328,7 @@ public partial class WeaponSystem : Node
 
     public override void _Process(double delta)
     {
-        if (GameManager.Instance == null || GameManager.Instance.State != GameState.Playing) return;
+        if (GameManager.Instance == null || GameManager.Instance.State != GameState.Playing || GameManager.Instance.IsSandboxWeaponsPaused) return;
         if (Weapons.Count == 0) return;
 
         float dt = (float)delta;

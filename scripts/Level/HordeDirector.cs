@@ -300,7 +300,7 @@ public partial class HordeDirector : Node
 
     public override void _Process(double delta)
     {
-        if (GameManager.Instance.State != GameState.Playing) return;
+        if (GameManager.Instance.State != GameState.Playing || GameManager.Instance.IsSandboxEnemiesPaused) return;
         float dt = (float)delta;
 
         switch (phase)
