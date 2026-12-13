@@ -1075,14 +1075,14 @@ public static class SelfCheck
         Check(Math.Abs(drainedRapid - 150f) < 0.02f && !burn.IsActive,
             $"Mão Quente (rajada rápida): drenou 100% do acumulado ({drainedRapid:0.00})");
 
-        // Cenário da pág. 1 com AK-47 (BaseDamage 20) Nv 10 (+110%) + Arsenal 5 + 45% + Bebida Dano (76%) + Crítico 2x + Mão Quente = 185,12.
+        // Cenário 2 camadas com AK-47 (BaseDamage 20) Nv 10 (2,10x) * (1 + Arsenal 25% + 45% + Bebida 76% = 2,46x) * Crítico 2x + Mão Quente = 268,63.
         float drinkDmgMax = DrinkRules.DamageBase * DrinkRules.Efficiency(5, true); // 0.76
         float critShot = ak47.ComputeShotDamage(10, 0.25f, 0.45f + drinkDmgMax, PassiveRules.CritMultiplier);
         burn.Apply(critShot);
         float burnTotal = 0f;
         for (int i = 0; i < 40; i++) burnTotal += burn.Tick(0.05f);
-        Check(Math.Abs(critShot - 142.40f) < 0.02f && Math.Abs(critShot + burnTotal - 185.12f) < 0.02f,
-            $"Simulador pág. 1 (AK-47 Nv10 + 777 + Mão Quente = {critShot + burnTotal:0.00})");
+        Check(Math.Abs(critShot - 206.64f) < 0.02f && Math.Abs(critShot + burnTotal - 268.63f) < 0.02f,
+            $"Simulador 2 camadas (AK-47 Nv10 + 777 + Mão Quente = {critShot + burnTotal:0.00})");
 
         // 5. All-In & 7. Virar a Mesa
         Check(PassiveRules.AllInKnockbackSpeedPx > 0f && PassiveRules.FlipTableKnockbackSpeedPx > PassiveRules.AllInKnockbackSpeedPx,
@@ -1175,10 +1175,10 @@ public static class SelfCheck
         Check(rifle.PierceCount == 1, "Rifle de Caça tem perfuração 1 (atinge 2)");
         for (int i = 0; i < 6; i++) Check(all[i].PierceCount == 0, $"{all[i].WeaponName} tem perfuração base 0");
 
-        // Fórmula aditiva: Base × (1 + Nível + Arsenal + Melhorias + Bebida) × Crítico.
-        float additive = pistola.ComputeShotDamage(5, 0.25f, 0.70f, 1f);
-        Check(Near(additive, 14f * (1f + 0.40f + 0.25f + 0.70f)), $"fórmula aditiva de dano ({additive:0.00})");
-        Check(Near(pistola.ComputeShotDamage(10, 0.25f, 0.40f, 2f), 14f * (1f + 1.10f + 0.25f + 0.40f) * 2f), "fórmula aditiva com Arma Dourada + Crítico 2x");
+        // Fórmula em 2 camadas: Base × (1 + Nível) × (1 + Arsenal + Melhorias + Bebida) × Crítico.
+        float twoLayer = pistola.ComputeShotDamage(5, 0.25f, 0.70f, 1f);
+        Check(Near(twoLayer, 14f * (1f + 0.40f) * (1f + 0.25f + 0.70f)), $"fórmula em 2 camadas ({twoLayer:0.00})");
+        Check(Near(pistola.ComputeShotDamage(10, 0.25f, 0.40f, 2f), 14f * (1f + 1.10f) * (1f + 0.25f + 0.40f) * 2f), "fórmula em 2 camadas com Arma Dourada + Crítico 2x");
 
         // 2. Sistema de 2 Slots (preenchimento automático Slot 2, soma em repetida e substituição).
         var ws = new WeaponSystem();

@@ -73,11 +73,11 @@ public partial class WeaponData : Resource
     public float Damage(int level) => BaseDamage * (1f + LevelDamageBonus(level));
 
     /// <summary>
-    /// Fórmula aditiva de dano (PDF, seção 4):
-    /// DanoBase × (1 + BônusNível + Arsenal + MelhoriasDano + BebidaDano) × Crítico.
+    /// Fórmula de dano em 2 camadas:
+    /// DanoBase × (1 + BônusNívelArma) × (1 + Arsenal + MelhoriasDano + BebidaDano + SaqueRápido) × Crítico.
     /// </summary>
     public float ComputeShotDamage(int level, float arsenalBonus, float runDamageBonus, float critMultiplier = 1f) =>
-        BaseDamage * (1f + LevelDamageBonus(level) + arsenalBonus + runDamageBonus) * critMultiplier;
+        BaseDamage * (1f + LevelDamageBonus(level)) * (1f + arsenalBonus + runDamageBonus) * critMultiplier;
 
     /// <summary>Pente por nível (PDF, seção 4): ceil(PenteBase × (1 + 0,10 × (Nivel - 1))).</summary>
     public int Magazine(int level)
