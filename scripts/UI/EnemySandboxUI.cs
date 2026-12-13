@@ -478,7 +478,7 @@ public partial class EnemySandboxUI : CanvasLayer
         int current = Mathf.RoundToInt(RunState.Bonus(stat) * 100f);
         int delta = Mathf.Max(percent, -current);
         if (delta == 0) return;
-        RunState.ApplyUpgrade(new UpgradeResult(UpgradeRoll.TargetOf(stat), stat, delta));
+        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, stat, delta));
         RefreshStats();
         SetStatus($"{StatName(stat)}: +{current + delta}%");
     }
@@ -688,7 +688,7 @@ public partial class EnemySandboxUI : CanvasLayer
             return;
         }
         int level = Mathf.Max(1, extraLevels);
-        if (ws.NeedsSlotReplacement(data)) ws.ReplaceSlot(ws.Selected, data, level);
+        if (ws.NeedsSlotReplacement(data)) ws.ReplaceSlot(ws.Selected, data, level, inheritLevel: false);
         else ws.AddOrUpgrade(data, level);
         SetStatus($"Pegou {data.WeaponName} (Nv {level})");
     }
@@ -699,7 +699,7 @@ public partial class EnemySandboxUI : CanvasLayer
         if (ws == null || ws.Weapons.Count == 0) return;
         int idx = Mathf.Clamp(ws.Selected, 0, ws.Weapons.Count - 1);
         var data = ws.Weapons[idx].Data;
-        ws.ReplaceSlot(idx, data, level);
+        ws.ReplaceSlot(idx, data, level, inheritLevel: false);
         SetStatus($"{data.WeaponName} ajustada para Nv {level}");
     }
 

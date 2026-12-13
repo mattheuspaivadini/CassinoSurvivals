@@ -17,13 +17,13 @@ public static class DifficultyRules
     /// <summary>Duração da horda: base fixa + tempo por monstro (horda maior = mais densa e mais longa).</summary>
     public const float DurationBase = 35f, DurationPerMob = 0.2f;
     /// <summary>Nas fases de boss, o chefe entra quando esta fração da horda já caiu e luta junto com o resto.</summary>
-    public const float BossEntryFraction = 0.5f;
+    public const float BossEntryFraction = 0.80f;
     /// <summary>HP extra: +15% na F1, crescendo +2% por fase.</summary>
     public const float HpBase = 1.15f, HpPerStage = 0.02f;
     /// <summary>Dano extra: +10% na F1, crescendo +1,5% por fase.</summary>
     public const float DamageBase = 1.10f, DamagePerStage = 0.015f;
-    /// <summary>Velocidade dos inimigos: +2,5% por fase (F15 = +35%).</summary>
-    public const float SpeedPerStage = 0.025f;
+    /// <summary>Velocidade dos inimigos: +1,5% por fase (F15 = +21%).</summary>
+    public const float SpeedPerStage = 0.015f;
     /// <summary>Bosses mais longos (o teto de DPS continua o do PDF).</summary>
     public const float BossHpScale = 1.25f;
 

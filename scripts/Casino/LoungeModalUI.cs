@@ -265,10 +265,16 @@ public partial class LoungeModalUI : CanvasLayer
     {
         if (target == UpgradeTarget.Player) return "res://assets/molduras/quem/player.png";
         var ws = PlayerController.Instance?.GetNodeOrNull<WeaponSystem>("WeaponSystem");
-        WeaponData active = ws != null && ws.Weapons.Count > 0
-            ? ws.Weapons[Mathf.Clamp(ws.Selected, 0, ws.Weapons.Count - 1)].Data
-            : null;
-        return SlotMachineUI.WeaponFramePath(active);
+        int slotIdx = UpgradeRoll.SlotIndexOf(target);
+        if (ws != null && slotIdx < ws.Weapons.Count && ws.Weapons[slotIdx]?.Data != null)
+        {
+            string frame = SlotMachineUI.WeaponFramePath(ws.Weapons[slotIdx].Data);
+            if (target == UpgradeTarget.WeaponSlot1 || !frame.EndsWith("pistola.png"))
+                return frame;
+        }
+        return target == UpgradeTarget.WeaponSlot2
+            ? "res://assets/molduras/armas/escopeta.png"
+            : "res://assets/molduras/armas/pistola.png";
     }
 
     static string WhatFramePath(UpgradeStat stat) => stat switch
@@ -305,39 +311,49 @@ public partial class LoungeModalUI : CanvasLayer
         return player != null && IsInstanceValid(player) && player.CurrentHp >= player.MaxHp - 0.01f;
     }
 
+    static string DrinkKeyLabel(DrinkType t) => t switch
+    {
+        DrinkType.Heal => "Z",
+        DrinkType.Damage => "X",
+        _ => "C",
+    };
+
     void ShowBar()
     {
         actionButton.Visible = false;
         float eff = RunState.Efficiency;
-        body.Text = $"Escolha uma bebida. Tipos diferentes acumulam; repetir só reinicia os {DrinkRules.Duration:0}s.\n{ChipsLine}";
+        body.Text = $"Guarde até 1 bebida de cada para usar quando quiser ([Z] Cura · [X] Dano · [C] Vel.).\n{ChipsLine}";
         SetOptions(DrinkRules.Count, true);
-        bool fullHp = IsPlayerAtFullHp();
         bool canPay = GameManager.Instance != null && station.CanInteract(GameManager.Instance.Chips);
         for (int i = 0; i < DrinkRules.Count; i++)
         {
             var t = (DrinkType)i;
-            bool blockedByFullHp = t == DrinkType.Heal && fullHp;
-            string extra = blockedByFullHp
-                ? "\n(HP cheio)"
-                : (RunState.IsActive(t) ? $"\n(ativa: {Mathf.CeilToInt(RunState.TimeLeft(t))}s)" : "");
-            SetOptionCard(i, $"{DrinkRules.Name(t)}\n{DrinkRules.Describe(t, eff)}{extra}", DrinkFramePath(t));
-            options[i].Disabled = !canPay || blockedByFullHp;
+            bool alreadyStored = RunState.HasStoredDrink(t);
+            string header = DrinkRules.IsTimed(t)
+                ? $"{DrinkRules.Name(t)} [{DrinkKeyLabel(t)}] · {DrinkRules.Duration:0}s"
+                : $"{DrinkRules.Name(t)} [{DrinkKeyLabel(t)}]";
+            string stateTag = alreadyStored
+                ? "\nGUARDADA"
+                : (RunState.IsActive(t) ? $"\nAtiva ({Mathf.CeilToInt(RunState.TimeLeft(t))}s)" : "");
+            SetOptionCard(i, $"{header}\n{DrinkRules.DescribeBarShort(t, eff)}{stateTag}", DrinkFramePath(t));
+            options[i].Disabled = !canPay || alreadyStored;
         }
     }
 
     void BuyDrink(DrinkType t)
     {
-        if (t == DrinkType.Heal && IsPlayerAtFullHp())
+        if (RunState.HasStoredDrink(t))
         {
             ShowBar();
-            result.Text = "HP já está cheio!";
+            result.Text = $"Você já tem {DrinkRules.Name(t)} guardada [{DrinkKeyLabel(t)}]!";
             return;
         }
         if (!station.TryPay()) return;
-        RunState.Consume(t);
+        RunState.StoreDrink(t);
+        AudioManager.Instance?.PlaySelect();
         GameManager.Instance?.SaveLoungeCheckpoint();
         ShowBar();
-        result.Text = $"Bebida de {DrinkRules.Name(t)}! {DrinkRules.Describe(t, RunState.Efficiency)}";
+        result.Text = $"{DrinkRules.Name(t)} guardada! Pressione [{DrinkKeyLabel(t)}] em combate para usar.";
     }
 
     // ---------- Caça-níquel de Melhorias ----------
@@ -363,11 +379,13 @@ public partial class LoungeModalUI : CanvasLayer
         AudioManager.Instance?.StartSlotSpin();
 
         // Sorte (Tabela B) decide o valor antes da animação.
-        var roll = UpgradeRoll.Roll(MetaProgress.LuckLevel, RunState.Rng);
+        var ws = PlayerController.Instance?.GetNodeOrNull<WeaponSystem>("WeaponSystem");
+        int slotCount = ws != null && IsInstanceValid(ws) ? Mathf.Max(1, ws.Weapons.Count) : 1;
+        var roll = UpgradeRoll.Roll(MetaProgress.LuckLevel, RunState.Rng, slotCount, RunState.IsStatAtCap);
 
         for (float t = 0f; t < SpinDuration; t += SpinTick)
         {
-            var target = (UpgradeTarget)RunState.Rng.Next(2);
+            var target = UpgradeRoll.RollTarget(RunState.Rng, slotCount);
             ShowUpgradeReels(target, UpgradeRoll.StatFor(target, RunState.Rng.Next(UpgradeRoll.StatsPerTarget)), 5 * (1 + RunState.Rng.Next(6)));
             var tree = GetTree();
             if (tree == null) return;
@@ -396,7 +414,9 @@ public partial class LoungeModalUI : CanvasLayer
         else AudioManager.Instance?.PlaySlotWin();
 
         string verb = roll.Stat == UpgradeStat.DashCooldown || roll.Stat == UpgradeStat.Reload ? "-" : "+";
-        result.Text = $"{UpgradeRoll.TargetName(roll.Target)}: {verb}{roll.Percent}% {FormatUpgradeStatName(roll.Stat)} (permanente na run)";
+        float effectivePct = UpgradeRoll.EffectiveFraction(roll.Stat, roll.Percent) * 100f;
+        string pctLabel = Mathf.Abs(effectivePct - Mathf.Round(effectivePct)) < 0.05f ? $"{effectivePct:0}" : $"{effectivePct:0.#}";
+        result.Text = $"{UpgradeRoll.TargetName(roll.Target)}: {verb}{pctLabel}% {FormatUpgradeStatName(roll.Stat)} (permanente na run)";
         body.Text = $"3 rolos: QUEM? · O QUÊ? · QUANTO? (5% a 30%)\n{ChipsLine}";
         busy = false;
         closeButton.Disabled = false;
@@ -416,11 +436,12 @@ public partial class LoungeModalUI : CanvasLayer
 
     // ---------- Mesa de Roleta ----------
 
-    readonly List<Passive> offered = new List<Passive>(2);
+    public const int RouletteOptionsCount = 3;
+    readonly List<Passive> offered = new List<Passive>(RouletteOptionsCount);
 
     void ShowRouletteIdle()
     {
-        body.Text = $"Sorteia 2 passivas únicas e você escolhe 1. Máx. 1 por sala.\n{ChipsLine}";
+        body.Text = $"Sorteia {RouletteOptionsCount} passivas únicas e você escolhe 1. Máx. 1 por sala.\n{ChipsLine}";
         SetOptions(0, false);
         actionButton.Visible = true;
         actionButton.Text = $"GIRAR ({station.Cost} FICHAS)";
@@ -437,7 +458,7 @@ public partial class LoungeModalUI : CanvasLayer
         AudioManager.Instance?.PlayRouletteSpin();
 
         offered.Clear();
-        offered.AddRange(PassiveCatalog.Draw(RunState.Passives, 2, RunState.Rng));
+        offered.AddRange(PassiveCatalog.Draw(RunState.Passives, RouletteOptionsCount, RunState.Rng));
         SetOptions(offered.Count, false);
 
         for (float t = 0f; t < SpinDuration; t += SpinTick)

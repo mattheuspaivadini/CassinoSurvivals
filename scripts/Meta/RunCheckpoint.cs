@@ -31,6 +31,7 @@ public sealed class RunCheckpointData
     public readonly float[] Bonuses = new float[Enum.GetValues(typeof(UpgradeStat)).Length];
     public readonly List<Passive> Passives = new List<Passive>(PassiveCatalog.Count);
     public readonly float[] DrinkTimers = new float[DrinkRules.Count];
+    public readonly bool[] StoredDrinks = new bool[DrinkRules.Count];
     public float PerfectBluffCooldownLeft;
     public int BloodChangeKillCount;
     public bool ReviveUsed;
@@ -110,6 +111,9 @@ public static class RunCheckpoint
 
             ReadFloatArray((string)cfg.GetValue("run", "bonuses", string.Empty), data.Bonuses);
             ReadFloatArray((string)cfg.GetValue("run", "drinks", string.Empty), data.DrinkTimers);
+            string[] stored = Split((string)cfg.GetValue("run", "stored_drinks", string.Empty), ',');
+            for (int i = 0; i < data.StoredDrinks.Length && i < stored.Length; i++)
+                data.StoredDrinks[i] = stored[i] == "1";
 
             string[] passives = Split((string)cfg.GetValue("run", "passives", string.Empty), ',');
             var seenPassives = new HashSet<Passive>();
@@ -183,6 +187,9 @@ public static class RunCheckpoint
             for (int i = 0; i < data.DrinkTimers.Length; i++)
                 drinks[i] = Math.Max(0f, data.DrinkTimers[i]).ToString("R", CultureInfo.InvariantCulture);
             cfg.SetValue("run", "drinks", string.Join(",", drinks));
+            var stored = new string[data.StoredDrinks.Length];
+            for (int i = 0; i < data.StoredDrinks.Length; i++) stored[i] = data.StoredDrinks[i] ? "1" : "0";
+            cfg.SetValue("run", "stored_drinks", string.Join(",", stored));
 
             return cfg.Save(file) == Error.Ok;
         }

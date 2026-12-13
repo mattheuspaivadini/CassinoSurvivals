@@ -129,6 +129,7 @@ public partial class HUD : CanvasLayer
         UpdateChips(gm.Chips);
         BuildPlayerHpBar();
         BuildDashBadge();
+        BuildDrinkInventoryBar();
         BuildPassivesRow();
         BuildWeaponSlotsBar();
         if (WeaponSystem != null)
@@ -162,7 +163,7 @@ public partial class HUD : CanvasLayer
         // Pílulas escuras translúcidas atrás das 3 zonas do topo (esquerda, centro, direita).
         topLeftBackdrop = AddTopBackdrop(0f, 0f, 14f, 470f, 10f, 76f, new Color(0.35f, 0.95f, 1f, 0.35f));
         AddTopBackdrop(0.5f, 0.5f, -430f, 430f, 10f, 56f, new Color(1f, 0.82f, 0.2f, 0.38f));
-        AddTopBackdrop(1f, 1f, -290f, -14f, 10f, hardcore ? 142f : 122f, new Color(1f, 0.82f, 0.2f, 0.38f));
+        AddTopBackdrop(1f, 1f, -430f, -14f, 10f, hardcore ? 142f : 122f, new Color(1f, 0.82f, 0.2f, 0.38f));
 
         // Zona esquerda: mira + atalhos curtos em 2 linhas (nunca invade o centro).
         weaponsText.AnchorLeft = 0f; weaponsText.AnchorRight = 0f;
@@ -189,7 +190,8 @@ public partial class HUD : CanvasLayer
 
         // Zona direita: Pontos, Fichas e $ empilhados sem colidir com a tag HARDCORE.
         float topY = hardcore ? 36f : 16f;
-        PositionTopRightLabel(scoreText, topY, 22, Colors.White);
+        PositionTopRightLabel(scoreText, topY, 19, Colors.White);
+        scoreText.OffsetLeft = -420f;
         PositionTopRightLabel(chipsText, topY + 32f, 22, new Color(1f, 0.88f, 0.28f));
         PositionTopRightLabel(dollarsText, topY + 64f, 22, new Color(0.50f, 1f, 0.58f));
         ApplyHudOutline(hpText, 4);
@@ -845,6 +847,7 @@ public partial class HUD : CanvasLayer
 
         RefreshCriticalHpVignette(dt);
         RefreshDashBadge();
+        RefreshDrinkInventoryBar();
         RefreshPassivesLayout();
         RefreshTabBuildOverlay(dt);
         TickCodexToast(dt);
@@ -1065,7 +1068,19 @@ public partial class HUD : CanvasLayer
         hpText.Text = $"{Mathf.CeilToInt(hp)} / {Mathf.CeilToInt(max)}";
     }
 
-    void UpdateScore(int score) => scoreText.Text = $"PONTOS: {score}";
+    void UpdateScore(int score)
+    {
+        var gm = GameManager.Instance;
+        if (gm == null || gm.TutorialActive || gm.EnemySandboxActive)
+        {
+            scoreText.Text = $"PONTOS: {score}";
+            return;
+        }
+        int idx = gm.ScoreMilestoneIndex;
+        scoreText.Text = idx < GameManager.ScoreChipMilestones.Length
+            ? $"PONTOS: {score}  ·  Marco {GameManager.ScoreChipMilestones[idx]} (+1 Ficha)"
+            : $"PONTOS: {score}  ·  Marcos ★";
+    }
     void UpdateChips(int chips) => chipsText.Text = $"FICHAS: {chips}";
     void UpdateDollars(int dollars) => dollarsText.Text = $"$ {dollars}";
 
@@ -1296,7 +1311,7 @@ public partial class HUD : CanvasLayer
         {
             HorizontalAlignment = HorizontalAlignment.Left,
             AnchorLeft = 0f, AnchorRight = 0f, AnchorTop = 1f, AnchorBottom = 1f,
-            OffsetLeft = 152f, OffsetRight = 680f, OffsetTop = -98f, OffsetBottom = -72f,
+            OffsetLeft = 152f, OffsetRight = 680f, OffsetTop = -172f, OffsetBottom = -146f,
             MouseFilter = Control.MouseFilterEnum.Ignore,
             Visible = false,
         };
@@ -1463,6 +1478,176 @@ public partial class HUD : CanvasLayer
             current?.IsReloading ?? false,
             current?.ReloadProgress ?? 1f,
             current?.IsGolden ?? false);
+    }
+
+    sealed class DrinkSlotWidget
+    {
+        public PanelContainer Card;
+        public StyleBoxFlat Style;
+        public Label KeyLabel;
+        public Label StatusLabel;
+    }
+
+    HBoxContainer drinkInventoryRow;
+    readonly DrinkSlotWidget[] drinkSlotWidgets = new DrinkSlotWidget[DrinkRules.Count];
+    static readonly string[] DrinkKeys = { "Z", "X", "C" };
+    static readonly string[] DrinkShortNames = { "CURA", "DANO", "VELOCIDADE" };
+    static readonly string[] DrinkIconPaths =
+    {
+        "res://assets/molduras/bar/cura.png",
+        "res://assets/molduras/bar/dano.png",
+        "res://assets/molduras/bar/velocidade.png",
+    };
+    static readonly Color[] DrinkSlotColors =
+    {
+        new Color(0.24f, 0.92f, 0.45f), // Cura: verde
+        new Color(0.96f, 0.25f, 0.28f), // Dano: vermelho
+        new Color(0.25f, 0.72f, 1.00f), // Velocidade: azul
+    };
+
+    void BuildDrinkInventoryBar()
+    {
+        drinkInventoryRow = new HBoxContainer
+        {
+            AnchorLeft = 0f, AnchorRight = 0f,
+            AnchorTop = 1f, AnchorBottom = 1f,
+            OffsetLeft = 152f, OffsetRight = 374f,
+            OffsetTop = -140f, OffsetBottom = -76f,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        drinkInventoryRow.AddThemeConstantOverride("separation", 8);
+        AddChild(drinkInventoryRow);
+
+        for (int i = 0; i < DrinkRules.Count; i++)
+        {
+            var c = DrinkSlotColors[i];
+            var style = new StyleBoxFlat
+            {
+                BgColor = new Color(c.R * 0.14f, c.G * 0.14f, c.B * 0.14f, 0.90f),
+                BorderColor = c,
+                BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
+                CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8, CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8,
+                ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 4, ContentMarginBottom = 4,
+            };
+            var card = new PanelContainer
+            {
+                CustomMinimumSize = new Vector2(62f, 64f),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                Visible = false,
+            };
+            card.AddThemeStyleboxOverride("panel", style);
+
+            var col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            col.AddThemeConstantOverride("separation", 2);
+            card.AddChild(col);
+
+            var topRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            topRow.AddThemeConstantOverride("separation", 4);
+            col.AddChild(topRow);
+
+            var icon = new TextureRect
+            {
+                Texture = LoadTexture(DrinkIconPaths[i]),
+                CustomMinimumSize = new Vector2(28f, 28f),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            topRow.AddChild(icon);
+
+            var keyLbl = new Label
+            {
+                Text = DrinkKeys[i],
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            keyLbl.AddThemeFontSizeOverride("font_size", 13);
+            keyLbl.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+            keyLbl.AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
+            topRow.AddChild(keyLbl);
+
+            var statusLbl = new Label
+            {
+                Text = "",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                ClipText = true,
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            statusLbl.AddThemeFontSizeOverride("font_size", 11);
+            statusLbl.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
+            col.AddChild(statusLbl);
+
+            drinkInventoryRow.AddChild(card);
+            drinkSlotWidgets[i] = new DrinkSlotWidget
+            {
+                Card = card,
+                Style = style,
+                KeyLabel = keyLbl,
+                StatusLabel = statusLbl,
+            };
+        }
+        RefreshDrinkInventoryBar();
+    }
+
+    void RefreshDrinkInventoryBar()
+    {
+        if (drinkInventoryRow == null) return;
+        for (int i = 0; i < DrinkRules.Count; i++)
+        {
+            var w = drinkSlotWidgets[i];
+            if (w == null) continue;
+            var t = (DrinkType)i;
+            bool stored = RunState.HasStoredDrink(t);
+            bool active = RunState.IsActive(t);
+            w.Card.Visible = stored || active;
+            if (!w.Card.Visible) continue;
+
+            if (active)
+            {
+                w.Style.BorderColor = DrinkSlotColors[i];
+                w.KeyLabel.Visible = stored;
+                w.StatusLabel.Text = $"{Mathf.CeilToInt(RunState.TimeLeft(t))}s";
+                w.StatusLabel.AddThemeColorOverride("font_color", DrinkSlotColors[i]);
+            }
+            else
+            {
+                w.Style.BorderColor = DrinkSlotColors[i];
+                w.KeyLabel.Visible = true;
+                w.StatusLabel.Text = DrinkShortNames[i];
+                w.StatusLabel.AddThemeColorOverride("font_color", DrinkSlotColors[i]);
+            }
+        }
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (!(e is InputEventKey key) || !key.Pressed || key.Echo) return;
+        var gm = GameManager.Instance;
+        if (gm == null || gm.State != GameState.Playing || GetTree().Paused) return;
+        if (LoungeModalUI.IsOpen || SlotMachineUI.IsOpen || CodexUI.IsOpen) return;
+
+        DrinkType? picked = key.Keycode switch
+        {
+            Key.Z => DrinkType.Heal,
+            Key.X => DrinkType.Damage,
+            Key.C => DrinkType.Speed,
+            _ => null,
+        };
+        if (!picked.HasValue) return;
+
+        var t = picked.Value;
+        if (gm.InLounge && t != DrinkType.Heal) return; // evita gastar buff de 30s na Sala de Descanso
+        if (!RunState.HasStoredDrink(t)) return;
+        if (RunState.UseStoredDrink(t))
+        {
+            var p = PlayerController.Instance;
+            if (p != null && IsInstanceValid(p))
+                GameFeel.FloatingText(p, p.GlobalPosition + new Vector2(0f, -26f), $"{DrinkRules.Name(t)}!", DrinkSlotColors[(int)t]);
+            GetViewport()?.SetInputAsHandled();
+        }
     }
 }
 

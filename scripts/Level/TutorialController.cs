@@ -10,16 +10,19 @@ public enum TutorialStep
     ToggleAim = 4,
     GoldenAndChips = 5,
     UseBar = 6,
-    UseWeaponSlot = 7,
-    SwitchWeapon = 8,
-    DefeatWithNewWeapon = 9,
-    ExitDoor = 10,
+    UseDrink = 7,
+    UseWeaponSlot = 8,
+    SwitchWeapon = 9,
+    UseRoulette = 10,
+    DefeatWithNewWeapon = 11,
+    ExitDoor = 12,
 }
 
 /// <summary>
 /// Controlador da Fase 0 (Tutorial jogável, #60): guia o jogador em tempo real com delay de 2s
 /// entre missões, dica posicionada diretamente abaixo da missão ativa, Fichona + Troco com HP real,
-/// Elite Dourado (3 Fichas), Balcão do Bar, Caça-níquel de Armas, troca de arma e proteção anti-morte.
+/// Elite Dourado (7 Fichas), Balcão do Bar, uso de bebida [Z/X/C], Caça-níquel de Armas,
+/// troca de arma, Mesa de Roleta e proteção anti-morte.
 /// </summary>
 public partial class TutorialController : Node
 {
@@ -38,6 +41,7 @@ public partial class TutorialController : Node
     {
         TutorialStep.UseBar => LoungeStationType.Bar,
         TutorialStep.UseWeaponSlot => LoungeStationType.WeaponSlot,
+        TutorialStep.UseRoulette => LoungeStationType.Roulette,
         _ => null,
     };
 
@@ -77,10 +81,12 @@ public partial class TutorialController : Node
         "Recarregue sua arma manualmente [R]",
         "Alterne a Mira Automática / Manual [T]",
         "Derrote o Elite Dourado e pegue as Fichas",
-        "Compre uma Bebida no Bar [E]",
+        "Compre e guarde uma Bebida no Bar [E]",
+        "Use sua bebida guardada [Z / X / C]",
         "Pegue uma nova arma no Caça-níquel [E]",
         "Troque para a nova arma [1 / 2 ou Scroll]",
-        "Derrote 2 Fichas com a nova arma",
+        "Escolha 1 Passiva na Mesa de Roleta [E]",
+        "Derrote 2 Fichas com a nova build",
         "Atravesse a porta superior!",
     };
 
@@ -274,11 +280,17 @@ public partial class TutorialController : Node
             case TutorialStep.UseBar:
                 TickUseBar(player, gm);
                 break;
+            case TutorialStep.UseDrink:
+                TickUseDrink();
+                break;
             case TutorialStep.UseWeaponSlot:
                 TickUseWeaponSlot(player, gm);
                 break;
             case TutorialStep.SwitchWeapon:
                 TickSwitchWeapon(player);
+                break;
+            case TutorialStep.UseRoulette:
+                TickUseRoulette(player, gm);
                 break;
             case TutorialStep.DefeatWithNewWeapon:
                 if (!newWeaponMobsSpawned) SpawnNewWeaponMobs();
@@ -298,6 +310,8 @@ public partial class TutorialController : Node
 
         if (Step == TutorialStep.ToggleAim)
             initialAutoAim = AimSettings.Auto;
+        else if (Step == TutorialStep.UseDrink && !AnyStoredDrink())
+            RunState.StoreDrink(DrinkType.Damage);
         else if (Step == TutorialStep.SwitchWeapon && ws != null)
             prevSelectedWeapon = ws.Selected;
         else if (Step == TutorialStep.ExitDoor)
@@ -371,9 +385,9 @@ public partial class TutorialController : Node
         if (spawner == null || FichaType == null) return;
 
         var golden = EnemyData.CreateGoldenVariant(FichaType);
-        golden.ChipDrops = 3; // 1 Ficha para o Bar + 2 Fichas para o Caça-níquel de Armas
+        golden.ChipDrops = 7; // 1 Ficha Bar + 2 Fichas Armas + 4 Fichas Roleta
         spawner.Spawn(golden, new Vector2(0f, -130f), hpMultiplier: 1.0f, isExtra: false, damageMultiplier: 0.50f);
-        HUD.Instance?.ShowBanner("ELITE DOURADO EM CAMPO!\nABATA-O PARA GANHAR 3 FICHAS DE CASSINO", CasinoUiTheme.Gold, 3.2f);
+        HUD.Instance?.ShowBanner("ELITE DOURADO EM CAMPO!\nABATA-O PARA GANHAR 7 FICHAS DE CASSINO", CasinoUiTheme.Gold, 3.2f);
     }
 
     static bool HasUsedStation(LoungeStationType type)
@@ -398,6 +412,34 @@ public partial class TutorialController : Node
         if (!LoungeModalUI.IsOpen && !SlotMachineUI.IsOpen && gm.Chips < LoungeRules.BarCost && DropManager.CountPendingChips() == 0)
         {
             int missing = LoungeRules.BarCost - gm.Chips;
+            gm.AddChips(missing);
+            string label = missing == 1 ? "TREINO: +1 FICHA!" : $"TREINO: +{missing} FICHAS!";
+            GameFeel.FloatingText(player, player.GlobalPosition + new Vector2(0f, -42f), label, CasinoUiTheme.Gold, 18);
+        }
+    }
+
+    static bool AnyStoredDrink() =>
+        RunState.HasStoredDrink(DrinkType.Heal)
+        || RunState.HasStoredDrink(DrinkType.Damage)
+        || RunState.HasStoredDrink(DrinkType.Speed);
+
+    void TickUseDrink()
+    {
+        if (!AnyStoredDrink())
+            CompleteCurrentStep();
+    }
+
+    void TickUseRoulette(PlayerController player, GameManager gm)
+    {
+        if (HasUsedStation(LoungeStationType.Roulette) && !LoungeModalUI.IsOpen)
+        {
+            CompleteCurrentStep();
+            return;
+        }
+        int cost = LoungeRules.GetCost(LoungeStationType.Roulette, 1);
+        if (!LoungeModalUI.IsOpen && !SlotMachineUI.IsOpen && gm.Chips < cost && DropManager.CountPendingChips() == 0)
+        {
+            int missing = cost - gm.Chips;
             gm.AddChips(missing);
             string label = missing == 1 ? "TREINO: +1 FICHA!" : $"TREINO: +{missing} FICHAS!";
             GameFeel.FloatingText(player, player.GlobalPosition + new Vector2(0f, -42f), label, CasinoUiTheme.Gold, 18);
@@ -518,10 +560,12 @@ public partial class TutorialController : Node
             TutorialStep.Reload => "Aperte [R] para recarregar sua arma antes do pente zerar.",
             TutorialStep.ToggleAim => "Aperte [T] para alternar entre Mira Automática e Mira do Mouse (clique atira).",
             TutorialStep.GoldenAndChips => "Elites Dourados brilham em ouro e soltam Fichas usadas nas estações!",
-            TutorialStep.UseBar => "Siga a seta amarela até o Balcão do Bar (à direita, 1 Ficha) e aperte [E].",
+            TutorialStep.UseBar => "Vá ao Balcão do Bar [E] e guarde uma bebida (aparece acima do Dash)!",
+            TutorialStep.UseDrink => "Pressione [Z] (Cura), [X] (Dano) ou [C] (Velocidade) para consumir a bebida guardada!",
             TutorialStep.UseWeaponSlot => "Vá até o Caça-níquel de Armas (à esquerda, 2 Fichas), aperte [E] e escolha uma arma.",
             TutorialStep.SwitchWeapon => "Aperte [2] (ou use o Scroll do mouse) para equipar sua nova arma.",
-            TutorialStep.DefeatWithNewWeapon => "Teste o poder de fogo da nova arma derrotando estas 2 Fichas!",
+            TutorialStep.UseRoulette => "Vá até a Mesa de Roleta (canto superior esquerdo, 4 Fichas) [E] e escolha 1 Passiva!",
+            TutorialStep.DefeatWithNewWeapon => "Teste o poder de fogo da nova arma e passiva derrotando estas 2 Fichas!",
             _ => "Tudo pronto! Atravesse a porta superior para entrar no Cassino.",
         };
 

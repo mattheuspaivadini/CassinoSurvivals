@@ -332,6 +332,20 @@ public partial class SlotMachineUI : CanvasLayer
         Spin();
     }
 
+    public const float EquippedWeaponRollWeight = 1.3f;
+
+    float[] BuildPoolWeights(IReadOnlyList<WeaponData> pool)
+    {
+        var weights = new float[pool.Count];
+        bool hasWs = WeaponSystem != null && IsInstanceValid(WeaponSystem);
+        for (int i = 0; i < pool.Count; i++)
+        {
+            var owned = hasWs ? WeaponSystem.Find(pool[i]) : null;
+            weights[i] = owned != null && owned.Level < WeaponInstance.MaxLevel ? EquippedWeaponRollWeight : 1f;
+        }
+        return weights;
+    }
+
     List<WeaponData> BuildEligiblePool()
     {
         var eligible = new List<WeaponData>(WeaponPool.Count);
@@ -363,9 +377,10 @@ public partial class SlotMachineUI : CanvasLayer
         AudioManager.Instance?.StartSlotSpin();
 
         var eligiblePool = BuildEligiblePool();
+        var weights = BuildPoolWeights(eligiblePool);
         // Sorte (Tabela A) decide o tier ANTES da animação; os rolos só exibem o resultado.
         int tier = LuckTables.RollWeaponTier(MetaProgress.LuckLevel, RunState.Rng);
-        reels = WeaponSlotRoll.BuildReels(eligiblePool, tier, RunState.Rng);
+        reels = WeaponSlotRoll.BuildReels(eligiblePool, tier, RunState.Rng, weights);
 
         for (float t = 0f; t < SpinDuration; t += SpinTick)
         {
@@ -443,9 +458,11 @@ public partial class SlotMachineUI : CanvasLayer
 
         var s1 = WeaponSystem.Weapons[0];
         var s2 = WeaponSystem.Weapons[1];
-        replacePrompt.Text = $"2 SLOTS OCUPADOS!\n{chosen.WeaponName} x{matches} (Nv {levels})\nSubstituir Slot 1, Slot 2 ou voltar para os rolos?";
-        replaceSlot1Button.Text = $"SUBSTITUIR SLOT 1\n{s1.Data.WeaponName} (Nv {s1.Level})";
-        replaceSlot2Button.Text = $"SUBSTITUIR SLOT 2\n{s2.Data.WeaponName} (Nv {s2.Level})";
+        int newLv1 = WeaponSystem.InheritedSwapLevel(s1.Level, levels);
+        int newLv2 = WeaponSystem.InheritedSwapLevel(s2.Level, levels);
+        replacePrompt.Text = $"2 SLOTS OCUPADOS! {chosen.WeaponName} x{matches} (base Nv {levels})\nHerança parcial: a nova arma herda metade do nível da substituída!";
+        replaceSlot1Button.Text = $"SUBSTITUIR SLOT 1\n{s1.Data.WeaponName} (Nv {s1.Level}) -> Nv {newLv1}";
+        replaceSlot2Button.Text = $"SUBSTITUIR SLOT 2\n{s2.Data.WeaponName} (Nv {s2.Level}) -> Nv {newLv2}";
         replaceBox.Visible = true;
     }
 
@@ -470,8 +487,9 @@ public partial class SlotMachineUI : CanvasLayer
         replaceBox.Visible = false;
 
         WeaponSystem.ReplaceSlot(slotIndex, w, levels);
+        int finalLevel = slotIndex < WeaponSystem.Weapons.Count ? WeaponSystem.Weapons[slotIndex].Level : levels;
         GameManager.Instance?.SaveLoungeCheckpoint();
-        resultText.Text = $"Slot {slotIndex + 1} ({oldName}) substituído por {w.WeaponName} x{matches} (Nv {levels})!";
+        resultText.Text = $"Slot {slotIndex + 1} ({oldName}) substituído por {w.WeaponName} x{matches} (Nv {finalLevel})!";
         CloseLater();
     }
 

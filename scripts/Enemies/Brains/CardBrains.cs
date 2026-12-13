@@ -240,7 +240,7 @@ public class PausBrain : EnemyBrain
                 {
                     state = State.Charge;
                     timer = ChargeDistance / (Self.MoveSpeed * ChargeMultiplier);
-                    ContactScale = 2.0f;
+                    ContactScale = 1.0f;
                     TelegraphTint = null;
                 }
                 return Vector2.Zero;

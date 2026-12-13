@@ -210,21 +210,21 @@ public static class CodexCatalog
 
         // ---------- 2. Armas Oficiais (8 entradas) ----------
         list.Add(MakeWeaponEntry("weapon_pistola", "res://resources/weapons/PistolaNeon.tres",
-            "Arma inicial equilibrada, ágil e com recarga muito rápida. Confiável enquanto você monta sua build nos primeiros rounds."));
+            "Arma inicial equilibrada, ágil e com recarga muito rápida (0,95s). Confiável no Ato 1 enquanto você monta sua build."));
         list.Add(MakeWeaponEntry("weapon_revolver", "res://resources/weapons/RevolverHighRoller.tres",
-            "Alto impacto em curto/médio alcance com recarga rápida. Excelente para abater Fichas em um único tiro."));
+            "Executor single-target de alto impacto por bala e recarga relâmpago (1,05s). Abate Fichas em 1 tiro no Ato 1."));
         list.Add(MakeWeaponEntry("weapon_escopeta", "res://resources/weapons/EscopetaRoyalFlush.tres",
-            "Dispara um cone de 5 projéteis em curto alcance. Limpa enxames de Fichas e Coraçõezinhos com facilidade."));
+            "Alto risco e maior recompensa: dispara um leque de 6 projéteis que derrete elites e chefes à queima-roupa e controla enxames de perto."));
         list.Add(MakeWeaponEntry("weapon_m4", "res://resources/weapons/M4Tatica.tres",
-            "Automática precisa e constante; ótima cadência e controle enquanto você se movimenta pela arena."));
+            "Automática de precisão perfeita (0° de dispersão) e recarga ágil (1,35s). Excelente para manter consistência e focar alvos à distância."));
         list.Add(MakeWeaponEntry("weapon_ak47", "res://resources/weapons/AK47Cassino.tres",
-            "Automática pesada com leve dispersão e alto dano por projétil. Forte contra alvos de HP médio/alto."));
+            "Rifle pesado versátil com alto dano por tiro e leve dispersão (4°). Mais poder bruto em médio alcance que a M4, ao custo de recarga mais longa."));
         list.Add(MakeWeaponEntry("weapon_machinegun", "res://resources/weapons/SMGViceCity.tres",
-            "Cadência altíssima e pente gigante para segurar corredores. A recarga longa incentiva alternar para o Slot 2 (ou combinar com Saque Rápido)."));
+            "Supressão contínua com cadência altíssima e pente de 55 balas. Brilha com passivas de acerto (All-In, Gelo, Calibre Pesado e Mão Quente)."));
         list.Add(MakeWeaponEntry("weapon_rifle", "res://resources/weapons/LancaDados.tres",
-            "Precisão pesada de longo alcance. Abate Garrafas de Champanhe e Cartas de Ouros à distância antes de se aproximarem."));
+            "Atirador de médio-longo alcance com perfuração nativa de 1 inimigo (atinge até 2 alvos). Mais ágil que a Sniper para limpar filas e abater Ouros/Garrafas."));
         list.Add(MakeWeaponEntry("weapon_sniper", "res://resources/weapons/SniperVip.tres",
-            "Dano altíssimo com perfuração nativa de 2 inimigos (atinge até 3 em linha nos corredores — ou 4 com Calibre Pesado)."));
+            "Canhão de corredor: cadência mais lenta em alvo único, mas dano altíssimo com perfuração nativa de 3 inimigos (atinge até 4 em linha — ou 5 com Calibre Pesado)."));
 
         // ---------- 3. Passivas da Roleta (12 entradas) ----------
         string[] passiveCategories =
@@ -257,7 +257,7 @@ public static class CodexCatalog
             IconPath = "res://assets/molduras/bar/cura.png",
             StartsUnlocked = true,
             StatsProvider = () => $"Efeito base: {DrinkRules.Describe(DrinkType.Heal, 1f)}  ·  Bar: {LoungeRules.BarCost} Ficha",
-            Description = "Recupera HP imediatamente. Sua eficiência aumenta com Barman (+8%/nível na Loja Externa) e com a passiva Open Bar (+50%).",
+            Description = "Recupera HP imediatamente (40% base, teto de 70% do HP máx.). Comprada no Bar, fica guardada no inventário para ativar quando quiser com [Z] (máx. 1). Eficiência sobe com Barman e Open Bar.",
         });
         list.Add(new CodexEntry
         {
@@ -268,7 +268,7 @@ public static class CodexCatalog
             IconPath = "res://assets/molduras/bar/dano.png",
             StartsUnlocked = true,
             StatsProvider = () => $"Efeito base: {DrinkRules.Describe(DrinkType.Damage, 1f)}  ·  Bar: {LoungeRules.BarCost} Ficha",
-            Description = "Soma bônus aditivo de dano a todas as armas durante 30s. Acumula com Bebida de Velocidade; repetir a mesma bebida reinicia os 30s.",
+            Description = "Concede +35% de dano (multiplicando o nível da arma) e +15% de chance de crítico durante 30s. Comprada no Bar, fica guardada no inventário para ativar em combate com [X] (máx. 1).",
         });
         list.Add(new CodexEntry
         {
@@ -279,7 +279,7 @@ public static class CodexCatalog
             IconPath = "res://assets/molduras/bar/velocidade.png",
             StartsUnlocked = true,
             StatsProvider = () => $"Efeito base: {DrinkRules.Describe(DrinkType.Speed, 1f)}  ·  Bar: {LoungeRules.BarCost} Ficha",
-            Description = "Aumenta velocidade de movimento (respeitando o teto de +60%) e cadência de tiro por 30s. Eficiência ampliada por Barman e Open Bar.",
+            Description = "Aumenta velocidade de movimento (+22%, extrapolando até +70%), cadência de tiro (+22%) e reduz o tempo de recarga (-20%) por 30s. Comprada no Bar, fica guardada para ativar com [C] (máx. 1).",
         });
 
         // ---------- 5. Estações da Sala de Descanso (4 entradas) ----------
@@ -292,7 +292,7 @@ public static class CodexCatalog
             IconPath = "res://assets/molduras/bar/dano.png",
             StartsUnlocked = true,
             StatsProvider = () => $"Custo: {LoungeRules.BarCost} Ficha  ·  Uso livre na sala",
-            Description = "Permite escolher diretamente entre Bebida de Cura, Bebida de Dano (30s) ou Bebida de Velocidade (30s). Sair antes de comprar não cobra ficha.",
+            Description = "Permite comprar Bebida de Cura [Z], Dano [X] ou Velocidade [C] e guardar até 1 de cada no inventário para ativar na hora certa em combate. Sair antes de comprar não cobra ficha.",
         });
         list.Add(new CodexEntry
         {
@@ -303,7 +303,7 @@ public static class CodexCatalog
             IconPath = "res://assets/molduras/o_que/dano.png",
             StartsUnlocked = true,
             StatsProvider = () => $"Custo: {LoungeRules.UpgradeSlotCost} Ficha  ·  3 rolos (5% a 30% permanentes na run)",
-            Description = "Sorteia 3 rolos: QUEM? (Jogador ou Arma), O QUÊ? (HP Máx., Velocidade, Recarga do Dash, Dano, Balas no Pente ou Vel. de Recarga) e QUANTO? (5% a 30%). Veja todos os 36 combos na aba COMBOS!",
+            Description = "Sorteia 3 rolos: QUEM? (30% Jogador ou 70% Arma Slot 1 / Slot 2), O QUÊ? (HP Máx., Velocidade, Recarga do Dash para o Jogador; Dano, Balas no Pente ou Vel. de Recarga para a Arma) e QUANTO? (5% a 30%; Velocidade e Recargas aplicam escala 0,75x e curva hiperbólica). Stats no teto saem do sorteio automaticamente. Veja todos os combos na aba COMBOS!",
         });
         list.Add(new CodexEntry
         {
@@ -314,7 +314,7 @@ public static class CodexCatalog
             IconPath = "res://assets/molduras/armas/pistola.png",
             StartsUnlocked = true,
             StatsProvider = () => $"Custo: {LoungeRules.WeaponSlotCost} Fichas  ·  1x = +1 nv · 2x = +2 nv · 3x Jackpot = +3 nv",
-            Description = "Sorteia 3 rolos entre as 8 armas oficiais. Você escolhe 1 resultado ou recusa o giro (a ficha não volta). Com os 2 slots cheios, pode substituir o Slot 1, o Slot 2 ou descartar. Sorte (Loja Externa) aumenta as chances de 2x e 3x.",
+            Description = "Sorteia 3 rolos entre as 8 armas oficiais. Você escolhe 1 resultado ou recusa o giro (a ficha não volta). Com os 2 slots cheios, pode substituir o Slot 1, o Slot 2 ou descartar — ao substituir, a nova arma herda metade do nível da arma trocada (floor(Nv/2), somando +1/+2 em 2x/3x, máx. Nv 10). Sorte (Loja Externa) aumenta as chances de 2x e 3x.",
         });
         list.Add(new CodexEntry
         {
@@ -325,17 +325,17 @@ public static class CodexCatalog
             IconPath = "res://assets/molduras/roleta/777.png",
             StartsUnlocked = true,
             StatsProvider = () => $"Custo: {LoungeRules.RouletteMinCost}–{LoungeRules.RouletteMaxCost} Fichas  ·  Máx. {LoungeRules.RouletteMaxPerRoom}/sala ({LoungeRules.RouletteMinRunLimit}–{LoungeRules.RouletteMaxRunLimit}/run)",
-            Description = "Sorteia 2 Passivas Únicas distintas que você ainda não possui e permite escolher 1 para o resto da run. Cada passiva só aparece uma vez por run.",
+            Description = "Sorteia 3 Passivas Únicas distintas que você ainda não possui e permite escolher 1 para o resto da run. Cada passiva só aparece uma vez por run.",
         });
 
         // ---------- 6. Habilidades da Loja Externa (5 entradas com molduras evolutivas) ----------
         string[] metaDetails =
         {
-            "Aumenta permanentemente seu HP máximo em todas as runs normais (+6% por nível, até +30% no Nv 5). Desativado no Modo Hardcore.",
-            "Soma +5% de dano aditivo por nível em todas as armas (até +25% no Nv 5). Desativado no Modo Hardcore.",
-            "Concede +10% de chance por nível de reviver 1 vez ao zerar o HP (até 50% de chance no Nv 5, voltando com 25%–50% de HP). Desativado no Modo Hardcore.",
+            "Aumenta permanentemente seu HP máximo em todas as runs normais (+8% por nível, até +40% no Nv 5). Desativado no Modo Hardcore.",
+            "Soma +5% de dano por nível na camada de bônus de todas as armas (até +25% no Nv 5). Desativado no Modo Hardcore.",
+            "Revive 1 vez de forma garantida já no Nv 1 ao zerar o HP, voltando com 20%–65% de HP, pulso limpa-projéteis e 1,5s de invulnerabilidade. Desativado no Modo Hardcore.",
             "Amplia em +8% por nível a eficiência de todas as Bebidas (até +40% no Nv 5; acumula com Open Bar até +90%). Desativado no Modo Hardcore.",
-            "Eleva sua linha nas Tabelas A e B de Sorte (Nv 0 → Nv 5), aumentando chances de 2x/3x no Caça-níquel de Armas e faixas altas (25%–30%) no de Melhorias. Travada no Nv 0 no Modo Hardcore.",
+            "Eleva sua linha nas Tabelas A e B de Sorte (Nv 0 → Nv 5) e aumenta em +5%/nível a chance de drops de cura e bebida no chão. Travada no Nv 0 no Modo Hardcore.",
         };
         for (int i = 0; i < MetaProgress.Names.Length; i++)
         {
@@ -422,9 +422,9 @@ public static class CodexCatalog
         if (loaded != null)
         {
             float rate = 1f / Mathf.Max(0.01f, loaded.FireInterval);
-            string dmg = loaded.ProjectilesPerShot > 1 ? $"{loaded.ProjectilesPerShot}×{loaded.BaseDamage:0}" : $"{loaded.BaseDamage:0}";
+            string dmg = loaded.ProjectilesPerShot > 1 ? $"{loaded.ProjectilesPerShot}×{loaded.BaseDamage:0.#}" : $"{loaded.BaseDamage:0.#}";
             string pierce = loaded.PierceCount > 0 ? $"  ·  Perfuração: {loaded.PierceCount}" : string.Empty;
-            baseStats = $"Base Nv 1: Dano {dmg}  ·  Pente {loaded.BaseMagazine}  ·  {rate:0.0}/s  ·  Recarga {loaded.BaseReloadTime:0.0}s{pierce}";
+            baseStats = $"Base Nv 1: Dano {dmg}  ·  Pente {loaded.BaseMagazine}  ·  {rate:0.0}/s  ·  Recarga {loaded.BaseReloadTime:0.##}s{pierce}";
         }
         return new CodexEntry
         {
@@ -435,7 +435,7 @@ public static class CodexCatalog
             IconPath = SlotMachineUI.WeaponFramePath(loaded),
             PreviewWeaponPath = weaponTresPath,
             StatsProvider = () => baseStats,
-            Description = roleDescription + "\n\nEvolução: +15% dano, +10% pente e -5% recarga por nível (teto -45%). Marco Nv 5: +15% cadência. Marco Nv 10 (Arma Dourada): +25% dano extra (260% do base) e brilho dourado.",
+            Description = roleDescription + "\n\nEvolução: +10% dano, +10% pente e -4% recarga por nível (teto -36%). Marco Nv 5: +15% cadência. Marco Nv 10 (Arma Dourada): +20% dano extra (210% do base) e brilho dourado.",
         };
     }
 }

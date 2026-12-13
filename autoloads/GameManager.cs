@@ -33,9 +33,15 @@ public partial class GameManager : Node
     public int Chips { get; private set; }
     /// <summary>$ ganhos nesta partida (vão para o saldo da Loja Externa no fim).</summary>
     public int RunDollars { get; private set; }
-    /// <summary>Fichas convertidas em $ no fim da partida (Cash Out, $10 cada).</summary>
+    /// <summary>Fichas convertidas em $ no fim da partida (Cash Out, $15 cada).</summary>
     public int CashedOutChips { get; private set; }
-    public const int CashOutPerChip = 10;
+    public const int CashOutPerChip = 15;
+    public int ScoreDollarBonus { get; private set; }
+    public int HardcoreDollarBonus { get; private set; }
+    public int ScoreMilestoneIndex { get; private set; }
+    public const int ScorePerDollar = 100;
+    public const float HardcoreDollarBonusFraction = 0.30f;
+    public static readonly int[] ScoreChipMilestones = { 2500, 6000, 12000, 20000 };
     public int CommonKills { get; private set; }
     public int GoldenKills { get; private set; }
     public int BossKills { get; private set; }
@@ -104,8 +110,26 @@ public partial class GameManager : Node
 
     public void AddScore(int amount)
     {
+        if (amount <= 0) return;
         Score += amount;
         EmitSignal(SignalName.ScoreChanged, Score);
+        if (TutorialActive || EnemySandboxActive || State == GameState.GameOver || State == GameState.Victory) return;
+        while (ScoreMilestoneIndex < ScoreChipMilestones.Length && Score >= ScoreChipMilestones[ScoreMilestoneIndex])
+        {
+            ScoreMilestoneIndex++;
+            AddChips(1);
+            var p = PlayerController.Instance;
+            if (p != null && GodotObject.IsInstanceValid(p))
+                GameFeel.FloatingText(p, p.GlobalPosition + new Vector2(0f, -34f), "JACKPOT DE PONTOS! +1 FICHA", GameFeel.Gold);
+            AudioManager.Instance?.PlayJackpot();
+        }
+    }
+
+    void SyncScoreMilestoneIndex()
+    {
+        ScoreMilestoneIndex = 0;
+        while (ScoreMilestoneIndex < ScoreChipMilestones.Length && Score >= ScoreChipMilestones[ScoreMilestoneIndex])
+            ScoreMilestoneIndex++;
     }
 
     public void AddChips(int amount)
@@ -166,9 +190,12 @@ public partial class GameManager : Node
         GetTree().Paused = true;
         // Cash Out (PDF): fichas não gastas viram $ e o total da partida entra no saldo (nunca no Tutorial nem no Sandbox).
         CashedOutChips = isolated ? 0 : Chips;
+        ScoreDollarBonus = isolated ? 0 : Score / ScorePerDollar;
         if (!isolated)
         {
-            RunDollars += Chips * CashOutPerChip;
+            RunDollars += Chips * CashOutPerChip + ScoreDollarBonus;
+            HardcoreDollarBonus = IsHardcoreMode ? Mathf.RoundToInt(RunDollars * HardcoreDollarBonusFraction) : 0;
+            RunDollars += HardcoreDollarBonus;
             MetaProgress.Bank(RunDollars);
         }
         EmitSignal(SignalName.StateChanged, (int)State);
@@ -188,7 +215,7 @@ public partial class GameManager : Node
         if (transitioning) return;
         if (!EnemySandboxActive && !TutorialActive) RunCheckpoint.Delete(); // Nova Partida descarta o checkpoint anterior
         MetaProgress.HardcoreRun = hardcore;
-        Score = Chips = RunDollars = CashedOutChips = 0;
+        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
         CurrentStage = 1;
@@ -214,7 +241,7 @@ public partial class GameManager : Node
     {
         if (transitioning) return;
         MetaProgress.HardcoreRun = false;
-        Score = Chips = RunDollars = CashedOutChips = 0;
+        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
         CurrentStage = 0;
@@ -241,7 +268,7 @@ public partial class GameManager : Node
         bool returnMenu = tutorialReturnToMenu;
         TutorialActive = false;
         tutorialReturnToMenu = false;
-        Score = Chips = RunDollars = CashedOutChips = 0;
+        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
         RunState.Reset();
@@ -258,7 +285,7 @@ public partial class GameManager : Node
     {
         if (transitioning) return;
         MetaProgress.HardcoreRun = false;
-        Score = Chips = RunDollars = CashedOutChips = 0;
+        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
         CurrentStage = 1;
@@ -301,7 +328,7 @@ public partial class GameManager : Node
     {
         if (transitioning) return;
         MetaProgress.HardcoreRun = false;
-        Score = Chips = RunDollars = CashedOutChips = 0;
+        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
         CurrentStage = 1;
@@ -410,7 +437,10 @@ public partial class GameManager : Node
             data.Bonuses[(int)stat] = RunState.Bonus(stat);
         foreach (var passive in RunState.Passives) data.Passives.Add(passive);
         foreach (DrinkType drink in Enum.GetValues(typeof(DrinkType)))
+        {
             data.DrinkTimers[(int)drink] = RunState.TimeLeft(drink);
+            data.StoredDrinks[(int)drink] = RunState.HasStoredDrink(drink);
+        }
         foreach (var (path, level) in RunState.SavedWeapons) data.Weapons.Add((path, level));
         return data;
     }
@@ -430,7 +460,8 @@ public partial class GameManager : Node
         Score = data.Score;
         Chips = data.Chips;
         RunDollars = data.RunDollars;
-        CashedOutChips = 0;
+        CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = 0;
+        SyncScoreMilestoneIndex();
         CommonKills = data.CommonKills;
         GoldenKills = data.GoldenKills;
         BossKills = data.BossKills;
@@ -549,7 +580,7 @@ public partial class GameManager : Node
             PauseMenu.Instance?.ForceClose();
             AudioManager.Instance?.StopCombatLoops();
             Score = Chips = 0;
-            RunDollars = CashedOutChips = 0;
+            RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
             CommonKills = GoldenKills = BossKills = 0;
             Elapsed = 0f;
             RunState.Reset();

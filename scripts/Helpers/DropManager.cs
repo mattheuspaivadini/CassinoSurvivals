@@ -17,7 +17,13 @@ public partial class DropManager : Node
     [Export] public Texture2D HealSprite { get; set; }
     [Export] public Color HealColor { get; set; } = new Color(0.2f, 1f, 0.4f);
     [Export] public float HealScale { get; set; } = 0.75f;
-    [Export] public float HealAmount { get; set; } = 20f;
+    [Export] public float HealAmount { get; set; } = 18f;
+
+    public const float CommonHealFraction = 0.15f;
+    public const float CommonHealMinimum = 18f;
+
+    public static float ComputeCommonHealAmount(float maxHp) =>
+        Mathf.Max(CommonHealMinimum, maxHp * CommonHealFraction);
 
     [ExportGroup("Bônus de Pontos")]
     [Export] public Texture2D PointsSprite { get; set; }
@@ -131,12 +137,15 @@ public partial class DropManager : Node
         // No Tutorial, apenas inimigos com drop garantido (Elite Dourado) soltam fichas.
         float chipChance = GameManager.Instance?.TutorialActive == true ? 0f : data.ChipDropChance;
 
+        float floorDropMult = MetaProgress.FloorDropChanceMultiplier;
+        float healChance = data.HealDropChance * floorDropMult;
+        float drinkChance = data.DrinkDropChance * floorDropMult * (RunState.Has(Passive.OpenBar) ? PassiveRules.OpenBarDrinkDropMultiplier : 1f);
         // Uma única rolagem: no máximo 1 drop por inimigo comum.
         float r = GD.Randf();
         if (r < chipChance) Spawn(DropType.Chip, pos);
-        else if ((r -= chipChance) < data.HealDropChance) Spawn(DropType.Heal, pos);
-        else if ((r -= data.HealDropChance) < data.PointsDropChance) Spawn(DropType.Points, pos);
-        else if (!data.IsBoss && r - data.PointsDropChance < data.DrinkDropChance) Spawn(DropType.Drink, pos);
+        else if ((r -= chipChance) < healChance) Spawn(DropType.Heal, pos);
+        else if ((r -= healChance) < data.PointsDropChance) Spawn(DropType.Points, pos);
+        else if (!data.IsBoss && r - data.PointsDropChance < drinkChance) Spawn(DropType.Drink, pos);
     }
 
     public void Spawn(DropType type, Vector2 pos)
@@ -152,7 +161,7 @@ public partial class DropManager : Node
                 break;
             case DropType.Heal:
                 var healFrames = drinkFrames[(int)DrinkType.Heal];
-                if (healFrames != null) d.SetupAnimated(type, HealAmount, pos, healFrames, Colors.White, HealScale);
+                if (healFrames != null) d.SetupAnimated(type, HealAmount, pos, healFrames, HealColor, HealScale);
                 else d.Setup(type, HealAmount, pos, HealSprite, HealColor, HealScale);
                 break;
             case DropType.Drink:

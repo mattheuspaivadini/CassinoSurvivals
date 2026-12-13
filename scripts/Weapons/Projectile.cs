@@ -8,8 +8,8 @@ public partial class Projectile : Node2D
 
     Sprite2D sprite;
     Vector2 velocity;
-    float damage, life, radius;
-    int remainingPierce;
+    float damage, baseDamage, life, radius;
+    int remainingPierce, nativePierceCount, hitsLanded;
     bool isCritical;
     bool blockedAtSpawn;
     Vector2? initialSweepOrigin;
@@ -70,7 +70,7 @@ public partial class Projectile : Node2D
     public override void _Ready() => sprite = GetNode<Sprite2D>("Sprite");
 
     /// <summary>Usa o recorte de bala da folha, sem tingir o sprite (exceto 777 Crítico dourado) e com escala em pixels.</summary>
-    public void Launch(Vector2 pos, Vector2 vel, float dmg, float lifetime, AtlasTexture texture, float scale, int pierceCount = 0, bool isCrit = false, Vector2? sweepOrigin = null, bool blockedBySolid = false)
+    public void Launch(Vector2 pos, Vector2 vel, float dmg, float lifetime, AtlasTexture texture, float scale, int pierceCount = 0, bool isCrit = false, Vector2? sweepOrigin = null, bool blockedBySolid = false, int nativePierce = 0)
     {
         Position = pos;
         Rotation = vel.Angle(); // a bala aponta para +X, mesma convenção das armas
@@ -91,9 +91,11 @@ public partial class Projectile : Node2D
         else radius = 6f;
 
         velocity = vel;
-        damage = dmg;
+        damage = baseDamage = dmg;
         life = lifetime;
         remainingPierce = Mathf.Max(0, pierceCount);
+        nativePierceCount = Mathf.Max(0, nativePierce);
+        hitsLanded = 0;
         hitEnemies?.Clear();
     }
 
@@ -166,7 +168,7 @@ public partial class Projectile : Node2D
                     {
                         if (RunState.Has(Passive.GeloNoCopo)) enemy.ApplySlow();
                         if (RunState.Has(Passive.MaoQuente)) enemy.ApplyBurn(applied);
-                        if (RunState.Has(Passive.AllIn)) enemy.ApplyKnockback(hitDir, PassiveRules.AllInKnockbackSpeedPx);
+                        if (RunState.Has(Passive.AllIn)) enemy.ApplyAllInKnockback(hitDir);
                     }
                 }
 
@@ -176,6 +178,8 @@ public partial class Projectile : Node2D
                     return;
                 }
                 remainingPierce--;
+                hitsLanded++;
+                damage = baseDamage * PassiveRules.PierceDamageMultiplier(hitsLanded, nativePierceCount);
                 hitEnemies ??= new HashSet<Enemy>();
                 hitEnemies.Add(enemy);
             }

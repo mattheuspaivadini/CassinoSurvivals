@@ -4,7 +4,7 @@ using Godot;
 public static class EnemyRules
 {
     /// <summary>Fração do dano que passa quando excede o teto de DPS no mesmo segundo.</summary>
-    public const float OverCapFactor = 0.2f;
+    public const float OverCapFactor = 0.30f;
     public const float FuryHpFraction = 0.4f;
     public const float LockHpFraction = 0.5f;
 

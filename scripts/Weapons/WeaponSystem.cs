@@ -49,6 +49,7 @@ public partial class WeaponSystem : Node
     public int Selected { get; private set; }
 
     bool sandboxMode;
+    float quickDrawCooldown;
     OrbitingWeapon orbitingWeapon;
 
     /// <summary>Arma orbitante: única fonte de mira e ponto de saída do tiro.</summary>
@@ -136,17 +137,30 @@ public partial class WeaponSystem : Node
 
         if (!sandboxMode && Weapons.Count >= MaxSlots) return false;
 
-        Weapons.Add(new WeaponInstance(data, levels));
+        Weapons.Add(new WeaponInstance(data, levels, Weapons.Count));
         CodexProgress.RecordWeapon(data);
         EmitSignal(SignalName.WeaponsChanged);
         return true;
     }
 
-    /// <summary>Substitui o slot escolhido (0 ou 1) pela nova arma no nível sorteado.</summary>
-    public bool ReplaceSlot(int slotIndex, WeaponData data, int level)
+    /// <summary>
+    /// Nível resultante ao substituir uma arma de <paramref name="oldLevel"/> por outra sorteada com <paramref name="rolledLevels"/> (1x/2x/3x):
+    /// herda floor(oldLevel / 2) + (rolledLevels - 1), ou usa rolledLevels se for maior (máx. 10).
+    /// </summary>
+    public static int InheritedSwapLevel(int oldLevel, int rolledLevels)
+    {
+        int inherited = Mathf.Max(0, oldLevel) / 2 + Mathf.Max(0, rolledLevels - 1);
+        return Mathf.Clamp(Mathf.Max(rolledLevels, inherited), 1, WeaponInstance.MaxLevel);
+    }
+
+    /// <summary>Substitui o slot escolhido (0 ou 1) pela nova arma, aplicando herança parcial de nível por padrão.</summary>
+    public bool ReplaceSlot(int slotIndex, WeaponData data, int rolledLevels, bool inheritLevel = true)
     {
         if (data == null || slotIndex < 0 || slotIndex >= Weapons.Count) return false;
-        Weapons[slotIndex] = new WeaponInstance(data, level);
+        int finalLevel = inheritLevel
+            ? InheritedSwapLevel(Weapons[slotIndex].Level, rolledLevels)
+            : Mathf.Clamp(rolledLevels, 1, WeaponInstance.MaxLevel);
+        Weapons[slotIndex] = new WeaponInstance(data, finalLevel, slotIndex);
         Selected = slotIndex;
         CodexProgress.RecordWeapon(data);
         EmitSignal(SignalName.WeaponsChanged);
@@ -207,8 +221,11 @@ public partial class WeaponSystem : Node
         bool switched = next != Selected;
         Selected = next;
         Weapons[Selected].ResetHolsterTimer();
-        if (switched && RunState.Has(Passive.SaqueRapido))
+        if (switched && RunState.Has(Passive.SaqueRapido) && quickDrawCooldown <= 0f && !Weapons[Selected].HasQuickDrawBuff)
+        {
             Weapons[Selected].ActivateQuickDrawBuff();
+            quickDrawCooldown = PassiveRules.QuickDrawBuffDuration + PassiveRules.QuickDrawBuffCooldown;
+        }
         EmitSignal(SignalName.WeaponsChanged);
     }
 
@@ -314,6 +331,7 @@ public partial class WeaponSystem : Node
         if (Weapons.Count == 0) return;
 
         float dt = (float)delta;
+        if (quickDrawCooldown > 0f) quickDrawCooldown = Mathf.Max(0f, quickDrawCooldown - dt);
         int selectedIdx = Mathf.Clamp(Selected, 0, Weapons.Count - 1);
 
         // Saque Rápido (passiva #6): recarrega automaticamente a arma guardada após 2s fora da mão.
@@ -428,13 +446,13 @@ public partial class WeaponSystem : Node
         int n = Mathf.Max(1, d.ProjectilesPerShot);
         // Calibre Pesado (+1 perfuração) e 777 Crítico (20% chance de 2x dano).
         int pierce = d.PierceCount + PassiveRules.ExtraPierce(RunState.Has(Passive.CalibrePesado));
-        bool hasCrit = RunState.Has(Passive.Critico777);
+        float critChance = (RunState.Has(Passive.Critico777) ? PassiveRules.CritChance : 0f) + RunState.DrinkCritChance;
 
         for (int i = 0; i < n; i++)
         {
-            bool isCrit = hasCrit && RunState.Rng.NextDouble() < PassiveRules.CritChance;
+            bool isCrit = critChance > 0f && RunState.Rng.NextDouble() < critChance;
             // Fórmula aditiva (PDF, seção 4): DanoBase × (1 + BônusNível + Arsenal + MelhoriasDano + BebidaDano + SaqueRápido) × Crítico.
-            float extraBonus = RunState.DamageBonus + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
+            float extraBonus = RunState.WeaponDamageBonus(w.SlotIndex) + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
             float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f);
 
             // Leque uniforme para múltiplos projéteis; dispersão leve quando arma de tiro único tem SpreadAngle > 0.
@@ -451,7 +469,7 @@ public partial class WeaponSystem : Node
             GetTree().CurrentScene.AddChild(p);
             // Passa player.GlobalPosition como origem da varredura inicial para acertar inimigos colados ao jogador (queima-roupa)
             // sem atravessar obstáculos sólidos entre o jogador e a ponta do cano.
-            p.Launch(muzzle, v, damage, d.ProjectileLifetime, GetProjectileTexture(d), d.ProjectileScale, pierce, isCrit, sweepOrigin: player.GlobalPosition, blockedBySolid: muzzleBlocked);
+            p.Launch(muzzle, v, damage, d.ProjectileLifetime, GetProjectileTexture(d), d.ProjectileScale, pierce, isCrit, sweepOrigin: player.GlobalPosition, blockedBySolid: muzzleBlocked, nativePierce: d.PierceCount);
         }
         PlayFireSound(d);
     }

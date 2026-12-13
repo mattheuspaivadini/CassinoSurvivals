@@ -93,9 +93,11 @@ public partial class EndScreenUI : CanvasLayer
         string stageLabel = gm.CampaignActive
             ? $"Ato {CampaignRules.ForStage(gm.CurrentStage).Act} — Fase {gm.CurrentStage}/{CampaignRules.TotalStages}" + (gm.InLounge && !win ? " (Sala de Descanso)" : string.Empty)
             : "Arena Livre";
-        string cash = gm.CashedOutChips > 0
-            ? $" (inclui {gm.CashedOutChips} ficha(s) x ${GameManager.CashOutPerChip})"
-            : string.Empty;
+        var details = new List<string>(3);
+        if (gm.CashedOutChips > 0) details.Add($"{gm.CashedOutChips} ficha(s) x ${GameManager.CashOutPerChip}");
+        if (gm.ScoreDollarBonus > 0) details.Add($"+${gm.ScoreDollarBonus} dos pontos");
+        if (gm.HardcoreDollarBonus > 0) details.Add($"+${gm.HardcoreDollarBonus} Hardcore (+30%)");
+        string cash = details.Count > 0 ? $" ({string.Join(", ", details)})" : string.Empty;
         string hardcore = gm.IsHardcoreMode ? "   ·   MODO HARDCORE" : string.Empty;
 
         var sb = new StringBuilder(256);
