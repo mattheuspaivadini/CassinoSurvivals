@@ -82,7 +82,7 @@ public static class ControlsGuideUI
             "Sorteia 3 rolos entre as 8 armas (1x=+1, 2x=+2, 3x=+3 níveis).",
             CasinoUiTheme.Gold);
         AddIconInfoRow(rightCol, "res://assets/molduras/roleta/777.png", "Mesa de Roleta · 4–5 Fichas",
-            "Escolhe 1 de 2 Passivas Únicas (máx. 1 por sala).",
+            "Escolhe 1 de 3 Passivas Únicas (máx. 1 por sala).",
             CasinoUiTheme.PurpleAccent);
 
         // Rodapé com botões chanfrados

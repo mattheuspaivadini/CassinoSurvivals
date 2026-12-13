@@ -436,11 +436,12 @@ public partial class LoungeModalUI : CanvasLayer
 
     // ---------- Mesa de Roleta ----------
 
-    readonly List<Passive> offered = new List<Passive>(2);
+    public const int RouletteOptionsCount = 3;
+    readonly List<Passive> offered = new List<Passive>(RouletteOptionsCount);
 
     void ShowRouletteIdle()
     {
-        body.Text = $"Sorteia 2 passivas únicas e você escolhe 1. Máx. 1 por sala.\n{ChipsLine}";
+        body.Text = $"Sorteia {RouletteOptionsCount} passivas únicas e você escolhe 1. Máx. 1 por sala.\n{ChipsLine}";
         SetOptions(0, false);
         actionButton.Visible = true;
         actionButton.Text = $"GIRAR ({station.Cost} FICHAS)";
@@ -457,7 +458,7 @@ public partial class LoungeModalUI : CanvasLayer
         AudioManager.Instance?.PlayRouletteSpin();
 
         offered.Clear();
-        offered.AddRange(PassiveCatalog.Draw(RunState.Passives, 2, RunState.Rng));
+        offered.AddRange(PassiveCatalog.Draw(RunState.Passives, RouletteOptionsCount, RunState.Rng));
         SetOptions(offered.Count, false);
 
         for (float t = 0f; t < SpinDuration; t += SpinTick)

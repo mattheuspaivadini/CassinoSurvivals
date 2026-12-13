@@ -325,7 +325,7 @@ public static class CodexCatalog
             IconPath = "res://assets/molduras/roleta/777.png",
             StartsUnlocked = true,
             StatsProvider = () => $"Custo: {LoungeRules.RouletteMinCost}–{LoungeRules.RouletteMaxCost} Fichas  ·  Máx. {LoungeRules.RouletteMaxPerRoom}/sala ({LoungeRules.RouletteMinRunLimit}–{LoungeRules.RouletteMaxRunLimit}/run)",
-            Description = "Sorteia 2 Passivas Únicas distintas que você ainda não possui e permite escolher 1 para o resto da run. Cada passiva só aparece uma vez por run.",
+            Description = "Sorteia 3 Passivas Únicas distintas que você ainda não possui e permite escolher 1 para o resto da run. Cada passiva só aparece uma vez por run.",
         });
 
         // ---------- 6. Habilidades da Loja Externa (5 entradas com molduras evolutivas) ----------

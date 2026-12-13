@@ -1639,14 +1639,14 @@ public static class SelfCheck
 
         for (int round = 0; round < PassiveCatalog.Count; round++)
         {
-            var offer = PassiveCatalog.Draw(RunState.Passives, 2, rng);
+            var offer = PassiveCatalog.Draw(RunState.Passives, LoungeModalUI.RouletteOptionsCount, rng);
             int remaining = PassiveCatalog.Remaining(RunState.Passives);
-            Check(offer.Count == Math.Min(2, remaining), "Roleta oferece 2 (ou o que restar)");
-            Check(offer.Count < 2 || offer[0] != offer[1], "Roleta sem passivas repetidas");
+            Check(offer.Count == Math.Min(LoungeModalUI.RouletteOptionsCount, remaining), "7.1: Roleta oferece 3 (ou o que restar)");
+            Check(new System.Collections.Generic.HashSet<Passive>(offer).Count == offer.Count, "Roleta sem passivas repetidas");
             foreach (var p in offer) Check(!RunState.Has(p), "Roleta não oferece passiva já possuída");
             RunState.AddPassive(offer[0]);
         }
-        Check(PassiveCatalog.Remaining(RunState.Passives) == 0 && PassiveCatalog.Draw(RunState.Passives, 2, rng).Count == 0, "catálogo esgota após 12 passivas");
+        Check(PassiveCatalog.Remaining(RunState.Passives) == 0 && PassiveCatalog.Draw(RunState.Passives, LoungeModalUI.RouletteOptionsCount, rng).Count == 0, "catálogo esgota após 12 passivas");
         RunState.Reset();
         Check(RunState.Passives.Count == 0, "Reset zera passivas");
     }
