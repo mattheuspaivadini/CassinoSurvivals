@@ -445,7 +445,10 @@ public static class SelfCheck
             "Fase 0 Tutorial: nunca grava checkpoint de campanha");
         Check(TutorialController.AdvanceStep(TutorialStep.Move) == TutorialStep.Dash
             && TutorialController.AdvanceStep(TutorialStep.Reload) == TutorialStep.ToggleAim
-            && TutorialController.AdvanceStep(TutorialStep.UseBar) == TutorialStep.UseWeaponSlot
+            && TutorialController.AdvanceStep(TutorialStep.UseBar) == TutorialStep.UseDrink
+            && TutorialController.AdvanceStep(TutorialStep.UseDrink) == TutorialStep.UseWeaponSlot
+            && TutorialController.AdvanceStep(TutorialStep.SwitchWeapon) == TutorialStep.UseRoulette
+            && TutorialController.AdvanceStep(TutorialStep.UseRoulette) == TutorialStep.DefeatWithNewWeapon
             && TutorialController.AdvanceStep(TutorialStep.DefeatWithNewWeapon) == TutorialStep.ExitDoor
             && TutorialController.AdvanceStep(TutorialStep.ExitDoor) == TutorialStep.ExitDoor,
             "TutorialController: progressão sequencial das 11 etapas");
@@ -465,8 +468,8 @@ public static class SelfCheck
             var tutExit = tutRoot.GetNodeOrNull<ExitDoor>("Exit");
             Check(tutExit != null && !tutExit.StartsOpen, "Tutorial.tscn mantém porta superior fechada até concluir missões");
             var stations = tutRoot.GetNodeOrNull("Stations");
-            Check(stations != null && stations.GetChildCount() == 2,
-                "Tutorial.tscn possui 2 estações de demonstração (Caça-níquel de Armas e Bar)");
+            Check(stations != null && stations.GetChildCount() == 3,
+                "Tutorial.tscn possui 3 estações de demonstração (Caça-níquel de Armas, Bar e Roleta)");
         }
         finally
         {

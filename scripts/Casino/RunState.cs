@@ -148,7 +148,7 @@ public static class RunState
     public static bool UseStoredDrink(DrinkType t)
     {
         if (!storedDrinks[(int)t]) return false;
-        if (t == DrinkType.Heal)
+        if (t == DrinkType.Heal && !(GameManager.Instance?.TutorialActive ?? false))
         {
             var p = PlayerController.Instance;
             if (p != null && Godot.GodotObject.IsInstanceValid(p) && p.CurrentHp >= p.MaxHp - 0.01f)
