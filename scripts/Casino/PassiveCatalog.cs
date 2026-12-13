@@ -32,12 +32,12 @@ public static class PassiveCatalog
     static readonly string[] Descriptions =
     {
         "Todas as armas ganham +1 de perfuração (70% de dano no alvo extra)",
-        "Inimigos abatidos explodem em área (1,8u) causando 25% do HP máx. (teto 60/110/180 por Ato)",
+        "Inimigos abatidos explodem em área curta causando 25% da vida do alvo (escala por Ato)",
         "Projéteis aplicam -30% de velocidade (-15% em Bosses) por 1,5s",
         "Projéteis queimam: +25% do dano ao longo de 1,5s",
         "Balas aplicam empurrão leve (cooldown de 0,25s por inimigo)",
         "Arma guardada recarrega em 2s; +25% dano por 3s ao trocar (2s de recarga após o bônus)",
-        "Ao sofrer dano: empurra inimigos (3,2u), destrói projéteis próximos e dá +0,35s de invulnerabilidade",
+        "Ao sofrer dano: empurra inimigos ao redor, destrói projéteis próximos e dá +0,35s de invulnerabilidade",
         "A cada 7s, o dash ganha imunidade total e +15% de velocidade por 1,5s ao atravessar ataques",
         "Bebidas +50% eficientes, dobro de drops e +1 bebida aleatória ao entrar em nova fase",
         "Cura 4% a cada 20 abates e 4% por Dourado",
