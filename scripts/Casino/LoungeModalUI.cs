@@ -329,10 +329,13 @@ public partial class LoungeModalUI : CanvasLayer
         {
             var t = (DrinkType)i;
             bool alreadyStored = RunState.HasStoredDrink(t);
-            string extra = alreadyStored
-                ? $"\n(Guardada [{DrinkKeyLabel(t)}])"
-                : (RunState.IsActive(t) ? $"\n(ativa: {Mathf.CeilToInt(RunState.TimeLeft(t))}s)" : $"\n(Atalho [{DrinkKeyLabel(t)}])");
-            SetOptionCard(i, $"{DrinkRules.Name(t)}\n{DrinkRules.Describe(t, eff)}{extra}", DrinkFramePath(t));
+            string header = DrinkRules.IsTimed(t)
+                ? $"{DrinkRules.Name(t)} [{DrinkKeyLabel(t)}] · {DrinkRules.Duration:0}s"
+                : $"{DrinkRules.Name(t)} [{DrinkKeyLabel(t)}]";
+            string stateTag = alreadyStored
+                ? "\nGUARDADA"
+                : (RunState.IsActive(t) ? $"\nAtiva ({Mathf.CeilToInt(RunState.TimeLeft(t))}s)" : "");
+            SetOptionCard(i, $"{header}\n{DrinkRules.DescribeBarShort(t, eff)}{stateTag}", DrinkFramePath(t));
             options[i].Disabled = !canPay || alreadyStored;
         }
     }

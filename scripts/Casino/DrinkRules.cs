@@ -50,5 +50,13 @@ public static class DrinkRules
 		_ => $"+{Pct(EffectiveMoveBonus(eff))} mov., +{Pct(EffectiveFireRateBonus(eff))} cad. e -{Pct(EffectiveReloadReduction(eff))} recarga ({Duration:0}s)",
 	};
 
+	/// <summary>Texto limpo e sem abreviações para os botões do Balcão do Bar.</summary>
+	public static string DescribeBarShort(DrinkType t, float eff) => t switch
+	{
+		DrinkType.Heal => $"+{Pct(EffectiveHealFraction(eff))} Vida",
+		DrinkType.Damage => $"+{Pct(EffectiveDamageBonus(eff))} Dano\n+{Pct(DamageCritChanceBase)} Crítico",
+		_ => $"+{Pct(EffectiveMoveBonus(eff))} Movimento\n+{Pct(EffectiveFireRateBonus(eff))} Cadência\n-{Pct(EffectiveReloadReduction(eff))} Recarga",
+	};
+
 	static string Pct(float f) => $"{FloorPercentInt(f)}%";
 }
