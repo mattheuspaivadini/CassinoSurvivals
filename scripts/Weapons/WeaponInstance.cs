@@ -93,7 +93,7 @@ public class WeaponInstance
 
         fireTimer = Data.FireIntervalAt(Level) / RunState.FireRateMultiplier; // Marco Nv 5 + Bebida de Velocidade
         Ammo--;
-        if (Ammo <= 0) reloadTimer = reloadDuration = Data.ReloadTime(Level) * RunState.ReloadMultiplier;
+        if (Ammo <= 0) reloadTimer = reloadDuration = Data.ReloadTime(Level) * RunState.WeaponReloadMultiplier(SlotIndex);
         return true;
     }
 }
