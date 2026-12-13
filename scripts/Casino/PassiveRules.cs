@@ -63,7 +63,10 @@ public static class PassiveRules
     public const float CritMultiplier = 2.0f;
 
     // 12. Sangue Frio
-    public const float ColdBloodMaxBonus = 0.35f;
+    public const float ColdBloodMaxFireRateBonus = 0.30f;
+    public const float ColdBloodMaxMoveBonus = 0.25f;
+    public const float ColdBloodDamageReduction = 0.15f;
+    public const float ColdBloodDamageReductionHpFraction = 0.35f;
 
     public static int ExtraPierce(bool hasCalibrePesado) => hasCalibrePesado ? CalibrePesadoExtraPierce : 0;
 
@@ -77,13 +80,24 @@ public static class PassiveRules
     public static float DominoDamage(float victimMaxHp, int act = 1) =>
         Math.Clamp(victimMaxHp * DominoDamageFraction, DominoMinDamage, DominoMaxDamageForAct(act));
 
-    /// <summary>Ganho progressivo de 0% (HP cheio) até +35% conforme o HP atual cai.</summary>
-    public static float ColdBloodBonus(float currentHp, float maxHp)
+    /// <summary>Intensidade progressiva mais amigável (curva ^0,65: já forte abaixo de 80% HP).</summary>
+    public static float ColdBloodIntensity(float currentHp, float maxHp)
     {
         if (maxHp <= 0f) return 0f;
         float missing = Math.Clamp(1f - currentHp / maxHp, 0f, 1f);
-        return ColdBloodMaxBonus * missing;
+        return MathF.Pow(missing, 0.65f);
     }
+
+    public static float ColdBloodFireRateBonus(float currentHp, float maxHp) =>
+        ColdBloodMaxFireRateBonus * ColdBloodIntensity(currentHp, maxHp);
+
+    public static float ColdBloodMoveBonus(float currentHp, float maxHp) =>
+        ColdBloodMaxMoveBonus * ColdBloodIntensity(currentHp, maxHp);
+
+    public static float ColdBloodDamageMultiplier(bool hasSangueFrio, float currentHp, float maxHp) =>
+        hasSangueFrio && maxHp > 0f && (currentHp / maxHp) < ColdBloodDamageReductionHpFraction
+            ? (1f - ColdBloodDamageReduction)
+            : 1f;
 
     /// <summary>
     /// Acumulador de Queimadura (Mão Quente): novos acertos somam +25% do dano do disparo ao saldo

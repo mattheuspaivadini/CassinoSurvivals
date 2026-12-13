@@ -42,7 +42,7 @@ public static class PassiveCatalog
         "Bebidas 50% mais eficientes",
         "Cura 4% a cada 20 abates e 4% por Dourado",
         "20% de chance de crítico (2x de dano)",
-        "Menos HP, mais velocidade e cadência (até +35%)",
+        "Menos HP, mais cadência (até +30%) e movimento (+25%); -15% dano recebido abaixo de 35% HP",
     };
 
     public static string Name(Passive p) => Names[(int)p];

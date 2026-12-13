@@ -238,15 +238,26 @@ public static class RunState
         return PassiveRules.BloodChangeCommonHeal;
     }
 
-    /// <summary>Sangue Frio: até +35% de velocidade e cadência conforme o HP do jogador cai.</summary>
-    public static float ColdBloodBonus
+    /// <summary>Sangue Frio: até +30% de cadência e +25% de movimento conforme o HP do jogador cai.</summary>
+    public static float ColdBloodFireRateBonus
     {
         get
         {
             if (!Has(Passive.SangueFrio)) return 0f;
             var p = PlayerController.Instance;
             if (p == null || !Godot.GodotObject.IsInstanceValid(p)) return 0f;
-            return PassiveRules.ColdBloodBonus(p.CurrentHp, p.MaxHp);
+            return PassiveRules.ColdBloodFireRateBonus(p.CurrentHp, p.MaxHp);
+        }
+    }
+
+    public static float ColdBloodMoveBonus
+    {
+        get
+        {
+            if (!Has(Passive.SangueFrio)) return 0f;
+            var p = PlayerController.Instance;
+            if (p == null || !Godot.GodotObject.IsInstanceValid(p)) return 0f;
+            return PassiveRules.ColdBloodMoveBonus(p.CurrentHp, p.MaxHp);
         }
     }
 
@@ -263,18 +274,18 @@ public static class RunState
     public static float DrinkReloadMultiplier =>
         IsActive(DrinkType.Speed) ? Math.Max(0.50f, 1f - DrinkRules.EffectiveReloadReduction(Efficiency)) : 1f;
 
-    public static float FireRateMultiplierFor(float coldBloodBonus) =>
-        1f + (IsActive(DrinkType.Speed) ? DrinkRules.EffectiveFireRateBonus(Efficiency) : 0f) + Math.Max(0f, coldBloodBonus);
+    public static float FireRateMultiplierFor(float coldBloodFireRateBonus) =>
+        1f + (IsActive(DrinkType.Speed) ? DrinkRules.EffectiveFireRateBonus(Efficiency) : 0f) + Math.Max(0f, coldBloodFireRateBonus);
 
-    public static float MoveSpeedMultiplierFor(float coldBloodBonus)
+    public static float MoveSpeedMultiplierFor(float coldBloodMoveBonus)
     {
-        float permanentAndBlood = Math.Min(MaxMoveSpeedMultiplier, 1f + Bonus(UpgradeStat.MoveSpeed) + Math.Max(0f, coldBloodBonus));
+        float permanent = Math.Min(MaxMoveSpeedMultiplier, 1f + Bonus(UpgradeStat.MoveSpeed));
         float drinkSpeed = IsActive(DrinkType.Speed) ? DrinkRules.EffectiveMoveBonus(Efficiency) : 0f;
-        return Math.Min(MaxDrinkMoveSpeedMultiplier, permanentAndBlood + drinkSpeed);
+        return Math.Min(MaxDrinkMoveSpeedMultiplier, permanent + Math.Max(0f, coldBloodMoveBonus) + drinkSpeed);
     }
 
-    public static float FireRateMultiplier => FireRateMultiplierFor(ColdBloodBonus);
-    public static float MoveSpeedMultiplier => MoveSpeedMultiplierFor(ColdBloodBonus);
+    public static float FireRateMultiplier => FireRateMultiplierFor(ColdBloodFireRateBonus);
+    public static float MoveSpeedMultiplier => MoveSpeedMultiplierFor(ColdBloodMoveBonus);
 
     public static float DashCooldownMultiplier => Math.Max(MinDashCooldownMultiplier, 1f / (1f + Math.Max(0f, Bonus(UpgradeStat.DashCooldown))));
     public static float WeaponMagazineMultiplier(int slotIndex) => 1f + SlotBonus(slotIndex, UpgradeStat.Magazine);

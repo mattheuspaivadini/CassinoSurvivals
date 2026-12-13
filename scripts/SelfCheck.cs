@@ -1130,14 +1130,21 @@ public static class SelfCheck
         // 11. 777 Crítico (20% chance de 2x)
         Check(Near(PassiveRules.CritChance, 0.20f) && Near(PassiveRules.CritMultiplier, 2.0f), "777 Crítico: 20% chance de 2x");
 
-        // 12. Sangue Frio (até +35% vel/cadência conforme HP cai, respeitando teto +60% de movimento)
-        Check(Near(PassiveRules.ColdBloodBonus(100f, 100f), 0f) &&
-              Near(PassiveRules.ColdBloodBonus(50f, 100f), 0.175f) &&
-              Near(PassiveRules.ColdBloodBonus(0f, 100f), 0.35f), "Sangue Frio escala linearmente até +35%");
+        // 12. Sangue Frio (curva ^0.65, até +30% cadência e +25% mov extrapolando teto, -15% dano abaixo de 35% HP)
+        Check(Near(PassiveRules.ColdBloodFireRateBonus(100f, 100f), 0f) &&
+              PassiveRules.ColdBloodFireRateBonus(80f, 100f) > 0.10f &&
+              Near(PassiveRules.ColdBloodFireRateBonus(0f, 100f), 0.30f) &&
+              Near(PassiveRules.ColdBloodMoveBonus(0f, 100f), 0.25f),
+            "Sangue Frio escala até +30% cadência / +25% movimento");
+        Check(Near(PassiveRules.ColdBloodDamageMultiplier(true, 34f, 100f), 0.85f) &&
+              Near(PassiveRules.ColdBloodDamageMultiplier(true, 40f, 100f), 1.0f),
+            "Sangue Frio reduz 15% do dano recebido abaixo de 35% HP");
         RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, UpgradeStat.MoveSpeed, 30));
-        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, UpgradeStat.MoveSpeed, 15)); // +45%
-        Check(Near(RunState.MoveSpeedMultiplierFor(0.35f), RunState.MaxMoveSpeedMultiplier), "Sangue Frio respeita teto global de +55% em movimento");
-        Check(Near(RunState.FireRateMultiplierFor(0.35f), 1.35f), "Sangue Frio soma +35% na cadência");
+        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, UpgradeStat.MoveSpeed, 30)); // +45% (com escala 0,75x)
+        Check(RunState.MoveSpeedMultiplierFor(0.25f) > RunState.MaxMoveSpeedMultiplier &&
+              Near(RunState.MoveSpeedMultiplierFor(0.25f), RunState.MaxDrinkMoveSpeedMultiplier),
+            "Sangue Frio extrapola teto permanente de +55% até +70%");
+        Check(Near(RunState.FireRateMultiplierFor(0.30f), 1.30f), "Sangue Frio soma até +30% na cadência");
 
         RunState.Reset();
     }
