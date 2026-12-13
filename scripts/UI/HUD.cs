@@ -163,7 +163,7 @@ public partial class HUD : CanvasLayer
         // Pílulas escuras translúcidas atrás das 3 zonas do topo (esquerda, centro, direita).
         topLeftBackdrop = AddTopBackdrop(0f, 0f, 14f, 470f, 10f, 76f, new Color(0.35f, 0.95f, 1f, 0.35f));
         AddTopBackdrop(0.5f, 0.5f, -430f, 430f, 10f, 56f, new Color(1f, 0.82f, 0.2f, 0.38f));
-        AddTopBackdrop(1f, 1f, -290f, -14f, 10f, hardcore ? 142f : 122f, new Color(1f, 0.82f, 0.2f, 0.38f));
+        AddTopBackdrop(1f, 1f, -430f, -14f, 10f, hardcore ? 142f : 122f, new Color(1f, 0.82f, 0.2f, 0.38f));
 
         // Zona esquerda: mira + atalhos curtos em 2 linhas (nunca invade o centro).
         weaponsText.AnchorLeft = 0f; weaponsText.AnchorRight = 0f;
@@ -190,7 +190,8 @@ public partial class HUD : CanvasLayer
 
         // Zona direita: Pontos, Fichas e $ empilhados sem colidir com a tag HARDCORE.
         float topY = hardcore ? 36f : 16f;
-        PositionTopRightLabel(scoreText, topY, 22, Colors.White);
+        PositionTopRightLabel(scoreText, topY, 19, Colors.White);
+        scoreText.OffsetLeft = -420f;
         PositionTopRightLabel(chipsText, topY + 32f, 22, new Color(1f, 0.88f, 0.28f));
         PositionTopRightLabel(dollarsText, topY + 64f, 22, new Color(0.50f, 1f, 0.58f));
         ApplyHudOutline(hpText, 4);
@@ -1067,7 +1068,19 @@ public partial class HUD : CanvasLayer
         hpText.Text = $"{Mathf.CeilToInt(hp)} / {Mathf.CeilToInt(max)}";
     }
 
-    void UpdateScore(int score) => scoreText.Text = $"PONTOS: {score}";
+    void UpdateScore(int score)
+    {
+        var gm = GameManager.Instance;
+        if (gm == null || gm.TutorialActive || gm.EnemySandboxActive)
+        {
+            scoreText.Text = $"PONTOS: {score}";
+            return;
+        }
+        int idx = gm.ScoreMilestoneIndex;
+        scoreText.Text = idx < GameManager.ScoreChipMilestones.Length
+            ? $"PONTOS: {score}  ·  Marco {GameManager.ScoreChipMilestones[idx]} (+1 Ficha)"
+            : $"PONTOS: {score}  ·  Marcos ★";
+    }
     void UpdateChips(int chips) => chipsText.Text = $"FICHAS: {chips}";
     void UpdateDollars(int dollars) => dollarsText.Text = $"$ {dollars}";
 
