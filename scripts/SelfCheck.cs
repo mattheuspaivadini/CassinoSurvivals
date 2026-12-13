@@ -1287,7 +1287,8 @@ public static class SelfCheck
     static void CamadaDeDificuldade()
     {
         Check(Near(DifficultyRules.HpScale(1), 1.15f) && Near(DifficultyRules.DamageScale(1), 1.10f) && Near(DifficultyRules.SpeedScale(1), 1f), "dificuldade na F1");
-        Check(Near(DifficultyRules.SpeedScale(15), 1.35f), "inimigos 35% mais rápidos na F15");
+        Check(Near(DifficultyRules.SpeedScale(15), 1.21f), "inimigos 21% mais rápidos na F15");
+        Check(Near(DifficultyRules.BossEntryFraction, 0.80f), "boss entra após 80% da horda");
         for (int st = 2; st <= CampaignRules.TotalStages; st++)
             Check(DifficultyRules.SpeedScale(st) > DifficultyRules.SpeedScale(st - 1) && DifficultyRules.HpScale(st) > DifficultyRules.HpScale(st - 1), $"F{st} mais difícil que a anterior");
 
