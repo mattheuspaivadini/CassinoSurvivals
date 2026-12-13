@@ -142,11 +142,24 @@ public partial class WeaponSystem : Node
         return true;
     }
 
-    /// <summary>Substitui o slot escolhido (0 ou 1) pela nova arma no nível sorteado.</summary>
-    public bool ReplaceSlot(int slotIndex, WeaponData data, int level)
+    /// <summary>
+    /// Nível resultante ao substituir uma arma de <paramref name="oldLevel"/> por outra sorteada com <paramref name="rolledLevels"/> (1x/2x/3x):
+    /// herda floor(oldLevel / 2) + (rolledLevels - 1), ou usa rolledLevels se for maior (máx. 10).
+    /// </summary>
+    public static int InheritedSwapLevel(int oldLevel, int rolledLevels)
+    {
+        int inherited = Mathf.Max(0, oldLevel) / 2 + Mathf.Max(0, rolledLevels - 1);
+        return Mathf.Clamp(Mathf.Max(rolledLevels, inherited), 1, WeaponInstance.MaxLevel);
+    }
+
+    /// <summary>Substitui o slot escolhido (0 ou 1) pela nova arma, aplicando herança parcial de nível por padrão.</summary>
+    public bool ReplaceSlot(int slotIndex, WeaponData data, int rolledLevels, bool inheritLevel = true)
     {
         if (data == null || slotIndex < 0 || slotIndex >= Weapons.Count) return false;
-        Weapons[slotIndex] = new WeaponInstance(data, level);
+        int finalLevel = inheritLevel
+            ? InheritedSwapLevel(Weapons[slotIndex].Level, rolledLevels)
+            : Mathf.Clamp(rolledLevels, 1, WeaponInstance.MaxLevel);
+        Weapons[slotIndex] = new WeaponInstance(data, finalLevel);
         Selected = slotIndex;
         CodexProgress.RecordWeapon(data);
         EmitSignal(SignalName.WeaponsChanged);

@@ -1191,8 +1191,14 @@ public static class SelfCheck
                 "arma repetida soma níveis direto");
             Check(ws.NeedsSlotReplacement(sniper) && !ws.AddOrUpgrade(sniper, 1) && ws.Weapons.Count == 2,
                 "3ª arma nova bloqueia adição direta e exige substituição");
+            Check(WeaponSystem.InheritedSwapLevel(6, 1) == 3 && WeaponSystem.InheritedSwapLevel(6, 2) == 4 && WeaponSystem.InheritedSwapLevel(6, 3) == 5,
+                "herança parcial calcula floor(Nv/2) + bônus de 2x/3x");
+            // Pistola está Nv 4 no Slot 0 e Revólver está Nv 2 no Slot 1: trocar Slot 1 (Nv 2) por Sniper 3x -> max(3, 1+2) = 3.
             Check(ws.ReplaceSlot(1, sniper, 3) && ws.Weapons.Count == 2 && ws.Weapons[1].Data == sniper && ws.Weapons[1].Level == 3 && ws.Selected == 1,
-                "substituição do Slot 2 aplica nova arma no nível sorteado");
+                "substituição do Slot 2 aplica nova arma com herança parcial");
+            // Trocar Slot 0 (Pistola Nv 4) por Rifle 1x -> floor(4/2) = Nv 2.
+            Check(ws.ReplaceSlot(0, rifle, 1) && ws.Weapons[0].Data == rifle && ws.Weapons[0].Level == 2,
+                "substituição do Slot 1 herda metade do nível (Nv 4 -> Nv 2)");
             ws.AddOrUpgrade(sniper, 10);
             Check(ws.Weapons[1].Level == 10 && ws.Weapons[1].IsGolden, "Arma Dourada marcada no Nv 10");
         }

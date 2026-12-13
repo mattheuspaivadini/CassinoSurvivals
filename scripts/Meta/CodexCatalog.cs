@@ -314,7 +314,7 @@ public static class CodexCatalog
             IconPath = "res://assets/molduras/armas/pistola.png",
             StartsUnlocked = true,
             StatsProvider = () => $"Custo: {LoungeRules.WeaponSlotCost} Fichas  ·  1x = +1 nv · 2x = +2 nv · 3x Jackpot = +3 nv",
-            Description = "Sorteia 3 rolos entre as 8 armas oficiais. Você escolhe 1 resultado ou recusa o giro (a ficha não volta). Com os 2 slots cheios, pode substituir o Slot 1, o Slot 2 ou descartar. Sorte (Loja Externa) aumenta as chances de 2x e 3x.",
+            Description = "Sorteia 3 rolos entre as 8 armas oficiais. Você escolhe 1 resultado ou recusa o giro (a ficha não volta). Com os 2 slots cheios, pode substituir o Slot 1, o Slot 2 ou descartar — ao substituir, a nova arma herda metade do nível da arma trocada (floor(Nv/2), somando +1/+2 em 2x/3x, máx. Nv 10). Sorte (Loja Externa) aumenta as chances de 2x e 3x.",
         });
         list.Add(new CodexEntry
         {

@@ -443,9 +443,11 @@ public partial class SlotMachineUI : CanvasLayer
 
         var s1 = WeaponSystem.Weapons[0];
         var s2 = WeaponSystem.Weapons[1];
-        replacePrompt.Text = $"2 SLOTS OCUPADOS!\n{chosen.WeaponName} x{matches} (Nv {levels})\nSubstituir Slot 1, Slot 2 ou voltar para os rolos?";
-        replaceSlot1Button.Text = $"SUBSTITUIR SLOT 1\n{s1.Data.WeaponName} (Nv {s1.Level})";
-        replaceSlot2Button.Text = $"SUBSTITUIR SLOT 2\n{s2.Data.WeaponName} (Nv {s2.Level})";
+        int newLv1 = WeaponSystem.InheritedSwapLevel(s1.Level, levels);
+        int newLv2 = WeaponSystem.InheritedSwapLevel(s2.Level, levels);
+        replacePrompt.Text = $"2 SLOTS OCUPADOS! {chosen.WeaponName} x{matches} (base Nv {levels})\nHerança parcial: a nova arma herda metade do nível da substituída!";
+        replaceSlot1Button.Text = $"SUBSTITUIR SLOT 1\n{s1.Data.WeaponName} (Nv {s1.Level}) -> Nv {newLv1}";
+        replaceSlot2Button.Text = $"SUBSTITUIR SLOT 2\n{s2.Data.WeaponName} (Nv {s2.Level}) -> Nv {newLv2}";
         replaceBox.Visible = true;
     }
 
@@ -470,8 +472,9 @@ public partial class SlotMachineUI : CanvasLayer
         replaceBox.Visible = false;
 
         WeaponSystem.ReplaceSlot(slotIndex, w, levels);
+        int finalLevel = slotIndex < WeaponSystem.Weapons.Count ? WeaponSystem.Weapons[slotIndex].Level : levels;
         GameManager.Instance?.SaveLoungeCheckpoint();
-        resultText.Text = $"Slot {slotIndex + 1} ({oldName}) substituído por {w.WeaponName} x{matches} (Nv {levels})!";
+        resultText.Text = $"Slot {slotIndex + 1} ({oldName}) substituído por {w.WeaponName} x{matches} (Nv {finalLevel})!";
         CloseLater();
     }
 
