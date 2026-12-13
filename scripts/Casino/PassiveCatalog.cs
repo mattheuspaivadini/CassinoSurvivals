@@ -36,7 +36,7 @@ public static class PassiveCatalog
         "Projéteis aplicam -30% de velocidade (-15% em Bosses) por 1,5s",
         "Projéteis queimam: +25% do dano ao longo de 1,5s",
         "Balas aplicam empurrão leve (cooldown de 0,25s por inimigo)",
-        "Arma guardada recarrega em 0,8s e +25% dano ao trocar (1,5s)",
+        "Arma guardada recarrega em 2s; +25% dano por 3s ao trocar (2s de recarga após o bônus)",
         "Ao sofrer dano: empurra inimigos (3,2u), destrói projéteis próximos e dá +0,35s de invulnerabilidade",
         "A cada 7s, o dash ganha imunidade total e +15% de velocidade por 1,5s ao atravessar ataques",
         "Bebidas 50% mais eficientes",

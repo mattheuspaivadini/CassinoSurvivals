@@ -1096,16 +1096,17 @@ public static class SelfCheck
             "All-In (160 px/s, 0,25s CD) e Virar a Mesa (3,2u, +0,35s i-frames): parâmetros válidos");
         Check(EnemyCatalog.Load(EnemyKind.CartaPaus).KnockbackResistant, "Carta de Paus resiste a empurrão");
 
-        // 6. Saque Rápido (recarrega slot inativo após 0,8s + bônus de +25% dano por 1,5s ao trocar)
+        // 6. Saque Rápido (recarrega slot inativo após 2s + bônus de +25% dano por 3s ao trocar com 2s de recarga)
         var wi = new WeaponInstance(ak47, 1);
         Check(wi.Tick(1f, true) && wi.Ammo == ak47.BaseMagazine - 1, "arma dispara 1 tiro antes de ir pro coldre");
-        Check(!wi.TickInactive(1.5f, false) && wi.Ammo == ak47.BaseMagazine - 1, "sem Saque Rápido não recarrega no coldre");
-        Check(!wi.TickInactive(0.7f, true) && wi.Ammo == ak47.BaseMagazine - 1, "Saque Rápido aguarda 0,8s completos");
-        Check(wi.TickInactive(0.15f, true) && wi.Ammo == ak47.BaseMagazine && !wi.IsReloading, "Saque Rápido recarrega após 0,8s");
+        Check(!wi.TickInactive(2.5f, false) && wi.Ammo == ak47.BaseMagazine - 1, "sem Saque Rápido não recarrega no coldre");
+        Check(!wi.TickInactive(1.8f, true) && wi.Ammo == ak47.BaseMagazine - 1, "Saque Rápido aguarda 2,0s completos");
+        Check(wi.TickInactive(0.25f, true) && wi.Ammo == ak47.BaseMagazine && !wi.IsReloading, "Saque Rápido recarrega após 2,0s");
         wi.ActivateQuickDrawBuff();
         Check(wi.HasQuickDrawBuff, "Saque Rápido ativa bônus de troca");
         wi.Tick(PassiveRules.QuickDrawBuffDuration + 0.1f, false);
-        Check(!wi.HasQuickDrawBuff, "Saque Rápido expira bônus após 1,5s");
+        Check(!wi.HasQuickDrawBuff, "Saque Rápido expira bônus após 3,0s");
+        Check(Near(PassiveRules.QuickDrawBuffCooldown, 2.0f), "Saque Rápido tem recarga de 2,0s após o bônus");
 
         // 8. Blefe Perfeito (pronto ao equipar, 7s de recarga após dash, +15% velocidade ao atravessar)
         Check(!RunState.IsPerfectBluffReady && !RunState.TryConsumePerfectBluff(), "Blefe Perfeito inativo sem a passiva");

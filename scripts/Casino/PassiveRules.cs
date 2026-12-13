@@ -39,8 +39,9 @@ public static class PassiveRules
     public const float AllInCooldownPerEnemy = 0.25f;
 
     // 6. Saque Rápido
-    public const float QuickDrawDelay = 0.8f;
-    public const float QuickDrawBuffDuration = 1.5f;
+    public const float QuickDrawDelay = 2.0f;
+    public const float QuickDrawBuffDuration = 3.0f;
+    public const float QuickDrawBuffCooldown = 2.0f;
     public const float QuickDrawDamageBonus = 0.25f;
 
     // 7. Virar a Mesa

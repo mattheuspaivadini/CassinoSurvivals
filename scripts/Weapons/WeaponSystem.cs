@@ -49,6 +49,7 @@ public partial class WeaponSystem : Node
     public int Selected { get; private set; }
 
     bool sandboxMode;
+    float quickDrawCooldown;
     OrbitingWeapon orbitingWeapon;
 
     /// <summary>Arma orbitante: única fonte de mira e ponto de saída do tiro.</summary>
@@ -220,8 +221,11 @@ public partial class WeaponSystem : Node
         bool switched = next != Selected;
         Selected = next;
         Weapons[Selected].ResetHolsterTimer();
-        if (switched && RunState.Has(Passive.SaqueRapido))
+        if (switched && RunState.Has(Passive.SaqueRapido) && quickDrawCooldown <= 0f && !Weapons[Selected].HasQuickDrawBuff)
+        {
             Weapons[Selected].ActivateQuickDrawBuff();
+            quickDrawCooldown = PassiveRules.QuickDrawBuffDuration + PassiveRules.QuickDrawBuffCooldown;
+        }
         EmitSignal(SignalName.WeaponsChanged);
     }
 
@@ -327,6 +331,7 @@ public partial class WeaponSystem : Node
         if (Weapons.Count == 0) return;
 
         float dt = (float)delta;
+        if (quickDrawCooldown > 0f) quickDrawCooldown = Mathf.Max(0f, quickDrawCooldown - dt);
         int selectedIdx = Mathf.Clamp(Selected, 0, Weapons.Count - 1);
 
         // Saque Rápido (passiva #6): recarrega automaticamente a arma guardada após 2s fora da mão.
