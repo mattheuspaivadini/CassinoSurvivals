@@ -1118,9 +1118,17 @@ public static class SelfCheck
         RunState.Tick(0.6f);
         Check(RunState.IsPerfectBluffReady, "Blefe Perfeito volta pronto após 7s");
 
-        // 9. Open Bar (+50% eficiência nas bebidas)
+        // 9. Open Bar (+50% eficiência, dobro de drops, +1 bebida aleatória por fase sem repetir guardada)
         RunState.AddPassive(Passive.OpenBar);
-        Check(Near(DrinkRules.Efficiency(0, RunState.Has(Passive.OpenBar)), 1.5f), "Open Bar +50% eficiência");
+        Check(Near(DrinkRules.Efficiency(0, RunState.Has(Passive.OpenBar)), 1.5f)
+            && Near(PassiveRules.OpenBarDrinkDropMultiplier, 2.0f), "Open Bar +50% eficiência e dobro de drops");
+        var g1 = RunState.GrantRandomOpenBarDrink();
+        var g2 = RunState.GrantRandomOpenBarDrink();
+        var g3 = RunState.GrantRandomOpenBarDrink();
+        var g4 = RunState.GrantRandomOpenBarDrink();
+        Check(g1.HasValue && g2.HasValue && g3.HasValue && !g4.HasValue
+            && g1.Value != g2.Value && g2.Value != g3.Value && g1.Value != g3.Value,
+            "Open Bar concede apenas bebidas que ainda não estão guardadas (máx. 3)");
 
         // 10. Troco em Sangue (4% a cada 20 comuns e 4% por Dourado)
         RunState.AddPassive(Passive.TrocoEmSangue);

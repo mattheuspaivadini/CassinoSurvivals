@@ -127,6 +127,23 @@ public static class RunState
         return true;
     }
 
+    /// <summary>Open Bar: sorteia 1 bebida aleatória que ainda não esteja guardada ao entrar em nova fase.</summary>
+    public static DrinkType? GrantRandomOpenBarDrink()
+    {
+        if (!Has(Passive.OpenBar)) return null;
+        Span<DrinkType> missing = stackalloc DrinkType[DrinkRules.Count];
+        int count = 0;
+        for (int i = 0; i < DrinkRules.Count; i++)
+        {
+            var t = (DrinkType)i;
+            if (!storedDrinks[i]) missing[count++] = t;
+        }
+        if (count == 0) return null;
+        var chosen = missing[Rng.Next(count)];
+        StoreDrink(chosen);
+        return chosen;
+    }
+
     /// <summary>Consome uma bebida guardada no inventário; retorna false se vazia ou se Cura com HP cheio.</summary>
     public static bool UseStoredDrink(DrinkType t)
     {

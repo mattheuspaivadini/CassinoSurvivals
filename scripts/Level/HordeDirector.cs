@@ -346,6 +346,13 @@ public partial class HordeDirector : Node
         stageSpec = CampaignRules.ForStage(round);
         spec = DifficultyRules.Apply(RoundRules.For(round));
         EnemySpeedMultiplier = DifficultyRules.SpeedScale(round);
+        if (!sandboxStageMode && !(GameManager.Instance?.TutorialActive ?? false))
+        {
+            var openBarDrink = RunState.GrantRandomOpenBarDrink();
+            if (openBarDrink.HasValue && PlayerController.Instance != null && IsInstanceValid(PlayerController.Instance))
+                GameFeel.FloatingText(PlayerController.Instance, PlayerController.Instance.GlobalPosition + new Vector2(0f, -32f),
+                    $"+1 {DrinkRules.Name(openBarDrink.Value)} (Open Bar)!", GameFeel.Gold);
+        }
         StageLabel = sandboxStageMode ? $"SANDBOX · {stageSpec.StageLabel}" : stageSpec.StageLabel;
         if (Arena.Instance != null && (Arena.Instance.IsBossArena || Arena.Instance.ActNumber != stageSpec.Act))
             Arena.Instance.ApplyActTheme(stageSpec.Act);

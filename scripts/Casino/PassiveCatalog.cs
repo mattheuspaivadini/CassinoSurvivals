@@ -39,7 +39,7 @@ public static class PassiveCatalog
         "Arma guardada recarrega em 2s; +25% dano por 3s ao trocar (2s de recarga após o bônus)",
         "Ao sofrer dano: empurra inimigos (3,2u), destrói projéteis próximos e dá +0,35s de invulnerabilidade",
         "A cada 7s, o dash ganha imunidade total e +15% de velocidade por 1,5s ao atravessar ataques",
-        "Bebidas 50% mais eficientes",
+        "Bebidas +50% eficientes, dobro de drops e +1 bebida aleatória ao entrar em nova fase",
         "Cura 4% a cada 20 abates e 4% por Dourado",
         "20% de chance de crítico (2x de dano)",
         "Menos HP, mais cadência (até +30%) e movimento (+25%); -15% dano recebido abaixo de 35% HP",

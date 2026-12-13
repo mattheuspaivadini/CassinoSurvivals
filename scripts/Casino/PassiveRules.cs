@@ -54,6 +54,9 @@ public static class PassiveRules
     public const float PerfectBluffSpeedBonus = 0.15f;
     public const float PerfectBluffSpeedDuration = 1.5f;
 
+    // 9. Open Bar
+    public const float OpenBarDrinkDropMultiplier = 2.0f;
+
     // 10. Troco em Sangue
     public const int BloodChangeCommonKills = 20;
     public const float BloodChangeCommonHeal = 0.04f;
