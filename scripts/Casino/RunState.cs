@@ -247,4 +247,13 @@ public static class RunState
     public static float WeaponReloadMultiplier(int slotIndex) => Math.Max(MinTimeMultiplier, 1f - SlotBonus(slotIndex, UpgradeStat.Reload));
     public static float ReloadMultiplier => WeaponReloadMultiplier(0);
     public static float MaxHpBonus => Bonus(UpgradeStat.MaxHp);
+
+    /// <summary>Verdadeiro quando o stat já atingiu o teto/piso permanente e não deve ser sorteado (5.1).</summary>
+    public static bool IsStatAtCap(UpgradeTarget target, UpgradeStat stat) => stat switch
+    {
+        UpgradeStat.MoveSpeed => Bonus(UpgradeStat.MoveSpeed) >= MaxMoveSpeedMultiplier - 1f - 0.0001f,
+        UpgradeStat.DashCooldown => DashCooldownMultiplier <= MinDashCooldownMultiplier + 0.0001f,
+        UpgradeStat.Reload => WeaponReloadMultiplier(UpgradeRoll.SlotIndexOf(target)) <= MinTimeMultiplier + 0.0001f,
+        _ => false,
+    };
 }

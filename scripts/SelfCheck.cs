@@ -1606,6 +1606,11 @@ public static class SelfCheck
         Check(Near(RunState.DashCooldownMultiplier, 1f / 2.2f), "recarga do dash segue curva hiperbólica 1/(1+bônus)");
         for (int i = 0; i < 4; i++) RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, UpgradeStat.DashCooldown, 30));
         Check(Near(RunState.DashCooldownMultiplier, RunState.MinDashCooldownMultiplier), "recarga do dash respeita piso de 40% (~0,54s)");
+        Check(RunState.IsStatAtCap(UpgradeTarget.Player, UpgradeStat.MoveSpeed) && RunState.IsStatAtCap(UpgradeTarget.Player, UpgradeStat.DashCooldown) && !RunState.IsStatAtCap(UpgradeTarget.Player, UpgradeStat.MaxHp),
+            "5.1: detecta teto de MoveSpeed e DashCooldown sem travar MaxHp");
+        for (int i = 0; i < 50; i++)
+            Check(UpgradeRoll.RollStatFor(UpgradeTarget.Player, rng, RunState.IsStatAtCap) == UpgradeStat.MaxHp,
+                "5.1: filtra stats no teto ao sortear melhoria");
         RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Damage, 15));
         Check(Near(RunState.DamageBonus, 0.15f), "melhoria de dano soma aditiva");
 

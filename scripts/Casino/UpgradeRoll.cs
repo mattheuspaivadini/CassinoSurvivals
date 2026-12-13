@@ -26,11 +26,24 @@ public static class UpgradeRoll
     public const int StatsPerTarget = 3;
     public const int PlayerWeightPercent = 30;
 
-    public static UpgradeResult Roll(int luck, Random rng, int weaponSlotCount = 2)
+    public static UpgradeResult Roll(int luck, Random rng, int weaponSlotCount = 2, Func<UpgradeTarget, UpgradeStat, bool> isCapped = null)
     {
         var target = RollTarget(rng, weaponSlotCount);
-        var stat = StatFor(target, rng.Next(StatsPerTarget));
+        var stat = RollStatFor(target, rng, isCapped);
         return new UpgradeResult(target, stat, LuckTables.RollUpgradePercent(luck, rng));
+    }
+
+    public static UpgradeStat RollStatFor(UpgradeTarget target, Random rng, Func<UpgradeTarget, UpgradeStat, bool> isCapped = null)
+    {
+        if (isCapped == null) return StatFor(target, rng.Next(StatsPerTarget));
+        Span<UpgradeStat> eligible = stackalloc UpgradeStat[StatsPerTarget];
+        int count = 0;
+        for (int i = 0; i < StatsPerTarget; i++)
+        {
+            var s = StatFor(target, i);
+            if (!isCapped(target, s)) eligible[count++] = s;
+        }
+        return count > 0 ? eligible[rng.Next(count)] : StatFor(target, rng.Next(StatsPerTarget));
     }
 
     public static UpgradeTarget RollTarget(Random rng, int weaponSlotCount = 2)

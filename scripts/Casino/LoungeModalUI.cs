@@ -371,7 +371,7 @@ public partial class LoungeModalUI : CanvasLayer
         // Sorte (Tabela B) decide o valor antes da animação.
         var ws = PlayerController.Instance?.GetNodeOrNull<WeaponSystem>("WeaponSystem");
         int slotCount = ws != null && IsInstanceValid(ws) ? Mathf.Max(1, ws.Weapons.Count) : 1;
-        var roll = UpgradeRoll.Roll(MetaProgress.LuckLevel, RunState.Rng, slotCount);
+        var roll = UpgradeRoll.Roll(MetaProgress.LuckLevel, RunState.Rng, slotCount, RunState.IsStatAtCap);
 
         for (float t = 0f; t < SpinDuration; t += SpinTick)
         {
