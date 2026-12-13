@@ -188,7 +188,7 @@ public class ReiBrain : BossBrain
                 Telegraph.Circle(Self, center, CetroRadius * Units.Px, 1f, () =>
                 {
                     TelegraphTint = null;
-                    HurtPlayerInCircle(center, CetroRadius * Units.Px, Hit(2f));
+                    HurtPlayerInCircle(center, CetroRadius * Units.Px, Hit(1.71f));
                     AudioManager.Instance?.PlayEnemyDeath();
                     if (fury)
                         Telegraph.Circle(Self, center, ShockRadius * Units.Px, 0.5f, () => HurtPlayerInCircle(center, ShockRadius * Units.Px, Hit(1.2f)), cancel);
@@ -226,7 +226,7 @@ public class ReiBrain : BossBrain
             SetAirborne(false);
             ContactDamage = true;
             TelegraphTint = null;
-            HurtPlayerInCircle(target, CetroRadius * Units.Px, Hit(2f));
+            HurtPlayerInCircle(target, CetroRadius * Units.Px, Hit(1.71f));
             AudioManager.Instance?.PlayEnemyDeath();
             if (Fury && !LockPending)
                 Telegraph.Circle(Self, target, ShockRadius * Units.Px, 0.5f, () => HurtPlayerInCircle(target, ShockRadius * Units.Px, Hit(1.2f)), CancelOnChange());
@@ -412,7 +412,7 @@ public class MaquinaCacaNiquelBrain : BossBrain
     const float BombRadiusUnits = 2.1f;
     const float PuddleRadiusUnits = 2.0f;
     const float PuddleDps = 12f;
-    const float PuddleDuration = 8f;
+    const float PuddleDuration = 6f;
     float strafe = 1f;
 
     static Texture2D GetChipTexture()
@@ -632,11 +632,8 @@ public class MaquinaCacaNiquelBrain : BossBrain
             Summon(EnemyKind.CartaOuros, 2, 20);
             Summon(EnemyKind.Champanhe, 2, 20);
         });
-        for (int cycle = 0; cycle < 2; cycle++)
-        {
-            ChuvaExplosiva(7, withVisualAnim: false);
-            RajadaDaCasa(withVisualAnim: false, color: JackpotColor);
-        }
+        ChuvaExplosiva(8, withVisualAnim: false);
+        RajadaDaCasa(withVisualAnim: false, color: JackpotColor);
         if (lockIdx == 1)
             Then(1.1f, () => Self.PlaySpecialAnim("trans_777", 1.1f));
         Hold(0.4f);

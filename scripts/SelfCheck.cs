@@ -1688,10 +1688,10 @@ public static class SelfCheck
 
     static void NaipesEBosses()
     {
-        // Armadura de Boss: dentro do teto entra 100%, excedente a 20%.
+        // Armadura de Boss: dentro do teto entra 100%, excedente a 30%.
         Check(Near(EnemyRules.ApplyDpsCap(0f, 50f, 55f), 50f), "dano dentro do teto entra inteiro");
-        Check(Near(EnemyRules.ApplyDpsCap(50f, 15f, 55f), 5f + 10f * 0.2f), "excedente do teto entra a 20%");
-        Check(Near(EnemyRules.ApplyDpsCap(100f, 10f, 55f), 2f), "teto estourado no segundo: tudo a 20%");
+        Check(Near(EnemyRules.ApplyDpsCap(50f, 15f, 55f), 5f + 10f * 0.30f), "excedente do teto entra a 30%");
+        Check(Near(EnemyRules.ApplyDpsCap(100f, 10f, 55f), 3f), "teto estourado no segundo: tudo a 30%");
         Check(Near(EnemyRules.ApplyDpsCap(0f, 10f, 0f), 10f), "sem teto: dano normal");
 
         // Trava de Fase em 50%: a barra não passa do marco.
