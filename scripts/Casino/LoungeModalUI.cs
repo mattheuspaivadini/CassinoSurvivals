@@ -404,7 +404,9 @@ public partial class LoungeModalUI : CanvasLayer
         else AudioManager.Instance?.PlaySlotWin();
 
         string verb = roll.Stat == UpgradeStat.DashCooldown || roll.Stat == UpgradeStat.Reload ? "-" : "+";
-        result.Text = $"{UpgradeRoll.TargetName(roll.Target)}: {verb}{roll.Percent}% {FormatUpgradeStatName(roll.Stat)} (permanente na run)";
+        float effectivePct = UpgradeRoll.EffectiveFraction(roll.Stat, roll.Percent) * 100f;
+        string pctLabel = Mathf.Abs(effectivePct - Mathf.Round(effectivePct)) < 0.05f ? $"{effectivePct:0}" : $"{effectivePct:0.#}";
+        result.Text = $"{UpgradeRoll.TargetName(roll.Target)}: {verb}{pctLabel}% {FormatUpgradeStatName(roll.Stat)} (permanente na run)";
         body.Text = $"3 rolos: QUEM? · O QUÊ? · QUANTO? (5% a 30%)\n{ChipsLine}";
         busy = false;
         closeButton.Disabled = false;

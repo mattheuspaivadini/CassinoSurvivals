@@ -1603,7 +1603,7 @@ public static class SelfCheck
         Check(Near(RunState.MoveSpeedMultiplier, RunState.MaxMoveSpeedMultiplier), "velocidade de movimento com teto de +55%");
         RunState.StartDrink(DrinkType.Speed);
         Check(Near(RunState.MoveSpeedMultiplier, RunState.MaxDrinkMoveSpeedMultiplier), "Bebida de Velocidade extrapola teto até +70%");
-        Check(Near(RunState.DashCooldownMultiplier, 1f / 2.2f), "recarga do dash segue curva hiperbólica 1/(1+bônus)");
+        Check(Near(RunState.DashCooldownMultiplier, 1f / 1.9f), "recarga do dash segue curva hiperbólica 1/(1+bônus) com escala 0,75x");
         for (int i = 0; i < 4; i++) RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, UpgradeStat.DashCooldown, 30));
         Check(Near(RunState.DashCooldownMultiplier, RunState.MinDashCooldownMultiplier), "recarga do dash respeita piso de 40% (~0,54s)");
         Check(RunState.IsStatAtCap(UpgradeTarget.Player, UpgradeStat.MoveSpeed) && RunState.IsStatAtCap(UpgradeTarget.Player, UpgradeStat.DashCooldown) && !RunState.IsStatAtCap(UpgradeTarget.Player, UpgradeStat.MaxHp),
@@ -1613,6 +1613,8 @@ public static class SelfCheck
                 "5.1: filtra stats no teto ao sortear melhoria");
         RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Damage, 15));
         Check(Near(RunState.DamageBonus, 0.15f), "melhoria de dano soma aditiva");
+        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Reload, 20));
+        Check(Near(RunState.WeaponReloadMultiplier(0), 1f / 1.15f), "5.3: recarga segue curva hiperbólica 1/(1+bônus) com escala 0,75x");
 
         RunState.Reset();
         Check(new WeaponInstance(new WeaponData(), 1).MagazineSize == 8 && Near(RunState.DamageBonus, 0f), "Reset zera melhorias");

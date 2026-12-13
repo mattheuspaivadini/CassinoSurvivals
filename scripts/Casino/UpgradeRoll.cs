@@ -25,6 +25,14 @@ public static class UpgradeRoll
 {
     public const int StatsPerTarget = 3;
     public const int PlayerWeightPercent = 30;
+    public const float MobilityAndCooldownScale = 0.75f;
+
+    public static bool IsScaledStat(UpgradeStat stat) =>
+        stat == UpgradeStat.MoveSpeed || stat == UpgradeStat.DashCooldown || stat == UpgradeStat.Reload;
+
+    /// <summary>Valor efetivo aplicado ao stat (0,75x em Velocidade, Recarga do Dash e Vel. de Recarga; 1,0x nos demais).</summary>
+    public static float EffectiveFraction(UpgradeStat stat, int rawPercent) =>
+        (rawPercent / 100f) * (IsScaledStat(stat) ? MobilityAndCooldownScale : 1f);
 
     public static UpgradeResult Roll(int luck, Random rng, int weaponSlotCount = 2, Func<UpgradeTarget, UpgradeStat, bool> isCapped = null)
     {

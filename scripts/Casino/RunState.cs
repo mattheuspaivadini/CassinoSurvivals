@@ -158,7 +158,7 @@ public static class RunState
 
     public static void ApplyUpgrade(UpgradeResult r)
     {
-        float delta = r.Percent / 100f;
+        float delta = UpgradeRoll.EffectiveFraction(r.Stat, r.Percent);
         int weaponStatIdx = (int)r.Stat - UpgradeRoll.StatsPerTarget;
         if (weaponStatIdx >= 0 && weaponStatIdx < UpgradeRoll.StatsPerTarget &&
             (r.Target == UpgradeTarget.WeaponSlot1 || r.Target == UpgradeTarget.WeaponSlot2))
@@ -244,7 +244,8 @@ public static class RunState
     public static float DashCooldownMultiplier => Math.Max(MinDashCooldownMultiplier, 1f / (1f + Math.Max(0f, Bonus(UpgradeStat.DashCooldown))));
     public static float WeaponMagazineMultiplier(int slotIndex) => 1f + SlotBonus(slotIndex, UpgradeStat.Magazine);
     public static float MagazineMultiplier => WeaponMagazineMultiplier(0);
-    public static float WeaponReloadMultiplier(int slotIndex) => Math.Max(MinTimeMultiplier, 1f - SlotBonus(slotIndex, UpgradeStat.Reload));
+    public static float WeaponReloadMultiplier(int slotIndex) =>
+        Math.Max(MinTimeMultiplier, 1f / (1f + Math.Max(0f, SlotBonus(slotIndex, UpgradeStat.Reload))));
     public static float ReloadMultiplier => WeaponReloadMultiplier(0);
     public static float MaxHpBonus => Bonus(UpgradeStat.MaxHp);
 
