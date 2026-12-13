@@ -40,7 +40,7 @@ public static class PassiveCatalog
         "Ao sofrer dano: empurra inimigos (3,2u), destrói projéteis próximos e dá +0,35s de invulnerabilidade",
         "A cada 7s, o dash ganha imunidade total e +15% de velocidade por 1,5s ao atravessar ataques",
         "Bebidas 50% mais eficientes",
-        "Cura 5% a cada 20 abates e 3% por Dourado",
+        "Cura 4% a cada 20 abates e 4% por Dourado",
         "20% de chance de crítico (2x de dano)",
         "Menos HP, mais velocidade e cadência (até +35%)",
     };

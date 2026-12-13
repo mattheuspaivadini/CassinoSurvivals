@@ -1121,11 +1121,11 @@ public static class SelfCheck
         RunState.AddPassive(Passive.OpenBar);
         Check(Near(DrinkRules.Efficiency(0, RunState.Has(Passive.OpenBar)), 1.5f), "Open Bar +50% eficiência");
 
-        // 10. Troco em Sangue (5% a cada 20 comuns e 3% por Dourado)
+        // 10. Troco em Sangue (4% a cada 20 comuns e 4% por Dourado)
         RunState.AddPassive(Passive.TrocoEmSangue);
         for (int i = 0; i < 19; i++) Check(Near(RunState.RegisterKillForBloodChange(false), 0f), $"Troco em Sangue abate comum #{i + 1} ainda não cura");
-        Check(Near(RunState.RegisterKillForBloodChange(true), 0.03f) && RunState.BloodChangeKillCount == 19, "Troco em Sangue cura 3% no Dourado sem zerar comuns");
-        Check(Near(RunState.RegisterKillForBloodChange(false), 0.05f) && RunState.BloodChangeKillCount == 0, "Troco em Sangue cura 5% no 20º comum e reinicia contador");
+        Check(Near(RunState.RegisterKillForBloodChange(true), 0.04f) && RunState.BloodChangeKillCount == 19, "Troco em Sangue cura 4% no Dourado sem zerar comuns");
+        Check(Near(RunState.RegisterKillForBloodChange(false), 0.04f) && RunState.BloodChangeKillCount == 0, "Troco em Sangue cura 4% no 20º comum e reinicia contador");
 
         // 11. 777 Crítico (20% chance de 2x)
         Check(Near(PassiveRules.CritChance, 0.20f) && Near(PassiveRules.CritMultiplier, 2.0f), "777 Crítico: 20% chance de 2x");

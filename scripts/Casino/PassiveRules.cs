@@ -55,8 +55,8 @@ public static class PassiveRules
 
     // 10. Troco em Sangue
     public const int BloodChangeCommonKills = 20;
-    public const float BloodChangeCommonHeal = 0.05f;
-    public const float BloodChangeGoldenHeal = 0.03f;
+    public const float BloodChangeCommonHeal = 0.04f;
+    public const float BloodChangeGoldenHeal = 0.04f;
 
     // 11. 777 Crítico
     public const float CritChance = 0.20f;
