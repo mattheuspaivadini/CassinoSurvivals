@@ -16,15 +16,17 @@ public partial class MainController : Node2D
     public override void _Ready()
     {
         string[] args = OS.GetCmdlineUserArgs();
-        bool enemySandbox = GameManager.HasEnemySandboxFlag(args) || (GameManager.Instance?.EnemySandboxActive ?? false);
-        SandboxActive = DebugWeaponSandbox || args.Contains("--sandbox") || enemySandbox;
-        if (args.Contains("--nosandbox")) SandboxActive = false;
+        bool noSandbox = args.Contains("--nosandbox");
+        bool enemySandbox = !noSandbox && (GameManager.Instance != null
+            ? GameManager.Instance.EnemySandboxActive
+            : GameManager.HasEnemySandboxFlag(args));
+        SandboxActive = !noSandbox && (DebugWeaponSandbox || args.Contains("--sandbox") || enemySandbox);
 
         // SetProcess(false) para _Process inteiro: sem ondas, sem boss e sem timer pendente.
         // Instance continua válido para o HUD e para o WeaponSystem.
         if (EnemySpawner != null) EnemySpawner.SetProcess(!SandboxActive);
         if (WeaponSystem != null) WeaponSystem.SandboxMode = SandboxActive;
-        if (enemySandbox && GetNodeOrNull("EnemySandboxUI") == null)
+        if (SandboxActive && enemySandbox && GetNodeOrNull("EnemySandboxUI") == null)
         {
             var ui = new EnemySandboxUI { Name = "EnemySandboxUI" };
             AddChild(ui);

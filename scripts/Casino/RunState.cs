@@ -30,6 +30,8 @@ public static class RunState
     public static bool IsPerfectBluffReady => Has(Passive.BlefePerfeito) && PerfectBluffCooldownLeft <= 0f;
     /// <summary>Contador de inimigos comuns abatidos para Troco em Sangue (cura 5% a cada 20).</summary>
     public static int BloodChangeKillCount { get; private set; }
+    /// <summary>Imortalidade (Loja Externa): verdadeiro após reviver 1x na partida atual.</summary>
+    public static bool ReviveUsed { get; set; }
 
     public static void Reset()
     {
@@ -41,6 +43,7 @@ public static class RunState
         SavedSelectedWeapon = 0;
         PerfectBluffCooldownLeft = 0f;
         BloodChangeKillCount = 0;
+        ReviveUsed = false;
         Changed?.Invoke();
     }
 
@@ -61,6 +64,7 @@ public static class RunState
             SavedSelectedWeapon = 0;
             PerfectBluffCooldownLeft = 0f;
             BloodChangeKillCount = 0;
+            ReviveUsed = false;
             Changed?.Invoke();
             return;
         }
@@ -75,6 +79,7 @@ public static class RunState
         SavedSelectedWeapon = data.SelectedWeapon;
         PerfectBluffCooldownLeft = Math.Max(0f, data.PerfectBluffCooldownLeft);
         BloodChangeKillCount = Math.Max(0, data.BloodChangeKillCount);
+        ReviveUsed = data.ReviveUsed;
         Changed?.Invoke();
     }
 
@@ -123,11 +128,14 @@ public static class RunState
         StartDrink(t);
     }
 
-    /// <summary>Chamado pelo GameManager só com o jogo rodando (pausa e modais não gastam o buff).</summary>
-    public static void Tick(float dt)
+    /// <summary>Chamado pelo GameManager durante a partida; na Sala de Descanso, tickDrinks = false preserva a duração das bebidas sem congelar o cooldown de Blefe Perfeito.</summary>
+    public static void Tick(float dt, bool tickDrinks = true)
     {
-        for (int i = 0; i < drinkTimers.Length; i++)
-            if (drinkTimers[i] > 0f) drinkTimers[i] = Math.Max(0f, drinkTimers[i] - dt);
+        if (tickDrinks)
+        {
+            for (int i = 0; i < drinkTimers.Length; i++)
+                if (drinkTimers[i] > 0f) drinkTimers[i] = Math.Max(0f, drinkTimers[i] - dt);
+        }
         if (PerfectBluffCooldownLeft > 0f)
             PerfectBluffCooldownLeft = Math.Max(0f, PerfectBluffCooldownLeft - dt);
     }

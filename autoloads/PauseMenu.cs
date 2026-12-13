@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 
 /// <summary>
@@ -6,6 +7,31 @@ using Godot;
 /// </summary>
 public partial class PauseMenu : CanvasLayer
 {
+    public static PauseMenu Instance { get; private set; }
+
+    /// <summary>Par slider + rótulo "%" vinculado a um bus de áudio para ressincronizar sem disparar eventos.</summary>
+    public sealed class VolumeControlBinding
+    {
+        public string Bus { get; }
+        public HSlider Slider { get; }
+        public Label ValueLabel { get; }
+
+        public VolumeControlBinding(string bus, HSlider slider, Label valueLabel)
+        {
+            Bus = bus;
+            Slider = slider;
+            ValueLabel = valueLabel;
+        }
+
+        public void Sync()
+        {
+            if (Slider == null || !GodotObject.IsInstanceValid(Slider)) return;
+            Slider.SetValueNoSignal(Mathf.Round(AudioManager.GetVolume(Bus) * 100f));
+            if (ValueLabel != null && GodotObject.IsInstanceValid(ValueLabel))
+                ValueLabel.Text = $"{Slider.Value}%";
+        }
+    }
+
     Control root;
     Control mainRow;
     Control guidePanel;
@@ -14,12 +40,15 @@ public partial class PauseMenu : CanvasLayer
     Label hardcoreTag;
     Label mainMenuHint;
     Button skipTutorialButton;
+    readonly List<VolumeControlBinding> volumeControls = new List<VolumeControlBinding>();
     CheckButton shakeToggle;
+    CheckButton fullscreenToggle;
     Button codexButton;
     NotificationBadge codexBadge;
 
     public override void _Ready()
     {
+        Instance = this;
         Layer = 30;
         ProcessMode = ProcessModeEnum.Always;
         DisplaySettings.Apply();
@@ -27,11 +56,17 @@ public partial class PauseMenu : CanvasLayer
         root.Visible = false;
     }
 
+    public override void _ExitTree()
+    {
+        if (Instance == this) Instance = null;
+    }
+
     public override void _UnhandledInput(InputEvent e)
     {
         if (!e.IsActionPressed("ui_cancel")) return;
         if (CodexUI.IsOpen) return; // deixa o Almanaque consumir o ESC primeiro
         var gm = GameManager.Instance;
+        if (gm == null || gm.IsTransitioning) return;
         if (open)
         {
             if (guidePanel != null && guidePanel.Visible) HideGuide();
@@ -44,12 +79,14 @@ public partial class PauseMenu : CanvasLayer
 
     void Open()
     {
-        open = true;
         var gm = GameManager.Instance;
+        if (gm == null || gm.IsTransitioning) return;
+        open = true;
         hardcoreTag.Visible = gm?.IsHardcoreMode == true;
         if (skipTutorialButton != null)
             skipTutorialButton.Visible = gm?.TutorialActive == true;
-        shakeToggle?.SetPressedNoSignal(GameFeel.ShakeEnabled);
+        SyncSettingsControls();
+        ControlsGuideUI.RefreshTutorialResetButton(guidePanel);
         if (mainMenuHint != null)
         {
             string hint = MainMenuCheckpointHint(gm?.CampaignActive == true, gm?.InLounge == true, gm?.EnemySandboxActive == true);
@@ -74,8 +111,16 @@ public partial class PauseMenu : CanvasLayer
         if (codexBadge != null) codexBadge.SetCount(CodexProgress.UnreadCount);
     }
 
+    void SyncSettingsControls()
+    {
+        foreach (var vol in volumeControls) vol.Sync();
+        shakeToggle?.SetPressedNoSignal(GameFeel.ShakeEnabled);
+        fullscreenToggle?.SetPressedNoSignal(DisplaySettings.Fullscreen);
+    }
+
     void ShowGuide()
     {
+        ControlsGuideUI.RefreshTutorialResetButton(guidePanel);
         if (mainRow != null) mainRow.Visible = false;
         if (guidePanel != null) guidePanel.Visible = true;
     }
@@ -95,13 +140,20 @@ public partial class PauseMenu : CanvasLayer
             : "Descarta a fase atual; CONTINUAR retoma do início da fase.";
     }
 
-    void Close()
+    /// <summary>Fecha o menu de pausa sem alterar o estado de pausa do jogo (evita despausar durante transições).</summary>
+    public void ForceClose()
     {
         open = false;
         if (guidePanel != null) guidePanel.Visible = false;
         if (mainRow != null) mainRow.Visible = true;
-        root.Visible = false;
-        GameManager.Instance.SetPaused(false);
+        if (root != null) root.Visible = false;
+    }
+
+    void Close()
+    {
+        ForceClose();
+        var gm = GameManager.Instance;
+        if (gm != null && !gm.IsTransitioning) gm.SetPaused(false);
     }
 
     void Build()
@@ -138,18 +190,20 @@ public partial class PauseMenu : CanvasLayer
         hardcoreTag.Visible = false;
         box.AddChild(hardcoreTag);
 
-        AddVolumeRow(box, "Geral", "Master");
-        AddVolumeRow(box, "Música", AudioManager.MusicBus);
-        AddVolumeRow(box, "Efeitos", AudioManager.SfxBus);
+        volumeControls.Clear();
+        volumeControls.Add(AddVolumeRow(box, "Geral", "Master"));
+        volumeControls.Add(AddVolumeRow(box, "Música", AudioManager.MusicBus));
+        volumeControls.Add(AddVolumeRow(box, "Efeitos", AudioManager.SfxBus));
         shakeToggle = AddShakeToggle(box);
-        AddFullscreenToggle(box);
+        fullscreenToggle = AddFullscreenToggle(box);
 
         box.AddChild(MakeButton("CONTINUAR  (ESC)", Close, UiTone.Gold, fontSize: 24));
         skipTutorialButton = MakeButton("PULAR TUTORIAL", () =>
         {
-            open = false;
-            root.Visible = false;
-            GameManager.Instance.FinishTutorial(skipped: true);
+            var gm = GameManager.Instance;
+            if (gm == null || gm.IsTransitioning) return;
+            ForceClose();
+            gm.FinishTutorial(skipped: true);
         }, UiTone.Emerald, fontSize: 22);
         skipTutorialButton.Visible = false;
         box.AddChild(skipTutorialButton);
@@ -166,15 +220,17 @@ public partial class PauseMenu : CanvasLayer
         box.AddChild(infoRow);
         box.AddChild(MakeButton("REINICIAR", () =>
         {
-            open = false;
-            root.Visible = false;
-            GameManager.Instance.Restart();
+            var gm = GameManager.Instance;
+            if (gm == null || gm.IsTransitioning) return;
+            ForceClose();
+            gm.Restart();
         }, UiTone.Purple, fontSize: 22));
         box.AddChild(MakeButton("MENU PRINCIPAL", () =>
         {
-            open = false;
-            root.Visible = false;
-            GameManager.Instance.GoToMainMenu();
+            var gm = GameManager.Instance;
+            if (gm == null || gm.IsTransitioning) return;
+            ForceClose();
+            gm.GoToMainMenu();
         }, UiTone.Slate, fontSize: 22));
 
         mainMenuHint = new Label
@@ -221,7 +277,7 @@ public partial class PauseMenu : CanvasLayer
         return toggle;
     }
 
-    public static void AddFullscreenToggle(Container parent)
+    public static CheckButton AddFullscreenToggle(Container parent)
     {
         var toggle = new CheckButton { Text = "Tela cheia", ButtonPressed = DisplaySettings.Fullscreen, FocusMode = Control.FocusModeEnum.None };
         toggle.AddThemeFontSizeOverride("font_size", 26);
@@ -230,10 +286,29 @@ public partial class PauseMenu : CanvasLayer
         toggle.AddThemeColorOverride("font_hover_color", Colors.White);
         toggle.Toggled += on => DisplaySettings.Fullscreen = on;
         parent.AddChild(toggle);
+        return toggle;
+    }
+
+    /// <summary>Liga/desliga o Modo Desenvolvedor (salvo em user://settings.cfg), liberando o Sandbox no Menu Principal.</summary>
+    public static CheckButton AddDeveloperModeToggle(Container parent)
+    {
+        var toggle = new CheckButton { Name = "DeveloperModeToggle", Text = "Modo desenvolvedor", ButtonPressed = DeveloperSettings.Enabled, FocusMode = Control.FocusModeEnum.None };
+        toggle.AddThemeFontSizeOverride("font_size", 26);
+        toggle.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
+        toggle.AddThemeColorOverride("font_color", CasinoUiTheme.TextPrimary);
+        toggle.AddThemeColorOverride("font_hover_color", Colors.White);
+        toggle.Toggled += on => DeveloperSettings.Enabled = on;
+        parent.AddChild(toggle);
+
+        var hint = new Label { Text = "Libera o botão Sandbox no Menu Principal.", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        hint.AddThemeFontSizeOverride("font_size", 15);
+        hint.AddThemeColorOverride("font_color", CasinoUiTheme.TextSecondary);
+        parent.AddChild(hint);
+        return toggle;
     }
 
     /// <summary>Linha de volume (rótulo, slider 0–100% e valor). Também usada nas Configurações do Menu Principal.</summary>
-    public static void AddVolumeRow(Container parent, string label, string bus)
+    public static VolumeControlBinding AddVolumeRow(Container parent, string label, string bus)
     {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 16);
@@ -269,6 +344,7 @@ public partial class PauseMenu : CanvasLayer
             AudioManager.SetVolume(bus, (float)v / 100f);
             value.Text = $"{v}%";
         };
+        return new VolumeControlBinding(bus, slider, value);
     }
 
     static Button MakeButton(string text, System.Action onPressed, UiTone tone = UiTone.Slate, int fontSize = 22)

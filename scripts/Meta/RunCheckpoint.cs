@@ -33,6 +33,7 @@ public sealed class RunCheckpointData
     public readonly float[] DrinkTimers = new float[DrinkRules.Count];
     public float PerfectBluffCooldownLeft;
     public int BloodChangeKillCount;
+    public bool ReviveUsed;
     public int CommonKills;
     public int GoldenKills;
     public int BossKills;
@@ -87,6 +88,7 @@ public static class RunCheckpoint
                 SelectedWeapon = Math.Max(0, (int)cfg.GetValue("checkpoint", "selected_weapon", 0)),
                 PerfectBluffCooldownLeft = SanitizeFloat((float)cfg.GetValue("checkpoint", "perfect_bluff", 0f)),
                 BloodChangeKillCount = Math.Max(0, (int)cfg.GetValue("checkpoint", "blood_kills", 0)),
+                ReviveUsed = (bool)cfg.GetValue("checkpoint", "revive_used", false),
                 CommonKills = Math.Max(0, (int)cfg.GetValue("checkpoint", "common_kills", 0)),
                 GoldenKills = Math.Max(0, (int)cfg.GetValue("checkpoint", "golden_kills", 0)),
                 BossKills = Math.Max(0, (int)cfg.GetValue("checkpoint", "boss_kills", 0)),
@@ -152,6 +154,7 @@ public static class RunCheckpoint
             cfg.SetValue("checkpoint", "selected_weapon", Math.Max(0, data.SelectedWeapon));
             cfg.SetValue("checkpoint", "perfect_bluff", SanitizeFloat(data.PerfectBluffCooldownLeft));
             cfg.SetValue("checkpoint", "blood_kills", Math.Max(0, data.BloodChangeKillCount));
+            cfg.SetValue("checkpoint", "revive_used", data.ReviveUsed);
             cfg.SetValue("checkpoint", "common_kills", Math.Max(0, data.CommonKills));
             cfg.SetValue("checkpoint", "golden_kills", Math.Max(0, data.GoldenKills));
             cfg.SetValue("checkpoint", "boss_kills", Math.Max(0, data.BossKills));
