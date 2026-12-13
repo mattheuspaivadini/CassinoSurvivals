@@ -56,7 +56,7 @@ public partial class ExitDoor : StaticBody2D
     {
         if (triggered || !IsOpen || body is not PlayerController) return;
         var gm = GameManager.Instance;
-        if (gm == null) return;
+        if (gm == null || gm.IsTransitioning) return;
 
         if (warnedUnspentChips && gm.Chips != warnedChipCount)
             warnedUnspentChips = false;

@@ -93,7 +93,11 @@ public partial class PlayerController : RigidBody2D
 		RunState.Changed += RefreshMaxHp;
 	}
 
-	public override void _ExitTree() => RunState.Changed -= RefreshMaxHp;
+	public override void _ExitTree()
+	{
+		RunState.Changed -= RefreshMaxHp;
+		if (Instance == this) Instance = null;
+	}
 
 	float ComputeMaxHp() => baseMaxHp * (MetaProgress.HpMultiplier + RunState.MaxHpBonus);
 
@@ -400,7 +404,8 @@ public partial class PlayerController : RigidBody2D
 
 	public void TakeDamage(float amount, bool isContact = false)
 	{
-		if (DebugGodMode || CurrentHp <= 0f || invulnTimer > 0f || GameManager.Instance.State != GameState.Playing) return;
+		var gm = GameManager.Instance;
+		if (DebugGodMode || CurrentHp <= 0f || invulnTimer > 0f || (gm != null && (gm.IsTransitioning || gm.State != GameState.Playing))) return;
 		// Blefe Perfeito (passiva #8): dash imune atravessa inimigos sem sofrer dano de contato.
 		if (isContact && IsBluffImmune) return;
 
@@ -415,7 +420,7 @@ public partial class PlayerController : RigidBody2D
 
 		if (CurrentHp <= 0f && TryRevive()) return;
 		EmitSignal(SignalName.HpChanged, CurrentHp, MaxHp);
-		if (CurrentHp <= 0f) GameManager.Instance.GameOver();
+		if (CurrentHp <= 0f) gm?.GameOver();
 	}
 
 	void TriggerFlipTablePulse()
@@ -437,13 +442,11 @@ public partial class PlayerController : RigidBody2D
 		}
 	}
 
-	bool reviveUsed;
-
 	/// <summary>Imortalidade (Loja Externa): 1x por partida, chance de voltar com parte do HP.</summary>
 	bool TryRevive()
 	{
-		if (reviveUsed || GD.Randf() >= MetaProgress.ReviveChance) return false;
-		reviveUsed = true;
+		if (RunState.ReviveUsed || GD.Randf() >= MetaProgress.ReviveChance) return false;
+		RunState.ReviveUsed = true;
 		CurrentHp = MaxHp * MetaProgress.ReviveHpFraction;
 		Flash(new Color(1f, 0.85f, 0.15f));
 		EmitSignal(SignalName.HpChanged, CurrentHp, MaxHp);
