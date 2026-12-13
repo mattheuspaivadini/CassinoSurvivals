@@ -19,7 +19,7 @@ public partial class Enemy : RigidBody2D
     public float DamageMultiplier => damageMultiplierUsed;
     public float HpMultiplier => hpMultiplierUsed;
     /// <summary>Velocidade de movimento (u/s) já com escala da fase e lentidão do Gelo no Copo.</summary>
-    public float MoveSpeed => Data.MoveSpeed * speedMultiplierUsed * (slowTimer > 0f ? PassiveRules.SlowSpeedMultiplier : 1f);
+    public float MoveSpeed => Data.MoveSpeed * speedMultiplierUsed * (slowTimer > 0f ? PassiveRules.SlowSpeedMultiplierFor(Data.IsBoss) : 1f);
     float speedMultiplierUsed = 1f;
     public bool IsDead => dead;
     public bool IsSlowed => slowTimer > 0f;

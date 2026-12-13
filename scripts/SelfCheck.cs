@@ -1050,8 +1050,10 @@ public static class SelfCheck
               Near(PassiveRules.DominoDamage(3200f, 3), PassiveRules.DominoMaxDamageAct3),
             "Efeito Dominó: dano em área com piso 15 e teto por Ato (60/110/180)");
 
-        // 3. Gelo no Copo (-30% velocidade por 1,5s)
-        Check(Near(PassiveRules.SlowSpeedMultiplier, 0.70f) && Near(PassiveRules.SlowDuration, 1.5f), "Gelo no Copo: -30% vel por 1,5s");
+        // 3. Gelo no Copo (-30% velocidade em comuns, -15% em Bosses por 1,5s)
+        Check(Near(PassiveRules.SlowSpeedMultiplierFor(false), 0.70f)
+            && Near(PassiveRules.SlowSpeedMultiplierFor(true), 0.85f)
+            && Near(PassiveRules.SlowDuration, 1.5f), "Gelo no Copo: -30% comuns / -15% Bosses por 1,5s");
 
         // 4. Mão Quente (acumulador em ticks de 0,30s sem perder dano com armas rápidas)
         var burn = new PassiveRules.BurnState();

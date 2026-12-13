@@ -22,8 +22,12 @@ public static class PassiveRules
     public const float DominoMaxDamageAct3 = 180f;
 
     // 3. Gelo no Copo
-    public const float SlowSpeedMultiplier = 0.70f; // -30% velocidade
+    public const float SlowSpeedMultiplier = 0.70f;     // -30% velocidade em comuns/Dourados
+    public const float BossSlowSpeedMultiplier = 0.85f; // -15% velocidade em Bosses
     public const float SlowDuration = 1.5f;
+
+    public static float SlowSpeedMultiplierFor(bool isBoss) =>
+        isBoss ? BossSlowSpeedMultiplier : SlowSpeedMultiplier;
 
     // 4. Mão Quente (acumulador em ticks de 0,25s–0,5s)
     public const float BurnDamageFraction = 0.30f;

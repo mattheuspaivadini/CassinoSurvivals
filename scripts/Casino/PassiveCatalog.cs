@@ -33,7 +33,7 @@ public static class PassiveCatalog
     {
         "Todas as armas ganham +1 de perfuração (70% de dano no alvo extra)",
         "Inimigos abatidos explodem em área (1,8u) causando 25% do HP máx. (teto 60/110/180 por Ato)",
-        "Projéteis aplicam -30% de velocidade por 1,5s",
+        "Projéteis aplicam -30% de velocidade (-15% em Bosses) por 1,5s",
         "Projéteis queimam: +30% do dano ao longo de 1,5s",
         "Todas as balas aplicam empurrão",
         "Arma guardada recarrega em 0,8s e +25% dano ao trocar (1,5s)",
