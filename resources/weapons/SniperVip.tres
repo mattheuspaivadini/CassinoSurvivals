@@ -1,4 +1,4 @@
-﻿[gd_resource type="Resource" script_class="WeaponData" format=3]
+[gd_resource type="Resource" script_class="WeaponData" format=3]
 
 [ext_resource type="Script" uid="uid://obuihq4yvepn" path="res://scripts/Resources/WeaponData.cs" id="1_s"]
 [ext_resource type="Texture2D" uid="uid://7xapttjxnbxr" path="res://assets/GunsAssetPack/Individual_Gun_Sprites/Black_and_White_Outline/SniperRifle.png" id="2_tex"]
