@@ -21,6 +21,7 @@ public partial class LoungeModalUI : CanvasLayer
     HBoxContainer optionsRow;
     readonly List<Button> options = new List<Button>(3);
     readonly List<TextureRect> optionIcons = new List<TextureRect>(3);
+    readonly List<Label> optionTitles = new List<Label>(3);
     readonly List<Label> optionLabels = new List<Label>(3);
     readonly Dictionary<string, Texture2D> texCache = new Dictionary<string, Texture2D>();
     Button actionButton, closeButton;
@@ -96,12 +97,12 @@ public partial class LoungeModalUI : CanvasLayer
             inner.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             inner.OffsetLeft = 12f; inner.OffsetRight = -12f;
             inner.OffsetTop = 12f; inner.OffsetBottom = -12f;
-            inner.AddThemeConstantOverride("separation", 8);
+            inner.AddThemeConstantOverride("separation", 6);
             b.AddChild(inner);
 
             var icon = new TextureRect
             {
-                CustomMinimumSize = new Vector2(210f, 210f),
+                CustomMinimumSize = new Vector2(184f, 184f),
                 SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
@@ -111,16 +112,30 @@ public partial class LoungeModalUI : CanvasLayer
             };
             inner.AddChild(icon);
 
-            var lbl = new Label
+            var titleLbl = new Label
             {
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                CustomMinimumSize = new Vector2(0f, 26f),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            titleLbl.AddThemeFontSizeOverride("font_size", 20);
+            titleLbl.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+            titleLbl.AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
+            CasinoUiTheme.ApplyOutline(titleLbl, 3, shadow: false);
+            inner.AddChild(titleLbl);
+
+            var lbl = new Label
+            {
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Top,
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 SizeFlagsVertical = Control.SizeFlags.ExpandFill,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
             lbl.AddThemeFontSizeOverride("font_size", 18);
-            lbl.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+            lbl.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
             lbl.AddThemeColorOverride("font_color", CasinoUiTheme.TextPrimary);
             CasinoUiTheme.ApplyOutline(lbl, 3, shadow: false);
             inner.AddChild(lbl);
@@ -128,6 +143,7 @@ public partial class LoungeModalUI : CanvasLayer
             optionsRow.AddChild(b);
             options.Add(b);
             optionIcons.Add(icon);
+            optionTitles.Add(titleLbl);
             optionLabels.Add(lbl);
         }
 
@@ -228,12 +244,18 @@ public partial class LoungeModalUI : CanvasLayer
         else if (station.StationType == LoungeStationType.Roulette) SpinRoulette();
     }
 
-    void SetOptionCard(int i, string text, string texPath)
+    void SetOptionCard(int i, string cardTitle, string texPath, string cardDesc = null)
     {
         var tex = LoadTexture(texPath);
         optionIcons[i].Texture = tex;
         optionIcons[i].Visible = tex != null;
-        optionLabels[i].Text = text;
+
+        bool hasDesc = !string.IsNullOrEmpty(cardDesc);
+        optionTitles[i].Text = cardTitle;
+        optionTitles[i].SizeFlagsVertical = hasDesc ? Control.SizeFlags.ShrinkBegin : Control.SizeFlags.ExpandFill;
+        optionTitles[i].AddThemeColorOverride("font_color", hasDesc ? CasinoUiTheme.GoldBright : CasinoUiTheme.TextPrimary);
+        optionLabels[i].Visible = hasDesc;
+        optionLabels[i].Text = cardDesc ?? string.Empty;
     }
 
     Texture2D LoadTexture(string resPath)
@@ -267,11 +289,7 @@ public partial class LoungeModalUI : CanvasLayer
         var ws = PlayerController.Instance?.GetNodeOrNull<WeaponSystem>("WeaponSystem");
         int slotIdx = UpgradeRoll.SlotIndexOf(target);
         if (ws != null && slotIdx < ws.Weapons.Count && ws.Weapons[slotIdx]?.Data != null)
-        {
-            string frame = SlotMachineUI.WeaponFramePath(ws.Weapons[slotIdx].Data);
-            if (target == UpgradeTarget.WeaponSlot1 || !frame.EndsWith("pistola.png"))
-                return frame;
-        }
+            return SlotMachineUI.WeaponFramePath(ws.Weapons[slotIdx].Data);
         return target == UpgradeTarget.WeaponSlot2
             ? "res://assets/molduras/armas/escopeta.png"
             : "res://assets/molduras/armas/pistola.png";
@@ -335,7 +353,7 @@ public partial class LoungeModalUI : CanvasLayer
             string stateTag = alreadyStored
                 ? "\nGUARDADA"
                 : (RunState.IsActive(t) ? $"\nAtiva ({Mathf.CeilToInt(RunState.TimeLeft(t))}s)" : "");
-            SetOptionCard(i, $"{header}\n{DrinkRules.DescribeBarShort(t, eff)}{stateTag}", DrinkFramePath(t));
+            SetOptionCard(i, header, DrinkFramePath(t), $"{DrinkRules.DescribeBarShort(t, eff)}{stateTag}");
             options[i].Disabled = !canPay || alreadyStored;
         }
     }
@@ -350,7 +368,6 @@ public partial class LoungeModalUI : CanvasLayer
         }
         if (!station.TryPay()) return;
         RunState.StoreDrink(t);
-        AudioManager.Instance?.PlaySelect();
         GameManager.Instance?.SaveLoungeCheckpoint();
         ShowBar();
         result.Text = $"{DrinkRules.Name(t)} guardada! Pressione [{DrinkKeyLabel(t)}] em combate para usar.";
@@ -416,7 +433,8 @@ public partial class LoungeModalUI : CanvasLayer
         string verb = roll.Stat == UpgradeStat.DashCooldown || roll.Stat == UpgradeStat.Reload ? "-" : "+";
         float effectivePct = UpgradeRoll.EffectiveFraction(roll.Stat, roll.Percent) * 100f;
         string pctLabel = Mathf.Abs(effectivePct - Mathf.Round(effectivePct)) < 0.05f ? $"{effectivePct:0}" : $"{effectivePct:0.#}";
-        result.Text = $"{UpgradeRoll.TargetName(roll.Target)}: {verb}{pctLabel}% {FormatUpgradeStatName(roll.Stat)} (permanente na run)";
+        string scaleNote = UpgradeRoll.IsScaledStat(roll.Stat) ? $" ({roll.Percent}% × 0,75)" : string.Empty;
+        result.Text = $"{UpgradeRoll.TargetName(roll.Target)}: {verb}{pctLabel}% {FormatUpgradeStatName(roll.Stat)}{scaleNote} (permanente na run)";
         body.Text = $"3 rolos: QUEM? · O QUÊ? · QUANTO? (5% a 30%)\n{ChipsLine}";
         busy = false;
         closeButton.Disabled = false;
@@ -479,7 +497,7 @@ public partial class LoungeModalUI : CanvasLayer
         for (int i = 0; i < offered.Count; i++)
         {
             var p = offered[i];
-            SetOptionCard(i, $"{PassiveCatalog.Name(p)}\n{PassiveCatalog.Description(p)}", PassiveFramePath(p));
+            SetOptionCard(i, PassiveCatalog.Name(p), PassiveFramePath(p), PassiveCatalog.Description(p));
             options[i].Disabled = false;
         }
         AudioManager.Instance?.PlaySlotWin();

@@ -68,6 +68,7 @@ public partial class TutorialController : Node
     bool initialAutoAim;
     bool goldenSpawned;
     bool goldenDead;
+    int storedDrinksAtStepStart;
     int prevSelectedWeapon;
     bool newWeaponMobsSpawned;
     int newWeaponKills;
@@ -140,7 +141,7 @@ public partial class TutorialController : Node
             AnchorLeft = 0f, AnchorRight = 0f,
             AnchorTop = 0f, AnchorBottom = 0f,
             OffsetLeft = 14f, OffsetRight = 434f,
-            OffsetTop = 86f, OffsetBottom = 312f,
+            OffsetTop = 88f, OffsetBottom = 314f,
             MouseFilter = Control.MouseFilterEnum.Pass,
         };
         CasinoUiTheme.StylePanel(trackerCard, CasinoUiTheme.Gold, marginH: 14, marginV: 11, bgAlpha: 0.92f);
@@ -226,8 +227,22 @@ public partial class TutorialController : Node
         col.AddChild(miniListCol);
     }
 
+    void UpdateTrackerVerticalOffset()
+    {
+        if (trackerCard == null || !IsInstanceValid(trackerCard)) return;
+        float topLeftBottom = HUD.Instance != null && IsInstanceValid(HUD.Instance)
+            ? HUD.Instance.TopLeftPanelBottom
+            : 76f;
+        float desiredTop = Mathf.Max(88f, topLeftBottom + 12f);
+        if (Mathf.IsEqualApprox(trackerCard.OffsetTop, desiredTop)) return;
+        float height = Mathf.Max(226f, trackerCard.OffsetBottom - trackerCard.OffsetTop);
+        trackerCard.OffsetTop = desiredTop;
+        trackerCard.OffsetBottom = desiredTop + height;
+    }
+
     public override void _Process(double delta)
     {
+        UpdateTrackerVerticalOffset();
         var gm = GameManager.Instance;
         if (gm == null || gm.State != GameState.Playing || GetTree().Paused) return;
 
@@ -310,8 +325,12 @@ public partial class TutorialController : Node
 
         if (Step == TutorialStep.ToggleAim)
             initialAutoAim = AimSettings.Auto;
-        else if (Step == TutorialStep.UseDrink && !AnyStoredDrink())
-            RunState.StoreDrink(DrinkType.Damage);
+        else if (Step == TutorialStep.UseDrink)
+        {
+            if (CountStoredDrinks() == 0)
+                RunState.StoreDrink(DrinkType.Damage);
+            storedDrinksAtStepStart = CountStoredDrinks();
+        }
         else if (Step == TutorialStep.SwitchWeapon && ws != null)
             prevSelectedWeapon = ws.Selected;
         else if (Step == TutorialStep.ExitDoor)
@@ -418,14 +437,18 @@ public partial class TutorialController : Node
         }
     }
 
-    static bool AnyStoredDrink() =>
-        RunState.HasStoredDrink(DrinkType.Heal)
-        || RunState.HasStoredDrink(DrinkType.Damage)
-        || RunState.HasStoredDrink(DrinkType.Speed);
+    static int CountStoredDrinks()
+    {
+        int count = 0;
+        for (int i = 0; i < DrinkRules.Count; i++)
+            if (RunState.HasStoredDrink((DrinkType)i)) count++;
+        return count;
+    }
 
     void TickUseDrink()
     {
-        if (!AnyStoredDrink())
+        int current = CountStoredDrinks();
+        if (current == 0 || current < storedDrinksAtStepStart)
             CompleteCurrentStep();
     }
 

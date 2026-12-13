@@ -45,7 +45,7 @@ public partial class Telegraph : Node2D
     public override void _Process(double delta)
     {
         if (cancelled != null && cancelled()) { QueueFree(); return; }
-        if (GameManager.Instance != null && GameManager.Instance.State != GameState.Playing) return;
+        if (GameManager.Instance != null && (GameManager.Instance.State != GameState.Playing || GameManager.Instance.IsSandboxEnemiesPaused)) return;
 
         if (follow != null && IsInstanceValid(follow)) a = follow.GlobalPosition;
         timer += (float)delta;

@@ -300,7 +300,7 @@ public partial class HordeDirector : Node
 
     public override void _Process(double delta)
     {
-        if (GameManager.Instance.State != GameState.Playing) return;
+        if (GameManager.Instance.State != GameState.Playing || GameManager.Instance.IsSandboxEnemiesPaused) return;
         float dt = (float)delta;
 
         switch (phase)
@@ -348,7 +348,7 @@ public partial class HordeDirector : Node
         EnemySpeedMultiplier = DifficultyRules.SpeedScale(round);
         if (!sandboxStageMode && !(GameManager.Instance?.TutorialActive ?? false))
         {
-            var openBarDrink = RunState.GrantRandomOpenBarDrink();
+            var openBarDrink = GameManager.Instance?.ConsumePendingOpenBarAnnouncement();
             if (openBarDrink.HasValue && PlayerController.Instance != null && IsInstanceValid(PlayerController.Instance))
                 GameFeel.FloatingText(PlayerController.Instance, PlayerController.Instance.GlobalPosition + new Vector2(0f, -32f),
                     $"+1 {DrinkRules.Name(openBarDrink.Value)} (Open Bar)!", GameFeel.Gold);

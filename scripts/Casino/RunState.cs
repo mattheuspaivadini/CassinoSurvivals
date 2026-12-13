@@ -62,6 +62,7 @@ public static class RunState
         Array.Clear(drinkTimers, 0, drinkTimers.Length);
         Array.Clear(storedDrinks, 0, storedDrinks.Length);
         Array.Clear(bonuses, 0, bonuses.Length);
+        Array.Clear(slotBonuses, 0, slotBonuses.Length);
         passives.Clear();
         SavedWeapons.Clear();
 
@@ -77,6 +78,15 @@ public static class RunState
         }
 
         for (int i = 0; i < bonuses.Length && i < data.Bonuses.Length; i++) bonuses[i] = data.Bonuses[i];
+        for (int slot = 0; slot < 2; slot++)
+        {
+            for (int idx = 0; idx < UpgradeRoll.StatsPerTarget; idx++)
+            {
+                int flat = slot * UpgradeRoll.StatsPerTarget + idx;
+                if (flat < data.SlotBonuses.Length)
+                    slotBonuses[slot, idx] = data.SlotBonuses[flat];
+            }
+        }
         for (int i = 0; i < drinkTimers.Length && i < data.DrinkTimers.Length; i++) drinkTimers[i] = data.DrinkTimers[i];
         for (int i = 0; i < storedDrinks.Length && i < data.StoredDrinks.Length; i++) storedDrinks[i] = data.StoredDrinks[i];
         foreach (var passive in data.Passives)
@@ -117,6 +127,7 @@ public static class RunState
     public static float TimeLeft(DrinkType t) => drinkTimers[(int)t];
     public static bool IsActive(DrinkType t) => drinkTimers[(int)t] > 0f;
     public static bool HasStoredDrink(DrinkType t) => storedDrinks[(int)t];
+    public static bool AllDrinksStored => storedDrinks[0] && storedDrinks[1] && storedDrinks[2];
 
     /// <summary>Guarda até 1 bebida de cada tipo no inventário para uso tático em combate (Z/X/C).</summary>
     public static bool StoreDrink(DrinkType t)
@@ -195,12 +206,28 @@ public static class RunState
 
     public static float Bonus(UpgradeStat s) => bonuses[(int)s];
 
+    /// <summary>Bônus exclusivo do slot (sem somar o bônus global de <c>bonuses[]</c>); usado na serialização de checkpoint.</summary>
+    public static float RawSlotBonus(int slotIndex, UpgradeStat s)
+    {
+        int weaponStatIdx = (int)s - UpgradeRoll.StatsPerTarget;
+        if (weaponStatIdx < 0 || weaponStatIdx >= UpgradeRoll.StatsPerTarget) return 0f;
+        int clampedSlot = Math.Clamp(slotIndex, 0, 1);
+        return slotBonuses[clampedSlot, weaponStatIdx];
+    }
+
     public static float SlotBonus(int slotIndex, UpgradeStat s)
     {
         int weaponStatIdx = (int)s - UpgradeRoll.StatsPerTarget;
         if (weaponStatIdx < 0 || weaponStatIdx >= UpgradeRoll.StatsPerTarget) return 0f;
         int clampedSlot = Math.Clamp(slotIndex, 0, 1);
         return bonuses[(int)s] + slotBonuses[clampedSlot, weaponStatIdx];
+    }
+
+    /// <summary>Ajuste direto sem escala 0,75x para o painel de atributos do Modo Sandbox.</summary>
+    public static void AddRawBonus(UpgradeStat stat, float delta)
+    {
+        bonuses[(int)stat] = Math.Max(0f, bonuses[(int)stat] + delta);
+        Changed?.Invoke();
     }
 
     public static void ApplyUpgrade(UpgradeResult r)
@@ -307,8 +334,10 @@ public static class RunState
     public static float DashCooldownMultiplier => Math.Max(MinDashCooldownMultiplier, 1f / (1f + Math.Max(0f, Bonus(UpgradeStat.DashCooldown))));
     public static float WeaponMagazineMultiplier(int slotIndex) => 1f + SlotBonus(slotIndex, UpgradeStat.Magazine);
     public static float MagazineMultiplier => WeaponMagazineMultiplier(0);
+    public static float PermanentWeaponReloadMultiplier(int slotIndex) =>
+        Math.Max(MinTimeMultiplier, 1f / (1f + Math.Max(0f, SlotBonus(slotIndex, UpgradeStat.Reload))));
     public static float WeaponReloadMultiplier(int slotIndex) =>
-        Math.Max(MinTimeMultiplier, (1f / (1f + Math.Max(0f, SlotBonus(slotIndex, UpgradeStat.Reload)))) * DrinkReloadMultiplier);
+        Math.Max(MinTimeMultiplier, PermanentWeaponReloadMultiplier(slotIndex) * DrinkReloadMultiplier);
     public static float ReloadMultiplier => WeaponReloadMultiplier(0);
     public static float MaxHpBonus => Bonus(UpgradeStat.MaxHp);
 
@@ -317,7 +346,7 @@ public static class RunState
     {
         UpgradeStat.MoveSpeed => Bonus(UpgradeStat.MoveSpeed) >= MaxMoveSpeedMultiplier - 1f - 0.0001f,
         UpgradeStat.DashCooldown => DashCooldownMultiplier <= MinDashCooldownMultiplier + 0.0001f,
-        UpgradeStat.Reload => WeaponReloadMultiplier(UpgradeRoll.SlotIndexOf(target)) <= MinTimeMultiplier + 0.0001f,
+        UpgradeStat.Reload => PermanentWeaponReloadMultiplier(UpgradeRoll.SlotIndexOf(target)) <= MinTimeMultiplier + 0.0001f,
         _ => false,
     };
 }

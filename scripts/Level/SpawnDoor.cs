@@ -119,6 +119,7 @@ public partial class SpawnDoor : Node2D
 
     public override void _Process(double delta)
     {
+        if (GameManager.Instance != null && (GameManager.Instance.State != GameState.Playing || GameManager.Instance.IsSandboxEnemiesPaused)) return;
         float dt = (float)delta;
         switch (state)
         {

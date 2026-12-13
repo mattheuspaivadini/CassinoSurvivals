@@ -30,7 +30,7 @@ public partial class EnemySandboxUI : CanvasLayer
 
     PanelContainer panel;
     Button collapsedPill;
-    Button goldenButton, godModeButton, forceLockButton, forceFuryButton, finishStageButton;
+    Button goldenButton, godModeButton, pauseAllButton, pauseEnemiesButton, pauseWeaponsButton, forceLockButton, forceFuryButton, finishStageButton;
     Label statusLabel, stageLabel, bossInfoLabel;
 
     const int StatStepPercent = 10;
@@ -107,6 +107,10 @@ public partial class EnemySandboxUI : CanvasLayer
                 HealPlayer();
                 GetViewport().SetInputAsHandled();
                 break;
+            case Key.P:
+                TogglePauseAll();
+                GetViewport().SetInputAsHandled();
+                break;
             case Key.F6:
                 ForceBossLock();
                 GetViewport().SetInputAsHandled();
@@ -129,7 +133,7 @@ public partial class EnemySandboxUI : CanvasLayer
         {
             Text = "SANDBOX [F1]",
             AnchorLeft = 1f, AnchorRight = 1f, AnchorTop = 0f, AnchorBottom = 0f,
-            OffsetLeft = -182f, OffsetRight = -16f, OffsetTop = 148f, OffsetBottom = 188f,
+            OffsetLeft = -232f, OffsetRight = -16f, OffsetTop = 148f, OffsetBottom = 188f,
             FocusMode = Control.FocusModeEnum.None,
             Visible = false,
         };
@@ -177,6 +181,17 @@ public partial class EnemySandboxUI : CanvasLayer
         godModeButton = MakeButton("GOD: OFF [I]", ToggleGodMode, UiTone.Slate, 12);
         optRow.AddChild(goldenButton);
         optRow.AddChild(godModeButton);
+
+        pauseAllButton = MakeButton("PAUSAR TUDO [P]", TogglePauseAll, UiTone.Slate, 12);
+        col.AddChild(pauseAllButton);
+
+        var pauseSplitRow = new HBoxContainer();
+        pauseSplitRow.AddThemeConstantOverride("separation", 6);
+        col.AddChild(pauseSplitRow);
+        pauseEnemiesButton = MakeButton("INIMIGOS: ATIVOS", TogglePauseEnemies, UiTone.Slate, 11);
+        pauseWeaponsButton = MakeButton("ARMAS: ATIVAS", TogglePauseWeapons, UiTone.Slate, 11);
+        pauseSplitRow.AddChild(pauseEnemiesButton);
+        pauseSplitRow.AddChild(pauseWeaponsButton);
 
         var stageRow = new HBoxContainer();
         stageRow.AddThemeConstantOverride("separation", 6);
@@ -478,9 +493,10 @@ public partial class EnemySandboxUI : CanvasLayer
         int current = Mathf.RoundToInt(RunState.Bonus(stat) * 100f);
         int delta = Mathf.Max(percent, -current);
         if (delta == 0) return;
-        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, stat, delta));
+        RunState.AddRawBonus(stat, delta / 100f);
         RefreshStats();
-        SetStatus($"{StatName(stat)}: +{current + delta}%");
+        int updated = Mathf.RoundToInt(RunState.Bonus(stat) * 100f);
+        SetStatus($"{StatName(stat)}: +{updated}%");
     }
 
     void RefreshPassives()
@@ -659,6 +675,37 @@ public partial class EnemySandboxUI : CanvasLayer
             PlayerController.Instance.DebugGodMode = godMode;
         RefreshStateLabels();
         SetStatus(godMode ? "God Mode ATIVADO (sem dano)" : "God Mode DESATIVADO");
+    }
+
+    void TogglePauseAll()
+    {
+        var gm = GameManager.Instance;
+        if (gm == null) return;
+        bool bothPaused = gm.IsSandboxEnemiesPaused && gm.IsSandboxWeaponsPaused;
+        bool next = !bothPaused;
+        gm.SetSandboxPause(next, next);
+        RefreshStateLabels();
+        SetStatus(next ? "TUDO PAUSADO (inimigos, spawns e armas)" : "Inimigos e armas RETOMADOS");
+    }
+
+    void TogglePauseEnemies()
+    {
+        var gm = GameManager.Instance;
+        if (gm == null) return;
+        bool next = !gm.IsSandboxEnemiesPaused;
+        gm.SetSandboxPause(next, gm.IsSandboxWeaponsPaused);
+        RefreshStateLabels();
+        SetStatus(next ? "Inimigos e spawns PAUSADOS" : "Inimigos e spawns RETOMADOS");
+    }
+
+    void TogglePauseWeapons()
+    {
+        var gm = GameManager.Instance;
+        if (gm == null) return;
+        bool next = !gm.IsSandboxWeaponsPaused;
+        gm.SetSandboxPause(gm.IsSandboxEnemiesPaused, next);
+        RefreshStateLabels();
+        SetStatus(next ? "Armas do jogador PAUSADAS" : "Armas do jogador RETOMADAS");
     }
 
     void ChangeStage(int delta)
@@ -858,6 +905,24 @@ public partial class EnemySandboxUI : CanvasLayer
 
         godModeButton.Text = godMode ? "GOD: ON [I]" : "GOD: OFF [I]";
         CasinoUiTheme.StyleButton(godModeButton, godMode ? UiTone.Cyan : UiTone.Slate, fontSize: 12, minHeight: 34f);
+
+        var gm = GameManager.Instance;
+        bool enemiesPaused = gm?.IsSandboxEnemiesPaused == true;
+        bool weaponsPaused = gm?.IsSandboxWeaponsPaused == true;
+        bool allPaused = enemiesPaused && weaponsPaused;
+        bool anyPaused = enemiesPaused || weaponsPaused;
+
+        pauseAllButton.Text = allPaused ? "RETOMAR TUDO [P]" : "PAUSAR TUDO [P]";
+        CasinoUiTheme.StyleButton(pauseAllButton, allPaused ? UiTone.Gold : UiTone.Slate, fontSize: 12, minHeight: 34f);
+
+        pauseEnemiesButton.Text = enemiesPaused ? "INIMIGOS: PAUSA" : "INIMIGOS: ATIVOS";
+        CasinoUiTheme.StyleButton(pauseEnemiesButton, enemiesPaused ? UiTone.Crimson : UiTone.Slate, fontSize: 11, minHeight: 32f);
+
+        pauseWeaponsButton.Text = weaponsPaused ? "ARMAS: PAUSA" : "ARMAS: ATIVAS";
+        CasinoUiTheme.StyleButton(pauseWeaponsButton, weaponsPaused ? UiTone.Crimson : UiTone.Slate, fontSize: 11, minHeight: 32f);
+
+        if (collapsedPill != null)
+            collapsedPill.Text = anyPaused ? "SANDBOX [PAUSA] [F1]" : "SANDBOX [F1]";
 
         var (hpScale, dmgScale) = EnemySandboxRules.StageScaling(stageScale);
         stageLabel.Text = $"F{stageScale} (HP {hpScale:0.00}x · Dano {dmgScale:0.00}x)";

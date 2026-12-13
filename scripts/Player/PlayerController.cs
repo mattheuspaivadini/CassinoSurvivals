@@ -307,7 +307,6 @@ public partial class PlayerController : RigidBody2D
 	public override void _Process(double delta)
 	{
 		float dt = (float)delta;
-		if (bluffSpeedTimer > 0f) bluffSpeedTimer = Mathf.Max(0f, bluffSpeedTimer - dt);
 		if (invulnTimer > 0f) invulnTimer = Mathf.Max(0f, invulnTimer - dt);
 		if (flashTimer > 0f) flashTimer = Mathf.Max(0f, flashTimer - dt);
 

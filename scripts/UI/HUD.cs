@@ -9,6 +9,7 @@ using Godot;
 public partial class HUD : CanvasLayer
 {
     public static HUD Instance { get; private set; }
+    public float TopLeftPanelBottom => topLeftBackdrop != null && IsInstanceValid(topLeftBackdrop) ? topLeftBackdrop.OffsetBottom : 76f;
     public const float CriticalHpThreshold = 0.25f;
 
     [Export] public WeaponSystem WeaponSystem { get; set; }
@@ -1098,7 +1099,7 @@ public partial class HUD : CanvasLayer
         {
             AnchorLeft = 0.5f, AnchorRight = 0.5f,
             AnchorTop = 0f, AnchorBottom = 0f,
-            OffsetLeft = -620f, OffsetRight = 620f,
+            OffsetLeft = -500f, OffsetRight = 500f,
             OffsetTop = 144f, OffsetBottom = 238f,
             MouseFilter = Control.MouseFilterEnum.Ignore,
             ZIndex = 30,

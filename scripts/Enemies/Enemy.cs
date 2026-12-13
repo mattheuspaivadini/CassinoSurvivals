@@ -150,6 +150,11 @@ public partial class Enemy : RigidBody2D
         if (dead) return;
         var player = PlayerController.Instance;
         if (player == null || (GameManager.Instance != null && GameManager.Instance.State != GameState.Playing)) return;
+        if (GameManager.Instance != null && GameManager.Instance.IsSandboxEnemiesPaused)
+        {
+            LinearVelocity = Vector2.Zero;
+            return;
+        }
         float dt = (float)delta;
 
         Vector2 pos = GlobalPosition;
@@ -456,7 +461,7 @@ public partial class Enemy : RigidBody2D
         if (dead) return;
         float dt = (float)delta;
 
-        bool playing = GameManager.Instance == null || GameManager.Instance.State == GameState.Playing;
+        bool playing = GameManager.Instance == null || (GameManager.Instance.State == GameState.Playing && !GameManager.Instance.IsSandboxEnemiesPaused);
         if (playing)
         {
             if (allInKnockbackCooldown > 0f) allInKnockbackCooldown = Mathf.Max(0f, allInKnockbackCooldown - dt);
@@ -686,7 +691,7 @@ public partial class Enemy : RigidBody2D
     void TriggerExplosion(bool dealBlastDamage)
     {
         float blastPx = Data.ExplosionRadius * Units.Px;
-        if (dealBlastDamage && PlayerController.Instance != null)
+        if (dealBlastDamage && PlayerController.Instance != null && !(GameManager.Instance?.IsSandboxEnemiesPaused == true))
         {
             var player = PlayerController.Instance;
             float reach = blastPx + player.RadiusPx;

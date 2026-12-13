@@ -42,6 +42,7 @@ public partial class GameManager : Node
     public const int ScorePerDollar = 100;
     public const float HardcoreDollarBonusFraction = 0.30f;
     public static readonly int[] ScoreChipMilestones = { 2500, 6000, 12000, 20000 };
+    DrinkType? pendingOpenBarDrinkAnnouncement;
     public int CommonKills { get; private set; }
     public int GoldenKills { get; private set; }
     public int BossKills { get; private set; }
@@ -58,6 +59,18 @@ public partial class GameManager : Node
     public bool EnemySandboxActive { get; private set; }
     /// <summary>Fase (1..15) executada dentro do Modo Sandbox (0 = arena livre sem horda).</summary>
     public int SandboxStageToRun { get; private set; }
+    /// <summary>Sandbox: pausa independente de inimigos/spawns/ataques e de armas do jogador (persiste entre salas do Sandbox).</summary>
+    public bool SandboxPauseEnemies { get; private set; }
+    public bool SandboxPauseWeapons { get; private set; }
+    public bool IsSandboxEnemiesPaused => EnemySandboxActive && SandboxPauseEnemies;
+    public bool IsSandboxWeaponsPaused => EnemySandboxActive && SandboxPauseWeapons;
+
+    public void SetSandboxPause(bool enemies, bool weapons)
+    {
+        SandboxPauseEnemies = EnemySandboxActive && enemies;
+        SandboxPauseWeapons = EnemySandboxActive && weapons;
+        if (SandboxPauseEnemies) AudioManager.Instance?.StopCombatLoops();
+    }
     /// <summary>Modo Hardcore (issue #30): desativa a Loja Externa, trava a Sorte em Nv 0 e remove a Imortalidade.</summary>
     public bool IsHardcoreMode => MetaProgress.HardcoreRun;
     /// <summary>Indica se a cutscene deve levar à Fase 0 (Tutorial) antes da Fase 1 na 1ª run normal.</summary>
@@ -108,21 +121,30 @@ public partial class GameManager : Node
         RunState.Tick((float)delta, tickDrinks: !InLounge);
     }
 
+    public DrinkType? ConsumePendingOpenBarAnnouncement()
+    {
+        var d = pendingOpenBarDrinkAnnouncement;
+        pendingOpenBarDrinkAnnouncement = null;
+        return d;
+    }
+
     public void AddScore(int amount)
     {
         if (amount <= 0) return;
         Score += amount;
-        EmitSignal(SignalName.ScoreChanged, Score);
-        if (TutorialActive || EnemySandboxActive || State == GameState.GameOver || State == GameState.Victory) return;
-        while (ScoreMilestoneIndex < ScoreChipMilestones.Length && Score >= ScoreChipMilestones[ScoreMilestoneIndex])
+        if (!TutorialActive && !EnemySandboxActive && State != GameState.GameOver && State != GameState.Victory)
         {
-            ScoreMilestoneIndex++;
-            AddChips(1);
-            var p = PlayerController.Instance;
-            if (p != null && GodotObject.IsInstanceValid(p))
-                GameFeel.FloatingText(p, p.GlobalPosition + new Vector2(0f, -34f), "JACKPOT DE PONTOS! +1 FICHA", GameFeel.Gold);
-            AudioManager.Instance?.PlayJackpot();
+            while (ScoreMilestoneIndex < ScoreChipMilestones.Length && Score >= ScoreChipMilestones[ScoreMilestoneIndex])
+            {
+                ScoreMilestoneIndex++;
+                AddChips(1);
+                var p = PlayerController.Instance;
+                if (p != null && GodotObject.IsInstanceValid(p))
+                    GameFeel.FloatingText(p, p.GlobalPosition + new Vector2(0f, -34f), "JACKPOT DE PONTOS! +1 FICHA", GameFeel.Gold);
+                AudioManager.Instance?.PlayJackpot();
+            }
         }
+        EmitSignal(SignalName.ScoreChanged, Score);
     }
 
     void SyncScoreMilestoneIndex()
@@ -216,6 +238,7 @@ public partial class GameManager : Node
         if (!EnemySandboxActive && !TutorialActive) RunCheckpoint.Delete(); // Nova Partida descarta o checkpoint anterior
         MetaProgress.HardcoreRun = hardcore;
         Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
+        pendingOpenBarDrinkAnnouncement = null;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
         CurrentStage = 1;
@@ -225,6 +248,7 @@ public partial class GameManager : Node
         tutorialReturnToMenu = false;
         EnemySandboxActive = false;
         SandboxStageToRun = 0;
+        SandboxPauseEnemies = SandboxPauseWeapons = false;
         LoungeStation.RouletteUsesInRun = 0;
         LoungeStation.RouletteUsesInCurrentLounge = 0;
         RunState.Reset();
@@ -242,6 +266,7 @@ public partial class GameManager : Node
         if (transitioning) return;
         MetaProgress.HardcoreRun = false;
         Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
+        pendingOpenBarDrinkAnnouncement = null;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
         CurrentStage = 0;
@@ -249,6 +274,7 @@ public partial class GameManager : Node
         CampaignActive = false;
         EnemySandboxActive = false;
         SandboxStageToRun = 0;
+        SandboxPauseEnemies = SandboxPauseWeapons = false;
         TutorialActive = true;
         tutorialReturnToMenu = returnToMenuOnFinish;
         LoungeStation.RouletteUsesInRun = 0;
@@ -269,6 +295,7 @@ public partial class GameManager : Node
         TutorialActive = false;
         tutorialReturnToMenu = false;
         Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
+        pendingOpenBarDrinkAnnouncement = null;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
         RunState.Reset();
@@ -286,6 +313,7 @@ public partial class GameManager : Node
         if (transitioning) return;
         MetaProgress.HardcoreRun = false;
         Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
+        pendingOpenBarDrinkAnnouncement = null;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
         CurrentStage = 1;
@@ -295,6 +323,7 @@ public partial class GameManager : Node
         tutorialReturnToMenu = false;
         EnemySandboxActive = true;
         SandboxStageToRun = 0;
+        SandboxPauseEnemies = SandboxPauseWeapons = false;
         LoungeStation.RouletteUsesInRun = 0;
         LoungeStation.RouletteUsesInCurrentLounge = 0;
         RunState.Reset();
@@ -329,6 +358,7 @@ public partial class GameManager : Node
         if (transitioning) return;
         MetaProgress.HardcoreRun = false;
         Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
+        pendingOpenBarDrinkAnnouncement = null;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
         CurrentStage = 1;
@@ -338,6 +368,7 @@ public partial class GameManager : Node
         tutorialReturnToMenu = false;
         EnemySandboxActive = false;
         SandboxStageToRun = 0;
+        SandboxPauseEnemies = SandboxPauseWeapons = false;
         LoungeStation.RouletteUsesInRun = 0;
         LoungeStation.RouletteUsesInCurrentLounge = 0;
         RunState.Reset();
@@ -368,6 +399,8 @@ public partial class GameManager : Node
             CurrentStage = Mathf.Clamp(CurrentStage + 1, 1, CampaignRules.TotalStages);
             InLounge = false;
             LoungeStation.RouletteUsesInCurrentLounge = 0;
+            // Open Bar: sorteia 1 bebida aleatória antes do checkpoint da próxima fase (impede re-rolagem via CONTINUAR).
+            pendingOpenBarDrinkAnnouncement = RunState.GrantRandomOpenBarDrink();
             SaveStageCheckpoint(); // snapshot exato de entrada da próxima fase
             TransitionTo(CampaignRules.ForStage(CurrentStage).ScenePath);
             return;
@@ -435,6 +468,14 @@ public partial class GameManager : Node
 
         foreach (UpgradeStat stat in Enum.GetValues(typeof(UpgradeStat)))
             data.Bonuses[(int)stat] = RunState.Bonus(stat);
+        for (int slot = 0; slot < 2; slot++)
+        {
+            for (int idx = 0; idx < UpgradeRoll.StatsPerTarget; idx++)
+            {
+                var weaponStat = UpgradeRoll.StatFor(slot == 0 ? UpgradeTarget.WeaponSlot1 : UpgradeTarget.WeaponSlot2, idx);
+                data.SlotBonuses[slot * UpgradeRoll.StatsPerTarget + idx] = RunState.RawSlotBonus(slot, weaponStat);
+            }
+        }
         foreach (var passive in RunState.Passives) data.Passives.Add(passive);
         foreach (DrinkType drink in Enum.GetValues(typeof(DrinkType)))
         {
@@ -461,6 +502,7 @@ public partial class GameManager : Node
         Chips = data.Chips;
         RunDollars = data.RunDollars;
         CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = 0;
+        pendingOpenBarDrinkAnnouncement = null;
         SyncScoreMilestoneIndex();
         CommonKills = data.CommonKills;
         GoldenKills = data.GoldenKills;
@@ -473,6 +515,7 @@ public partial class GameManager : Node
         tutorialReturnToMenu = false;
         EnemySandboxActive = false;
         SandboxStageToRun = 0;
+        SandboxPauseEnemies = SandboxPauseWeapons = false;
         LoungeStation.RouletteUsesInRun = data.RouletteUsesInRun;
         LoungeStation.RouletteUsesInCurrentLounge = InLounge ? data.RouletteUsesInRoom : 0;
         RunState.Restore(data);

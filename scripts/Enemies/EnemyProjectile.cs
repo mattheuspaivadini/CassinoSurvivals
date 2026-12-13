@@ -58,7 +58,7 @@ public partial class EnemyProjectile : Node2D
 
     public override void _Process(double delta)
     {
-        if (GameManager.Instance != null && GameManager.Instance.State != GameState.Playing) return;
+        if (GameManager.Instance != null && (GameManager.Instance.State != GameState.Playing || GameManager.Instance.IsSandboxEnemiesPaused)) return;
         float dt = (float)delta;
         life -= dt;
         if (life <= 0f) { QueueFree(); return; }
