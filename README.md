@@ -11,306 +11,288 @@ Um *survivor-like* 2D top-down feito em **Godot 4.7.2 Mono (C# / .NET 10)**: a f
 ![C%23](https://img.shields.io/badge/C%23-.NET%2010-239120?logo=csharp&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows-x64-0078D6?logo=windows&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-x64-FCC624?logo=linux&logoColor=black)
+[![Itch.io](https://img.shields.io/badge/Download-Itch.io-FA5C5C?logo=itchdotio&logoColor=white)](https://SEU-USUARIO.itch.io/cassino-survivals)
 [![GitHub Projects](https://img.shields.io/badge/Quadro%20de%20Tarefas-GitHub%20Projects-8250DF?logo=github)](https://github.com/users/mattheuspaivadini/projects/5)
 
 </div>
 
 ---
 
-## Visão Geral e Tema
+## Visão Geral
 
-Cassino Survivals coloca o jogador no papel de um apostador que precisa atravessar **3 Atos** de um
-cassino neon tomado por hordas. Cada fase é uma arena com portas que se abrem, hordas que crescem em
-ritmo e potência, e uma **Sala de Descanso** entre os combates onde você investe as fichas conquistadas
-em melhorias, armas, bebidas e passivas da roleta. A cada 5 fases surge um **chefe** — vencer o chefe do
-Ato 3 encerra a campanha.
+**Cassino Survivals** coloca você no papel de um apostador preso em um cassino neon dominado por hordas.
+A campanha atravessa **3 Atos (15 fases)** com ritmo crescente, **Salas de Descanso** entre os combates
+para montar sua build com fichas e **3 Chefes** com padrões telegrafados e fases de invulnerabilidade.
 
-| Ficha técnica | Valor |
-|---|---|
-| Engine | Godot 4.7.2 (Mono / .NET) |
-| Linguagem | C# (.NET 10.0) |
-| Renderer | `gl_compatibility` (pensado para GPU integrada) |
-| Resolução base | 1920×1080 (janela padrão 1280×720, `canvas_items`) |
-| Meta de FPS | 60 |
-| Cena inicial | `scenes/MainMenu.tscn` |
+- **Mecânica central:** movimentar-se pela arena usando dash e cobertura para sobreviver a hordas crescentes enquanto dispara com até 2 armas equipadas, coletando fichas e dinheiro para evoluir a build entre as fases.
+- **Objetivo:** atravessar os 3 Atos do cassino (Salão das Fichas, Mesa High Stakes e Sala VIP), derrotando as hordas e os 3 chefes.
+- **Condição de vitória:** derrotar o chefe final na Fase 15 (**Máquina Caça-Níquel**).
+- **Condição de derrota:** ter o HP zerado em combate (sem efeito de reviver disponível).
+
+---
+
+## Como Baixar e Jogar (Itch.io)
+
+> **Não é necessário instalar Godot nem .NET** — as builds distribuídas já incluem tudo o que o jogo precisa (*self-contained*).
+
+Baixe a versão para o seu sistema na página oficial do projeto no Itch.io:
+
+- **Download (Windows x64 e Linux x64):** [https://SEU-USUARIO.itch.io/cassino-survivals](https://SEU-USUARIO.itch.io/cassino-survivals) *(substituir pela URL publicada no Itch.io)*
+
+### Windows x64 *(build principal)*
+1. Baixe **`CassinoSurvivals-Windows.zip`** no Itch.io.
+2. **Extraia todo o conteúdo do `.zip`** para uma pasta antes de abrir *(não execute o `.exe` diretamente de dentro do `.zip`)*.
+3. Mantenha a pasta **`data_CassinoSurvivals_windows_x86_64`** junto ao executável **`CassinoSurvivals.exe`**.
+4. Execute **`CassinoSurvivals.exe`**.
+   - *Nota sobre o Windows SmartScreen:* por ser um executável independente sem certificado comercial, o Windows pode exibir *"O Windows protegeu o computador"*. Clique em **Mais informações → Executar assim mesmo**.
+
+### Linux x64 *(download alternativo)*
+1. Baixe **`CassinoSurvivals-Linux.zip`** no Itch.io.
+2. Extraia todo o conteúdo mantendo a pasta **`data_CassinoSurvivals_linuxbsd_x86_64`** junto ao executável **`CassinoSurvivals.x86_64`**.
+3. Execute **`./CassinoSurvivals.x86_64`** pelo terminal ou por duplo clique.
+   - Se o gerenciador de arquivos remover a permissão de execução ao extrair, rode:
+     ```bash
+     chmod +x CassinoSurvivals.x86_64
+     ./CassinoSurvivals.x86_64
+     ```
 
 ---
 
 ## Controles
 
-A mira é **automática** por padrão (a arma dispara no inimigo mais próximo). A tecla **T** alterna entre
-mira automática e mira pelo mouse. O jogador carrega **2 slots de arma** simultâneos.
+A mira é **automática** por padrão (a arma dispara no inimigo mais próximo com linha de tiro livre). Pressione **T** a qualquer momento para alternar entre mira automática e mira manual pelo mouse. O jogador carrega até **2 armas** simultaneamente.
 
 | Tecla / Entrada | Ação |
 |---|---|
 | **WASD** / **Setas** | Mover pela arena |
-| **Espaço** | Dash (atravessa inimigos sem travar o movimento) |
-| **T** | Alternar mira automática / mira pelo mouse |
+| **Espaço** | Dash / rolamento (atravessa inimigos sem travar o movimento) |
+| **Botão Esq. do Mouse** | Disparar *(quando em Mira Manual)* / navegar menus |
+| **T** | Alternar Mira Automática / Mira Manual |
 | **R** | Recarregar a arma manualmente |
 | **1** / **2** / **Scroll do mouse** | Trocar entre os 2 slots de arma |
-| **E** | Usar a estação da Sala de Descanso (perto dela) |
-| **TAB** (segurar) | Ver o resumo da build atual |
-| **ESC** | Pausa / fechar telas (com volume Geral, Música e Efeitos) |
-| **Mouse** | Navegar menus e escolher opções |
+| **E** | Interagir com as estações na Sala de Descanso |
+| **TAB** *(segurar)* | Ver o resumo completo da build atual |
+| **ESC** | Pausar / fechar janelas / abrir Configurações (Volume, Tela Cheia, Tremida, Modo Dev) |
+
+---
+
+## Guia Rápido para Avaliadores e Testadores
+
+Para avaliar rapidamente todas as funcionalidades sem depender de uma run completa:
+
+1. **Fluxo de 1º acesso (Onboarding):** clique em **JOGAR** no Menu Principal para ver a **Cutscene de abertura**, passar pela **Fase 0 (Tutorial interativo)** e entrar na **Fase 1** → **Sala de Descanso**. Ao sair para o menu e voltar, o botão **CONTINUAR** valida o sistema de autosave/checkpoint.
+2. **Testar qualquer inimigo, arma, passiva ou os 3 Chefes diretamente (Modo Sandbox):**
+   - No Menu Principal, clique em **Opções** (ou pressione **ESC** durante o jogo) e ative **Modo Desenvolvedor**.
+   - Volte ao Menu Principal e clique no botão **Sandbox** (que fica oculto por padrão para jogadores comuns).
+   - No painel do Sandbox você pode invocar qualquer inimigo (comum ou Dourado), enfrentar diretamente qualquer um dos **3 Chefes**, executar qualquer fase real (**F1–F15**), equipar todas as 8 armas, testar passivas/bebidas, ligar **God Mode** e forçar **Trava de Fase / Fúria** dos chefes.
+3. **Almanaque, Loja Externa e Modo Hardcore:** explore o **Almanaque** (7 abas com pré-visualização animada ao vivo e recompensas em `$`), a **Loja Externa** (upgrades permanentes) e o **Modo Hardcore** no Menu Principal.
+4. **Testar novamente como 1º acesso (perfil limpo):** caso queira zerar saves, configurações e progresso para repetir o teste inicial, remova os arquivos da pasta de dados do usuário:
+   - **Windows:** `%APPDATA%\Godot\app_userdata\Cassino Survivals\`
+   - **Linux:** `~/.local/share/godot/app_userdata/Cassino Survivals/`
 
 ---
 
 ## Sistemas de Gameplay
 
+> **Nota:** os valores numéricos exatos de dano, HP, eficiência e escalas podem passar por ajustes de balanceamento ao longo das atualizações e podem ser consultados em tempo real dentro do próprio jogo pelo **Almanaque do Cassino** (e no código em `resources/` e `scripts/`).
+
 ### Progressão: 3 Atos / 15 Fases
 
-A campanha tem **15 fases** divididas em **3 Atos de 5 fases**. Ao fim de cada fase normal o jogador passa
-pela Sala de Descanso. As fases **5, 10 e 15** são arenas de chefe.
+A campanha possui **15 fases** divididas em **3 Atos de 5 fases**. Ao concluir cada fase, o jogador entra na **Sala de Descanso** antes de avançar. As fases **5, 10 e 15** trazem confrontos contra chefes na `ArenaBoss`.
 
 | Ato | Tema | Fases | Arena | Chefe |
 |:---:|---|:---:|---|---|
-| 1 | **Salão das Fichas** | 1–5 | `scenes/levels/Fase1.tscn` | **Rainha** (Fase 5) |
-| 2 | **Mesa High Stakes** | 6–10 | `scenes/levels/ArenaAto2.tscn` | **Rei de Paus** (Fase 10) |
+| 1 | **Salão das Fichas** | 1–5 | `scenes/levels/Fase1.tscn` | **A Rainha** (Fase 5) |
+| 2 | **Mesa High Stakes** | 6–10 | `scenes/levels/ArenaAto2.tscn` | **Rei Tigre** (Fase 10) |
 | 3 | **Sala VIP** | 11–15 | `scenes/levels/ArenaAto3.tscn` | **Máquina Caça-Níquel** (Fase 15) |
 
-Cada fase tem uma duração-alvo, um total de inimigos e escalas crescentes de **HP** e **dano**. Os tipos de
-inimigo são liberados em escada conforme a fase avança. As arenas de chefe usam `scenes/levels/ArenaBoss.tscn`.
-Após a Fase 14, os caça-níqueis de armas e melhorias deixam de aparecer na Sala de Descanso.
+Os tipos de inimigos são desbloqueados em escada ao longo dos Atos. Após a Fase 14, um evento narrativo remove os caça-níqueis de armas e melhorias da Sala de Descanso antes do confronto final.
 
 ### Sala de Descanso
 
-Entre fases o jogador entra na `scenes/levels/SalaDescanso.tscn` e gasta as **Fichas** da run em 4 estações
-(apertando **E** perto delas). O jogo pausa enquanto o modal está aberto, e sair antes de girar não cobra nada.
+Entre combates, o jogador investe as **Fichas** conquistadas (vindas de inimigos Dourados e Chefes) em **4 estações** usando **E**. O jogo pausa enquanto os modais estão abertos, e sair antes de confirmar o giro não cobra fichas.
 
-| Estação | Custo | O que faz |
+| Estação | Custo Base | O que faz |
 |---|:---:|---|
-| **Balcão do Bar** | 1 ficha | Escolhe 1 bebida: **Cura**, **Dano** ou **Velocidade**. |
-| **Caça-níquel de Melhorias** | 1 ficha | 3 rolos: Jogador ou Arma, 1 de 3 atributos, bônus de 5% a 30% (permanente na run). |
-| **Caça-níquel de Armas** | 2 fichas | 3 rolos entre as 8 armas. Escolhe 1 slot (ou recusa o giro — a ficha não volta). |
-| **Mesa de Roleta** | 4–5 fichas | Sorteia 2 **Passivas Únicas** que você ainda não tem e escolhe 1. Máx. 1 por sala, 3–4 por run. |
+| **Balcão do Bar** | 1 ficha | Escolhe 1 bebida: **Cura** (imediata), **Dano** ou **Velocidade** (temporárias). |
+| **Caça-níquel de Melhorias** | 1 ficha | Sorteia 3 rolos (*Quem · O quê · Quanto*) concedendo bônus permanente na run. |
+| **Caça-níquel de Armas** | 2 fichas | Sorteia 3 rolos entre as 8 armas. 1×/2×/3× (Jackpot) evoluem ou desbloqueiam em +1/+2/+3 níveis. |
+| **Mesa de Roleta** | 4 fichas | Sorteia **Passivas Únicas** sem repetição para você escolher 1 (máx. 1 por sala, até 4 por run). |
 
-**Caça-níquel de Armas** — o prêmio depende de quantas vezes a arma apareceu nos 3 rolos:
+### Armas (8 armas, evolução até Nv 10)
 
-| Aparições | Já possui a arma | Arma nova |
-|:---:|:---:|:---:|
-| 1× | +1 nível | Desbloqueia no nível 1 |
-| 2× | +2 níveis | Desbloqueia no nível 2 |
-| 3× (Jackpot) | +3 níveis | Desbloqueia no nível 3 |
-
-A **Sorte** (Loja Externa, Nv 0–5) melhora as chances de 2×/3× no Caça-níquel de Armas e das faixas altas
-no de Melhorias.
-
-### Armas (8, evolução até Nv 10)
-
-A arma dispara automaticamente no alvo mais próximo (ou na mira do mouse, com **T**), com cadência,
-pente e recarga próprios. Todas as 8 armas evoluem até o **Nível 10**.
+Todas as armas evoluem até o **Nível 10 (Arma Dourada)**, ganhando mais dano, pente maior, recarga reduzida e marco permanente de cadência no Nível 5.
 
 | Arma | Perfil |
 |---|---|
-| **Pistola** | Inicial, equilibrada, ágil e com recarga muito rápida. |
+| **Pistola** | Inicial equilibrada, ágil e com recarga muito rápida. |
 | **Revólver** | Alto impacto em curto/médio alcance e recarga rápida. |
-| **Escopeta** | Cone de 5 projéteis em curto alcance; limpa enxames. |
-| **M4** | Automática precisa e constante, ótima cadência. |
-| **AK-47** | Automática pesada, leve dispersão e alto dano por projétil. |
-| **Machine Gun** | Cadência altíssima e pente gigante; recarga longa. |
-| **Sniper** | Dano altíssimo com perfuração nativa (até 3–4 inimigos em linha). |
+| **Escopeta** | Disparo em leque de curto alcance para controle de enxames. |
+| **M4** | Automática precisa e constante com alta cadência. |
+| **AK-47** | Automática pesada, leve dispersão e alto poder de parada. |
+| **Machine Gun** | Cadência altíssima e pente gigante para supressão contínua; recarga longa. |
 | **Rifle de Caça** | Precisão pesada de longo alcance. |
+| **Sniper** | Dano altíssimo com perfuração nativa (atinge até 3 inimigos em linha). |
 
-**Escala por nível (PDF, seção 4):**
-- **+15% de dano por nível** e **+25% adicional no Nv 10** (arma **Dourada**);
-- **−5% de tempo de recarga por nível** (teto de −45% no Nv 10);
-- **Nv 5**: marco de **+15% de cadência de tiro**;
-- O nível também aumenta o tamanho do pente.
+### Bebidas e Passivas da Roleta
 
-### Passivas da Roleta (12)
+- **Bebidas (Bar e drops de combate):** **Cura** (recupera fração do HP máximo), **Dano** (bônus temporário de dano) e **Velocidade** (bônus temporário de movimento e cadência). Tipos diferentes acumulam; repetir o mesmo tipo reinicia a duração. A eficiência escala com **Barman** (Loja Externa) e **Open Bar** (Roleta).
+- **12 Passivas Únicas (Mesa de Roleta):** cada uma modifica uma regra central do combate durante toda a run.
 
-Sorteio sem repetição na Mesa de Roleta. Cada passiva altera uma regra de combate para o resto da run.
+<details>
+<summary><strong>Ver lista completa das 12 Passivas Únicas</strong></summary>
 
 | Passiva | Efeito |
 |---|---|
-| **Calibre Pesado** | Todas as armas ganham +1 de perfuração. |
-| **Efeito Dominó** | Inimigos abatidos por você explodem em área curta. |
-| **Gelo no Copo** | Projéteis aplicam −30% de velocidade por 1,5 s. |
-| **Mão Quente** | Projéteis queimam: +30% do dano ao longo de 1,5 s. |
-| **All-In** | Todas as balas aplicam empurrão. |
-| **Saque Rápido** | Arma guardada recarrega em 0,8 s e troca concede +25% de dano por 1,5 s. |
-| **Virar a Mesa** | Ao sofrer dano, libera um pulso que empurra inimigos. |
-| **Blefe Perfeito** | A cada 15 s, o próximo dash atravessa sem sofrer dano. |
-| **Open Bar** | Bebidas ficam 50% mais eficientes. |
-| **Troco em Sangue** | Cura 5% a cada 20 abates e 3% por Dourado. |
-| **777 Crítico** | 20% de chance de crítico (2× de dano). |
-| **Sangue Frio** | Menos HP, mais velocidade e cadência (até +35%). |
+| **Calibre Pesado** | Todas as armas ganham perfuração adicional. |
+| **Efeito Dominó** | Inimigos abatidos por você explodem causando dano em área curta. |
+| **Gelo no Copo** | Projéteis aplicam lentidão temporária nos inimigos atingidos. |
+| **Mão Quente** | Projéteis aplicam queimadura acumulável ao longo do tempo. |
+| **All-In** | Todos os disparos aplicam empurrão nos inimigos comuns. |
+| **Saque Rápido** | A arma guardada recarrega automaticamente no coldre e trocar de arma concede bônus temporário de dano. |
+| **Virar a Mesa** | Ao sofrer dano, libera um pulso que empurra inimigos próximos. |
+| **Blefe Perfeito** | Periodicamente, o próximo dash atravessa inimigos sem sofrer dano de contato. |
+| **Open Bar** | Amplia significativamente a eficiência de todas as bebidas. |
+| **Troco em Sangue** | Recupera HP periodicamente ao abater inimigos comuns e ao eliminar Dourados. |
+| **777 Crítico** | Concede chance de acerto crítico com multiplicador de dano dobrado. |
+| **Sangue Frio** | Quanto menor o HP atual, maior o bônus progressivo de velocidade e cadência. |
 
-### Bebidas
-
-Compradas no Balcão do Bar (1 ficha). Efeitos de tipos diferentes acumulam; repetir o mesmo tipo apenas
-reinicia o tempo.
-
-| Bebida | Efeito |
-|---|---|
-| **Cura** | Recupera 35% do HP máximo na hora. |
-| **Dano** | +40% de dano por 30 s. |
-| **Velocidade** | +25% de movimento e +30% de cadência por 30 s. |
-
-A eficiência é ampliada pelo upgrade **Barman** (+8% por nível) e pela passiva **Open Bar** (+50%). As
-bebidas ativas aparecem no HUD com o tempo restante.
+</details>
 
 ### Inimigos e Chefes
 
-Os inimigos comuns formam o bestiário dos **4 Naipes**, além dos arquétipos base do cassino. Versões
-**Douradas** são elites mais resistentes e soltam fichas ao morrer.
+Versões **Douradas (VIP)** de qualquer inimigo comum surgem como elites mais fortes e garantem drop de **Ficha** e dinheiro (**$**).
 
-| Arquétipo | Papel |
+| Inimigo | Comportamento |
 |---|---|
-| **Ficha** (Crupiê Veloz) | Inimigo padrão ágil; flanqueia em vez de marchar em fila. |
-| **Fichona** (Capanga) | Tanque resistente a empurrão; investidas e golpes em área telegrafados. |
-| **Champanhe** (Garrafa) | Corre no jogador e explode, deixando poça de dano contínuo. |
-| **Carta de Espadas / Ouros / Paus / Copas** | Cartas dos 4 Naipes com comportamentos próprios, liberadas ao longo dos Atos. |
+| **Ficha** | Enxame ágil; flanqueia o jogador em vez de marchar em linha reta. |
+| **Fichona** | Tanque resistente que, ao morrer, se divide em Fichas comuns menores (*Troco*). |
+| **Garrafa de Champanhe** | Corre até o jogador e explode após aviso visual, deixando uma poça ácida temporária. |
+| **Carta de Espadas (♠)** | Trava mira com aviso em linha e executa investida rápida. |
+| **Carta de Ouros (♦)** | Mantém média distância e dispara projéteis em linha com aviso prévio. |
+| **Carta de Paus (♣)** | Tanque pesado resistente a empurrão; realiza investida telegrafada e esmagamento em área. |
+| **Carta de Copas (♥)** | Mantém distância e invoca **Coraçõezinhos** que morrem junto com ela. |
 
-| Chefe | Fase | HP | Observações |
-|---|:---:|---:|---|
-| **Rainha** | 5 | 3.200 | Chefe do Ato 1 (Salão das Fichas). |
-| **Rei de Paus** | 10 | 6.800 | Chefe do Ato 2 (Mesa High Stakes). |
-| **Máquina Caça-Níquel** | 15 | 14.000 | Chefe final do Ato 3 (Sala VIP). |
+**Chefes de Ato:** **A Rainha** (Fase 5 — leques de cartas, espirais e guarda), **Rei Tigre** (Fase 10 — saltos/impacto de cetro, investidas pesadas e decretos) e **Máquina Caça-Níquel** (Fase 15 — giros de rajadas, chuva explosiva, reforços e modo *Jackpot 777*). Todos possuem **armadura de teto de DPS**, **Trava de Fase** e estado de **Fúria**.
 
-Cada chefe tem um **teto de DPS** (`BossDpsCap`) para garantir lutas com fases e telegrafia, e concede
-fichas e dinheiro ao ser derrotado.
+### Loja Externa e Almanaque do Cassino
 
-### Loja Externa e Almanaque
-
-O dinheiro (**$**) é **permanente**, salvo entre partidas, e gasto na **Loja Externa** (5 níveis por upgrade):
-
-| Upgrade | Efeito por nível |
-|---|---|
-| **Vigor** | +6% de HP máximo por nível (até +30%). |
-| **Arsenal** | +5% de dano aditivo por nível (até +25%). |
-| **Imortalidade** | +10% de chance por nível de reviver 1× ao zerar o HP (até 50%). |
-| **Barman** | +8% de eficiência nas bebidas por nível (até +40%). |
-| **Sorte** | Eleva a linha das Tabelas A e B de Sorte (Nv 0 → Nv 5). |
-
-O **Almanaque do Cassino** (menu **ALMANAQUE**) é uma enciclopédia com **7 abas** — Inimigos & Bosses,
-Armas, Passivas, Bebidas, Loja Externa, Estações e Combos de upgrade — totalizando **43 entradas + 36 combos
-(79 itens)**. Cada ficha revelada paga um bônus em **$**, incentivando a exploração.
+- **Loja Externa:** o dinheiro (**$**) coletado nas partidas (incluindo *Cash Out* das fichas restantes ao fim da run) é permanente e financia 5 upgrades de até 5 níveis: **Vigor** (HP máximo), **Arsenal** (dano), **Imortalidade** (chance de reviver 1× na run), **Barman** (eficiência das bebidas) e **Sorte** (melhora probabilidades nos caça-níqueis).
+- **Almanaque do Cassino:** enciclopédia com **7 abas** (Inimigos & Bosses, Armas, Passivas, Bebidas, Loja Externa, Estações e Combos de melhoria — **79 itens** no total), palco de demonstração animado em tempo real e recompensas em **$** por descoberta.
 
 ---
 
 ## Modos de Jogo e Persistência
 
-### Modo Normal
-Campanha completa de 15 fases com todas as mecânicas e a Loja Externa ativa. Iniciado pelo botão **JOGAR**.
-
-### Modo Hardcore
-Desafio puro, iniciado pelo botão **MODO HARDCORE** (com tela de confirmação). Regras:
-- **Status 100% base**: os upgrades Vigor, Arsenal e Barman da Loja Externa são desativados;
-- **Sorte travada no Nv 0**: tabelas dos caça-níqueis no padrão base;
-- **Sem Imortalidade**: zerar o HP encerra a run, sem chance de reviver.
-
-A flag de Hardcore fica gravada no checkpoint e é exibida no botão **CONTINUAR**.
-
-### Modo Sandbox / Debug
-Arena de testes isolada, **100% ausente da campanha normal**. Aberta pelo botão **SANDBOX** do menu ou pela
-flag de linha de comando `--enemy-sandbox`. Permite testar os **7 arquétipos** de inimigos (comuns e
-Dourados) e os **3 chefes** com os parâmetros oficiais da campanha (HP, HP fixo e teto de DPS).
-
-### Autosave / Checkpoint (`Continuar`)
-A run salva um checkpoint a cada entrada de fase e na Sala de Descanso, em `user://run_save.cfg`. **Nada do
-combate em andamento é salvo** — apenas o último ponto seguro (fase, fichas, dinheiro, score, armas e níveis,
-passivas, HP, modo Hardcore). Se houver um save válido, o menu exibe o botão **CONTINUAR** com a fase/Sala de
-Descanso e a indicação de Hardcore. Saves ausentes, de versão antiga ou corrompidos são descartados com
-*fallback* seguro, sem derrubar o jogo.
+- **Tutorial (Fase 0):** missão guiada interativa com combate, coleta de fichas, Bar e Caça-níquel. Roda automaticamente no 1º acesso (fora do Hardcore) e pode ser acessada a qualquer momento pelo botão **TUTORIAL (FASE 0)** no menu. Totalmente isolada de `$`, checkpoints e Almanaque.
+- **Modo Normal:** campanha completa de 15 fases com Loja Externa e progresso persistente.
+- **Modo Hardcore:** desafio raiz com status 100% base (Vigor, Arsenal e Barman desativados), Sorte travada no Nv 0, sem Imortalidade e entrada direta na Fase 1.
+- **Modo Sandbox / Debug:** 100% isolado da campanha, `$` e Almanaque. Liberado ativando **Modo Desenvolvedor** nas Opções ou pela flag CLI `--enemy-sandbox`.
+- **Autosave / Checkpoint (`CONTINUAR`):** salvo automaticamente em `user://run_save.cfg` na entrada de cada fase e nas interações da Sala de Descanso (nunca no meio do combate). Saves ausentes ou corrompidos são descartados com *fallback* seguro.
 
 ---
 
-## Como Executar
+## Desenvolvimento (Código-Fonte e Builds)
 
-### Requisitos
-- **Godot 4.7.2 — versão .NET/Mono** (não a versão padrão);
-- **.NET SDK 10.0**;
-- (Opcional, para gerar builds) **export templates** `4.7.2.stable.mono` instalados no Godot.
+### Requisitos para rodar pelo código-fonte
+- **Godot 4.7.2 — versão .NET/Mono** *(não a versão padrão)*
+- **.NET SDK 10.0**
+- *(Para gerar builds)* **Export Templates `4.7.2.stable.mono`** instalados no Godot
 
-### Pelo editor
-1. Clone o repositório e importe `project.godot` pelo gerenciador de projetos do Godot.
-2. Aguarde a restauração dos pacotes .NET.
-3. Pressione **F5**. A cena inicial é `scenes/MainMenu.tscn`.
-
-### Pela linha de comando
+### Executar pelo Editor ou CLI
 ```bash
+# 1. Reimportar assets (recomendado após git pull)
+godot --headless --path . --import
+
+# 2. Compilar C# e abrir o jogo
 dotnet build
-godot --path .                    # abre o jogo
-```
+godot --path .
 
-### Validação automatizada
-O `--selfcheck` roda as regras puras (caça-níqueis, armas, campanha, passivas, Almanaque, checkpoint, game
-feel e telegrafia) sem abrir janela e encerra com código 0 quando tudo passa:
-```bash
+# 3. Rodar validação automatizada headless (saída esperada: selfcheck OK)
 godot --headless --path . -- --selfcheck
-# saída esperada: selfcheck OK
 ```
 
----
+### Como gerar os pacotes `.zip` para publicação no Itch.io
 
-## Como Gerar Builds (Playtest)
+Os scripts em `scripts/Tools/` automatizam o fluxo completo: conferem os templates `4.7.2.stable.mono`, executam `godot --headless --import`, compilam em **Release**, exportam Windows e Linux, verificam se a pasta `data_CassinoSurvivals_*` está *self-contained* (`coreclr.dll` / `libcoreclr.so`), rodam `--selfcheck` na build exportada da plataforma atual e empacotam os `.zip` com pasta raiz, `LEIA-ME.txt` e permissão `+x` preservada no binário Linux.
 
-O script `scripts/Tools/build_playtest.bat` (wrapper do `build_playtest.ps1`) automatiza o processo:
-
-1. Confere os **export templates** `4.7.2.stable.mono`;
-2. Compila em **Release** (`dotnet build --configuration Release`);
-3. Exporta as builds **Windows** e **Linux** via Godot headless;
-4. Empacota em `.zip` prontos para upload;
-5. Valida a build Windows executando `--selfcheck`.
-
+**No Windows:**
 ```bat
 scripts\Tools\build_playtest.bat
 ```
+*(Aceita parâmetros do `build_playtest.ps1`, como `-OnlyWindows`, `-OnlyLinux`, `-SkipImport`, `-OnlySelfCheck`, `-GodotExe` e `-DotnetRoot`.)*
 
-Saídas em `builds\` (ignoradas pelo Git):
+**No Linux:**
+```bash
+./scripts/Tools/build_playtest.sh
+```
+*(Aceita `--only-windows`, `--only-linux` e `--skip-import`.)*
+
+Saídas geradas em `builds/` *(ignoradas pelo Git)*, prontas para upload no Itch.io:
 
 | Arquivo | Plataforma |
 |---|---|
-| `builds\CassinoSurvivals-playtest-windows.zip` | Windows x64 |
-| `builds\CassinoSurvivals-playtest-linux.zip` | Linux x64 |
+| `builds/CassinoSurvivals-Windows.zip` | Windows x64 *(principal)* |
+| `builds/CassinoSurvivals-Linux.zip` | Linux x64 |
 
-> O wrapper `.bat` contém caminhos absolutos de desenvolvimento (`PROJECT_PATH`, `GODOT_EXE`, `DOTNET_ROOT`).
-> Ajuste-os para a sua máquina antes de rodar. O `build_playtest.ps1` aceita parâmetros como `-ProjectPath`,
-> `-GodotExe`, `-DotnetRoot`, `-SkipExport`, `-SkipZip` e `-OnlySelfCheck`.
+> **Dica ao publicar no Itch.io:** configure o preço como **No payments** (download em 1 clique sem popup de doação) e marque a plataforma correspondente em cada `.zip` (Windows / Linux).
 
 ---
 
-## Arquitetura de Pastas
+## Ficha Técnica e Arquitetura
 
-```
+| Item | Valor |
+|---|---|
+| Engine | Godot 4.7.2 (Mono / .NET) |
+| Linguagem | C# (.NET 10.0) |
+| Renderer | `gl_compatibility` (OpenGL 3.3 + fallback ANGLE no Windows) |
+| Resolução base | 1920×1080 (`canvas_items`, meta 60 FPS) |
+| Cena inicial | `scenes/MainMenu.tscn` |
+
+```text
 autoloads/          Singletons globais: GameManager, AudioManager, PauseMenu
 scenes/             Cenas base: MainMenu, Cutscene, Player, Enemy, Projectile, Drop, Helper, SlotMachine
   levels/           Arenas: Fase1, ArenaAto2, ArenaAto3, ArenaBoss, SalaDescanso, Tutorial
 scripts/
-  Casino/           Regras e UI do cassino: SlotRules, SlotMachine(UI), LoungeRules/Station, DrinkRules,
-                    PassiveCatalog/Rules, LuckTables, UpgradeRoll, WeaponSlotRoll, RunState, Wayfinder
+  Casino/           Regras e UI do cassino: SlotRules, SlotMachine(UI), LoungeRules/Station/ModalUI,
+                    DrinkRules, PassiveCatalog/Rules, LuckTables, UpgradeRoll, WeaponSlotRoll, RunState, Wayfinder
   Enemies/          Enemy, EnemySpawner, EnemyRules, EnemyCatalog, projéteis, telegrafia e Brains (comuns/bosses)
   Helpers/          Drop, DropManager, DropType, Helper
-  Level/            CampaignRules, Arena, ArenaGrid, FlowField, HordeDirector/Plan, RoundRules, SpawnDoor, ExitDoor
+  Level/            CampaignRules, DifficultyRules, Arena, ArenaGrid, FlowField, HordeDirector/Plan,
+                    RoundRules, SpawnDoor, ExitDoor, TutorialController
   Meta/             MetaProgress (Loja Externa), RunCheckpoint (autosave), CodexCatalog/Progress (Almanaque)
   Player/           PlayerController, OrbitingWeapon
-  Resources/        WeaponData, EnemyData (Resources)
-  Tools/            build_playtest.bat / build_playtest.ps1
+  Resources/        WeaponData, EnemyData
+  Tools/            build_playtest.bat, build_playtest.ps1, build_playtest.sh
   UI/               MainMenu, HUD, ControlsGuideUI, BuildSummaryPanel, EndScreenUI, ShopPanel, CodexUI,
-                    EnemySandboxUI, OnboardingGuide, DisplaySettings, GameFeel, OffscreenPointers
+                    CodexPreviewStage, EnemySandboxUI, OnboardingGuide, DisplaySettings, DeveloperSettings,
+                    GameFeel, OffscreenPointers, CasinoUiTheme
   Weapons/          WeaponInstance, WeaponSystem, Projectile, AimSettings
 resources/
   weapons/          .tres das 8 armas oficiais
   enemies/          .tres de inimigos e chefes
-assets/             Sprites, tilesets, SFX e músicas
-builds/             Saída dos pacotes de playtest (ignorado pelo Git)
+assets/             Sprites, molduras, tilesets, cutscene, SFX e músicas
+builds/             Saída dos pacotes .zip (ignorado pelo Git)
 docs/               Especificações e planos de design
 ```
 
-**Pontos de arquitetura:**
-- Regras puras (sem nós de cena) concentradas em `CampaignRules`, `SlotRules`, `LoungeRules`, `DrinkRules`,
-  `PassiveRules`, `EnemyRules`, `RoundRules` e `RunCheckpoint` — todas cobertas pelo `--selfcheck`.
-- UI desacoplada da lógica por *signals* (`HpChanged`, `ScoreChanged`, etc.); HUD só atualiza quando muda.
-- Sem consultas de física no loop principal: mira, acertos e coleta usam `LengthSquared`; o spawner mantém a
-  lista de inimigos ativos com remoção O(1).
-- Renderer `gl_compatibility` para rodar bem em GPU integrada.
+**Destaques de arquitetura:**
+- Regras puras (desacopladas de nós de cena) em `CampaignRules`, `DifficultyRules`, `SlotRules`, `LoungeRules`, `DrinkRules`, `PassiveRules`, `EnemyRules`, `RoundRules` e `RunCheckpoint` — validadas pelo `--selfcheck`.
+- UI reativa por *signals* (`HpChanged`, `ScoreChanged`, `ChipsChanged`, `StateChanged`) com atualização sob demanda.
+- Varredura analítica de projéteis (`LengthSquared` + `TrySweepSolid`) e lista ativa de inimigos com remoção `O(1)`.
 
 ---
 
-## Créditos da Equipe
+## Arte e Assets
 
-Projeto desenvolvido em equipe para a disciplina (Godot 4.7.2 Mono / C#):
+- **Arte própria da equipe:** spritesheets das 4 Cartas de Naipe (Espadas, Ouros, Paus, Copas e Coraçõezinhos), chefes (**A Rainha**, **Rei Tigre** e **Máquina Caça-Níquel**), molduras das armas, bar, roleta, melhorias e loja externa, páginas da cutscene em quadrinhos, barras de HUD customizadas e identidade visual neon.
+- **Assets de terceiros utilizados:** *Dicehead and Casino Asset Pack* (jogador, fichas e garrafa), *GunsAssetPack* (armas e disparos), *2D Top Down Pixel Art Tileset Casino* (chão/elementos do salão) e efeitos sonoros/trilhas em `assets/sounds/`.
+
+---
+
+## Equipe
+
+Projeto desenvolvido em equipe para a disciplina:
 
 | Membro | Colaboração |
 |---|---|
@@ -321,12 +303,11 @@ Projeto desenvolvido em equipe para a disciplina (Godot 4.7.2 Mono / C#):
 | **lduarte-dev** | Design de níveis e conteúdo. |
 | **Enzuuuuu** | Arte, sprites e polimento visual. |
 
-Acompanhe o andamento em [GitHub Projects #5](https://github.com/users/mattheuspaivadini/projects/5).
-
 ---
 
 ## Links
 
+- **Download do jogo (Itch.io):** [https://SEU-USUARIO.itch.io/cassino-survivals](https://SEU-USUARIO.itch.io/cassino-survivals) *(atualizar após publicação)*
 - **Repositório:** https://github.com/mattheuspaivadini/CassinoSurvivals
 - **Quadro de tarefas:** https://github.com/users/mattheuspaivadini/projects/5
 - **Plano de migração (Unity → Godot):** [MIGRATION_PLAN.md](MIGRATION_PLAN.md)
