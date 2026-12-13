@@ -428,6 +428,10 @@ public static class SelfCheck
         string endText = EndScreenUI.FormatEndStats(gm, win: false, wList);
         Check(endText.Contains("Abates:") && endText.Contains("Pistola Nv 10★") && endText.Contains("777 Crítico"),
             "EndScreenUI: exibe abates, armas e passivas no resumo final");
+        int prevChips = gm.Chips, prevScore = gm.Score, prevIdx = gm.ScoreMilestoneIndex;
+        gm.AddScore(2500);
+        Check(gm.Chips >= prevChips + 1 && gm.ScoreMilestoneIndex >= 1, "8.3: marco de 2.500 pontos concede +1 Ficha");
+        Check(gm.Score / GameManager.ScorePerDollar >= 25, "8.3: Score converte para $ na taxa Score/100");
         RunState.Reset();
 
         // 6. Fase 0 — Tutorial jogável: cena, estações de demonstração, isolamento de checkpoint e CasinoUiTheme.
