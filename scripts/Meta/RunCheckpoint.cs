@@ -29,6 +29,7 @@ public sealed class RunCheckpointData
     public int SelectedWeapon;
 
     public readonly float[] Bonuses = new float[Enum.GetValues(typeof(UpgradeStat)).Length];
+    public readonly float[] SlotBonuses = new float[2 * UpgradeRoll.StatsPerTarget];
     public readonly List<Passive> Passives = new List<Passive>(PassiveCatalog.Count);
     public readonly float[] DrinkTimers = new float[DrinkRules.Count];
     public readonly bool[] StoredDrinks = new bool[DrinkRules.Count];
@@ -110,6 +111,7 @@ public static class RunCheckpoint
                 : 0;
 
             ReadFloatArray((string)cfg.GetValue("run", "bonuses", string.Empty), data.Bonuses);
+            ReadFloatArray((string)cfg.GetValue("run", "slot_bonuses", string.Empty), data.SlotBonuses);
             ReadFloatArray((string)cfg.GetValue("run", "drinks", string.Empty), data.DrinkTimers);
             string[] stored = Split((string)cfg.GetValue("run", "stored_drinks", string.Empty), ',');
             for (int i = 0; i < data.StoredDrinks.Length && i < stored.Length; i++)
@@ -178,6 +180,11 @@ public static class RunCheckpoint
             for (int i = 0; i < data.Bonuses.Length; i++)
                 bonuses[i] = data.Bonuses[i].ToString("R", CultureInfo.InvariantCulture);
             cfg.SetValue("run", "bonuses", string.Join(",", bonuses));
+
+            var slotBonuses = new string[data.SlotBonuses.Length];
+            for (int i = 0; i < data.SlotBonuses.Length; i++)
+                slotBonuses[i] = data.SlotBonuses[i].ToString("R", CultureInfo.InvariantCulture);
+            cfg.SetValue("run", "slot_bonuses", string.Join(",", slotBonuses));
 
             var passives = new List<string>(data.Passives.Count);
             foreach (var passive in data.Passives) passives.Add(((int)passive).ToString(CultureInfo.InvariantCulture));
