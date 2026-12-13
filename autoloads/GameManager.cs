@@ -33,9 +33,9 @@ public partial class GameManager : Node
     public int Chips { get; private set; }
     /// <summary>$ ganhos nesta partida (vão para o saldo da Loja Externa no fim).</summary>
     public int RunDollars { get; private set; }
-    /// <summary>Fichas convertidas em $ no fim da partida (Cash Out, $10 cada).</summary>
+    /// <summary>Fichas convertidas em $ no fim da partida (Cash Out, $15 cada).</summary>
     public int CashedOutChips { get; private set; }
-    public const int CashOutPerChip = 10;
+    public const int CashOutPerChip = 15;
     public int CommonKills { get; private set; }
     public int GoldenKills { get; private set; }
     public int BossKills { get; private set; }
