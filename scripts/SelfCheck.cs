@@ -1065,10 +1065,10 @@ public static class SelfCheck
             float d = burn.Tick(0.05f);
             if (d > 0f) { drainedSingle += d; ticks++; }
         }
-        Check(Math.Abs(drainedSingle - 30f) < 0.01f && ticks == 5 && !burn.IsActive,
+        Check(Math.Abs(drainedSingle - 25f) < 0.01f && ticks == 5 && !burn.IsActive,
             $"Mão Quente (1 tiro): drenou {drainedSingle:0.00} em {ticks} ticks");
 
-        // Rajada rápida: 5 tiros de 100 espaçados por 0,10s devem drenar exatamente 150 no total.
+        // Rajada rápida: 5 tiros de 100 espaçados por 0,10s devem drenar exatamente 125 no total.
         float drainedRapid = 0f;
         for (int s = 0; s < 5; s++)
         {
@@ -1077,16 +1077,16 @@ public static class SelfCheck
             drainedRapid += burn.Tick(0.05f);
         }
         for (int i = 0; i < 50; i++) drainedRapid += burn.Tick(0.05f);
-        Check(Math.Abs(drainedRapid - 150f) < 0.02f && !burn.IsActive,
+        Check(Math.Abs(drainedRapid - 125f) < 0.02f && !burn.IsActive,
             $"Mão Quente (rajada rápida): drenou 100% do acumulado ({drainedRapid:0.00})");
 
-        // Cenário 2 camadas com AK-47 (BaseDamage 20) Nv 10 (2,10x) * (1 + Arsenal 25% + 45% + Bebida 66% = 2,36x) * Crítico 2x + Mão Quente = 257,71.
+        // Cenário 2 camadas com AK-47 (BaseDamage 20) Nv 10 (2,10x) * (1 + Arsenal 25% + 45% + Bebida 66% = 2,36x) * Crítico 2x + Mão Quente (25%) = 247,80.
         float drinkDmgMax = DrinkRules.EffectiveDamageBonus(DrinkRules.Efficiency(5, true)); // 0.66
         float critShot = ak47.ComputeShotDamage(10, 0.25f, 0.45f + drinkDmgMax, PassiveRules.CritMultiplier);
         burn.Apply(critShot);
         float burnTotal = 0f;
         for (int i = 0; i < 40; i++) burnTotal += burn.Tick(0.05f);
-        Check(Math.Abs(critShot - 198.24f) < 0.02f && Math.Abs(critShot + burnTotal - 257.71f) < 0.02f,
+        Check(Math.Abs(critShot - 198.24f) < 0.02f && Math.Abs(critShot + burnTotal - 247.80f) < 0.02f,
             $"Simulador 2 camadas (AK-47 Nv10 + 777 + Mão Quente = {critShot + burnTotal:0.00})");
 
         // 5. All-In & 7. Virar a Mesa

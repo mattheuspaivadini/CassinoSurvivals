@@ -30,7 +30,7 @@ public static class PassiveRules
         isBoss ? BossSlowSpeedMultiplier : SlowSpeedMultiplier;
 
     // 4. Mão Quente (acumulador em ticks de 0,25s–0,5s)
-    public const float BurnDamageFraction = 0.30f;
+    public const float BurnDamageFraction = 0.25f;
     public const float BurnDuration = 1.5f;
     public const float BurnTickInterval = 0.30f;
 
@@ -82,7 +82,7 @@ public static class PassiveRules
     }
 
     /// <summary>
-    /// Acumulador de Queimadura (Mão Quente): novos acertos somam +30% do dano do disparo ao saldo
+    /// Acumulador de Queimadura (Mão Quente): novos acertos somam +25% do dano do disparo ao saldo
     /// restante e reiniciam os 1,5s, drenando em ticks de 0,30s sem perder dano em armas rápidas.
     /// </summary>
     public struct BurnState
