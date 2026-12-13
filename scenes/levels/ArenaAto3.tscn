@@ -132,6 +132,288 @@ texture = ExtResource("t_red")
 region_enabled = true
 region_rect = Rect2(0, 0, 64, 64)
 
+[node name="Shadow_Poker" type="Sprite2D" parent="Floor"]
+modulate = Color(0, 0, 0, 0.42)
+z_index = 3
+texture_filter = 1
+position = Vector2(0, 240)
+scale = Vector2(10, 7.4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Shadow_RouletteNW" type="Sprite2D" parent="Floor"]
+modulate = Color(0, 0, 0, 0.42)
+z_index = 3
+texture_filter = 1
+position = Vector2(-460, -370)
+scale = Vector2(14, 8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Shadow_RouletteNE" type="Sprite2D" parent="Floor"]
+modulate = Color(0, 0, 0, 0.42)
+z_index = 3
+texture_filter = 1
+position = Vector2(460, -370)
+scale = Vector2(14, 8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="RugSuitR0" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(-250, -450)
+scale = Vector2(6, 6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(801, 401, 14, 15)
+
+[node name="RugSuitR1" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(250, -450)
+scale = Vector2(6, 6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(849, 401, 13, 15)
+
+[node name="RugSuitR2" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(0, -530)
+scale = Vector2(6, 6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(817, 401, 14, 15)
+
+[node name="RugSuitR3" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(0, -370)
+scale = Vector2(6, 6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(834, 401, 12, 15)
+
+[node name="RugSuitC0" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(-260, 110)
+scale = Vector2(6, 6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(801, 401, 14, 15)
+
+[node name="RugSuitC1" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(260, 110)
+scale = Vector2(6, 6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(849, 401, 13, 15)
+
+[node name="RugSuitC2" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(-260, 220)
+scale = Vector2(6, 6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(817, 401, 14, 15)
+
+[node name="RugSuitC3" type="Sprite2D" parent="Floor"]
+z_index = 3
+texture_filter = 1
+position = Vector2(260, 220)
+scale = Vector2(6, 6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(834, 401, 12, 15)
+
+[node name="Shadow_CounterNW" type="Sprite2D" parent="Floor"]
+modulate = Color(0, 0, 0, 0.42)
+z_index = 3
+texture_filter = 1
+position = Vector2(-1140, -700)
+scale = Vector2(6.4, 3.4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Shadow_CounterNE" type="Sprite2D" parent="Floor"]
+modulate = Color(0, 0, 0, 0.42)
+z_index = 3
+texture_filter = 1
+position = Vector2(1140, -700)
+scale = Vector2(6.4, 3.4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Shadow_CounterSW" type="Sprite2D" parent="Floor"]
+modulate = Color(0, 0, 0, 0.42)
+z_index = 3
+texture_filter = 1
+position = Vector2(-1140, 730)
+scale = Vector2(6.4, 3.4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Shadow_CounterSE" type="Sprite2D" parent="Floor"]
+modulate = Color(0, 0, 0, 0.42)
+z_index = 3
+texture_filter = 1
+position = Vector2(1140, 730)
+scale = Vector2(6.4, 3.4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Litter0" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(672, 942)
+rotation = -0.76
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter1" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(900, 1055)
+rotation = 0.17
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter2" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(916, 598)
+rotation = 0.99
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter3" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(649, -108)
+rotation = 0.32
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter4" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-1009, 1088)
+rotation = -0.62
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter5" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-535, 1202)
+rotation = 1.17
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter6" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-922, -1107)
+rotation = -0.83
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter7" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-380, 776)
+rotation = -0.65
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter8" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(867, -1332)
+rotation = -0.15
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter9" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-1118, 329)
+rotation = -0.37
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter10" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(391, -873)
+rotation = -1.03
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter11" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(167, -137)
+rotation = 1.09
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter12" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-159, -573)
+rotation = 1.35
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
+[node name="Litter13" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(918, -305)
+rotation = 0.44
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(739, 244, 10, 8)
+
 [node name="Walls" type="Node2D" parent="." unique_id=2024863827]
 z_index = -5
 
@@ -1461,7 +1743,6 @@ offset_left = -190.0
 offset_top = 105.0
 offset_right = 190.0
 offset_bottom = 195.0
-flat = true
 
 [node name="Color" type="ColorRect" parent="Canvas_EndScreen/Panel/Restart" unique_id=1946046324]
 layout_mode = 0
@@ -1523,16 +1804,6 @@ texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(674, 296, 13, 24)
 
-[node name="Shadow_Poker" type="Sprite2D" parent="Decor"]
-modulate = Color(0, 0, 0, 0.42)
-z_index = 3
-texture_filter = 1
-position = Vector2(0, 240)
-scale = Vector2(10, 7.4)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(896, 464, 48, 46)
-
 [node name="PokerCards" type="Sprite2D" parent="Decor"]
 z_index = 1
 texture_filter = 1
@@ -1579,26 +1850,6 @@ scale = Vector2(3.2, 3.2)
 texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(805, 243, 7, 8)
-
-[node name="Shadow_RouletteNW" type="Sprite2D" parent="Decor"]
-modulate = Color(0, 0, 0, 0.42)
-z_index = 3
-texture_filter = 1
-position = Vector2(-460, -370)
-scale = Vector2(14, 8)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(896, 464, 48, 46)
-
-[node name="Shadow_RouletteNE" type="Sprite2D" parent="Decor"]
-modulate = Color(0, 0, 0, 0.42)
-z_index = 3
-texture_filter = 1
-position = Vector2(460, -370)
-scale = Vector2(14, 8)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(896, 464, 48, 46)
 
 [node name="RoulCockL" type="Sprite2D" parent="Decor"]
 z_index = 1
@@ -1656,78 +1907,6 @@ texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(736, 321, 15, 4)
 
-[node name="RugSuitR0" type="Sprite2D" parent="Decor"]
-z_index = 3
-texture_filter = 1
-position = Vector2(-250, -450)
-scale = Vector2(6, 6)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(801, 401, 14, 15)
-
-[node name="RugSuitR1" type="Sprite2D" parent="Decor"]
-z_index = 3
-texture_filter = 1
-position = Vector2(250, -450)
-scale = Vector2(6, 6)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(849, 401, 13, 15)
-
-[node name="RugSuitR2" type="Sprite2D" parent="Decor"]
-z_index = 3
-texture_filter = 1
-position = Vector2(0, -530)
-scale = Vector2(6, 6)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(817, 401, 14, 15)
-
-[node name="RugSuitR3" type="Sprite2D" parent="Decor"]
-z_index = 3
-texture_filter = 1
-position = Vector2(0, -370)
-scale = Vector2(6, 6)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(834, 401, 12, 15)
-
-[node name="RugSuitC0" type="Sprite2D" parent="Decor"]
-z_index = 3
-texture_filter = 1
-position = Vector2(-260, 110)
-scale = Vector2(6, 6)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(801, 401, 14, 15)
-
-[node name="RugSuitC1" type="Sprite2D" parent="Decor"]
-z_index = 3
-texture_filter = 1
-position = Vector2(260, 110)
-scale = Vector2(6, 6)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(849, 401, 13, 15)
-
-[node name="RugSuitC2" type="Sprite2D" parent="Decor"]
-z_index = 3
-texture_filter = 1
-position = Vector2(-260, 220)
-scale = Vector2(6, 6)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(817, 401, 14, 15)
-
-[node name="RugSuitC3" type="Sprite2D" parent="Decor"]
-z_index = 3
-texture_filter = 1
-position = Vector2(260, 220)
-scale = Vector2(6, 6)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(834, 401, 12, 15)
-
 [node name="StoolNW0" type="Sprite2D" parent="Decor"]
 z_index = 1
 texture_filter = 1
@@ -1773,16 +1952,6 @@ scale = Vector2(4.6, 4.6)
 texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(736, 321, 15, 4)
-
-[node name="Shadow_CounterNW" type="Sprite2D" parent="Decor"]
-modulate = Color(0, 0, 0, 0.42)
-z_index = 3
-texture_filter = 1
-position = Vector2(-1140, -700)
-scale = Vector2(6.4, 3.4)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(896, 464, 48, 46)
 
 [node name="StoolNE0" type="Sprite2D" parent="Decor"]
 z_index = 1
@@ -1830,16 +1999,6 @@ texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(736, 321, 15, 4)
 
-[node name="Shadow_CounterNE" type="Sprite2D" parent="Decor"]
-modulate = Color(0, 0, 0, 0.42)
-z_index = 3
-texture_filter = 1
-position = Vector2(1140, -700)
-scale = Vector2(6.4, 3.4)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(896, 464, 48, 46)
-
 [node name="StoolSW0" type="Sprite2D" parent="Decor"]
 z_index = 1
 texture_filter = 1
@@ -1886,16 +2045,6 @@ texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(736, 321, 15, 4)
 
-[node name="Shadow_CounterSW" type="Sprite2D" parent="Decor"]
-modulate = Color(0, 0, 0, 0.42)
-z_index = 3
-texture_filter = 1
-position = Vector2(-1140, 730)
-scale = Vector2(6.4, 3.4)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(896, 464, 48, 46)
-
 [node name="StoolSE0" type="Sprite2D" parent="Decor"]
 z_index = 1
 texture_filter = 1
@@ -1941,16 +2090,6 @@ scale = Vector2(4.6, 4.6)
 texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(736, 321, 15, 4)
-
-[node name="Shadow_CounterSE" type="Sprite2D" parent="Decor"]
-modulate = Color(0, 0, 0, 0.42)
-z_index = 3
-texture_filter = 1
-position = Vector2(1140, 730)
-scale = Vector2(6.4, 3.4)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(896, 464, 48, 46)
 
 [node name="Plant_NW" type="Sprite2D" parent="Decor"]
 z_index = 1
@@ -2008,146 +2147,6 @@ texture = ExtResource("t_jephed")
 flip_h = true
 region_enabled = true
 region_rect = Rect2(615, 322, 36, 65)
-
-[node name="Litter0" type="Sprite2D" parent="Decor"]
-z_index = 4
-texture_filter = 1
-position = Vector2(672, 942)
-rotation = -0.76
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(739, 244, 10, 8)
-
-[node name="Litter1" type="Sprite2D" parent="Decor"]
-z_index = 4
-texture_filter = 1
-position = Vector2(900, 1055)
-rotation = 0.17
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(739, 244, 10, 8)
-
-[node name="Litter2" type="Sprite2D" parent="Decor"]
-z_index = 4
-texture_filter = 1
-position = Vector2(916, 598)
-rotation = 0.99
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(739, 244, 10, 8)
-
-[node name="Litter3" type="Sprite2D" parent="Decor"]
-z_index = 4
-texture_filter = 1
-position = Vector2(649, -108)
-rotation = 0.32
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(739, 244, 10, 8)
-
-[node name="Litter4" type="Sprite2D" parent="Decor"]
-z_index = 4
-texture_filter = 1
-position = Vector2(-1009, 1088)
-rotation = -0.62
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(739, 244, 10, 8)
-
-[node name="Litter5" type="Sprite2D" parent="Decor"]
-z_index = 4
-texture_filter = 1
-position = Vector2(-535, 1202)
-rotation = 1.17
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(739, 244, 10, 8)
-
-[node name="Litter6" type="Sprite2D" parent="Decor"]
-z_index = 4
-texture_filter = 1
-position = Vector2(-922, -1107)
-rotation = -0.83
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(739, 244, 10, 8)
-
-[node name="Litter7" type="Sprite2D" parent="Decor"]
-z_index = 4
-texture_filter = 1
-position = Vector2(-380, 776)
-rotation = -0.65
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(739, 244, 10, 8)
-
-[node name="Litter8" type="Sprite2D" parent="Decor"]
-z_index = 4
-texture_filter = 1
-position = Vector2(867, -1332)
-rotation = -0.15
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(739, 244, 10, 8)
-
-[node name="Litter9" type="Sprite2D" parent="Decor"]
-z_index = 4
-texture_filter = 1
-position = Vector2(-1118, 329)
-rotation = -0.37
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(739, 244, 10, 8)
-
-[node name="Litter10" type="Sprite2D" parent="Decor"]
-z_index = 4
-texture_filter = 1
-position = Vector2(391, -873)
-rotation = -1.03
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(739, 244, 10, 8)
-
-[node name="Litter11" type="Sprite2D" parent="Decor"]
-z_index = 4
-texture_filter = 1
-position = Vector2(167, -137)
-rotation = 1.09
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(739, 244, 10, 8)
-
-[node name="Litter12" type="Sprite2D" parent="Decor"]
-z_index = 4
-texture_filter = 1
-position = Vector2(-159, -573)
-rotation = 1.35
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(739, 244, 10, 8)
-
-[node name="Litter13" type="Sprite2D" parent="Decor"]
-z_index = 4
-texture_filter = 1
-position = Vector2(918, -305)
-rotation = 0.44
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(739, 244, 10, 8)
 
 [node name="SlotRow_E" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
 position = Vector2(730, -1470)
