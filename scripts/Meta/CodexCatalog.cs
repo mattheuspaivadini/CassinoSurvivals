@@ -210,21 +210,21 @@ public static class CodexCatalog
 
         // ---------- 2. Armas Oficiais (8 entradas) ----------
         list.Add(MakeWeaponEntry("weapon_pistola", "res://resources/weapons/PistolaNeon.tres",
-            "Arma inicial equilibrada, ágil e com recarga muito rápida. Confiável enquanto você monta sua build nos primeiros rounds."));
+            "Arma inicial equilibrada, ágil e com recarga muito rápida (0,95s). Confiável no Ato 1 enquanto você monta sua build."));
         list.Add(MakeWeaponEntry("weapon_revolver", "res://resources/weapons/RevolverHighRoller.tres",
-            "Alto impacto em curto/médio alcance com recarga rápida. Excelente para abater Fichas em um único tiro."));
+            "Executor single-target de alto impacto por bala e recarga relâmpago (1,05s). Abate Fichas em 1 tiro no Ato 1."));
         list.Add(MakeWeaponEntry("weapon_escopeta", "res://resources/weapons/EscopetaRoyalFlush.tres",
-            "Dispara um cone de 5 projéteis em curto alcance. Limpa enxames de Fichas e Coraçõezinhos com facilidade."));
+            "Alto risco e maior recompensa: dispara um leque de 6 projéteis que derrete elites e chefes à queima-roupa e controla enxames de perto."));
         list.Add(MakeWeaponEntry("weapon_m4", "res://resources/weapons/M4Tatica.tres",
-            "Automática precisa e constante; ótima cadência e controle enquanto você se movimenta pela arena."));
+            "Automática de precisão perfeita (0° de dispersão) e recarga ágil (1,35s). Excelente para manter consistência e focar alvos à distância."));
         list.Add(MakeWeaponEntry("weapon_ak47", "res://resources/weapons/AK47Cassino.tres",
-            "Automática pesada com leve dispersão e alto dano por projétil. Forte contra alvos de HP médio/alto."));
+            "Rifle pesado versátil com alto dano por tiro e leve dispersão (4°). Mais poder bruto em médio alcance que a M4, ao custo de recarga mais longa."));
         list.Add(MakeWeaponEntry("weapon_machinegun", "res://resources/weapons/SMGViceCity.tres",
-            "Cadência altíssima e pente gigante para segurar corredores. A recarga longa incentiva alternar para o Slot 2 (ou combinar com Saque Rápido)."));
+            "Supressão contínua com cadência altíssima e pente de 55 balas. Brilha com passivas de acerto (All-In, Gelo, Calibre Pesado e Mão Quente)."));
         list.Add(MakeWeaponEntry("weapon_rifle", "res://resources/weapons/LancaDados.tres",
-            "Precisão pesada de longo alcance. Abate Garrafas de Champanhe e Cartas de Ouros à distância antes de se aproximarem."));
+            "Atirador de médio-longo alcance com perfuração nativa de 1 inimigo (atinge até 2 alvos). Mais ágil que a Sniper para limpar filas e abater Ouros/Garrafas."));
         list.Add(MakeWeaponEntry("weapon_sniper", "res://resources/weapons/SniperVip.tres",
-            "Dano altíssimo com perfuração nativa de 2 inimigos (atinge até 3 em linha nos corredores — ou 4 com Calibre Pesado)."));
+            "Canhão de corredor: cadência mais lenta em alvo único, mas dano altíssimo com perfuração nativa de 3 inimigos (atinge até 4 em linha — ou 5 com Calibre Pesado)."));
 
         // ---------- 3. Passivas da Roleta (12 entradas) ----------
         string[] passiveCategories =
@@ -422,9 +422,9 @@ public static class CodexCatalog
         if (loaded != null)
         {
             float rate = 1f / Mathf.Max(0.01f, loaded.FireInterval);
-            string dmg = loaded.ProjectilesPerShot > 1 ? $"{loaded.ProjectilesPerShot}×{loaded.BaseDamage:0}" : $"{loaded.BaseDamage:0}";
+            string dmg = loaded.ProjectilesPerShot > 1 ? $"{loaded.ProjectilesPerShot}×{loaded.BaseDamage:0.#}" : $"{loaded.BaseDamage:0.#}";
             string pierce = loaded.PierceCount > 0 ? $"  ·  Perfuração: {loaded.PierceCount}" : string.Empty;
-            baseStats = $"Base Nv 1: Dano {dmg}  ·  Pente {loaded.BaseMagazine}  ·  {rate:0.0}/s  ·  Recarga {loaded.BaseReloadTime:0.0}s{pierce}";
+            baseStats = $"Base Nv 1: Dano {dmg}  ·  Pente {loaded.BaseMagazine}  ·  {rate:0.0}/s  ·  Recarga {loaded.BaseReloadTime:0.##}s{pierce}";
         }
         return new CodexEntry
         {
