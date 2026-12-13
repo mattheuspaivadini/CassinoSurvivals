@@ -265,10 +265,16 @@ public partial class LoungeModalUI : CanvasLayer
     {
         if (target == UpgradeTarget.Player) return "res://assets/molduras/quem/player.png";
         var ws = PlayerController.Instance?.GetNodeOrNull<WeaponSystem>("WeaponSystem");
-        WeaponData active = ws != null && ws.Weapons.Count > 0
-            ? ws.Weapons[Mathf.Clamp(ws.Selected, 0, ws.Weapons.Count - 1)].Data
-            : null;
-        return SlotMachineUI.WeaponFramePath(active);
+        int slotIdx = UpgradeRoll.SlotIndexOf(target);
+        if (ws != null && slotIdx < ws.Weapons.Count && ws.Weapons[slotIdx]?.Data != null)
+        {
+            string frame = SlotMachineUI.WeaponFramePath(ws.Weapons[slotIdx].Data);
+            if (target == UpgradeTarget.WeaponSlot1 || !frame.EndsWith("pistola.png"))
+                return frame;
+        }
+        return target == UpgradeTarget.WeaponSlot2
+            ? "res://assets/molduras/armas/escopeta.png"
+            : "res://assets/molduras/armas/pistola.png";
     }
 
     static string WhatFramePath(UpgradeStat stat) => stat switch
@@ -363,11 +369,13 @@ public partial class LoungeModalUI : CanvasLayer
         AudioManager.Instance?.StartSlotSpin();
 
         // Sorte (Tabela B) decide o valor antes da animação.
-        var roll = UpgradeRoll.Roll(MetaProgress.LuckLevel, RunState.Rng);
+        var ws = PlayerController.Instance?.GetNodeOrNull<WeaponSystem>("WeaponSystem");
+        int slotCount = ws != null && IsInstanceValid(ws) ? Mathf.Max(1, ws.Weapons.Count) : 1;
+        var roll = UpgradeRoll.Roll(MetaProgress.LuckLevel, RunState.Rng, slotCount);
 
         for (float t = 0f; t < SpinDuration; t += SpinTick)
         {
-            var target = (UpgradeTarget)RunState.Rng.Next(2);
+            var target = UpgradeRoll.RollTarget(RunState.Rng, slotCount);
             ShowUpgradeReels(target, UpgradeRoll.StatFor(target, RunState.Rng.Next(UpgradeRoll.StatsPerTarget)), 5 * (1 + RunState.Rng.Next(6)));
             var tree = GetTree();
             if (tree == null) return;

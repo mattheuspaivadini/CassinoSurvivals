@@ -5,6 +5,7 @@ public class WeaponInstance
 {
     public readonly WeaponData Data;
     public readonly string ColorHex; // cache para o HUD não alocar a cada refresh
+    public readonly int SlotIndex;
 
     /// <summary>PDF, seção 4: nível máximo por arma.</summary>
     public const int MaxLevel = 10;
@@ -19,14 +20,15 @@ public class WeaponInstance
     public bool CanManualReload => !IsReloading && Ammo < MagazineSize;
     public bool HasQuickDrawBuff => quickDrawBuffTimer > 0f;
     /// <summary>Pente com o bônus de "Balas no Pente" do Caça-níquel de Melhorias.</summary>
-    public int MagazineSize => Mathf.CeilToInt(Data.Magazine(Level) * RunState.MagazineMultiplier - 0.0001f);
+    public int MagazineSize => Mathf.CeilToInt(Data.Magazine(Level) * RunState.WeaponMagazineMultiplier(SlotIndex) - 0.0001f);
 
     float fireTimer, reloadTimer, reloadDuration = 1f, holsterTimer, quickDrawBuffTimer;
 
-    public WeaponInstance(WeaponData data, int level)
+    public WeaponInstance(WeaponData data, int level, int slotIndex = 0)
     {
         Data = data;
         ColorHex = data.ProjectileColor.ToHtml(false);
+        SlotIndex = Mathf.Max(0, slotIndex);
         Level = Mathf.Clamp(level, 1, MaxLevel);
         Ammo = MagazineSize;
     }
@@ -44,7 +46,7 @@ public class WeaponInstance
     public bool TryManualReload()
     {
         if (!CanManualReload) return false;
-        reloadTimer = reloadDuration = Data.ReloadTime(Level) * RunState.ReloadMultiplier;
+        reloadTimer = reloadDuration = Data.ReloadTime(Level) * RunState.WeaponReloadMultiplier(SlotIndex);
         holsterTimer = 0f;
         return true;
     }

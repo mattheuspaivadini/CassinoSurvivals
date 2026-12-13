@@ -136,7 +136,7 @@ public partial class WeaponSystem : Node
 
         if (!sandboxMode && Weapons.Count >= MaxSlots) return false;
 
-        Weapons.Add(new WeaponInstance(data, levels));
+        Weapons.Add(new WeaponInstance(data, levels, Weapons.Count));
         CodexProgress.RecordWeapon(data);
         EmitSignal(SignalName.WeaponsChanged);
         return true;
@@ -159,7 +159,7 @@ public partial class WeaponSystem : Node
         int finalLevel = inheritLevel
             ? InheritedSwapLevel(Weapons[slotIndex].Level, rolledLevels)
             : Mathf.Clamp(rolledLevels, 1, WeaponInstance.MaxLevel);
-        Weapons[slotIndex] = new WeaponInstance(data, finalLevel);
+        Weapons[slotIndex] = new WeaponInstance(data, finalLevel, slotIndex);
         Selected = slotIndex;
         CodexProgress.RecordWeapon(data);
         EmitSignal(SignalName.WeaponsChanged);
@@ -447,7 +447,7 @@ public partial class WeaponSystem : Node
         {
             bool isCrit = hasCrit && RunState.Rng.NextDouble() < PassiveRules.CritChance;
             // Fórmula aditiva (PDF, seção 4): DanoBase × (1 + BônusNível + Arsenal + MelhoriasDano + BebidaDano + SaqueRápido) × Crítico.
-            float extraBonus = RunState.DamageBonus + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
+            float extraBonus = RunState.WeaponDamageBonus(w.SlotIndex) + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
             float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f);
 
             // Leque uniforme para múltiplos projéteis; dispersão leve quando arma de tiro único tem SpreadAngle > 0.

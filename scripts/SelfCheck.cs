@@ -235,7 +235,7 @@ public static class SelfCheck
                 "Almanaque: arma cria recompensa pendente de $10 até clique");
             Check(CodexProgress.RecordPassive(Passive.Critico777, codexTestPath) && CodexProgress.GetState(CodexCatalog.PassiveIdFor(Passive.Critico777)) == CodexUnlockState.Unlocked,
                 "Almanaque: passiva desbloqueia ao escolher na Roleta");
-            var jackpotRoll = new UpgradeResult(UpgradeTarget.Weapon, UpgradeStat.Damage, 30);
+            var jackpotRoll = new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Damage, 30);
             Check(CodexProgress.RecordUpgradeCombo(jackpotRoll, codexTestPath)
                 && CodexProgress.HasUpgradeCombo(UpgradeStat.Damage, 30)
                 && CodexProgress.UnlockedUpgradeComboCount == 1
@@ -420,7 +420,7 @@ public static class SelfCheck
         RunState.Reset();
         var pistol = Godot.GD.Load<WeaponData>("res://resources/weapons/PistolaNeon.tres");
         var wList = new[] { new WeaponInstance(pistol, 10) };
-        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Weapon, UpgradeStat.Damage, 20));
+        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Damage, 20));
         RunState.AddPassive(Passive.Critico777);
         string summary = BuildSummaryPanel.FormatSummary(wList, hardcore: false);
         Check(summary.Contains("Pistola") && summary.Contains("DOURADA") && summary.Contains("+20%") && summary.Contains("777 Crítico"),
@@ -1568,17 +1568,33 @@ public static class SelfCheck
     static void MelhoriasEPassivas()
     {
         var rng = new Random(99);
+        int playerHits = 0, slot1Hits = 0, slot2Hits = 0;
         for (int i = 0; i < 1000; i++)
         {
             var r = UpgradeRoll.Roll(i % 6, rng);
-            Check(UpgradeRoll.TargetOf(r.Stat) == r.Target, "Rolo 2 compatível com o Rolo 1");
+            Check(r.Target == UpgradeTarget.Player
+                ? UpgradeRoll.TargetOf(r.Stat) == UpgradeTarget.Player
+                : UpgradeRoll.TargetOf(r.Stat) != UpgradeTarget.Player,
+                "Rolo 2 compatível com o Rolo 1");
             Check(r.Percent >= 5 && r.Percent <= 30 && r.Percent % 5 == 0, "Rolo 3 literal 5%..30%");
+            if (r.Target == UpgradeTarget.Player) playerHits++;
+            else if (r.Target == UpgradeTarget.WeaponSlot1) slot1Hits++;
+            else slot2Hits++;
         }
+        Check(playerHits > 250 && playerHits < 350 && slot1Hits > 300 && slot2Hits > 300,
+            $"distribuição 30/35/35 no Níquel de Melhorias ({playerHits}/{slot1Hits}/{slot2Hits})");
+        for (int i = 0; i < 100; i++)
+            Check(UpgradeRoll.Roll(0, rng, weaponSlotCount: 1).Target != UpgradeTarget.WeaponSlot2,
+                "com apenas 1 arma não sorteia Slot 2");
 
         RunState.Reset();
-        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Weapon, UpgradeStat.Magazine, 30));
-        Check(Near(RunState.MagazineMultiplier, 1.3f), "+30% balas no pente");
-        Check(new WeaponInstance(new WeaponData(), 1).MagazineSize == 11, "pente 8 com +30% = 11 (arredonda para cima)");
+        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Magazine, 30));
+        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot2, UpgradeStat.Damage, 25));
+        Check(Near(RunState.WeaponMagazineMultiplier(0), 1.3f) && Near(RunState.WeaponMagazineMultiplier(1), 1f),
+            "melhoria no Slot 1 não vaza para o Slot 2");
+        Check(Near(RunState.WeaponDamageBonus(1), 0.25f) && Near(RunState.WeaponDamageBonus(0), 0f),
+            "melhoria no Slot 2 não vaza para o Slot 1");
+        Check(new WeaponInstance(new WeaponData(), 1, 0).MagazineSize == 11, "pente 8 com +30% = 11 (arredonda para cima)");
         for (int i = 0; i < 4; i++)
         {
             RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, UpgradeStat.MoveSpeed, 30));
@@ -1590,7 +1606,7 @@ public static class SelfCheck
         Check(Near(RunState.DashCooldownMultiplier, 1f / 2.2f), "recarga do dash segue curva hiperbólica 1/(1+bônus)");
         for (int i = 0; i < 4; i++) RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, UpgradeStat.DashCooldown, 30));
         Check(Near(RunState.DashCooldownMultiplier, RunState.MinDashCooldownMultiplier), "recarga do dash respeita piso de 40% (~0,54s)");
-        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Weapon, UpgradeStat.Damage, 15));
+        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Damage, 15));
         Check(Near(RunState.DamageBonus, 0.15f), "melhoria de dano soma aditiva");
 
         RunState.Reset();

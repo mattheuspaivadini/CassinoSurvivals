@@ -303,7 +303,7 @@ public static class CodexCatalog
             IconPath = "res://assets/molduras/o_que/dano.png",
             StartsUnlocked = true,
             StatsProvider = () => $"Custo: {LoungeRules.UpgradeSlotCost} Ficha  ·  3 rolos (5% a 30% permanentes na run)",
-            Description = "Sorteia 3 rolos: QUEM? (Jogador ou Arma), O QUÊ? (HP Máx., Velocidade, Recarga do Dash, Dano, Balas no Pente ou Vel. de Recarga) e QUANTO? (5% a 30%). Veja todos os 36 combos na aba COMBOS!",
+            Description = "Sorteia 3 rolos: QUEM? (30% Jogador ou 70% Arma Slot 1 / Slot 2), O QUÊ? (HP Máx., Velocidade, Recarga do Dash para o Jogador; Dano, Balas no Pente ou Vel. de Recarga para a Arma) e QUANTO? (5% a 30%). Veja todos os combos na aba COMBOS!",
         });
         list.Add(new CodexEntry
         {

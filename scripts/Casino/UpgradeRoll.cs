@@ -1,6 +1,6 @@
 using System;
 
-public enum UpgradeTarget { Player, Weapon }
+public enum UpgradeTarget { Player, WeaponSlot1, WeaponSlot2 }
 
 /// <summary>Os 3 primeiros são do Jogador, os 3 últimos da Arma (Rolo 2 do PDF).</summary>
 public enum UpgradeStat { MaxHp, MoveSpeed, DashCooldown, Damage, Magazine, Reload }
@@ -20,25 +20,43 @@ public readonly struct UpgradeResult
     }
 }
 
-/// <summary>Caça-níquel de Melhorias (PDF, seção 5): Quem? (50/50) · O quê? (1 de 3) · Quanto? (Tabela B).</summary>
+/// <summary>Caça-níquel de Melhorias: Quem? (30% Jogador / 70% Arma Slot 1 ou 2) · O quê? (1 de 3) · Quanto? (Tabela B).</summary>
 public static class UpgradeRoll
 {
     public const int StatsPerTarget = 3;
+    public const int PlayerWeightPercent = 30;
 
-    public static UpgradeResult Roll(int luck, Random rng)
+    public static UpgradeResult Roll(int luck, Random rng, int weaponSlotCount = 2)
     {
-        var target = rng.Next(2) == 0 ? UpgradeTarget.Player : UpgradeTarget.Weapon;
+        var target = RollTarget(rng, weaponSlotCount);
         var stat = StatFor(target, rng.Next(StatsPerTarget));
         return new UpgradeResult(target, stat, LuckTables.RollUpgradePercent(luck, rng));
+    }
+
+    public static UpgradeTarget RollTarget(Random rng, int weaponSlotCount = 2)
+    {
+        int r = rng.Next(100);
+        if (r < PlayerWeightPercent) return UpgradeTarget.Player;
+        if (weaponSlotCount < 2) return UpgradeTarget.WeaponSlot1;
+        return r < PlayerWeightPercent + (100 - PlayerWeightPercent) / 2
+            ? UpgradeTarget.WeaponSlot1
+            : UpgradeTarget.WeaponSlot2;
     }
 
     public static UpgradeStat StatFor(UpgradeTarget target, int index) =>
         (UpgradeStat)((target == UpgradeTarget.Player ? 0 : StatsPerTarget) + index);
 
     public static UpgradeTarget TargetOf(UpgradeStat stat) =>
-        (int)stat < StatsPerTarget ? UpgradeTarget.Player : UpgradeTarget.Weapon;
+        (int)stat < StatsPerTarget ? UpgradeTarget.Player : UpgradeTarget.WeaponSlot1;
 
-    public static string TargetName(UpgradeTarget t) => t == UpgradeTarget.Player ? "JOGADOR" : "ARMA";
+    public static int SlotIndexOf(UpgradeTarget target) => target == UpgradeTarget.WeaponSlot2 ? 1 : 0;
+
+    public static string TargetName(UpgradeTarget t) => t switch
+    {
+        UpgradeTarget.Player => "JOGADOR",
+        UpgradeTarget.WeaponSlot1 => "ARMA SLOT 1",
+        _ => "ARMA SLOT 2",
+    };
 
     public static string StatName(UpgradeStat s) => s switch
     {

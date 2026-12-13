@@ -21,6 +21,7 @@ public static class RunState
 
     static readonly float[] drinkTimers = new float[DrinkRules.Count];
     static readonly float[] bonuses = new float[Enum.GetValues(typeof(UpgradeStat)).Length];
+    static readonly float[,] slotBonuses = new float[2, UpgradeRoll.StatsPerTarget];
     static readonly HashSet<Passive> passives = new HashSet<Passive>();
 
     public static IReadOnlyCollection<Passive> Passives => passives;
@@ -39,6 +40,7 @@ public static class RunState
     {
         Array.Clear(drinkTimers, 0, drinkTimers.Length);
         Array.Clear(bonuses, 0, bonuses.Length);
+        Array.Clear(slotBonuses, 0, slotBonuses.Length);
         passives.Clear();
         SavedHp = null;
         SavedWeapons.Clear();
@@ -146,9 +148,27 @@ public static class RunState
 
     public static float Bonus(UpgradeStat s) => bonuses[(int)s];
 
+    public static float SlotBonus(int slotIndex, UpgradeStat s)
+    {
+        int weaponStatIdx = (int)s - UpgradeRoll.StatsPerTarget;
+        if (weaponStatIdx < 0 || weaponStatIdx >= UpgradeRoll.StatsPerTarget) return 0f;
+        int clampedSlot = Math.Clamp(slotIndex, 0, 1);
+        return bonuses[(int)s] + slotBonuses[clampedSlot, weaponStatIdx];
+    }
+
     public static void ApplyUpgrade(UpgradeResult r)
     {
-        bonuses[(int)r.Stat] += r.Percent / 100f;
+        float delta = r.Percent / 100f;
+        int weaponStatIdx = (int)r.Stat - UpgradeRoll.StatsPerTarget;
+        if (weaponStatIdx >= 0 && weaponStatIdx < UpgradeRoll.StatsPerTarget &&
+            (r.Target == UpgradeTarget.WeaponSlot1 || r.Target == UpgradeTarget.WeaponSlot2))
+        {
+            slotBonuses[UpgradeRoll.SlotIndexOf(r.Target), weaponStatIdx] += delta;
+        }
+        else
+        {
+            bonuses[(int)r.Stat] += delta;
+        }
         Changed?.Invoke();
     }
 
@@ -202,9 +222,11 @@ public static class RunState
 
     // ---------- Derivados lidos pelo combate ----------
 
-    /// <summary>Soma aditiva da fórmula do PDF: DanoBase × (1 + Nível + Arsenal + MelhoriasDano + BebidaDano).</summary>
-    public static float DamageBonus =>
-        Bonus(UpgradeStat.Damage) + (IsActive(DrinkType.Damage) ? DrinkRules.DamageBase * Efficiency : 0f);
+    /// <summary>Soma dos bônus de dano da run (melhorias do slot + Bebida de Dano).</summary>
+    public static float WeaponDamageBonus(int slotIndex) =>
+        SlotBonus(slotIndex, UpgradeStat.Damage) + (IsActive(DrinkType.Damage) ? DrinkRules.DamageBase * Efficiency : 0f);
+
+    public static float DamageBonus => WeaponDamageBonus(0);
 
     public static float FireRateMultiplierFor(float coldBloodBonus) =>
         1f + (IsActive(DrinkType.Speed) ? DrinkRules.FireRateBase * Efficiency : 0f) + Math.Max(0f, coldBloodBonus);
@@ -220,7 +242,9 @@ public static class RunState
     public static float MoveSpeedMultiplier => MoveSpeedMultiplierFor(ColdBloodBonus);
 
     public static float DashCooldownMultiplier => Math.Max(MinDashCooldownMultiplier, 1f / (1f + Math.Max(0f, Bonus(UpgradeStat.DashCooldown))));
-    public static float MagazineMultiplier => 1f + Bonus(UpgradeStat.Magazine);
-    public static float ReloadMultiplier => Math.Max(MinTimeMultiplier, 1f - Bonus(UpgradeStat.Reload));
+    public static float WeaponMagazineMultiplier(int slotIndex) => 1f + SlotBonus(slotIndex, UpgradeStat.Magazine);
+    public static float MagazineMultiplier => WeaponMagazineMultiplier(0);
+    public static float WeaponReloadMultiplier(int slotIndex) => Math.Max(MinTimeMultiplier, 1f - SlotBonus(slotIndex, UpgradeStat.Reload));
+    public static float ReloadMultiplier => WeaponReloadMultiplier(0);
     public static float MaxHpBonus => Bonus(UpgradeStat.MaxHp);
 }

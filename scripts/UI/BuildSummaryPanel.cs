@@ -176,9 +176,9 @@ public partial class BuildSummaryPanel : PanelContainer
         CasinoUiTheme.ApplyOutline(title, 3, shadow: false);
         col.AddChild(title);
 
-        float shotDmg = w.Data.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, RunState.DamageBonus, 1f);
+        float shotDmg = w.Data.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, RunState.WeaponDamageBonus(w.SlotIndex), 1f);
         float rate = 1f / Mathf.Max(0.01f, w.Data.FireIntervalAt(w.Level) / RunState.FireRateMultiplier);
-        float reload = w.Data.ReloadTime(w.Level) * RunState.ReloadMultiplier;
+        float reload = w.Data.ReloadTime(w.Level) * RunState.WeaponReloadMultiplier(w.SlotIndex);
         string dmgStr = w.Data.ProjectilesPerShot > 1 ? $"{w.Data.ProjectilesPerShot}×{shotDmg:0.#}" : $"{shotDmg:0.#}";
 
         var stats = new Label
@@ -260,9 +260,9 @@ public partial class BuildSummaryPanel : PanelContainer
             {
                 var w = weapons[i];
                 if (w?.Data == null) continue;
-                float shotDmg = w.Data.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, RunState.DamageBonus, 1f);
+                float shotDmg = w.Data.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, RunState.WeaponDamageBonus(w.SlotIndex), 1f);
                 float rate = 1f / Mathf.Max(0.01f, w.Data.FireIntervalAt(w.Level) / RunState.FireRateMultiplier);
-                float reload = w.Data.ReloadTime(w.Level) * RunState.ReloadMultiplier;
+                float reload = w.Data.ReloadTime(w.Level) * RunState.WeaponReloadMultiplier(w.SlotIndex);
                 string tag = w.IsGolden ? " [color=#FFD133]★ DOURADA[/color]" : string.Empty;
                 string dmgStr = w.Data.ProjectilesPerShot > 1
                     ? $"{w.Data.ProjectilesPerShot}×{shotDmg:0.#}"
@@ -281,11 +281,15 @@ public partial class BuildSummaryPanel : PanelContainer
         int movePct = Mathf.RoundToInt(RunState.Bonus(UpgradeStat.MoveSpeed) * 100f);
         int moveEffPct = Mathf.RoundToInt((RunState.MoveSpeedMultiplier - 1f) * 100f);
         int dashPct = Mathf.RoundToInt(RunState.Bonus(UpgradeStat.DashCooldown) * 100f);
-        int dmgPct = Mathf.RoundToInt(RunState.Bonus(UpgradeStat.Damage) * 100f);
-        int magPct = Mathf.RoundToInt(RunState.Bonus(UpgradeStat.Magazine) * 100f);
-        int relPct = Mathf.RoundToInt(RunState.Bonus(UpgradeStat.Reload) * 100f);
-        sb.Append($"• HP Máx: [b]+{hpPct}%[/b]   ·   Vel.: [b]+{movePct}%[/b] [color=#8EA4C0](atual +{moveEffPct}%, teto +60%)[/color]\n");
-        sb.Append($"• Dash: [b]-{dashPct}%[/b]   ·   Dano: [b]+{dmgPct}%[/b]   ·   Pente: [b]+{magPct}%[/b]   ·   Recarga: [b]-{relPct}%[/b]\n");
+        int dmg1Pct = Mathf.RoundToInt(RunState.SlotBonus(0, UpgradeStat.Damage) * 100f);
+        int mag1Pct = Mathf.RoundToInt(RunState.SlotBonus(0, UpgradeStat.Magazine) * 100f);
+        int rel1Pct = Mathf.RoundToInt(RunState.SlotBonus(0, UpgradeStat.Reload) * 100f);
+        int dmg2Pct = Mathf.RoundToInt(RunState.SlotBonus(1, UpgradeStat.Damage) * 100f);
+        int mag2Pct = Mathf.RoundToInt(RunState.SlotBonus(1, UpgradeStat.Magazine) * 100f);
+        int rel2Pct = Mathf.RoundToInt(RunState.SlotBonus(1, UpgradeStat.Reload) * 100f);
+        sb.Append($"• HP Máx: [b]+{hpPct}%[/b]   ·   Vel.: [b]+{movePct}%[/b] [color=#8EA4C0](atual +{moveEffPct}%, teto +55%)[/color]   ·   Dash: [b]-{dashPct}%[/b]\n");
+        sb.Append($"• Slot 1: Dano [b]+{dmg1Pct}%[/b] · Pente [b]+{mag1Pct}%[/b] · Recarga [b]-{rel1Pct}%[/b]\n");
+        sb.Append($"• Slot 2: Dano [b]+{dmg2Pct}%[/b] · Pente [b]+{mag2Pct}%[/b] · Recarga [b]-{rel2Pct}%[/b]\n");
 
         bool anyDrink = false;
         for (int i = 0; i < DrinkRules.Count; i++)
