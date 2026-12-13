@@ -11,7 +11,7 @@ Um *survivor-like* 2D top-down feito em **Godot 4.7.2 Mono (C# / .NET 10)**: a f
 ![C%23](https://img.shields.io/badge/C%23-.NET%2010-239120?logo=csharp&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows-x64-0078D6?logo=windows&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-x64-FCC624?logo=linux&logoColor=black)
-[![Itch.io](https://img.shields.io/badge/Download-Itch.io-FA5C5C?logo=itchdotio&logoColor=white)](https://SEU-USUARIO.itch.io/cassino-survivals)
+[![Itch.io](https://img.shields.io/badge/Download-Itch.io-FA5C5C?logo=itchdotio&logoColor=white)](https://gabrielclaudinop.itch.io/cassino-survivals)
 [![GitHub Projects](https://img.shields.io/badge/Quadro%20de%20Tarefas-GitHub%20Projects-8250DF?logo=github)](https://github.com/users/mattheuspaivadini/projects/5)
 
 </div>
@@ -37,7 +37,7 @@ para montar sua build com fichas e **3 Chefes** com padrões telegrafados e fase
 
 Baixe a versão para o seu sistema na página oficial do projeto no Itch.io:
 
-- **Download (Windows x64 e Linux x64):** [https://SEU-USUARIO.itch.io/cassino-survivals](https://SEU-USUARIO.itch.io/cassino-survivals) *(substituir pela URL publicada no Itch.io)*
+- **Download (Windows x64 e Linux x64):** [https://gabrielclaudinop.itch.io/cassino-survivals](https://gabrielclaudinop.itch.io/cassino-survivals)
 
 ### Windows x64 *(build principal)*
 1. Baixe **`CassinoSurvivals-Windows.zip`** no Itch.io.
@@ -70,6 +70,7 @@ A mira é **automática** por padrão (a arma dispara no inimigo mais próximo c
 | **T** | Alternar Mira Automática / Mira Manual |
 | **R** | Recarregar a arma manualmente |
 | **1** / **2** / **Scroll do mouse** | Trocar entre os 2 slots de arma |
+| **Z** / **X** / **C** | Usar bebida guardada no inventário tático (*Cura* / *Dano* / *Velocidade*) |
 | **E** | Interagir com as estações na Sala de Descanso |
 | **TAB** *(segurar)* | Ver o resumo completo da build atual |
 | **ESC** | Pausar / fechar janelas / abrir Configurações (Volume, Tela Cheia, Tremida, Modo Dev) |
@@ -84,7 +85,7 @@ Para avaliar rapidamente todas as funcionalidades sem depender de uma run comple
 2. **Testar qualquer inimigo, arma, passiva ou os 3 Chefes diretamente (Modo Sandbox):**
    - No Menu Principal, clique em **Opções** (ou pressione **ESC** durante o jogo) e ative **Modo Desenvolvedor**.
    - Volte ao Menu Principal e clique no botão **Sandbox** (que fica oculto por padrão para jogadores comuns).
-   - No painel do Sandbox você pode invocar qualquer inimigo (comum ou Dourado), enfrentar diretamente qualquer um dos **3 Chefes**, executar qualquer fase real (**F1–F15**), equipar todas as 8 armas, testar passivas/bebidas, ligar **God Mode** e forçar **Trava de Fase / Fúria** dos chefes.
+   - No painel do Sandbox você pode invocar qualquer inimigo (comum ou Dourado), enfrentar diretamente qualquer um dos **3 Chefes**, executar qualquer fase real (**F1–F15**), equipar todas as 8 armas, testar passivas/bebidas, ligar **God Mode**, **pausar tudo (`[P]`)** ou pausar separadamente **Inimigos/Spawns** e **Armas** (com persistência entre salas) e forçar **Trava de Fase / Fúria** dos chefes.
 3. **Almanaque, Loja Externa e Modo Hardcore:** explore o **Almanaque** (7 abas com pré-visualização animada ao vivo e recompensas em `$`), a **Loja Externa** (upgrades permanentes) e o **Modo Hardcore** no Menu Principal.
 4. **Testar novamente como 1º acesso (perfil limpo):** caso queira zerar saves, configurações e progresso para repetir o teste inicial, remova os arquivos da pasta de dados do usuário:
    - **Windows:** `%APPDATA%\Godot\app_userdata\Cassino Survivals\`
@@ -114,10 +115,10 @@ Entre combates, o jogador investe as **Fichas** conquistadas (vindas de inimigos
 
 | Estação | Custo Base | O que faz |
 |---|:---:|---|
-| **Balcão do Bar** | 1 ficha | Escolhe 1 bebida: **Cura** (imediata), **Dano** ou **Velocidade** (temporárias). |
-| **Caça-níquel de Melhorias** | 1 ficha | Sorteia 3 rolos (*Quem · O quê · Quanto*) concedendo bônus permanente na run. |
-| **Caça-níquel de Armas** | 2 fichas | Sorteia 3 rolos entre as 8 armas. 1×/2×/3× (Jackpot) evoluem ou desbloqueiam em +1/+2/+3 níveis. |
-| **Mesa de Roleta** | 4 fichas | Sorteia **Passivas Únicas** sem repetição para você escolher 1 (máx. 1 por sala, até 4 por run). |
+| **Balcão do Bar** | 1 ficha | Compra e guarda até 1 bebida de cada tipo (**Cura**, **Dano** ou **Velocidade**) no inventário tático (`[Z/X/C]`). |
+| **Caça-níquel de Melhorias** | 1 ficha | Sorteia 3 rolos (*Quem · O quê · Quanto*) para Jogador, Arma Slot 1 ou Arma Slot 2 (removendo stats no teto). |
+| **Caça-níquel de Armas** | 2 fichas | Sorteia 3 rolos entre as 8 armas (`1×/2×/3× Jackpot`), com prévia de evolução e herança parcial ao substituir arma. |
+| **Mesa de Roleta** | 4 fichas | Sorteia **3 Passivas Únicas** sem repetição para você escolher 1 (máx. 1 por sala, até 4 por run). |
 
 ### Armas (8 armas, evolução até Nv 10)
 
@@ -131,12 +132,12 @@ Todas as armas evoluem até o **Nível 10 (Arma Dourada)**, ganhando mais dano, 
 | **M4** | Automática precisa e constante com alta cadência. |
 | **AK-47** | Automática pesada, leve dispersão e alto poder de parada. |
 | **Machine Gun** | Cadência altíssima e pente gigante para supressão contínua; recarga longa. |
-| **Rifle de Caça** | Precisão pesada de longo alcance. |
-| **Sniper** | Dano altíssimo com perfuração nativa (atinge até 3 inimigos em linha). |
+| **Rifle de Caça** | Precisão pesada de médio-longo alcance com perfuração nativa (atinge até 2 alvos). |
+| **Sniper** | Dano altíssimo com perfuração nativa de 3 inimigos (atinge até 4 em linha — ou 5 com Calibre Pesado). |
 
 ### Bebidas e Passivas da Roleta
 
-- **Bebidas (Bar e drops de combate):** **Cura** (recupera fração do HP máximo), **Dano** (bônus temporário de dano) e **Velocidade** (bônus temporário de movimento e cadência). Tipos diferentes acumulam; repetir o mesmo tipo reinicia a duração. A eficiência escala com **Barman** (Loja Externa) e **Open Bar** (Roleta).
+- **Bebidas (Bar com inventário `[Z/X/C]` e drops de combate):** **Cura** (recupera fração do HP máximo com teto), **Dano** (bônus temporário de dano + chance de crítico) e **Velocidade** (bônus temporário de movimento, cadência e redução de recarga). No Bar você guarda até 1 bebida de cada tipo para ativar em combate quando quiser; drops no chão são consumidos ao coletar. A eficiência escala com **Barman** (Loja Externa) e **Open Bar** (Roleta).
 - **12 Passivas Únicas (Mesa de Roleta):** cada uma modifica uma regra central do combate durante toda a run.
 
 <details>
@@ -150,12 +151,12 @@ Todas as armas evoluem até o **Nível 10 (Arma Dourada)**, ganhando mais dano, 
 | **Mão Quente** | Projéteis aplicam queimadura acumulável ao longo do tempo. |
 | **All-In** | Todos os disparos aplicam empurrão nos inimigos comuns. |
 | **Saque Rápido** | A arma guardada recarrega automaticamente no coldre e trocar de arma concede bônus temporário de dano. |
-| **Virar a Mesa** | Ao sofrer dano, libera um pulso que empurra inimigos próximos. |
-| **Blefe Perfeito** | Periodicamente, o próximo dash atravessa inimigos sem sofrer dano de contato. |
-| **Open Bar** | Amplia significativamente a eficiência de todas as bebidas. |
+| **Virar a Mesa** | Ao sofrer dano, libera um pulso que empurra inimigos próximos, destrói projéteis inimigos e dá invulnerabilidade extra. |
+| **Blefe Perfeito** | Periodicamente, o dash ganha imunidade total e bônus temporário de velocidade ao atravessar ataques. |
+| **Open Bar** | Amplia a eficiência das bebidas, dobra drops de bebida no chão e concede +1 bebida aleatória ao entrar em cada nova fase. |
 | **Troco em Sangue** | Recupera HP periodicamente ao abater inimigos comuns e ao eliminar Dourados. |
 | **777 Crítico** | Concede chance de acerto crítico com multiplicador de dano dobrado. |
-| **Sangue Frio** | Quanto menor o HP atual, maior o bônus progressivo de velocidade e cadência. |
+| **Sangue Frio** | Quanto menor o HP atual, maior o bônus progressivo de cadência e movimento, além de reduzir dano recebido em HP crítico. |
 
 </details>
 
@@ -177,16 +178,16 @@ Versões **Douradas (VIP)** de qualquer inimigo comum surgem como elites mais fo
 
 ### Loja Externa e Almanaque do Cassino
 
-- **Loja Externa:** o dinheiro (**$**) coletado nas partidas (incluindo *Cash Out* das fichas restantes ao fim da run) é permanente e financia 5 upgrades de até 5 níveis: **Vigor** (HP máximo), **Arsenal** (dano), **Imortalidade** (chance de reviver 1× na run), **Barman** (eficiência das bebidas) e **Sorte** (melhora probabilidades nos caça-níqueis).
+- **Loja Externa:** o dinheiro (**$**) coletado nas partidas (incluindo *Cash Out* das fichas restantes, conversão de pontuação e bônus de `+30%` no Hardcore) é permanente e financia 5 upgrades de até 5 níveis: **Vigor** (HP máximo), **Arsenal** (dano), **Imortalidade** (revive 1× garantido com pulso limpa-projéteis e invulnerabilidade), **Barman** (eficiência das bebidas) e **Sorte** (melhora probabilidades nos caça-níqueis e chance de drops de cura/bebida no chão). Além disso, atingir marcos de pontuação durante a run concede **`+1 Ficha`** bônus.
 - **Almanaque do Cassino:** enciclopédia com **7 abas** (Inimigos & Bosses, Armas, Passivas, Bebidas, Loja Externa, Estações e Combos de melhoria — **79 itens** no total), palco de demonstração animado em tempo real e recompensas em **$** por descoberta.
 
 ---
 
 ## Modos de Jogo e Persistência
 
-- **Tutorial (Fase 0):** missão guiada interativa com combate, coleta de fichas, Bar e Caça-níquel. Roda automaticamente no 1º acesso (fora do Hardcore) e pode ser acessada a qualquer momento pelo botão **TUTORIAL (FASE 0)** no menu. Totalmente isolada de `$`, checkpoints e Almanaque.
+- **Tutorial (Fase 0):** missão guiada interativa com combate, coleta de fichas, Bar, uso de bebida guardada (`[Z/X/C]`), Caça-níquel de Armas e Mesa de Roleta. Roda automaticamente no 1º acesso (fora do Hardcore) e pode ser acessada a qualquer momento pelo botão **TUTORIAL (FASE 0)** no menu. Totalmente isolada de `$`, checkpoints e Almanaque.
 - **Modo Normal:** campanha completa de 15 fases com Loja Externa e progresso persistente.
-- **Modo Hardcore:** desafio raiz com status 100% base (Vigor, Arsenal e Barman desativados), Sorte travada no Nv 0, sem Imortalidade e entrada direta na Fase 1.
+- **Modo Hardcore:** desafio raiz com status 100% base (Vigor, Arsenal e Barman desativados), Sorte travada no Nv 0, sem Imortalidade, entrada direta na Fase 1 e bônus de **`+30% $`** ao final da run.
 - **Modo Sandbox / Debug:** 100% isolado da campanha, `$` e Almanaque. Liberado ativando **Modo Desenvolvedor** nas Opções ou pela flag CLI `--enemy-sandbox`.
 - **Autosave / Checkpoint (`CONTINUAR`):** salvo automaticamente em `user://run_save.cfg` na entrada de cada fase e nas interações da Sala de Descanso (nunca no meio do combate). Saves ausentes ou corrompidos são descartados com *fallback* seguro.
 
@@ -296,18 +297,18 @@ Projeto desenvolvido em equipe para a disciplina:
 
 | Membro | Colaboração |
 |---|---|
-| **mattheuspaivadini** | Coordenação do repositório, arenas, campanha e integrações. |
-| **jhenriquecs** | Game feel, HUD/pausa, menu principal, estações do cassino, sandbox e exportação/builds. |
-| **gabrielclaudinop** | Inimigos, chefes e balanceamento de combate. |
-| **Jose-Carlos-Abreu** | Estabilidade, testes finais (`--selfcheck`) e documentação. |
-| **lduarte-dev** | Design de níveis e conteúdo. |
-| **Enzuuuuu** | Arte, sprites e polimento visual. |
+| **mattheuspaivadini** | Protótipo inicial em Unity, migração para Godot 4 (.NET), coordenação do repositório, trilhas/SFX (`AudioManager`) e integrações. |
+| **jhenriquecs** | Cena/FlowField/hordas, HUD/pausa, 4 estações da Sala de Descanso, Loja Externa, lógica dos Naipes/Chefes, campanha de 15 fases, `DifficultyRules`, game feel e expansão do Sandbox. |
+| **gabrielclaudinop** | Bestiário/Dourados/Troco, sistema de 2 slots e 8 armas, 12 Passivas da Roleta, Modo Sandbox (com pausa granular), onboarding/Tutorial, Almanaque do Cassino, auditoria de bugs, pipeline de build/README e gestão do GitHub Projects. |
+| **Jose-Carlos-Abreu** | `PlayerController`/dodge roll, armas orbitantes/projéteis, Modo Hardcore, autosave/checkpoint (`CONTINUAR`), game feel/crítico 777, presets iniciais de exportação, estabilidade Windows e `--selfcheck`. |
+| **lduarte-dev** | Game design/regras centrais, arenas dos 3 Atos/Boss/Sala de Descanso, integração de sprites/molduras, playtest e balanceamento final completo. |
+| **Enzuuuuu** | Arte autoral dos 4 Naipes, 3 Chefes, ataques especiais, molduras evolutivas, barras de HP, tileset vibrante das arenas, sprites de armas e polimento visual. |
 
 ---
 
 ## Links
 
-- **Download do jogo (Itch.io):** [https://SEU-USUARIO.itch.io/cassino-survivals](https://SEU-USUARIO.itch.io/cassino-survivals) *(atualizar após publicação)*
+- **Download do jogo (Itch.io):** [https://gabrielclaudinop.itch.io/cassino-survivals](https://gabrielclaudinop.itch.io/cassino-survivals)
 - **Repositório:** https://github.com/mattheuspaivadini/CassinoSurvivals
 - **Quadro de tarefas:** https://github.com/users/mattheuspaivadini/projects/5
 - **Plano de migração (Unity → Godot):** [MIGRATION_PLAN.md](MIGRATION_PLAN.md)
