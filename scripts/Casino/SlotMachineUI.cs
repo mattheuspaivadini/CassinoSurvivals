@@ -91,7 +91,7 @@ public partial class SlotMachineUI : CanvasLayer
             icons[i] = new TextureRect
             {
                 AnchorLeft = 0f, AnchorRight = 1f, AnchorTop = 0f, AnchorBottom = 1f,
-                OffsetLeft = 14f, OffsetRight = -14f, OffsetTop = 12f, OffsetBottom = -66f,
+                OffsetLeft = 14f, OffsetRight = -14f, OffsetTop = 10f, OffsetBottom = -72f,
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                 TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
@@ -154,6 +154,7 @@ public partial class SlotMachineUI : CanvasLayer
         labels[i].AnchorTop = 0f; labels[i].AnchorBottom = 1f;
         labels[i].OffsetLeft = 8f; labels[i].OffsetRight = -8f;
         labels[i].OffsetTop = 8f; labels[i].OffsetBottom = -8f;
+        labels[i].VerticalAlignment = VerticalAlignment.Center;
         labels[i].AddThemeFontSizeOverride("font_size", fontSize);
     }
 
@@ -162,8 +163,9 @@ public partial class SlotMachineUI : CanvasLayer
         labels[i].AnchorLeft = 0f; labels[i].AnchorRight = 1f;
         labels[i].AnchorTop = 1f; labels[i].AnchorBottom = 1f;
         labels[i].OffsetLeft = 8f; labels[i].OffsetRight = -8f;
-        labels[i].OffsetTop = -62f; labels[i].OffsetBottom = -8f;
-        labels[i].AddThemeFontSizeOverride("font_size", 19);
+        labels[i].OffsetTop = -68f; labels[i].OffsetBottom = -6f;
+        labels[i].VerticalAlignment = VerticalAlignment.Top;
+        labels[i].AddThemeFontSizeOverride("font_size", 18);
     }
 
     void BuildReplacementModal()
@@ -393,7 +395,7 @@ public partial class SlotMachineUI : CanvasLayer
 
         if (!IsInstanceValid(this) || !IsInsideTree() || panel == null || !IsInstanceValid(panel)) return;
 
-        for (int i = 0; i < 3; i++) ShowReel(i, reels[i]);
+        for (int i = 0; i < 3; i++) ShowReel(i, reels[i], finalResult: true);
         AudioManager.Instance?.StopSlotSpin();
 
         bool jackpot = SlotRules.IsJackpot(reels);
@@ -461,8 +463,8 @@ public partial class SlotMachineUI : CanvasLayer
         int newLv1 = WeaponSystem.InheritedSwapLevel(s1.Level, levels);
         int newLv2 = WeaponSystem.InheritedSwapLevel(s2.Level, levels);
         replacePrompt.Text = $"2 SLOTS OCUPADOS! {chosen.WeaponName} x{matches} (base Nv {levels})\nHerança parcial: a nova arma herda metade do nível da substituída!";
-        replaceSlot1Button.Text = $"SUBSTITUIR SLOT 1\n{s1.Data.WeaponName} (Nv {s1.Level}) -> Nv {newLv1}";
-        replaceSlot2Button.Text = $"SUBSTITUIR SLOT 2\n{s2.Data.WeaponName} (Nv {s2.Level}) -> Nv {newLv2}";
+        replaceSlot1Button.Text = $"SUBSTITUIR SLOT 1\n{s1.Data.WeaponName} (Nv {s1.Level}) → Nv {newLv1}";
+        replaceSlot2Button.Text = $"SUBSTITUIR SLOT 2\n{s2.Data.WeaponName} (Nv {s2.Level}) → Nv {newLv2}";
         replaceBox.Visible = true;
     }
 
@@ -552,7 +554,37 @@ public partial class SlotMachineUI : CanvasLayer
     WeaponData RandomWeapon(IReadOnlyList<WeaponData> pool) =>
         pool != null && pool.Count > 0 ? pool[RunState.Rng.Next(pool.Count)] : WeaponPool[RunState.Rng.Next(WeaponPool.Count)];
 
-    void ShowReel(int i, WeaponData w)
+    /// <summary>
+    /// Formata a linha de nível exibida sob o nome da arma no rolo final do Caça-níquel:
+    /// deixa claro o nível atual → novo nível (para arma equipada) ou o nível inicial/herdado (para arma nova).
+    /// </summary>
+    public static string FormatReelLevelLine(int ownedLevel, int rolledMatches, bool needsReplacement, int slot1Level, int slot2Level)
+    {
+        int gain = SlotRules.LevelsFor(rolledMatches);
+        if (ownedLevel >= WeaponInstance.MaxLevel)
+            return $"Nv {ownedLevel} (MÁX)";
+        if (ownedLevel > 0)
+        {
+            int nextLv = Mathf.Min(WeaponInstance.MaxLevel, ownedLevel + gain);
+            int diff = nextLv - ownedLevel;
+            return nextLv >= WeaponInstance.MaxLevel
+                ? $"Nv {ownedLevel} → Nv {nextLv} ★ (+{diff})"
+                : $"Nv {ownedLevel} → Nv {nextLv} (+{diff})";
+        }
+        if (needsReplacement)
+        {
+            int lv1 = WeaponSystem.InheritedSwapLevel(slot1Level, gain);
+            int lv2 = WeaponSystem.InheritedSwapLevel(slot2Level, gain);
+            if (lv1 == lv2)
+                return lv1 > gain ? $"Nova · Nv {lv1} (herda)" : $"Nova · Nv {lv1}";
+            int lo = Mathf.Min(lv1, lv2);
+            int hi = Mathf.Max(lv1, lv2);
+            return $"Nova · Nv {lo} ou {hi}";
+        }
+        return rolledMatches > 1 ? $"Nova · Nv {gain} ({rolledMatches}x)" : $"Nova · Nv {gain}";
+    }
+
+    void ShowReel(int i, WeaponData w, bool finalResult = false)
     {
         var tex = LoadTexture(WeaponFramePath(w));
         icons[i].Texture = tex;
@@ -562,22 +594,43 @@ public partial class SlotMachineUI : CanvasLayer
         if (tex != null) ApplyWeaponLabelLayout(i);
         else ApplyCenteredLabelLayout(i, 22);
 
-        var owned = WeaponSystem != null && IsInstanceValid(WeaponSystem) ? WeaponSystem.Find(w) : null;
-        if (owned != null && owned.Level >= WeaponInstance.MaxLevel)
+        bool hasWs = WeaponSystem != null && IsInstanceValid(WeaponSystem);
+        var owned = hasWs ? WeaponSystem.Find(w) : null;
+        if (!finalResult)
         {
+            if (owned != null && owned.Level >= WeaponInstance.MaxLevel)
+            {
+                labels[i].AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
+                labels[i].Text = $"{w.WeaponName}\nNv {owned.Level} (MÁX)";
+            }
+            else if (owned != null)
+            {
+                labels[i].AddThemeColorOverride("font_color", CasinoUiTheme.Cyan);
+                labels[i].Text = $"{w.WeaponName}\nNv {owned.Level}";
+            }
+            else
+            {
+                labels[i].AddThemeColorOverride("font_color", Colors.White);
+                labels[i].Text = $"{w.WeaponName}\nNova";
+            }
+            return;
+        }
+
+        int matches = SlotRules.CountMatches(reels, w);
+        bool needsReplace = hasWs && WeaponSystem.NeedsSlotReplacement(w);
+        int s1Lv = hasWs && WeaponSystem.Weapons.Count > 0 ? WeaponSystem.Weapons[0].Level : 1;
+        int s2Lv = hasWs && WeaponSystem.Weapons.Count > 1 ? WeaponSystem.Weapons[1].Level : 1;
+        int ownedLv = owned != null ? owned.Level : 0;
+        string levelLine = FormatReelLevelLine(ownedLv, matches, needsReplace, s1Lv, s2Lv);
+
+        if (owned != null && (owned.Level >= WeaponInstance.MaxLevel || owned.Level + SlotRules.LevelsFor(matches) >= WeaponInstance.MaxLevel))
             labels[i].AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
-            labels[i].Text = $"{w.WeaponName}\nNv {owned.Level} (MÁX)";
-        }
         else if (owned != null)
-        {
             labels[i].AddThemeColorOverride("font_color", CasinoUiTheme.Cyan);
-            labels[i].Text = $"{w.WeaponName}\nNv {owned.Level}";
-        }
         else
-        {
             labels[i].AddThemeColorOverride("font_color", Colors.White);
-            labels[i].Text = w.WeaponName;
-        }
+
+        labels[i].Text = $"{w.WeaponName}\n{levelLine}";
     }
 
     public static string WeaponFramePath(WeaponData w)
