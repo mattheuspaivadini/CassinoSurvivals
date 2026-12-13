@@ -332,6 +332,20 @@ public partial class SlotMachineUI : CanvasLayer
         Spin();
     }
 
+    public const float EquippedWeaponRollWeight = 1.3f;
+
+    float[] BuildPoolWeights(IReadOnlyList<WeaponData> pool)
+    {
+        var weights = new float[pool.Count];
+        bool hasWs = WeaponSystem != null && IsInstanceValid(WeaponSystem);
+        for (int i = 0; i < pool.Count; i++)
+        {
+            var owned = hasWs ? WeaponSystem.Find(pool[i]) : null;
+            weights[i] = owned != null && owned.Level < WeaponInstance.MaxLevel ? EquippedWeaponRollWeight : 1f;
+        }
+        return weights;
+    }
+
     List<WeaponData> BuildEligiblePool()
     {
         var eligible = new List<WeaponData>(WeaponPool.Count);
@@ -363,9 +377,10 @@ public partial class SlotMachineUI : CanvasLayer
         AudioManager.Instance?.StartSlotSpin();
 
         var eligiblePool = BuildEligiblePool();
+        var weights = BuildPoolWeights(eligiblePool);
         // Sorte (Tabela A) decide o tier ANTES da animação; os rolos só exibem o resultado.
         int tier = LuckTables.RollWeaponTier(MetaProgress.LuckLevel, RunState.Rng);
-        reels = WeaponSlotRoll.BuildReels(eligiblePool, tier, RunState.Rng);
+        reels = WeaponSlotRoll.BuildReels(eligiblePool, tier, RunState.Rng, weights);
 
         for (float t = 0f; t < SpinDuration; t += SpinTick)
         {

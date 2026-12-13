@@ -1199,6 +1199,18 @@ public static class SelfCheck
             // Trocar Slot 0 (Pistola Nv 4) por Rifle 1x -> floor(4/2) = Nv 2.
             Check(ws.ReplaceSlot(0, rifle, 1) && ws.Weapons[0].Data == rifle && ws.Weapons[0].Level == 2,
                 "substituição do Slot 1 herda metade do nível (Nv 4 -> Nv 2)");
+
+            // Peso 1.3x para armas equipadas no Caça-níquel de Armas.
+            var rngWeighted = new Random(12345);
+            var pool8 = new int[] { 0, 1, 2, 3, 4, 5, 6, 7 };
+            var weights8 = new float[] { SlotMachineUI.EquippedWeaponRollWeight, 1f, 1f, 1f, 1f, 1f, 1f, 1f };
+            int hits0 = 0;
+            for (int r = 0; r < 1000; r++)
+            {
+                var rolled = WeaponSlotRoll.BuildReels(pool8, 3, rngWeighted, weights8);
+                if (rolled[0] == 0) hits0++;
+            }
+            Check(hits0 > 135 && hits0 < 185, $"peso 1.3x no Caça-níquel favorece arma equipada ({hits0}/1000)");
             ws.AddOrUpgrade(sniper, 10);
             Check(ws.Weapons[1].Level == 10 && ws.Weapons[1].IsGolden, "Arma Dourada marcada no Nv 10");
         }
