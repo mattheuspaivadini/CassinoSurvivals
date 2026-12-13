@@ -1,4 +1,4 @@
-﻿[gd_resource type="Resource" script_class="WeaponData" format=3 uid="uid://2on40v7g1i7c"]
+[gd_resource type="Resource" script_class="WeaponData" format=3 uid="uid://2on40v7g1i7c"]
 
 [ext_resource type="Script" uid="uid://obuihq4yvepn" path="res://scripts/Resources/WeaponData.cs" id="1_s"]
 [ext_resource type="Texture2D" uid="uid://cj0haxi2ogwqh" path="res://assets/GunsAssetPack/Individual_Gun_Sprites/Black_and_White_Outline/MachineGun.png" id="2_tex"]
