@@ -1562,6 +1562,8 @@ public static class SelfCheck
             "bebidas ativas alimentam dano, +15% crítico, mov., cadência e -20% recarga");
         Check(Near(DrinkRules.EffectiveHealFraction(DrinkRules.Efficiency(5, true)), DrinkRules.MaxHealFraction),
             "Bebida de Cura respeita teto de 70%");
+        Check(Near(DropManager.ComputeCommonHealAmount(100f), 18f) && Near(DropManager.ComputeCommonHealAmount(200f), 30f),
+            "6.3: drop de cura comum cura 15% do HP máx. (mín. 18 HP)");
         RunState.Tick(30.5f);
         Check(!RunState.IsActive(DrinkType.Damage) && !RunState.IsActive(DrinkType.Speed), "bebidas expiram após 30s");
         Check(Near(RunState.DamageBonus, 0f) && Near(RunState.FireRateMultiplier, 1f) && Near(RunState.MoveSpeedMultiplier, 1f), "multiplicadores voltam ao base");

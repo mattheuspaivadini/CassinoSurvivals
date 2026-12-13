@@ -17,7 +17,13 @@ public partial class DropManager : Node
     [Export] public Texture2D HealSprite { get; set; }
     [Export] public Color HealColor { get; set; } = new Color(0.2f, 1f, 0.4f);
     [Export] public float HealScale { get; set; } = 0.75f;
-    [Export] public float HealAmount { get; set; } = 20f;
+    [Export] public float HealAmount { get; set; } = 18f;
+
+    public const float CommonHealFraction = 0.15f;
+    public const float CommonHealMinimum = 18f;
+
+    public static float ComputeCommonHealAmount(float maxHp) =>
+        Mathf.Max(CommonHealMinimum, maxHp * CommonHealFraction);
 
     [ExportGroup("Bônus de Pontos")]
     [Export] public Texture2D PointsSprite { get; set; }
@@ -151,9 +157,9 @@ public partial class DropManager : Node
                 else d.Setup(type, 1, pos, ChipSprite, ChipColor, ChipScale);
                 break;
             case DropType.Heal:
-                var healFrames = drinkFrames[(int)DrinkType.Heal];
-                if (healFrames != null) d.SetupAnimated(type, HealAmount, pos, healFrames, Colors.White, HealScale);
-                else d.Setup(type, HealAmount, pos, HealSprite, HealColor, HealScale);
+                if (HealSprite != null) d.Setup(type, HealAmount, pos, HealSprite, HealColor, HealScale);
+                else if (drinkFrames[(int)DrinkType.Heal] != null) d.SetupAnimated(type, HealAmount, pos, drinkFrames[(int)DrinkType.Heal], HealColor, HealScale);
+                else d.Setup(type, HealAmount, pos, null, HealColor, HealScale);
                 break;
             case DropType.Drink:
                 int drink = RunState.Rng.Next(DrinkRules.Count);
