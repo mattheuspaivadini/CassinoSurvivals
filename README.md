@@ -255,13 +255,11 @@ docs/          Especificações e planos de design
 
 ## Equipe
 
-Projeto desenvolvido pela **Equipe 21**:
-
 | Integrante | Colaboração |
 |---|---|
-| **Matheus de Paiva Fernandes Diniz** ([@mattheuspaivadini](https://github.com/mattheuspaivadini)) | Protótipo inicial · Migração para Godot · Áudio, trilhas e SFX · Coordenação do repositório |
 | **Enzo Wanderley Tomazoni** ([@Enzuuuuu](https://github.com/Enzuuuuu)) | Arte e animação dos Naipes e Chefes · Molduras e barras de HP · Tileset vibrante · Polimento visual |
-| **Lemuel Duarte Pinheiro** ([@lduarte-dev](https://github.com/lduarte-dev)) | Game design · Level design das arenas · Integração visual · Playtest · Balanceamento final |
+| **Gabriel Claudino Pimentel** ([@gabrielclaudinop](https://github.com/gabrielclaudinop)) | Bestiário e sistema de armas · 12 Passivas · Tutorial e Almanaque · Modo Sandbox · Builds, README e gestão |
 | **José Carlos Abreu Júnior** ([@Jose-Carlos-Abreu](https://github.com/Jose-Carlos-Abreu)) | Movimentação e armas orbitantes · Modo Hardcore · Autosave/Checkpoint · Game feel · Estabilidade e testes |
 | **José Henrique Costa Santos** ([@jhenriquecs](https://github.com/jhenriquecs)) | Campanha (15 fases) e hordas · HUD e Loja Externa · Estações do cassino · IA de Naipes/Chefes · Dificuldade |
-| **Gabriel Claudino Pimentel** ([@gabrielclaudinop](https://github.com/gabrielclaudinop)) | Bestiário e sistema de armas · 12 Passivas · Tutorial e Almanaque · Modo Sandbox · Builds, README e gestão |
+| **Lemuel Duarte Pinheiro** ([@lduarte-dev](https://github.com/lduarte-dev)) | Game design · Level design das arenas · Integração visual · Playtest · Balanceamento final |
+| **Matheus de Paiva Fernandes Diniz** ([@mattheuspaivadini](https://github.com/mattheuspaivadini)) | Protótipo inicial · Migração para Godot · Áudio, trilhas e SFX · Coordenação do repositório |
