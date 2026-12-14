@@ -10,16 +10,19 @@ public enum TutorialStep
     ToggleAim = 4,
     GoldenAndChips = 5,
     UseBar = 6,
-    UseWeaponSlot = 7,
-    SwitchWeapon = 8,
-    DefeatWithNewWeapon = 9,
-    ExitDoor = 10,
+    UseDrink = 7,
+    UseWeaponSlot = 8,
+    SwitchWeapon = 9,
+    UseRoulette = 10,
+    DefeatWithNewWeapon = 11,
+    ExitDoor = 12,
 }
 
 /// <summary>
 /// Controlador da Fase 0 (Tutorial jogável, #60): guia o jogador em tempo real com delay de 2s
 /// entre missões, dica posicionada diretamente abaixo da missão ativa, Fichona + Troco com HP real,
-/// Elite Dourado (3 Fichas), Balcão do Bar, Caça-níquel de Armas, troca de arma e proteção anti-morte.
+/// Elite Dourado (7 Fichas), Balcão do Bar, uso de bebida [Z/X/C], Caça-níquel de Armas,
+/// troca de arma, Mesa de Roleta e proteção anti-morte.
 /// </summary>
 public partial class TutorialController : Node
 {
@@ -29,7 +32,18 @@ public partial class TutorialController : Node
     [Export] public EnemyData FichonaType { get; set; }
     [Export] public NodePath ExitPath { get; set; }
 
+    public static TutorialController Instance { get; private set; }
+
     public TutorialStep Step { get; private set; } = TutorialStep.Move;
+
+    /// <summary>Estação exigida pela etapa atual do Tutorial (para o Wayfinder priorizar).</summary>
+    public LoungeStationType? RequiredStation => Step switch
+    {
+        TutorialStep.UseBar => LoungeStationType.Bar,
+        TutorialStep.UseWeaponSlot => LoungeStationType.WeaponSlot,
+        TutorialStep.UseRoulette => LoungeStationType.Roulette,
+        _ => null,
+    };
 
     const float RequiredMoveDistance = 240f;
     const int RequiredNewWeaponKills = 2;
@@ -54,6 +68,7 @@ public partial class TutorialController : Node
     bool initialAutoAim;
     bool goldenSpawned;
     bool goldenDead;
+    int storedDrinksAtStepStart;
     int prevSelectedWeapon;
     bool newWeaponMobsSpawned;
     int newWeaponKills;
@@ -67,10 +82,12 @@ public partial class TutorialController : Node
         "Recarregue sua arma manualmente [R]",
         "Alterne a Mira Automática / Manual [T]",
         "Derrote o Elite Dourado e pegue as Fichas",
-        "Compre uma Bebida no Bar [E]",
+        "Compre e guarde uma Bebida no Bar [E]",
+        "Use sua bebida guardada [Z / X / C]",
         "Pegue uma nova arma no Caça-níquel [E]",
         "Troque para a nova arma [1 / 2 ou Scroll]",
-        "Derrote 2 Fichas com a nova arma",
+        "Escolha 1 Passiva na Mesa de Roleta [E]",
+        "Derrote 2 Fichas com a nova build",
         "Atravesse a porta superior!",
     };
 
@@ -79,6 +96,7 @@ public partial class TutorialController : Node
 
     public override void _Ready()
     {
+        Instance = this;
         FichaType ??= GD.Load<EnemyData>("res://resources/enemies/CrupieVeloz.tres");
         FichonaType ??= GD.Load<EnemyData>("res://resources/enemies/Capanga.tres");
 
@@ -96,18 +114,25 @@ public partial class TutorialController : Node
         if (EnemySpawner.Instance != null)
             EnemySpawner.Instance.EnemyRemoved += OnEnemyRemoved;
 
+        CallDeferred(nameof(ShowWelcomeBanner));
+    }
+
+    void ShowWelcomeBanner()
+    {
+        if (!IsInstanceValid(this) || !IsInsideTree()) return;
         HUD.Instance?.ShowBanner("BEM-VINDO À FASE 0 — TUTORIAL!\nSIGA AS MISSÕES NO CANTO SUPERIOR ESQUERDO", CasinoUiTheme.Cyan, 3.8f);
     }
 
     public override void _ExitTree()
     {
+        if (Instance == this) Instance = null;
         if (EnemySpawner.Instance != null && IsInstanceValid(EnemySpawner.Instance))
             EnemySpawner.Instance.EnemyRemoved -= OnEnemyRemoved;
     }
 
     void BuildTrackerUi()
     {
-        uiLayer = new CanvasLayer { Layer = 15, ProcessMode = ProcessModeEnum.Always };
+        uiLayer = new CanvasLayer { Layer = 5, ProcessMode = ProcessModeEnum.Pausable };
         AddChild(uiLayer);
 
         // Cartão compacto no canto superior esquerdo (livre das estações e da barra de HP)
@@ -116,7 +141,7 @@ public partial class TutorialController : Node
             AnchorLeft = 0f, AnchorRight = 0f,
             AnchorTop = 0f, AnchorBottom = 0f,
             OffsetLeft = 14f, OffsetRight = 434f,
-            OffsetTop = 86f, OffsetBottom = 312f,
+            OffsetTop = 88f, OffsetBottom = 314f,
             MouseFilter = Control.MouseFilterEnum.Pass,
         };
         CasinoUiTheme.StylePanel(trackerCard, CasinoUiTheme.Gold, marginH: 14, marginV: 11, bgAlpha: 0.92f);
@@ -139,9 +164,15 @@ public partial class TutorialController : Node
         {
             Text = "PULAR",
             CustomMinimumSize = new Vector2(80f, 30f),
+            FocusMode = Control.FocusModeEnum.None,
         };
         CasinoUiTheme.StyleButton(skipBtn, UiTone.Slate, fontSize: 12, minHeight: 30f);
-        skipBtn.Pressed += () => GameManager.Instance?.FinishTutorial(skipped: true);
+        skipBtn.Pressed += () =>
+        {
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
+            if (SlotMachineUI.IsOpen || LoungeModalUI.IsOpen || GetTree().Paused) return;
+            GameManager.Instance?.FinishTutorial(skipped: true);
+        };
         headerRow.AddChild(skipBtn);
 
         // Cartão da missão ATIVA com a dica imediatamente abaixo do título!
@@ -196,8 +227,22 @@ public partial class TutorialController : Node
         col.AddChild(miniListCol);
     }
 
+    void UpdateTrackerVerticalOffset()
+    {
+        if (trackerCard == null || !IsInstanceValid(trackerCard)) return;
+        float topLeftBottom = HUD.Instance != null && IsInstanceValid(HUD.Instance)
+            ? HUD.Instance.TopLeftPanelBottom
+            : 76f;
+        float desiredTop = Mathf.Max(88f, topLeftBottom + 12f);
+        if (Mathf.IsEqualApprox(trackerCard.OffsetTop, desiredTop)) return;
+        float height = Mathf.Max(226f, trackerCard.OffsetBottom - trackerCard.OffsetTop);
+        trackerCard.OffsetTop = desiredTop;
+        trackerCard.OffsetBottom = desiredTop + height;
+    }
+
     public override void _Process(double delta)
     {
+        UpdateTrackerVerticalOffset();
         var gm = GameManager.Instance;
         if (gm == null || gm.State != GameState.Playing || GetTree().Paused) return;
 
@@ -245,16 +290,22 @@ public partial class TutorialController : Node
                 break;
             case TutorialStep.GoldenAndChips:
                 if (!goldenSpawned) SpawnTrainingGolden();
-                if (goldenDead && gm.Chips >= 3) CompleteCurrentStep();
+                if (goldenDead && DropManager.CountPendingChips() == 0) CompleteCurrentStep();
                 break;
             case TutorialStep.UseBar:
-                if (HasUsedStation(LoungeStationType.Bar)) CompleteCurrentStep();
+                TickUseBar(player, gm);
+                break;
+            case TutorialStep.UseDrink:
+                TickUseDrink();
                 break;
             case TutorialStep.UseWeaponSlot:
                 TickUseWeaponSlot(player, gm);
                 break;
             case TutorialStep.SwitchWeapon:
                 TickSwitchWeapon(player);
+                break;
+            case TutorialStep.UseRoulette:
+                TickUseRoulette(player, gm);
                 break;
             case TutorialStep.DefeatWithNewWeapon:
                 if (!newWeaponMobsSpawned) SpawnNewWeaponMobs();
@@ -274,6 +325,12 @@ public partial class TutorialController : Node
 
         if (Step == TutorialStep.ToggleAim)
             initialAutoAim = AimSettings.Auto;
+        else if (Step == TutorialStep.UseDrink)
+        {
+            if (CountStoredDrinks() == 0)
+                RunState.StoreDrink(DrinkType.Damage);
+            storedDrinksAtStepStart = CountStoredDrinks();
+        }
         else if (Step == TutorialStep.SwitchWeapon && ws != null)
             prevSelectedWeapon = ws.Selected;
         else if (Step == TutorialStep.ExitDoor)
@@ -301,13 +358,23 @@ public partial class TutorialController : Node
         }
     }
 
+    /// <summary>Cria cópia em memória de EnemyData sem drop aleatório de fichas (sem mutar o .tres em disco).</summary>
+    static EnemyData CreateTrainingEnemy(EnemyData source)
+    {
+        var clone = source.CloneWithSharedFrames();
+        clone.GuaranteedChip = false;
+        clone.ChipDrops = 0;
+        clone.ChipDropChance = 0f;
+        return clone;
+    }
+
     void SpawnTrainingFichona()
     {
         fichonaSpawned = true;
         var spawner = EnemySpawner.Instance;
         if (spawner == null || FichonaType == null) return;
         // HP 100% real para o jogador acompanhar a barra de vida e ver o Troco ao abater!
-        spawner.Spawn(FichonaType, new Vector2(80f, -150f), hpMultiplier: 1.0f, isExtra: false, damageMultiplier: 0.50f);
+        spawner.Spawn(CreateTrainingEnemy(FichonaType), new Vector2(80f, -150f), hpMultiplier: 1.0f, isExtra: false, damageMultiplier: 0.50f);
         HUD.Instance?.ShowBanner("UMA FICHONA APARECEU!\nAO MORRER ELA SE DIVIDE EM FICHAS MENORES", CasinoUiTheme.Gold, 3.0f);
     }
 
@@ -337,9 +404,9 @@ public partial class TutorialController : Node
         if (spawner == null || FichaType == null) return;
 
         var golden = EnemyData.CreateGoldenVariant(FichaType);
-        golden.ChipDrops = 3; // 1 Ficha para o Bar + 2 Fichas para o Caça-níquel de Armas
+        golden.ChipDrops = 7; // 1 Ficha Bar + 2 Fichas Armas + 4 Fichas Roleta
         spawner.Spawn(golden, new Vector2(0f, -130f), hpMultiplier: 1.0f, isExtra: false, damageMultiplier: 0.50f);
-        HUD.Instance?.ShowBanner("ELITE DOURADO EM CAMPO!\nABATA-O PARA GANHAR 3 FICHAS DE CASSINO", CasinoUiTheme.Gold, 3.2f);
+        HUD.Instance?.ShowBanner("ELITE DOURADO EM CAMPO!\nABATA-O PARA GANHAR 7 FICHAS DE CASSINO", CasinoUiTheme.Gold, 3.2f);
     }
 
     static bool HasUsedStation(LoungeStationType type)
@@ -353,6 +420,55 @@ public partial class TutorialController : Node
         return false;
     }
 
+    void TickUseBar(PlayerController player, GameManager gm)
+    {
+        if (HasUsedStation(LoungeStationType.Bar) && !LoungeModalUI.IsOpen)
+        {
+            CompleteCurrentStep();
+            return;
+        }
+        // Proteção anti-softlock caso o jogador fique sem fichas antes de usar o Bar (ex.: gastou no Caça-níquel)
+        if (!LoungeModalUI.IsOpen && !SlotMachineUI.IsOpen && gm.Chips < LoungeRules.BarCost && DropManager.CountPendingChips() == 0)
+        {
+            int missing = LoungeRules.BarCost - gm.Chips;
+            gm.AddChips(missing);
+            string label = missing == 1 ? "TREINO: +1 FICHA!" : $"TREINO: +{missing} FICHAS!";
+            GameFeel.FloatingText(player, player.GlobalPosition + new Vector2(0f, -42f), label, CasinoUiTheme.Gold, 18);
+        }
+    }
+
+    static int CountStoredDrinks()
+    {
+        int count = 0;
+        for (int i = 0; i < DrinkRules.Count; i++)
+            if (RunState.HasStoredDrink((DrinkType)i)) count++;
+        return count;
+    }
+
+    void TickUseDrink()
+    {
+        int current = CountStoredDrinks();
+        if (current == 0 || current < storedDrinksAtStepStart)
+            CompleteCurrentStep();
+    }
+
+    void TickUseRoulette(PlayerController player, GameManager gm)
+    {
+        if (HasUsedStation(LoungeStationType.Roulette) && !LoungeModalUI.IsOpen)
+        {
+            CompleteCurrentStep();
+            return;
+        }
+        int cost = LoungeRules.GetCost(LoungeStationType.Roulette, 1);
+        if (!LoungeModalUI.IsOpen && !SlotMachineUI.IsOpen && gm.Chips < cost && DropManager.CountPendingChips() == 0)
+        {
+            int missing = cost - gm.Chips;
+            gm.AddChips(missing);
+            string label = missing == 1 ? "TREINO: +1 FICHA!" : $"TREINO: +{missing} FICHAS!";
+            GameFeel.FloatingText(player, player.GlobalPosition + new Vector2(0f, -42f), label, CasinoUiTheme.Gold, 18);
+        }
+    }
+
     void TickUseWeaponSlot(PlayerController player, GameManager gm)
     {
         var ws = player.GetNodeOrNull<WeaponSystem>("WeaponSystem");
@@ -362,10 +478,13 @@ public partial class TutorialController : Node
             return;
         }
         // Proteção anti-softlock caso o jogador recuse o giro do Caça-níquel de Armas
-        if (!SlotMachineUI.IsOpen && gm.Chips < LoungeRules.WeaponSlotCost && (ws == null || ws.Weapons.Count < 2))
+        if (!SlotMachineUI.IsOpen && !LoungeModalUI.IsOpen && gm.Chips < LoungeRules.WeaponSlotCost
+            && (ws == null || ws.Weapons.Count < 2) && DropManager.CountPendingChips() == 0)
         {
-            gm.AddChips(LoungeRules.WeaponSlotCost - gm.Chips);
-            GameFeel.FloatingText(player, player.GlobalPosition + new Vector2(0f, -42f), "TREINO: +2 FICHAS!", CasinoUiTheme.Gold, 18);
+            int missing = LoungeRules.WeaponSlotCost - gm.Chips;
+            gm.AddChips(missing);
+            string label = missing == 1 ? "TREINO: +1 FICHA!" : $"TREINO: +{missing} FICHAS!";
+            GameFeel.FloatingText(player, player.GlobalPosition + new Vector2(0f, -42f), label, CasinoUiTheme.Gold, 18);
         }
     }
 
@@ -383,8 +502,9 @@ public partial class TutorialController : Node
         var spawner = EnemySpawner.Instance;
         if (spawner == null || FichaType == null) return;
 
-        spawner.Spawn(FichaType, new Vector2(-180f, -140f), hpMultiplier: 1.0f, isExtra: false, damageMultiplier: 0.50f);
-        spawner.Spawn(FichaType, new Vector2(180f, -140f), hpMultiplier: 1.0f, isExtra: false, damageMultiplier: 0.50f);
+        var trainingFicha = CreateTrainingEnemy(FichaType);
+        spawner.Spawn(trainingFicha, new Vector2(-180f, -140f), hpMultiplier: 1.0f, isExtra: false, damageMultiplier: 0.50f);
+        spawner.Spawn(trainingFicha, new Vector2(180f, -140f), hpMultiplier: 1.0f, isExtra: false, damageMultiplier: 0.50f);
     }
 
     void OpenTutorialExit()
@@ -463,10 +583,12 @@ public partial class TutorialController : Node
             TutorialStep.Reload => "Aperte [R] para recarregar sua arma antes do pente zerar.",
             TutorialStep.ToggleAim => "Aperte [T] para alternar entre Mira Automática e Mira do Mouse (clique atira).",
             TutorialStep.GoldenAndChips => "Elites Dourados brilham em ouro e soltam Fichas usadas nas estações!",
-            TutorialStep.UseBar => "Siga a seta amarela até o Balcão do Bar (à direita, 1 Ficha) e aperte [E].",
+            TutorialStep.UseBar => "Vá ao Balcão do Bar [E] e guarde uma bebida (aparece acima do Dash)!",
+            TutorialStep.UseDrink => "Pressione [Z] (Cura), [X] (Dano) ou [C] (Velocidade) para consumir a bebida guardada!",
             TutorialStep.UseWeaponSlot => "Vá até o Caça-níquel de Armas (à esquerda, 2 Fichas), aperte [E] e escolha uma arma.",
             TutorialStep.SwitchWeapon => "Aperte [2] (ou use o Scroll do mouse) para equipar sua nova arma.",
-            TutorialStep.DefeatWithNewWeapon => "Teste o poder de fogo da nova arma derrotando estas 2 Fichas!",
+            TutorialStep.UseRoulette => "Vá até a Mesa de Roleta (canto superior esquerdo, 4 Fichas) [E] e escolha 1 Passiva!",
+            TutorialStep.DefeatWithNewWeapon => "Teste o poder de fogo da nova arma e passiva derrotando estas 2 Fichas!",
             _ => "Tudo pronto! Atravesse a porta superior para entrar no Cassino.",
         };
 

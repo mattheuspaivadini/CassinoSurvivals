@@ -37,14 +37,34 @@ public partial class Arena : Node2D
         Bounds = new Rect2(-half, half * 2f);
 
         foreach (Node n in GetTree().GetNodesInGroup("solid"))
+        {
+            if (n is CanvasItem ci && (!ci.Visible || !ci.IsVisibleInTree())) continue;
             foreach (Node child in n.GetChildren())
-                if (child is CollisionShape2D cs && cs.Shape is RectangleShape2D rect)
+                if (child is CollisionShape2D cs && !cs.Disabled && cs.Shape is RectangleShape2D rect)
                     solids.Add(new Rect2(cs.GlobalPosition - rect.Size / 2f, rect.Size));
+        }
 
         Grid = new ArenaGrid(Bounds, Units.Px, solids, Inflate * Units.Px);
         flow = new FlowField(Grid);
         LimitCamera();
-        if (IsBossArena) ApplyActTheme(ActNumber);
+        if (IsBossArena) ApplyActTheme(ResolveInitialBossAct());
+    }
+
+    int ResolveInitialBossAct()
+    {
+        var gm = GameManager.Instance;
+        if (gm != null)
+        {
+            if (gm.EnemySandboxActive)
+            {
+                if (gm.SandboxStageToRun > 0)
+                    return CampaignRules.ForStage(gm.SandboxStageToRun).Act;
+                return ActNumber;
+            }
+            if (gm.CampaignActive && gm.CurrentStage > 0)
+                return CampaignRules.ForStage(gm.CurrentStage).Act;
+        }
+        return ActNumber;
     }
 
     public override void _ExitTree()
@@ -62,12 +82,92 @@ public partial class Arena : Node2D
         flow.Compute(cell);
     }
 
-    /// <summary>Linha livre até o alvo: vai direto. Senão segue o flow field (que leva ao jogador).</summary>
+    /// <summary>Linha livre até o alvo: vai direto. Senão segue o flow field quando o alvo é o jogador, ou contorna tangencialmente o obstáculo.</summary>
     public Vector2 Steer(Vector2 from, Vector2 target)
     {
-        if (Grid.LineClear(from, target)) return (target - from).Normalized();
-        Vector2 d = flow.Direction(from);
-        return d == Vector2.Zero ? (target - from).Normalized() : d;
+        Vector2 delta = target - from;
+        if (delta.LengthSquared() < 1e-6f) return Vector2.Zero;
+        Vector2 direct = delta.Normalized();
+        if (Grid.LineClear(from, target)) return direct;
+
+        var player = PlayerController.Instance;
+        float flowRange = 2f * Units.Px;
+        if (player != null && GodotObject.IsInstanceValid(player)
+            && target.DistanceSquaredTo(player.GlobalPosition) <= flowRange * flowRange)
+        {
+            Vector2 d = flow.Direction(from);
+            if (d.LengthSquared() > 1e-6f) return d;
+        }
+
+        return SteerAroundObstacle(from, direct);
+    }
+
+    Vector2 SteerAroundObstacle(Vector2 from, Vector2 direct)
+    {
+        const int AngleSteps = 6; // ±22.5° até ±135°
+        const float StepRad = Mathf.Pi / 8f;
+        float checkDist = 2.0f * Units.Px;
+        float tieBreakDist = 4.0f * Units.Px;
+
+        for (int k = 1; k <= AngleSteps; k++)
+        {
+            float angle = k * StepRad;
+            Vector2 posDir = direct.Rotated(angle);
+            Vector2 negDir = direct.Rotated(-angle);
+            bool posClear = IsGridRayClear(from, posDir, checkDist);
+            bool negClear = IsGridRayClear(from, negDir, checkDist);
+            if (posClear && !negClear) return posDir;
+            if (negClear && !posClear) return negDir;
+            if (posClear && negClear)
+                return MeasureClearDistance(from, posDir, tieBreakDist, useGrid: true)
+                    >= MeasureClearDistance(from, negDir, tieBreakDist, useGrid: true)
+                    ? posDir : negDir;
+        }
+
+        // Fallback caso o ponto inicial esteja colado em células infladas: testa apenas sólidos reais.
+        for (int k = 1; k <= AngleSteps; k++)
+        {
+            float angle = k * StepRad;
+            Vector2 posDir = direct.Rotated(angle);
+            Vector2 negDir = direct.Rotated(-angle);
+            bool posClear = IsSolidRayClear(from, posDir, 1.5f * Units.Px);
+            bool negClear = IsSolidRayClear(from, negDir, 1.5f * Units.Px);
+            if (posClear && !negClear) return posDir;
+            if (negClear && !posClear) return negDir;
+            if (posClear && negClear)
+                return MeasureClearDistance(from, posDir, tieBreakDist, useGrid: false)
+                    >= MeasureClearDistance(from, negDir, tieBreakDist, useGrid: false)
+                    ? posDir : negDir;
+        }
+
+        return direct;
+    }
+
+    bool IsGridRayClear(Vector2 from, Vector2 dir, float dist)
+    {
+        float step = 0.5f * Units.Px;
+        for (float t = step; t <= dist; t += step)
+            if (Grid.IsBlocked(Grid.ToCell(from + dir * t))) return false;
+        return true;
+    }
+
+    bool IsSolidRayClear(Vector2 from, Vector2 dir, float dist)
+    {
+        float step = 0.5f * Units.Px;
+        for (float t = step; t <= dist; t += step)
+            if (IsSolid(from + dir * t)) return false;
+        return true;
+    }
+
+    float MeasureClearDistance(Vector2 from, Vector2 dir, float maxDist, bool useGrid)
+    {
+        float step = 0.5f * Units.Px;
+        for (float t = step; t <= maxDist; t += step)
+        {
+            Vector2 p = from + dir * t;
+            if (useGrid ? Grid.IsBlocked(Grid.ToCell(p)) : IsSolid(p)) return t - step;
+        }
+        return maxDist;
     }
 
     /// <summary>Colisão única do PDF: obstáculos e tudo fora da área interna bloqueiam projéteis.</summary>

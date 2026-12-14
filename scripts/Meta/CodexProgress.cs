@@ -377,40 +377,78 @@ public static class CodexProgress
         LoadFrom(SavePath);
     }
 
+    static int ReadInt(ConfigFile cfg, string section, string key, int fallback = 0)
+    {
+        try
+        {
+            Variant val = cfg.GetValue(section, key, fallback);
+            return val.VariantType == Variant.Type.Int ? (int)val : fallback;
+        }
+        catch
+        {
+            return fallback;
+        }
+    }
+
+    static bool ReadBool(ConfigFile cfg, string section, string key, bool fallback = false)
+    {
+        try
+        {
+            Variant val = cfg.GetValue(section, key, fallback);
+            return val.VariantType == Variant.Type.Bool ? (bool)val : fallback;
+        }
+        catch
+        {
+            return fallback;
+        }
+    }
+
     static void LoadFrom(string file)
     {
         if (!FileAccess.FileExists(file)) return;
-        var cfg = new ConfigFile();
-        if (cfg.Load(file) != Error.Ok) return;
-
-        foreach (var e in CodexCatalog.All)
+        try
         {
-            if (e.StartsUnlocked) continue;
-            int raw = (int)cfg.GetValue("states", e.Id, 0);
-            if (raw >= (int)CodexUnlockState.Seen && raw <= (int)CodexUnlockState.Unlocked)
-                states[e.Id] = (CodexUnlockState)raw;
-            if ((bool)cfg.GetValue("unread", e.Id, false) && states.ContainsKey(e.Id))
-                unread.Add(e.Id);
-            if ((bool)cfg.GetValue("pending_entry_rewards", e.Id, false) &&
-                states.TryGetValue(e.Id, out var st) && st == CodexUnlockState.Unlocked &&
-                RewardDollarsForEntry(e) > 0)
+            var cfg = new ConfigFile();
+            if (cfg.Load(file) != Error.Ok) return;
+
+            foreach (var e in CodexCatalog.All)
             {
-                pendingEntryRewards.Add(e.Id);
+                if (e.StartsUnlocked) continue;
+                int raw = ReadInt(cfg, "states", e.Id, 0);
+                if (raw >= (int)CodexUnlockState.Seen && raw <= (int)CodexUnlockState.Unlocked)
+                    states[e.Id] = (CodexUnlockState)raw;
+                if (ReadBool(cfg, "unread", e.Id, false) && states.ContainsKey(e.Id))
+                    unread.Add(e.Id);
+                if (ReadBool(cfg, "pending_entry_rewards", e.Id, false) &&
+                    states.TryGetValue(e.Id, out var st) && st == CodexUnlockState.Unlocked &&
+                    RewardDollarsForEntry(e) > 0)
+                {
+                    pendingEntryRewards.Add(e.Id);
+                }
+            }
+            if (ReadBool(cfg, "unread", ComboUnreadId, false))
+                unread.Add(ComboUnreadId);
+            if (cfg.HasSection("upgrade_combos"))
+            {
+                foreach (string key in cfg.GetSectionKeys("upgrade_combos"))
+                    if (ReadBool(cfg, "upgrade_combos", key, false))
+                        unlockedUpgradeCombos.Add(key);
+            }
+            if (cfg.HasSection("pending_combo_rewards"))
+            {
+                foreach (string key in cfg.GetSectionKeys("pending_combo_rewards"))
+                    if (ReadBool(cfg, "pending_combo_rewards", key, false) && unlockedUpgradeCombos.Contains(key))
+                        pendingComboRewards.Add(key);
             }
         }
-        if ((bool)cfg.GetValue("unread", ComboUnreadId, false))
-            unread.Add(ComboUnreadId);
-        if (cfg.HasSection("upgrade_combos"))
+        catch (Exception e)
         {
-            foreach (string key in cfg.GetSectionKeys("upgrade_combos"))
-                if ((bool)cfg.GetValue("upgrade_combos", key, false))
-                    unlockedUpgradeCombos.Add(key);
-        }
-        if (cfg.HasSection("pending_combo_rewards"))
-        {
-            foreach (string key in cfg.GetSectionKeys("pending_combo_rewards"))
-                if ((bool)cfg.GetValue("pending_combo_rewards", key, false) && unlockedUpgradeCombos.Contains(key))
-                    pendingComboRewards.Add(key);
+            GD.PushWarning($"[CodexProgress] Falha ao carregar '{file}', usando estado limpo: {e.Message}");
+            states.Clear();
+            unread.Clear();
+            unlockedUpgradeCombos.Clear();
+            pendingEntryRewards.Clear();
+            pendingComboRewards.Clear();
         }
     }
 

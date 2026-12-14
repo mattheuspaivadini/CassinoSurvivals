@@ -17,6 +17,7 @@ public partial class GameManager : Node
     CanvasLayer transitionLayer;
     ColorRect transitionRect;
     bool transitioning;
+    public bool IsTransitioning => transitioning;
 
     /// <summary>Segundos de partida até o Tigrinho aparecer.</summary>
     [Export] public float BossSpawnTime { get; set; } = 300f;
@@ -32,9 +33,16 @@ public partial class GameManager : Node
     public int Chips { get; private set; }
     /// <summary>$ ganhos nesta partida (vão para o saldo da Loja Externa no fim).</summary>
     public int RunDollars { get; private set; }
-    /// <summary>Fichas convertidas em $ no fim da partida (Cash Out, $10 cada).</summary>
+    /// <summary>Fichas convertidas em $ no fim da partida (Cash Out, $15 cada).</summary>
     public int CashedOutChips { get; private set; }
-    public const int CashOutPerChip = 10;
+    public const int CashOutPerChip = 15;
+    public int ScoreDollarBonus { get; private set; }
+    public int HardcoreDollarBonus { get; private set; }
+    public int ScoreMilestoneIndex { get; private set; }
+    public const int ScorePerDollar = 100;
+    public const float HardcoreDollarBonusFraction = 0.30f;
+    public static readonly int[] ScoreChipMilestones = { 2500, 6000, 12000, 20000 };
+    DrinkType? pendingOpenBarDrinkAnnouncement;
     public int CommonKills { get; private set; }
     public int GoldenKills { get; private set; }
     public int BossKills { get; private set; }
@@ -51,6 +59,18 @@ public partial class GameManager : Node
     public bool EnemySandboxActive { get; private set; }
     /// <summary>Fase (1..15) executada dentro do Modo Sandbox (0 = arena livre sem horda).</summary>
     public int SandboxStageToRun { get; private set; }
+    /// <summary>Sandbox: pausa independente de inimigos/spawns/ataques e de armas do jogador (persiste entre salas do Sandbox).</summary>
+    public bool SandboxPauseEnemies { get; private set; }
+    public bool SandboxPauseWeapons { get; private set; }
+    public bool IsSandboxEnemiesPaused => EnemySandboxActive && SandboxPauseEnemies;
+    public bool IsSandboxWeaponsPaused => EnemySandboxActive && SandboxPauseWeapons;
+
+    public void SetSandboxPause(bool enemies, bool weapons)
+    {
+        SandboxPauseEnemies = EnemySandboxActive && enemies;
+        SandboxPauseWeapons = EnemySandboxActive && weapons;
+        if (SandboxPauseEnemies) AudioManager.Instance?.StopCombatLoops();
+    }
     /// <summary>Modo Hardcore (issue #30): desativa a Loja Externa, trava a Sorte em Nv 0 e remove a Imortalidade.</summary>
     public bool IsHardcoreMode => MetaProgress.HardcoreRun;
     /// <summary>Indica se a cutscene deve levar à Fase 0 (Tutorial) antes da Fase 1 na 1ª run normal.</summary>
@@ -72,12 +92,14 @@ public partial class GameManager : Node
         if (args.Contains("--selfcheck"))
         {
             CodexProgress.SuppressDefaultDiskSave = true;
+            MetaProgress.SuppressDefaultDiskSave = true;
+            DeveloperSettings.SuppressDefaultDiskSave = true;
             try { SelfCheck.Run(); GD.Print("selfcheck OK"); GetTree().Quit(); }
             catch (Exception e) { GD.PrintErr(e.Message); GetTree().Quit(1); }
             finally { EnemyCatalog.ClearCache(); }
             return;
         }
-        if (HasEnemySandboxFlag(args))
+        if (HasEnemySandboxFlag(args) && !args.Contains("--nosandbox"))
             CallDeferred(nameof(StartEnemySandbox));
     }
 
@@ -85,6 +107,10 @@ public partial class GameManager : Node
     {
         EnemyCatalog.ClearCache();
         CasinoUiTheme.ClearTextureCache();
+        HUD.ClearTextureCache();
+        GameFeel.ClearTextureCache();
+        MaquinaCacaNiquelBrain.ClearTextureCache();
+        RainhaBrain.ClearTextureCache();
         if (Instance == this) Instance = null;
     }
 
@@ -92,13 +118,40 @@ public partial class GameManager : Node
     {
         if (State != GameState.Playing || transitioning) return;
         Elapsed += (float)delta;
-        RunState.Tick((float)delta);
+        RunState.Tick((float)delta, tickDrinks: !InLounge);
+    }
+
+    public DrinkType? ConsumePendingOpenBarAnnouncement()
+    {
+        var d = pendingOpenBarDrinkAnnouncement;
+        pendingOpenBarDrinkAnnouncement = null;
+        return d;
     }
 
     public void AddScore(int amount)
     {
+        if (amount <= 0) return;
         Score += amount;
+        if (!TutorialActive && !EnemySandboxActive && State != GameState.GameOver && State != GameState.Victory)
+        {
+            while (ScoreMilestoneIndex < ScoreChipMilestones.Length && Score >= ScoreChipMilestones[ScoreMilestoneIndex])
+            {
+                ScoreMilestoneIndex++;
+                AddChips(1);
+                var p = PlayerController.Instance;
+                if (p != null && GodotObject.IsInstanceValid(p))
+                    GameFeel.FloatingText(p, p.GlobalPosition + new Vector2(0f, -34f), "JACKPOT DE PONTOS! +1 FICHA", GameFeel.Gold);
+                AudioManager.Instance?.PlayJackpot();
+            }
+        }
         EmitSignal(SignalName.ScoreChanged, Score);
+    }
+
+    void SyncScoreMilestoneIndex()
+    {
+        ScoreMilestoneIndex = 0;
+        while (ScoreMilestoneIndex < ScoreChipMilestones.Length && Score >= ScoreChipMilestones[ScoreMilestoneIndex])
+            ScoreMilestoneIndex++;
     }
 
     public void AddChips(int amount)
@@ -151,15 +204,20 @@ public partial class GameManager : Node
 
     bool End(GameState s)
     {
-        if (State == GameState.GameOver || State == GameState.Victory) return false;
-        if (!EnemySandboxActive && !TutorialActive) RunCheckpoint.Delete(); // fim da run: não há o que continuar
+        if (transitioning || State == GameState.GameOver || State == GameState.Victory) return false;
+        bool isolated = TutorialActive || EnemySandboxActive;
+        if (!isolated) RunCheckpoint.Delete(); // fim da run: não há o que continuar
+        AudioManager.Instance?.StopCombatLoops();
         State = s;
         GetTree().Paused = true;
-        // Cash Out (PDF): fichas não gastas viram $ e o total da partida entra no saldo (nunca no Tutorial).
-        CashedOutChips = TutorialActive ? 0 : Chips;
-        if (!TutorialActive)
+        // Cash Out (PDF): fichas não gastas viram $ e o total da partida entra no saldo (nunca no Tutorial nem no Sandbox).
+        CashedOutChips = isolated ? 0 : Chips;
+        ScoreDollarBonus = isolated ? 0 : Score / ScorePerDollar;
+        if (!isolated)
         {
-            RunDollars += Chips * CashOutPerChip;
+            RunDollars += Chips * CashOutPerChip + ScoreDollarBonus;
+            HardcoreDollarBonus = IsHardcoreMode ? Mathf.RoundToInt(RunDollars * HardcoreDollarBonusFraction) : 0;
+            RunDollars += HardcoreDollarBonus;
             MetaProgress.Bank(RunDollars);
         }
         EmitSignal(SignalName.StateChanged, (int)State);
@@ -179,7 +237,8 @@ public partial class GameManager : Node
         if (transitioning) return;
         if (!EnemySandboxActive && !TutorialActive) RunCheckpoint.Delete(); // Nova Partida descarta o checkpoint anterior
         MetaProgress.HardcoreRun = hardcore;
-        Score = Chips = RunDollars = CashedOutChips = 0;
+        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
+        pendingOpenBarDrinkAnnouncement = null;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
         CurrentStage = 1;
@@ -189,11 +248,10 @@ public partial class GameManager : Node
         tutorialReturnToMenu = false;
         EnemySandboxActive = false;
         SandboxStageToRun = 0;
+        SandboxPauseEnemies = SandboxPauseWeapons = false;
         LoungeStation.RouletteUsesInRun = 0;
         LoungeStation.RouletteUsesInCurrentLounge = 0;
         RunState.Reset();
-        State = GameState.Playing;
-        GetTree().Paused = false;
         string target = showCutscene
             ? CutsceneScenePath
             : CampaignRules.ForStage(1).ScenePath;
@@ -207,7 +265,8 @@ public partial class GameManager : Node
     {
         if (transitioning) return;
         MetaProgress.HardcoreRun = false;
-        Score = Chips = RunDollars = CashedOutChips = 0;
+        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
+        pendingOpenBarDrinkAnnouncement = null;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
         CurrentStage = 0;
@@ -215,13 +274,12 @@ public partial class GameManager : Node
         CampaignActive = false;
         EnemySandboxActive = false;
         SandboxStageToRun = 0;
+        SandboxPauseEnemies = SandboxPauseWeapons = false;
         TutorialActive = true;
         tutorialReturnToMenu = returnToMenuOnFinish;
         LoungeStation.RouletteUsesInRun = 0;
         LoungeStation.RouletteUsesInCurrentLounge = 0;
         RunState.Reset();
-        State = GameState.Playing;
-        GetTree().Paused = false;
         EmitSignal(SignalName.ScoreChanged, Score);
         EmitSignal(SignalName.ChipsChanged, Chips);
         EmitSignal(SignalName.DollarsChanged, RunDollars);
@@ -236,7 +294,8 @@ public partial class GameManager : Node
         bool returnMenu = tutorialReturnToMenu;
         TutorialActive = false;
         tutorialReturnToMenu = false;
-        Score = Chips = RunDollars = CashedOutChips = 0;
+        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
+        pendingOpenBarDrinkAnnouncement = null;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
         RunState.Reset();
@@ -253,7 +312,8 @@ public partial class GameManager : Node
     {
         if (transitioning) return;
         MetaProgress.HardcoreRun = false;
-        Score = Chips = RunDollars = CashedOutChips = 0;
+        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
+        pendingOpenBarDrinkAnnouncement = null;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
         CurrentStage = 1;
@@ -263,11 +323,10 @@ public partial class GameManager : Node
         tutorialReturnToMenu = false;
         EnemySandboxActive = true;
         SandboxStageToRun = 0;
+        SandboxPauseEnemies = SandboxPauseWeapons = false;
         LoungeStation.RouletteUsesInRun = 0;
         LoungeStation.RouletteUsesInCurrentLounge = 0;
         RunState.Reset();
-        State = GameState.Playing;
-        GetTree().Paused = false;
         TransitionTo(CampaignRules.BossScenePath);
     }
 
@@ -287,8 +346,6 @@ public partial class GameManager : Node
         RunState.SavePlayerBuild();
         SandboxStageToRun = stageToRun;
         InLounge = scenePath == LoungeScenePath;
-        State = GameState.Playing;
-        GetTree().Paused = false;
         TransitionTo(scenePath);
     }
 
@@ -300,7 +357,8 @@ public partial class GameManager : Node
     {
         if (transitioning) return;
         MetaProgress.HardcoreRun = false;
-        Score = Chips = RunDollars = CashedOutChips = 0;
+        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
+        pendingOpenBarDrinkAnnouncement = null;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
         CurrentStage = 1;
@@ -310,17 +368,16 @@ public partial class GameManager : Node
         tutorialReturnToMenu = false;
         EnemySandboxActive = false;
         SandboxStageToRun = 0;
+        SandboxPauseEnemies = SandboxPauseWeapons = false;
         LoungeStation.RouletteUsesInRun = 0;
         LoungeStation.RouletteUsesInCurrentLounge = 0;
         RunState.Reset();
-        State = GameState.Playing;
-        GetTree().Paused = false;
         TransitionTo(MainMenuScenePath);
     }
 
     public void AdvanceFromExit()
     {
-        if (transitioning) return;
+        if (transitioning || State == GameState.GameOver || State == GameState.Victory) return;
         if (TutorialActive)
         {
             FinishTutorial(skipped: false);
@@ -342,6 +399,8 @@ public partial class GameManager : Node
             CurrentStage = Mathf.Clamp(CurrentStage + 1, 1, CampaignRules.TotalStages);
             InLounge = false;
             LoungeStation.RouletteUsesInCurrentLounge = 0;
+            // Open Bar: sorteia 1 bebida aleatória antes do checkpoint da próxima fase (impede re-rolagem via CONTINUAR).
+            pendingOpenBarDrinkAnnouncement = RunState.GrantRandomOpenBarDrink();
             SaveStageCheckpoint(); // snapshot exato de entrada da próxima fase
             TransitionTo(CampaignRules.ForStage(CurrentStage).ScenePath);
             return;
@@ -401,6 +460,7 @@ public partial class GameManager : Node
             SelectedWeapon = RunState.SavedSelectedWeapon,
             PerfectBluffCooldownLeft = RunState.PerfectBluffCooldownLeft,
             BloodChangeKillCount = RunState.BloodChangeKillCount,
+            ReviveUsed = RunState.ReviveUsed,
             CommonKills = CommonKills,
             GoldenKills = GoldenKills,
             BossKills = BossKills,
@@ -408,9 +468,20 @@ public partial class GameManager : Node
 
         foreach (UpgradeStat stat in Enum.GetValues(typeof(UpgradeStat)))
             data.Bonuses[(int)stat] = RunState.Bonus(stat);
+        for (int slot = 0; slot < 2; slot++)
+        {
+            for (int idx = 0; idx < UpgradeRoll.StatsPerTarget; idx++)
+            {
+                var weaponStat = UpgradeRoll.StatFor(slot == 0 ? UpgradeTarget.WeaponSlot1 : UpgradeTarget.WeaponSlot2, idx);
+                data.SlotBonuses[slot * UpgradeRoll.StatsPerTarget + idx] = RunState.RawSlotBonus(slot, weaponStat);
+            }
+        }
         foreach (var passive in RunState.Passives) data.Passives.Add(passive);
         foreach (DrinkType drink in Enum.GetValues(typeof(DrinkType)))
+        {
             data.DrinkTimers[(int)drink] = RunState.TimeLeft(drink);
+            data.StoredDrinks[(int)drink] = RunState.HasStoredDrink(drink);
+        }
         foreach (var (path, level) in RunState.SavedWeapons) data.Weapons.Add((path, level));
         return data;
     }
@@ -430,7 +501,9 @@ public partial class GameManager : Node
         Score = data.Score;
         Chips = data.Chips;
         RunDollars = data.RunDollars;
-        CashedOutChips = 0;
+        CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = 0;
+        pendingOpenBarDrinkAnnouncement = null;
+        SyncScoreMilestoneIndex();
         CommonKills = data.CommonKills;
         GoldenKills = data.GoldenKills;
         BossKills = data.BossKills;
@@ -442,11 +515,10 @@ public partial class GameManager : Node
         tutorialReturnToMenu = false;
         EnemySandboxActive = false;
         SandboxStageToRun = 0;
+        SandboxPauseEnemies = SandboxPauseWeapons = false;
         LoungeStation.RouletteUsesInRun = data.RouletteUsesInRun;
         LoungeStation.RouletteUsesInCurrentLounge = InLounge ? data.RouletteUsesInRoom : 0;
         RunState.Restore(data);
-        State = GameState.Playing;
-        GetTree().Paused = false;
 
         EmitSignal(SignalName.ScoreChanged, Score);
         EmitSignal(SignalName.ChipsChanged, Chips);
@@ -475,37 +547,54 @@ public partial class GameManager : Node
     /// <summary>Troca de sala com um fade neon rápido. Todas as transições da campanha passam por aqui.</summary>
     public void TransitionTo(string path)
     {
-        if (string.IsNullOrEmpty(path)) return;
+        if (string.IsNullOrEmpty(path) || transitioning) return;
+        PauseMenu.Instance?.ForceClose();
+        AudioManager.Instance?.StopCombatLoops();
+        if (path == LoungeScenePath) AudioManager.Instance?.PlayMainMusic();
+        bool pausedDestination = path == MainMenuScenePath || path == CutsceneScenePath;
         if (transitionRect == null || !IsInsideTree())
         {
+            State = pausedDestination ? GameState.Paused : GameState.Playing;
+            GetTree().Paused = pausedDestination;
             GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, path);
             return;
         }
-        if (transitioning) return;
         transitioning = true;
+        State = GameState.Paused;
+        GetTree().Paused = true;
         AudioManager.Instance?.PlayEnterRoom();
-        TransitionAsync(path);
+        TransitionAsync(path, pausedDestination);
     }
 
-    async void TransitionAsync(string path)
+    async void TransitionAsync(string path, bool pausedDestination)
     {
         try
         {
             transitionRect.Visible = true;
             transitionRect.Modulate = new Color(1f, 1f, 1f, 0f);
             var fadeOut = CreateTween();
+            fadeOut.SetPauseMode(Tween.TweenPauseMode.Process);
             fadeOut.SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
             fadeOut.TweenProperty(transitionRect, "modulate:a", 1f, 0.16f);
             await ToSignal(fadeOut, Tween.SignalName.Finished);
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
 
             GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, path);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+            State = pausedDestination ? GameState.Paused : GameState.Playing;
+            GetTree().Paused = pausedDestination;
+            EmitSignal(SignalName.StateChanged, (int)State);
 
             var fadeIn = CreateTween();
+            fadeIn.SetPauseMode(Tween.TweenPauseMode.Process);
             fadeIn.SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
             fadeIn.TweenProperty(transitionRect, "modulate:a", 0f, 0.22f);
             await ToSignal(fadeIn, Tween.SignalName.Finished);
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
             transitionRect.Visible = false;
         }
         finally
@@ -517,6 +606,7 @@ public partial class GameManager : Node
     /// <summary>Este nó sobrevive ao reload da cena (autoload), então o estado é zerado à mão.</summary>
     public void Restart()
     {
+        if (transitioning) return;
         if (TutorialActive)
         {
             StartTutorial(tutorialReturnToMenu);
@@ -530,8 +620,10 @@ public partial class GameManager : Node
         string scene = GetTree().CurrentScene?.SceneFilePath;
         if (!CampaignActive && scene == "res://scenes/Main.tscn")
         {
+            PauseMenu.Instance?.ForceClose();
+            AudioManager.Instance?.StopCombatLoops();
             Score = Chips = 0;
-            RunDollars = CashedOutChips = 0;
+            RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
             CommonKills = GoldenKills = BossKills = 0;
             Elapsed = 0f;
             RunState.Reset();

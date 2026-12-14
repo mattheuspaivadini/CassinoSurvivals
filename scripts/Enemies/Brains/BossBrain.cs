@@ -22,15 +22,19 @@ public abstract class BossBrain : EnemyBrain
     readonly List<Enemy> summons = new List<Enemy>();
     Step current;
     float stepTimer, idleTimer = 1.5f, windowTimer, takenThisSecond, shieldAngle;
-    int nextLockIndex;
+    int nextLockIndex, pendingSummons;
+    protected int actionEpoch;
     bool running, lockPending, defeated;
 
     public bool Invulnerable { get; private set; }
     public bool Fury { get; private set; }
+    public int PendingSummons => pendingSummons;
     public bool HasPendingLock => nextLockIndex < LockThresholds.Length;
     public float NextLockFraction => HasPendingLock ? LockThresholds[nextLockIndex] : -1f;
     protected bool InLock { get; private set; }
     protected int LockIndex { get; private set; }
+    protected bool Airborne { get; private set; }
+    protected bool LockPending => lockPending;
     protected virtual float FuryThreshold => EnemyRules.FuryHpFraction;
     protected virtual float[] LockThresholds => DefaultLocks;
 
@@ -52,12 +56,12 @@ public abstract class BossBrain : EnemyBrain
         if (windowTimer >= 1f) { windowTimer = 0f; takenThisSecond = 0f; }
         shieldAngle += dt * 2.5f;
 
-        if (!Fury && Self.Hp <= Self.MaxHp * FuryThreshold)
+        if (!Fury && Self.MaxHp > 0f && Self.Hp <= Self.MaxHp * FuryThreshold + Mathf.Max(0.02f, Self.MaxHp * 0.0005f))
         {
             Fury = true;
             OnFury();
         }
-        if (lockPending) StartLock();
+        if (lockPending && !Airborne) StartLock();
 
         if (running || steps.Count > 0) return RunSteps(dt, toPlayer);
 
@@ -94,20 +98,79 @@ public abstract class BossBrain : EnemyBrain
     /// <summary>Encerra o passo atual no próximo frame (investida bateu na parede).</summary>
     protected void EndStep() => stepTimer = 0f;
 
+    /// <summary>Ajusta a duração do passo atual (usado quando o tempo só é conhecido no início do passo).</summary>
+    protected void SetStepTime(float seconds) => stepTimer = Mathf.Max(0f, seconds);
+
     protected void Then(float seconds, Action start = null, StepTick tick = null) =>
         steps.Enqueue(new Step { Time = Mathf.Max(0f, seconds), Start = start, Tick = tick });
 
     protected void Hold(float seconds) => Then(seconds);
+
+    /// <summary>Predicate de cancelamento para telégrafos: cancela ao morrer ou ao mudar a fase/sequência.</summary>
+    protected Func<bool> CancelOnChange()
+    {
+        int epoch = actionEpoch;
+        return () => Self.IsDead || actionEpoch != epoch;
+    }
+
+    /// <summary>Controla o estado aéreo durante saltos (desativa colisão no ar e garante posição válida ao pousar).</summary>
+    protected void SetAirborne(bool airborne)
+    {
+        Airborne = airborne;
+        if (!airborne) EnsureClearOfSolids();
+        Self.SetSolid(!airborne);
+    }
+
+    /// <summary>
+    /// Segurança antes de reativar colisão sólida: se o chefe estiver dentro de um obstáculo ou fora da arena,
+    /// move para o ponto livre mais próximo antes de religar o collider.
+    /// </summary>
+    void EnsureClearOfSolids()
+    {
+        var arena = Arena.Instance;
+        if (arena == null) return;
+        Vector2 pos = Self.GlobalPosition;
+        if (!arena.IsSolid(pos)) return;
+
+        float step = 0.5f * Units.Px;
+        Rect2 inner = arena.Bounds.Grow(-Self.Radius);
+        for (float r = step; r <= 8f * Units.Px; r += step)
+        {
+            const int samples = 16;
+            for (int i = 0; i < samples; i++)
+            {
+                Vector2 cand = pos + Vector2.FromAngle(Mathf.Tau * i / samples) * r;
+                if (!inner.HasPoint(cand)) continue;
+                if (IsClearForBoss(arena, cand))
+                {
+                    Self.Teleport(cand);
+                    return;
+                }
+            }
+        }
+        Self.Teleport(ArenaCenter);
+    }
+
+    bool IsClearForBoss(Arena arena, Vector2 p)
+    {
+        if (arena.IsSolid(p)) return false;
+        float probe = Self.Radius * 0.85f;
+        for (int i = 0; i < 8; i++)
+            if (arena.IsSolid(p + Vector2.FromAngle(Mathf.Tau * i / 8) * probe)) return false;
+        return true;
+    }
 
     void StartLock()
     {
         lockPending = false;
         LockIndex = nextLockIndex;
         nextLockIndex++;
+        actionEpoch++;
         steps.Clear();
         running = false;
         TelegraphTint = null;
-        Self.SetSolid(true);
+        AudioManager.Instance?.StopCombatLoops();
+        SetAirborne(false);
         Self.Sprite.Offset = Vector2.Zero;
         ContactDamage = true;
         ContactScale = 1f;
@@ -133,17 +196,28 @@ public abstract class BossBrain : EnemyBrain
         if (Self == null || Self.IsDead) return false;
         float targetHp = Self.MaxHp * Mathf.Max(0.05f, FuryThreshold - 0.02f);
         if (Self.Hp > targetHp) Self.SetHpForDebug(targetHp);
+        float hpRatio = Self.MaxHp > 0f ? Self.Hp / Self.MaxHp : 0f;
+        while (nextLockIndex < LockThresholds.Length && LockThresholds[nextLockIndex] >= hpRatio)
+            nextLockIndex++;
+        lockPending = false;
         if (InLock)
         {
+            actionEpoch++;
             steps.Clear();
             running = false;
-            Self.SetSolid(true);
+            TelegraphTint = null;
+            AudioManager.Instance?.StopCombatLoops();
+            SetAirborne(false);
             Self.Sprite.Offset = Vector2.Zero;
             ContactDamage = true;
             ContactScale = 1f;
             Invulnerable = false;
             InLock = false;
             idleTimer = 0.2f;
+        }
+        else if (Invulnerable)
+        {
+            Invulnerable = false;
         }
         if (!Fury)
         {
@@ -173,9 +247,18 @@ public abstract class BossBrain : EnemyBrain
 
     public override void OnDeath()
     {
+        actionEpoch++;
+        Airborne = false;
+        lockPending = false;
         TelegraphTint = null;
-        // Os reforços somem com o chefe para a sala fechar sem caça aos restos.
+        AudioManager.Instance?.StopCombatLoops();
+        var gm = GameManager.Instance;
+        if (gm != null && gm.EnemySandboxActive && gm.SandboxStageToRun <= 0)
+            AudioManager.Instance?.PlayMainMusic();
+        // Os reforços (vivos e pendentes nas portas) somem com o chefe para a sala fechar sem caça aos restos nem portas abrindo após a morte.
         defeated = true;
+        HordeDirector.Instance?.CancelDoorSummons(this);
+        pendingSummons = 0;
         var copy = summons.ToArray();
         summons.Clear();
         foreach (var e in copy)
@@ -225,16 +308,30 @@ public abstract class BossBrain : EnemyBrain
             EnemyProjectile.Fire(Self, Self.GlobalPosition, d, speed, Data.ProjectileDamage * Self.DamageMultiplier, color);
     }
 
-    /// <summary>Investida em linha: aviso e depois corrida até a parede; acerta o jogador 1x na passagem.</summary>
-    protected void ChargeAttack(Vector2 dir, float warnSeconds, float speedUnits, float maxUnits, float damageScale, float stunSeconds, string chargeAnim = null, string stunAnim = null, bool kingSfx = false)
+    /// <summary>Investida em linha com direção fixa: aviso e depois corrida até a parede; acerta o jogador 1x na passagem.</summary>
+    protected void ChargeAttack(Vector2 dir, float warnSeconds, float speedUnits, float maxUnits, float damageScale, float stunSeconds, string chargeAnim = null, string stunAnim = null, bool kingSfx = false) =>
+        ChargeAttack(() => dir, warnSeconds, speedUnits, maxUnits, damageScale, stunSeconds, chargeAnim, stunAnim, kingSfx);
+
+    /// <summary>Investida em linha: calcula origem, direção e alcance no início do aviso para respeitar a ordem da fila.</summary>
+    protected void ChargeAttack(Func<Vector2> getDir, float warnSeconds, float speedUnits, float maxUnits, float damageScale, float stunSeconds, string chargeAnim = null, string stunAnim = null, bool kingSfx = false)
     {
-        Vector2 from = Self.GlobalPosition;
-        float len = FreeDistance(from, dir, maxUnits * Units.Px);
+        Vector2 dir = Vector2.Right;
+        float chargeTime = 0.15f;
         bool hitDone = false;
-        float chargeTime = len / (speedUnits * Units.Px) + 0.15f;
-        Then(warnSeconds, () => Telegraph.Line(Self, from, from + dir * len, Self.Radius, warnSeconds, null, () => Self.IsDead));
-        Then(chargeTime, () =>
+
+        Then(warnSeconds, () =>
         {
+            Vector2 from = Self.GlobalPosition;
+            Vector2 rawDir = getDir != null ? getDir() : Vector2.Right;
+            dir = rawDir.LengthSquared() > 1e-6f ? rawDir.Normalized() : Vector2.Right;
+            float len = FreeDistance(from, dir, maxUnits * Units.Px);
+            chargeTime = len / (speedUnits * Units.Px) + 0.15f;
+            hitDone = false;
+            Telegraph.Line(Self, from, from + dir * len, Self.Radius, warnSeconds, null, CancelOnChange());
+        });
+        Then(0f, () =>
+        {
+            SetStepTime(chargeTime);
             ContactDamage = false;
             if (kingSfx) AudioManager.Instance?.StartKingFoots();
             if (chargeAnim != null) Self.PlaySpecialAnim(chargeAnim, chargeTime);
@@ -246,7 +343,7 @@ public abstract class BossBrain : EnemyBrain
                 hitDone = true;
                 p.TakeDamage(Hit(damageScale), isContact: true);
             }
-            if (FreeDistance(Self.GlobalPosition, dir, 0.4f * Units.Px) < 1f) EndStep();
+            if (FreeDistance(Self.GlobalPosition, dir, Self.Radius + 0.4f * Units.Px) <= 0.35f * Units.Px) EndStep();
             return dir * speedUnits * Units.Px;
         });
         Then(stunSeconds, () =>
@@ -258,16 +355,31 @@ public abstract class BossBrain : EnemyBrain
         });
     }
 
-    /// <summary>Reforços pelas portas (sem $ e sem drop), respeitando o teto simultâneo.</summary>
+    /// <summary>Reforços pelas portas (sem $ e sem drop), respeitando o teto simultâneo (vivos + pendentes nas portas).</summary>
     protected void Summon(EnemyKind kind, int count, int maxAlive)
     {
         summons.RemoveAll(e => e == null || !GodotObject.IsInstanceValid(e) || e.IsDead);
-        int n = EnemyRules.SummonRoom(summons.Count, count, maxAlive);
+        int n = EnemyRules.SummonRoom(summons.Count + pendingSummons, count, maxAlive);
         if (n <= 0) return;
 
         var director = HordeDirector.Instance;
-        // Reforço que ainda estava na fila da porta quando o chefe caiu some ao nascer.
-        if (director != null && director.SummonAtDoors(kind, n, e => { if (defeated) e.Kill(); else summons.Add(e); })) return;
+        if (director != null)
+        {
+            pendingSummons += n;
+            if (director.SummonAtDoors(
+                kind,
+                n,
+                e =>
+                {
+                    pendingSummons = Mathf.Max(0, pendingSummons - 1);
+                    if (defeated) e.Kill();
+                    else summons.Add(e);
+                },
+                owner: this,
+                onCancelled: () => pendingSummons = Mathf.Max(0, pendingSummons - 1)))
+                return;
+            pendingSummons = Mathf.Max(0, pendingSummons - n);
+        }
 
         var data = EnemyCatalog.Load(kind);
         if (data == null || EnemySpawner.Instance == null) return;

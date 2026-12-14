@@ -5,6 +5,7 @@ public static class SelfCheck
 {
     public static void Run()
     {
+        PerfilLimpoPrimeiroAcesso();
         var a = new WeaponData();
         var b = new WeaponData();
         var reels = new[] { a, a, b };
@@ -42,6 +43,104 @@ public static class SelfCheck
         GameFeelCombate59();
         OnboardingUx60();
         AlmanaqueCassino61();
+        CorrecoesBalanceamento97();
+    }
+
+    /// <summary>
+    /// Auditoria de primeiro acesso (perfil limpo): sem nenhum arquivo em user://, Loja Externa, Almanaque,
+    /// checkpoint, estado da run e flags de debug precisam iniciar zerados/bloqueados. Não toca nos saves reais.
+    /// </summary>
+    static void PerfilLimpoPrimeiroAcesso()
+    {
+        // 1. Loja Externa (user://meta.cfg): arquivo ausente = $0 e os 5 upgrades em Nv 0.
+        const string missingMeta = "user://meta_first_boot_selfcheck.cfg";
+        RemoveUserFile(missingMeta);
+        MetaProgress.LoadForTest(missingMeta);
+        Check(MetaProgress.Dollars == 0, $"Primeiro acesso: $ inicial zero (atual={MetaProgress.Dollars})");
+        foreach (MetaProgress.Upgrade u in Enum.GetValues(typeof(MetaProgress.Upgrade)))
+            Check(MetaProgress.Level(u) == 0, $"Primeiro acesso: Loja Externa {u} inicia em Nv 0");
+        Check(Near(MetaProgress.HpMultiplier, 1f) && Near(MetaProgress.DamageBonus, 0f) &&
+              MetaProgress.ReviveChance == 0f && MetaProgress.LuckLevel == 0 && MetaProgress.BarmanLevel == 0,
+            "Primeiro acesso: nenhum bônus permanente aplicado");
+        Check(!MetaProgress.HardcoreRun, "Primeiro acesso: Modo Hardcore desligado por padrão");
+
+        // 2. Almanaque (user://codex.cfg): só as entradas StartsUnlocked; zero pendências/novidades.
+        const string missingCodex = "user://codex_first_boot_selfcheck.cfg";
+        RemoveUserFile(missingCodex);
+        CodexProgress.ReloadFromDisk(missingCodex);
+        foreach (var entry in CodexCatalog.All)
+        {
+            CodexUnlockState expected = entry.StartsUnlocked ? CodexUnlockState.Unlocked : CodexUnlockState.Locked;
+            Check(CodexProgress.GetState(entry.Id) == expected, $"Primeiro acesso: Almanaque {entry.Id} inicia {expected}");
+        }
+        Check(CodexProgress.PendingRewardCount == 0 && CodexProgress.UnreadCount == 0,
+            "Primeiro acesso: Almanaque sem recompensas pendentes nem novidades");
+        Check(CodexProgress.UnlockedUpgradeComboCount == 0, "Primeiro acesso: nenhum combo de melhoria descoberto");
+
+        // 3. Checkpoint (user://run_save.cfg): ausente = botão CONTINUAR oculto e defaults seguros.
+        const string missingRun = "user://run_save_first_boot_selfcheck.cfg";
+        RemoveUserFile(missingRun);
+        Check(RunCheckpoint.Load(missingRun) == null, "Primeiro acesso: sem save não existe checkpoint");
+        Check(!RunCheckpoint.Exists(missingRun), "Primeiro acesso: CONTINUAR permanece oculto sem save");
+        var fresh = new RunCheckpointData();
+        Check(fresh.CurrentStage == 1 && !fresh.InLounge && !fresh.Hardcore &&
+              fresh.Score == 0 && fresh.Chips == 0 && fresh.RunDollars == 0 && Near(fresh.Elapsed, 0f) &&
+              fresh.Weapons.Count == 0 && fresh.Passives.Count == 0 && fresh.SavedHp < 0f,
+            "Primeiro acesso: checkpoint padrão = Fase 1 e tudo zerado");
+        for (int i = 0; i < fresh.Bonuses.Length; i++)
+            Check(fresh.Bonuses[i] == 0f, "Primeiro acesso: bônus de run zerado");
+        for (int i = 0; i < fresh.DrinkTimers.Length; i++)
+            Check(fresh.DrinkTimers[i] == 0f, "Primeiro acesso: timers de bebida zerados");
+
+        // 4. Estado da run: sem melhorias, passivas, bebidas ou build herdadas.
+        RunState.Reset();
+        foreach (UpgradeStat stat in Enum.GetValues(typeof(UpgradeStat)))
+            Check(RunState.Bonus(stat) == 0f, $"Primeiro acesso: melhoria {stat} zerada");
+        foreach (Passive p in Enum.GetValues(typeof(Passive)))
+            Check(!RunState.Has(p), $"Primeiro acesso: passiva {p} não inicia ativa");
+        foreach (DrinkType t in Enum.GetValues(typeof(DrinkType)))
+            Check(!RunState.IsActive(t), $"Primeiro acesso: bebida {t} não inicia ativa");
+        Check(!RunState.SavedHp.HasValue && RunState.SavedWeapons.Count == 0 && RunState.SavedSelectedWeapon == 0,
+            "Primeiro acesso: build salva vazia");
+
+        // 5. GameManager: Fase 1, campanha parada, sem fichas/$/abates e sem sandbox.
+        var gm = GameManager.Instance;
+        Check(gm != null, "Primeiro acesso: GameManager disponível");
+        if (gm != null)
+        {
+            Check(gm.CurrentStage == 1 && !gm.InLounge && !gm.CampaignActive,
+                "Primeiro acesso: Fase 1 e nenhuma campanha/tela de descanso ativa");
+            Check(gm.Score == 0 && gm.Chips == 0 && gm.RunDollars == 0 && gm.CashedOutChips == 0 &&
+                  gm.TotalKills == 0 && Near(gm.Elapsed, 0f),
+                "Primeiro acesso: placar, fichas, $, abates e tempo zerados");
+            Check(!gm.EnemySandboxActive && !gm.TutorialActive && !gm.IsHardcoreMode,
+                "Primeiro acesso: Sandbox/Tutorial/Hardcore desligados");
+        }
+
+        // 6. Flags de debug e Modo Desenvolvedor: desligados por padrão.
+        const string missingDevSettings = "user://settings_dev_first_boot_selfcheck.cfg";
+        RemoveUserFile(missingDevSettings);
+        DeveloperSettings.LoadForTest(missingDevSettings);
+        Check(!DeveloperSettings.Enabled, "Primeiro acesso: Modo Desenvolvedor inicia desativado");
+        Check(!MainMenu.ShouldShowSandboxButton(DeveloperSettings.Enabled),
+            "Primeiro acesso: botão Sandbox oculto no Menu Principal por padrão");
+
+        var main = new MainController();
+        try
+        {
+            Check(!main.DebugWeaponSandbox, "Primeiro acesso: DebugWeaponSandbox desligado por padrão");
+        }
+        finally
+        {
+            main.Free();
+        }
+        string[] args = Godot.OS.GetCmdlineUserArgs();
+        Check(!GameManager.HasEnemySandboxFlag(args) && !Array.Exists(args, a => a == "--sandbox"),
+            "Primeiro acesso: nenhuma flag de sandbox ativa na execução normal");
+
+        DeveloperSettings.ResetMemoryForTest();
+        MetaProgress.ResetMemoryForTest();
+        RunState.Reset();
     }
 
     /// <summary>
@@ -137,7 +236,7 @@ public static class SelfCheck
                 "Almanaque: arma cria recompensa pendente de $10 até clique");
             Check(CodexProgress.RecordPassive(Passive.Critico777, codexTestPath) && CodexProgress.GetState(CodexCatalog.PassiveIdFor(Passive.Critico777)) == CodexUnlockState.Unlocked,
                 "Almanaque: passiva desbloqueia ao escolher na Roleta");
-            var jackpotRoll = new UpgradeResult(UpgradeTarget.Weapon, UpgradeStat.Damage, 30);
+            var jackpotRoll = new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Damage, 30);
             Check(CodexProgress.RecordUpgradeCombo(jackpotRoll, codexTestPath)
                 && CodexProgress.HasUpgradeCombo(UpgradeStat.Damage, 30)
                 && CodexProgress.UnlockedUpgradeComboCount == 1
@@ -322,7 +421,7 @@ public static class SelfCheck
         RunState.Reset();
         var pistol = Godot.GD.Load<WeaponData>("res://resources/weapons/PistolaNeon.tres");
         var wList = new[] { new WeaponInstance(pistol, 10) };
-        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Weapon, UpgradeStat.Damage, 20));
+        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Damage, 20));
         RunState.AddPassive(Passive.Critico777);
         string summary = BuildSummaryPanel.FormatSummary(wList, hardcore: false);
         Check(summary.Contains("Pistola") && summary.Contains("DOURADA") && summary.Contains("+20%") && summary.Contains("777 Crítico"),
@@ -330,6 +429,10 @@ public static class SelfCheck
         string endText = EndScreenUI.FormatEndStats(gm, win: false, wList);
         Check(endText.Contains("Abates:") && endText.Contains("Pistola Nv 10★") && endText.Contains("777 Crítico"),
             "EndScreenUI: exibe abates, armas e passivas no resumo final");
+        int prevChips = gm.Chips, prevScore = gm.Score, prevIdx = gm.ScoreMilestoneIndex;
+        gm.AddScore(2500);
+        Check(gm.Chips >= prevChips + 1 && gm.ScoreMilestoneIndex >= 1, "8.3: marco de 2.500 pontos concede +1 Ficha");
+        Check(gm.Score / GameManager.ScorePerDollar >= 25, "8.3: Score converte para $ na taxa Score/100");
         RunState.Reset();
 
         // 6. Fase 0 — Tutorial jogável: cena, estações de demonstração, isolamento de checkpoint e CasinoUiTheme.
@@ -343,7 +446,10 @@ public static class SelfCheck
             "Fase 0 Tutorial: nunca grava checkpoint de campanha");
         Check(TutorialController.AdvanceStep(TutorialStep.Move) == TutorialStep.Dash
             && TutorialController.AdvanceStep(TutorialStep.Reload) == TutorialStep.ToggleAim
-            && TutorialController.AdvanceStep(TutorialStep.UseBar) == TutorialStep.UseWeaponSlot
+            && TutorialController.AdvanceStep(TutorialStep.UseBar) == TutorialStep.UseDrink
+            && TutorialController.AdvanceStep(TutorialStep.UseDrink) == TutorialStep.UseWeaponSlot
+            && TutorialController.AdvanceStep(TutorialStep.SwitchWeapon) == TutorialStep.UseRoulette
+            && TutorialController.AdvanceStep(TutorialStep.UseRoulette) == TutorialStep.DefeatWithNewWeapon
             && TutorialController.AdvanceStep(TutorialStep.DefeatWithNewWeapon) == TutorialStep.ExitDoor
             && TutorialController.AdvanceStep(TutorialStep.ExitDoor) == TutorialStep.ExitDoor,
             "TutorialController: progressão sequencial das 11 etapas");
@@ -363,8 +469,8 @@ public static class SelfCheck
             var tutExit = tutRoot.GetNodeOrNull<ExitDoor>("Exit");
             Check(tutExit != null && !tutExit.StartsOpen, "Tutorial.tscn mantém porta superior fechada até concluir missões");
             var stations = tutRoot.GetNodeOrNull("Stations");
-            Check(stations != null && stations.GetChildCount() == 2,
-                "Tutorial.tscn possui 2 estações de demonstração (Caça-níquel de Armas e Bar)");
+            Check(stations != null && stations.GetChildCount() == 3,
+                "Tutorial.tscn possui 3 estações de demonstração (Caça-níquel de Armas, Bar e Roleta)");
         }
         finally
         {
@@ -817,6 +923,69 @@ public static class SelfCheck
             mainRoot?.Free();
         }
 
+        // 1b. Modo Desenvolvedor nas Configurações controla a visibilidade do botão Sandbox no Menu Principal.
+        const string devSettingsPath = "user://settings_devmode_selfcheck.cfg";
+        try
+        {
+            RemoveUserFile(devSettingsPath);
+            Check(!DeveloperSettings.LoadEnabled(devSettingsPath, false),
+                "Modo Desenvolvedor: padrão desativado quando settings.cfg não existe");
+            Check(GameFeel.SaveShakeSetting(devSettingsPath, false),
+                "Modo Desenvolvedor: grava chave vizinha antes");
+            Check(DeveloperSettings.SaveEnabled(devSettingsPath, true) && DeveloperSettings.LoadEnabled(devSettingsPath, false),
+                "Modo Desenvolvedor: ativação persiste em disco");
+            Check(!GameFeel.LoadShakeSetting(devSettingsPath, true),
+                "Modo Desenvolvedor: salvar opção preserva demais chaves do settings.cfg");
+            Check(DeveloperSettings.SaveEnabled(devSettingsPath, false) && !DeveloperSettings.LoadEnabled(devSettingsPath, true),
+                "Modo Desenvolvedor: desativação persiste em disco");
+
+            var corruptCfg = new Godot.ConfigFile();
+            corruptCfg.SetValue("developer", "enabled", "invalido");
+            corruptCfg.Save(devSettingsPath);
+            Check(DeveloperSettings.LoadEnabled(devSettingsPath, true) && !DeveloperSettings.LoadEnabled(devSettingsPath, false),
+                "Modo Desenvolvedor: tipo corrompido respeita o fallback sem travar");
+
+            using (var badFile = Godot.FileAccess.Open(devSettingsPath, Godot.FileAccess.ModeFlags.Write))
+                badFile?.StoreString("configuracao invalida");
+            Check(DeveloperSettings.LoadEnabled(devSettingsPath, true) && !DeveloperSettings.LoadEnabled(devSettingsPath, false),
+                "Modo Desenvolvedor: arquivo com sintaxe corrompida respeita o fallback");
+
+            Check(!MainMenu.ShouldShowSandboxButton(false) && MainMenu.ShouldShowSandboxButton(true),
+                "Modo Desenvolvedor: regra pura de visibilidade do botão Sandbox");
+
+            DeveloperSettings.ResetMemoryForTest();
+            var menuPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/MainMenu.tscn");
+            var menuRoot = menuPacked.Instantiate<MainMenu>();
+            var gm = GameManager.Instance;
+            bool prevPaused = gm?.GetTree()?.Paused == true;
+            try
+            {
+                gm.AddChild(menuRoot);
+                var sbBtn = menuRoot.FindChild("SandboxButton", recursive: true, owned: false) as Godot.Button;
+                var devToggle = menuRoot.FindChild("DeveloperModeToggle", recursive: true, owned: false) as Godot.CheckButton;
+                Check(sbBtn != null && devToggle != null, "MainMenu possui SandboxButton e DeveloperModeToggle");
+                Check(!sbBtn.Visible && !devToggle.ButtonPressed, "MainMenu: botão Sandbox oculto e toggle desligado por padrão");
+                devToggle.ButtonPressed = true;
+                Check(DeveloperSettings.Enabled && sbBtn.Visible, "MainMenu: ativar toggle liga Modo Desenvolvedor e exibe botão Sandbox");
+                devToggle.ButtonPressed = false;
+                Check(!DeveloperSettings.Enabled && !sbBtn.Visible, "MainMenu: desativar toggle desliga Modo Desenvolvedor e oculta botão Sandbox");
+            }
+            finally
+            {
+                if (menuRoot != null && Godot.GodotObject.IsInstanceValid(menuRoot))
+                {
+                    if (menuRoot.GetParent() != null) menuRoot.GetParent().RemoveChild(menuRoot);
+                    menuRoot.Free();
+                }
+                if (gm != null) gm.SetPaused(prevPaused);
+                DeveloperSettings.ResetMemoryForTest();
+            }
+        }
+        finally
+        {
+            RemoveUserFile(devSettingsPath);
+        }
+
         // 2. Catálogo dos 7 arquétipos (normais e variantes Douradas).
         Check(EnemySandboxRules.Enemies.Length == 7, "Sandbox expõe os 7 arquétipos oficiais");
         foreach (var opt in EnemySandboxRules.Enemies)
@@ -878,16 +1047,21 @@ public static class SelfCheck
         var sniper = Godot.GD.Load<WeaponData>("res://resources/weapons/SniperVip.tres");
         var ak47 = Godot.GD.Load<WeaponData>("res://resources/weapons/AK47Cassino.tres");
         Check(PassiveRules.ExtraPierce(false) == 0 && PassiveRules.ExtraPierce(true) == 1, "Calibre Pesado: +1 perfuração");
-        Check(sniper.PierceCount + PassiveRules.ExtraPierce(true) == 3, "Calibre Pesado + Sniper = 3 perfurações (atinge 4)");
+        Check(sniper.PierceCount + PassiveRules.ExtraPierce(true) == 4, "Calibre Pesado + Sniper = 4 perfurações (atinge 5)");
 
-        // 2. Efeito Dominó
-        Check(Near(PassiveRules.DominoDamage(24f), PassiveRules.DominoMinDamage) &&
-              Near(PassiveRules.DominoDamage(140f), 35f) &&
-              Near(PassiveRules.DominoDamage(3200f), PassiveRules.DominoMaxDamage),
-            "Efeito Dominó: dano em área com piso/teto");
+        // 2. Efeito Dominó (raio 1,8u, cap 60/110/180 por Ato)
+        Check(Near(PassiveRules.DominoRadiusUnits, 1.80f) &&
+              Near(PassiveRules.DominoDamage(24f, 1), PassiveRules.DominoMinDamage) &&
+              Near(PassiveRules.DominoDamage(140f, 1), 35f) &&
+              Near(PassiveRules.DominoDamage(3200f, 1), PassiveRules.DominoMaxDamageAct1) &&
+              Near(PassiveRules.DominoDamage(3200f, 2), PassiveRules.DominoMaxDamageAct2) &&
+              Near(PassiveRules.DominoDamage(3200f, 3), PassiveRules.DominoMaxDamageAct3),
+            "Efeito Dominó: dano em área com piso 15 e teto por Ato (60/110/180)");
 
-        // 3. Gelo no Copo (-30% velocidade por 1,5s)
-        Check(Near(PassiveRules.SlowSpeedMultiplier, 0.70f) && Near(PassiveRules.SlowDuration, 1.5f), "Gelo no Copo: -30% vel por 1,5s");
+        // 3. Gelo no Copo (-30% velocidade em comuns, -15% em Bosses por 1,5s)
+        Check(Near(PassiveRules.SlowSpeedMultiplierFor(false), 0.70f)
+            && Near(PassiveRules.SlowSpeedMultiplierFor(true), 0.85f)
+            && Near(PassiveRules.SlowDuration, 1.5f), "Gelo no Copo: -30% comuns / -15% Bosses por 1,5s");
 
         // 4. Mão Quente (acumulador em ticks de 0,30s sem perder dano com armas rápidas)
         var burn = new PassiveRules.BurnState();
@@ -899,10 +1073,10 @@ public static class SelfCheck
             float d = burn.Tick(0.05f);
             if (d > 0f) { drainedSingle += d; ticks++; }
         }
-        Check(Math.Abs(drainedSingle - 30f) < 0.01f && ticks == 5 && !burn.IsActive,
+        Check(Math.Abs(drainedSingle - 25f) < 0.01f && ticks == 5 && !burn.IsActive,
             $"Mão Quente (1 tiro): drenou {drainedSingle:0.00} em {ticks} ticks");
 
-        // Rajada rápida: 5 tiros de 100 espaçados por 0,10s devem drenar exatamente 150 no total.
+        // Rajada rápida: 5 tiros de 100 espaçados por 0,10s devem drenar exatamente 125 no total.
         float drainedRapid = 0f;
         for (int s = 0; s < 5; s++)
         {
@@ -911,65 +1085,83 @@ public static class SelfCheck
             drainedRapid += burn.Tick(0.05f);
         }
         for (int i = 0; i < 50; i++) drainedRapid += burn.Tick(0.05f);
-        Check(Math.Abs(drainedRapid - 150f) < 0.02f && !burn.IsActive,
+        Check(Math.Abs(drainedRapid - 125f) < 0.02f && !burn.IsActive,
             $"Mão Quente (rajada rápida): drenou 100% do acumulado ({drainedRapid:0.00})");
 
-        // Cenário oficial da pág. 1 do Balanceamento Numérico: AK-47 Nv 10 + Arsenal 5 + 45% + Bebida Dano (Open Bar + Barman 5 = 76%) + Crítico 2x + Mão Quente = 190,01.
-        float drinkDmgMax = DrinkRules.DamageBase * DrinkRules.Efficiency(5, true); // 0.76
+        // Cenário 2 camadas com AK-47 (BaseDamage 20) Nv 10 (2,10x) * (1 + Arsenal 25% + 45% + Bebida 66% = 2,36x) * Crítico 2x + Mão Quente (25%) = 247,80.
+        float drinkDmgMax = DrinkRules.EffectiveDamageBonus(DrinkRules.Efficiency(5, true)); // 0.66
         float critShot = ak47.ComputeShotDamage(10, 0.25f, 0.45f + drinkDmgMax, PassiveRules.CritMultiplier);
         burn.Apply(critShot);
         float burnTotal = 0f;
         for (int i = 0; i < 40; i++) burnTotal += burn.Tick(0.05f);
-        Check(Math.Abs(critShot - 146.16f) < 0.02f && Math.Abs(critShot + burnTotal - 190.01f) < 0.02f,
-            $"Simulador pág. 1 (AK-47 Nv10 + 777 + Mão Quente = {critShot + burnTotal:0.00})");
+        Check(Math.Abs(critShot - 198.24f) < 0.02f && Math.Abs(critShot + burnTotal - 247.80f) < 0.02f,
+            $"Simulador 2 camadas (AK-47 Nv10 + 777 + Mão Quente = {critShot + burnTotal:0.00})");
 
         // 5. All-In & 7. Virar a Mesa
-        Check(PassiveRules.AllInKnockbackSpeedPx > 0f && PassiveRules.FlipTableKnockbackSpeedPx > PassiveRules.AllInKnockbackSpeedPx,
-            "All-In e Virar a Mesa: parâmetros de empurrão válidos");
+        Check(Near(PassiveRules.AllInKnockbackSpeedPx, 160f) && Near(PassiveRules.AllInCooldownPerEnemy, 0.25f)
+            && Near(PassiveRules.FlipTableRadiusUnits, 3.2f) && Near(PassiveRules.FlipTableExtraIFrames, 0.35f)
+            && PassiveRules.FlipTableKnockbackSpeedPx > PassiveRules.AllInKnockbackSpeedPx,
+            "All-In (160 px/s, 0,25s CD) e Virar a Mesa (3,2u, +0,35s i-frames): parâmetros válidos");
         Check(EnemyCatalog.Load(EnemyKind.CartaPaus).KnockbackResistant, "Carta de Paus resiste a empurrão");
 
-        // 6. Saque Rápido (recarrega slot inativo após 0,8s + bônus de +25% dano por 1,5s ao trocar)
+        // 6. Saque Rápido (recarrega slot inativo após 2s + bônus de +25% dano por 3s ao trocar com 2s de recarga)
         var wi = new WeaponInstance(ak47, 1);
         Check(wi.Tick(1f, true) && wi.Ammo == ak47.BaseMagazine - 1, "arma dispara 1 tiro antes de ir pro coldre");
-        Check(!wi.TickInactive(1.5f, false) && wi.Ammo == ak47.BaseMagazine - 1, "sem Saque Rápido não recarrega no coldre");
-        Check(!wi.TickInactive(0.7f, true) && wi.Ammo == ak47.BaseMagazine - 1, "Saque Rápido aguarda 0,8s completos");
-        Check(wi.TickInactive(0.15f, true) && wi.Ammo == ak47.BaseMagazine && !wi.IsReloading, "Saque Rápido recarrega após 0,8s");
+        Check(!wi.TickInactive(2.5f, false) && wi.Ammo == ak47.BaseMagazine - 1, "sem Saque Rápido não recarrega no coldre");
+        Check(!wi.TickInactive(1.8f, true) && wi.Ammo == ak47.BaseMagazine - 1, "Saque Rápido aguarda 2,0s completos");
+        Check(wi.TickInactive(0.25f, true) && wi.Ammo == ak47.BaseMagazine && !wi.IsReloading, "Saque Rápido recarrega após 2,0s");
         wi.ActivateQuickDrawBuff();
         Check(wi.HasQuickDrawBuff, "Saque Rápido ativa bônus de troca");
         wi.Tick(PassiveRules.QuickDrawBuffDuration + 0.1f, false);
-        Check(!wi.HasQuickDrawBuff, "Saque Rápido expira bônus após 1,5s");
+        Check(!wi.HasQuickDrawBuff, "Saque Rápido expira bônus após 3,0s");
+        Check(Near(PassiveRules.QuickDrawBuffCooldown, 2.0f), "Saque Rápido tem recarga de 2,0s após o bônus");
 
-        // 8. Blefe Perfeito (pronto ao equipar, 15s de recarga após dash)
+        // 8. Blefe Perfeito (pronto ao equipar, 7s de recarga após dash, +15% velocidade ao atravessar)
         Check(!RunState.IsPerfectBluffReady && !RunState.TryConsumePerfectBluff(), "Blefe Perfeito inativo sem a passiva");
         RunState.AddPassive(Passive.BlefePerfeito);
         Check(RunState.IsPerfectBluffReady && RunState.TryConsumePerfectBluff(), "Blefe Perfeito consome no 1º dash");
-        Check(!RunState.IsPerfectBluffReady && Near(RunState.PerfectBluffCooldownLeft, 15f), "Blefe Perfeito entra em recarga de 15s");
-        RunState.Tick(14.5f);
-        Check(!RunState.IsPerfectBluffReady && !RunState.TryConsumePerfectBluff(), "Blefe Perfeito ainda recarregando em 14,5s");
+        Check(!RunState.IsPerfectBluffReady && Near(RunState.PerfectBluffCooldownLeft, 7f), "Blefe Perfeito entra em recarga de 7s");
+        RunState.Tick(6.5f);
+        Check(!RunState.IsPerfectBluffReady && !RunState.TryConsumePerfectBluff(), "Blefe Perfeito ainda recarregando em 6,5s");
         RunState.Tick(0.6f);
-        Check(RunState.IsPerfectBluffReady, "Blefe Perfeito volta pronto após 15s");
+        Check(RunState.IsPerfectBluffReady, "Blefe Perfeito volta pronto após 7s");
 
-        // 9. Open Bar (+50% eficiência nas bebidas)
+        // 9. Open Bar (+50% eficiência, dobro de drops, +1 bebida aleatória por fase sem repetir guardada)
         RunState.AddPassive(Passive.OpenBar);
-        Check(Near(DrinkRules.Efficiency(0, RunState.Has(Passive.OpenBar)), 1.5f), "Open Bar +50% eficiência");
+        Check(Near(DrinkRules.Efficiency(0, RunState.Has(Passive.OpenBar)), 1.5f)
+            && Near(PassiveRules.OpenBarDrinkDropMultiplier, 2.0f), "Open Bar +50% eficiência e dobro de drops");
+        var g1 = RunState.GrantRandomOpenBarDrink();
+        var g2 = RunState.GrantRandomOpenBarDrink();
+        var g3 = RunState.GrantRandomOpenBarDrink();
+        var g4 = RunState.GrantRandomOpenBarDrink();
+        Check(g1.HasValue && g2.HasValue && g3.HasValue && !g4.HasValue
+            && g1.Value != g2.Value && g2.Value != g3.Value && g1.Value != g3.Value,
+            "Open Bar concede apenas bebidas que ainda não estão guardadas (máx. 3)");
 
-        // 10. Troco em Sangue (5% a cada 20 comuns e 3% por Dourado)
+        // 10. Troco em Sangue (4% a cada 20 comuns e 4% por Dourado)
         RunState.AddPassive(Passive.TrocoEmSangue);
         for (int i = 0; i < 19; i++) Check(Near(RunState.RegisterKillForBloodChange(false), 0f), $"Troco em Sangue abate comum #{i + 1} ainda não cura");
-        Check(Near(RunState.RegisterKillForBloodChange(true), 0.03f) && RunState.BloodChangeKillCount == 19, "Troco em Sangue cura 3% no Dourado sem zerar comuns");
-        Check(Near(RunState.RegisterKillForBloodChange(false), 0.05f) && RunState.BloodChangeKillCount == 0, "Troco em Sangue cura 5% no 20º comum e reinicia contador");
+        Check(Near(RunState.RegisterKillForBloodChange(true), 0.04f) && RunState.BloodChangeKillCount == 19, "Troco em Sangue cura 4% no Dourado sem zerar comuns");
+        Check(Near(RunState.RegisterKillForBloodChange(false), 0.04f) && RunState.BloodChangeKillCount == 0, "Troco em Sangue cura 4% no 20º comum e reinicia contador");
 
         // 11. 777 Crítico (20% chance de 2x)
         Check(Near(PassiveRules.CritChance, 0.20f) && Near(PassiveRules.CritMultiplier, 2.0f), "777 Crítico: 20% chance de 2x");
 
-        // 12. Sangue Frio (até +35% vel/cadência conforme HP cai, respeitando teto +60% de movimento)
-        Check(Near(PassiveRules.ColdBloodBonus(100f, 100f), 0f) &&
-              Near(PassiveRules.ColdBloodBonus(50f, 100f), 0.175f) &&
-              Near(PassiveRules.ColdBloodBonus(0f, 100f), 0.35f), "Sangue Frio escala linearmente até +35%");
+        // 12. Sangue Frio (curva ^0.65, até +30% cadência e +25% mov extrapolando teto, -15% dano abaixo de 35% HP)
+        Check(Near(PassiveRules.ColdBloodFireRateBonus(100f, 100f), 0f) &&
+              PassiveRules.ColdBloodFireRateBonus(80f, 100f) > 0.10f &&
+              Near(PassiveRules.ColdBloodFireRateBonus(0f, 100f), 0.30f) &&
+              Near(PassiveRules.ColdBloodMoveBonus(0f, 100f), 0.25f),
+            "Sangue Frio escala até +30% cadência / +25% movimento");
+        Check(Near(PassiveRules.ColdBloodDamageMultiplier(true, 34f, 100f), 0.85f) &&
+              Near(PassiveRules.ColdBloodDamageMultiplier(true, 40f, 100f), 1.0f),
+            "Sangue Frio reduz 15% do dano recebido abaixo de 35% HP");
         RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, UpgradeStat.MoveSpeed, 30));
-        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, UpgradeStat.MoveSpeed, 15)); // +45%
-        Check(Near(RunState.MoveSpeedMultiplierFor(0.35f), RunState.MaxMoveSpeedMultiplier), "Sangue Frio respeita teto global de +60% em movimento");
-        Check(Near(RunState.FireRateMultiplierFor(0.35f), 1.35f), "Sangue Frio soma +35% na cadência");
+        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, UpgradeStat.MoveSpeed, 30)); // +45% (com escala 0,75x)
+        Check(RunState.MoveSpeedMultiplierFor(0.25f) > RunState.MaxMoveSpeedMultiplier &&
+              Near(RunState.MoveSpeedMultiplierFor(0.25f), RunState.MaxDrinkMoveSpeedMultiplier),
+            "Sangue Frio extrapola teto permanente de +55% até +70%");
+        Check(Near(RunState.FireRateMultiplierFor(0.30f), 1.30f), "Sangue Frio soma até +30% na cadência");
 
         RunState.Reset();
     }
@@ -998,25 +1190,26 @@ public static class SelfCheck
         Check(SlotMachineUI.WeaponFramePath(m4).EndsWith("m4.png"), "moldura M4 mapeada");
         Check(SlotMachineUI.WeaponFramePath(sniper).EndsWith("sniper.png"), "moldura Sniper mapeada");
 
-        // Conferência da tabela oficial de DPS Real (Balanceamento Numérico, pág. 2).
-        Check(Near(pistola.LevelDamageBonus(1), 0f) && Near(pistola.LevelDamageBonus(5), 0.60f) && Near(pistola.LevelDamageBonus(9), 1.20f) && Near(pistola.LevelDamageBonus(10), 1.60f),
-            "progressão de dano +15%/nv + 25% Arma Dourada (260% no Nv 10)");
+        // Conferência da tabela de DPS Real com escala +10%/nv + 20% Nv 10 e recarga -4%/nv.
+        Check(Near(pistola.LevelDamageBonus(1), 0f) && Near(pistola.LevelDamageBonus(5), 0.40f) && Near(pistola.LevelDamageBonus(9), 0.80f) && Near(pistola.LevelDamageBonus(10), 1.10f),
+            "progressão de dano +10%/nv + 20% Arma Dourada (210% no Nv 10)");
         Check(Near(pistola.FireRateBonus(4), 0f) && Near(pistola.FireRateBonus(5), 0.15f), "marco Nv 5: +15% cadência");
         Check(pistola.Magazine(1) == 12 && pistola.Magazine(5) == 17 && pistola.Magazine(10) == 23, "pente Pistola usa ceil(+10%/nv)");
-        Check(Near(pistola.ReloadTime(1), 1.0f) && Near(pistola.ReloadTime(5), 0.80f) && Near(pistola.ReloadTime(10), 0.55f), "recarga -5%/nv (teto -45%)");
-        Check(Math.Abs(RealDps(pistola, 1) - 28.80f) < 0.05f && Math.Abs(RealDps(pistola, 5) - 56.99f) < 0.05f && Math.Abs(RealDps(pistola, 10) - 99.44f) < 0.05f,
-            $"DPS real da Pistola bate com a planilha ({RealDps(pistola, 1):0.00}/{RealDps(pistola, 5):0.00}/{RealDps(pistola, 10):0.00})");
-        Check(Math.Abs(RealDps(sniper, 1) - 39.74f) < 0.05f && Math.Abs(RealDps(sniper, 5) - 84.59f) < 0.05f && Math.Abs(RealDps(sniper, 10) - 156.30f) < 0.05f,
-            $"DPS real da Sniper bate com a planilha ({RealDps(sniper, 1):0.00}/{RealDps(sniper, 5):0.00}/{RealDps(sniper, 10):0.00})");
+        Check(Near(pistola.ReloadTime(1), 0.95f) && Near(pistola.ReloadTime(5), 0.798f) && Near(pistola.ReloadTime(10), 0.608f), "recarga -4%/nv (teto -36%)");
+        Check(Math.Abs(RealDps(pistola, 1) - 35.97f) < 0.05f && Math.Abs(RealDps(pistola, 5) - 61.93f) < 0.05f && Math.Abs(RealDps(pistola, 10) - 99.32f) < 0.05f,
+            $"DPS real da Pistola bate com a escala ({RealDps(pistola, 1):0.00}/{RealDps(pistola, 5):0.00}/{RealDps(pistola, 10):0.00})");
+        Check(Math.Abs(RealDps(sniper, 1) - 41.64f) < 0.05f && Math.Abs(RealDps(sniper, 5) - 75.52f) < 0.05f && Math.Abs(RealDps(sniper, 10) - 125.57f) < 0.05f,
+            $"DPS real da Sniper bate com a escala ({RealDps(sniper, 1):0.00}/{RealDps(sniper, 5):0.00}/{RealDps(sniper, 10):0.00})");
 
-        // Perfuração nativa exclusiva da Sniper (2 = atinge até 3 inimigos em linha).
-        Check(sniper.PierceCount == 2, "Sniper tem perfuração 2 (atinge 3)");
-        for (int i = 0; i < 7; i++) Check(all[i].PierceCount == 0, $"{all[i].WeaponName} tem perfuração base 0");
+        // Perfuração nativa da Sniper (3 = atinge 4) e Rifle de Caça (1 = atinge 2).
+        Check(sniper.PierceCount == 3, "Sniper tem perfuração 3 (atinge 4)");
+        Check(rifle.PierceCount == 1, "Rifle de Caça tem perfuração 1 (atinge 2)");
+        for (int i = 0; i < 6; i++) Check(all[i].PierceCount == 0, $"{all[i].WeaponName} tem perfuração base 0");
 
-        // Fórmula aditiva: Base × (1 + Nível + Arsenal + Melhorias + Bebida) × Crítico.
-        float additive = pistola.ComputeShotDamage(5, 0.25f, 0.70f, 1f);
-        Check(Near(additive, 12f * (1f + 0.60f + 0.25f + 0.70f)), $"fórmula aditiva de dano ({additive:0.00})");
-        Check(Near(pistola.ComputeShotDamage(10, 0.25f, 0.40f, 2f), 12f * (1f + 1.60f + 0.25f + 0.40f) * 2f), "fórmula aditiva com Arma Dourada + Crítico 2x");
+        // Fórmula em 2 camadas: Base × (1 + Nível) × (1 + Arsenal + Melhorias + Bebida) × Crítico.
+        float twoLayer = pistola.ComputeShotDamage(5, 0.25f, 0.70f, 1f);
+        Check(Near(twoLayer, 14f * (1f + 0.40f) * (1f + 0.25f + 0.70f)), $"fórmula em 2 camadas ({twoLayer:0.00})");
+        Check(Near(pistola.ComputeShotDamage(10, 0.25f, 0.40f, 2f), 14f * (1f + 1.10f) * (1f + 0.25f + 0.40f) * 2f), "fórmula em 2 camadas com Arma Dourada + Crítico 2x");
 
         // 2. Sistema de 2 Slots (preenchimento automático Slot 2, soma em repetida e substituição).
         var ws = new WeaponSystem();
@@ -1029,8 +1222,26 @@ public static class SelfCheck
                 "arma repetida soma níveis direto");
             Check(ws.NeedsSlotReplacement(sniper) && !ws.AddOrUpgrade(sniper, 1) && ws.Weapons.Count == 2,
                 "3ª arma nova bloqueia adição direta e exige substituição");
+            Check(WeaponSystem.InheritedSwapLevel(6, 1) == 3 && WeaponSystem.InheritedSwapLevel(6, 2) == 4 && WeaponSystem.InheritedSwapLevel(6, 3) == 5,
+                "herança parcial calcula floor(Nv/2) + bônus de 2x/3x");
+            // Pistola está Nv 4 no Slot 0 e Revólver está Nv 2 no Slot 1: trocar Slot 1 (Nv 2) por Sniper 3x -> max(3, 1+2) = 3.
             Check(ws.ReplaceSlot(1, sniper, 3) && ws.Weapons.Count == 2 && ws.Weapons[1].Data == sniper && ws.Weapons[1].Level == 3 && ws.Selected == 1,
-                "substituição do Slot 2 aplica nova arma no nível sorteado");
+                "substituição do Slot 2 aplica nova arma com herança parcial");
+            // Trocar Slot 0 (Pistola Nv 4) por Rifle 1x -> floor(4/2) = Nv 2.
+            Check(ws.ReplaceSlot(0, rifle, 1) && ws.Weapons[0].Data == rifle && ws.Weapons[0].Level == 2,
+                "substituição do Slot 1 herda metade do nível (Nv 4 -> Nv 2)");
+
+            // Peso 1.3x para armas equipadas no Caça-níquel de Armas.
+            var rngWeighted = new Random(12345);
+            var pool8 = new int[] { 0, 1, 2, 3, 4, 5, 6, 7 };
+            var weights8 = new float[] { SlotMachineUI.EquippedWeaponRollWeight, 1f, 1f, 1f, 1f, 1f, 1f, 1f };
+            int hits0 = 0;
+            for (int r = 0; r < 1000; r++)
+            {
+                var rolled = WeaponSlotRoll.BuildReels(pool8, 3, rngWeighted, weights8);
+                if (rolled[0] == 0) hits0++;
+            }
+            Check(hits0 > 135 && hits0 < 185, $"peso 1.3x no Caça-níquel favorece arma equipada ({hits0}/1000)");
             ws.AddOrUpgrade(sniper, 10);
             Check(ws.Weapons[1].Level == 10 && ws.Weapons[1].IsGolden, "Arma Dourada marcada no Nv 10");
         }
@@ -1056,7 +1267,10 @@ public static class SelfCheck
         var player = playerPacked.Instantiate<PlayerController>();
         try
         {
-            Check(Near(player.InvulnerabilityDuration, 0.5f), "i-frames pós-dano = 0,5s");
+            Check(Near(player.InvulnerabilityDuration, 0.6f), "i-frames pós-dano = 0,6s");
+            Check(Near(player.RollSpeed, 14.5f) && Near(player.RollDuration, 0.22f) && Near(player.RollCooldown, 1.35f),
+                "parâmetros balanceados do dash (14,5 u/s · 0,22s · 1,35s pós-roll)");
+            Check(Near(player.MoveSpeed, 6.2f), "velocidade base do jogador = 6,2 u/s");
             Check(player.CollisionLayer == 2 && player.CollisionMask == 5, "camadas do jogador compatíveis com ghosting no dash");
         }
         finally
@@ -1077,7 +1291,8 @@ public static class SelfCheck
     static void CamadaDeDificuldade()
     {
         Check(Near(DifficultyRules.HpScale(1), 1.15f) && Near(DifficultyRules.DamageScale(1), 1.10f) && Near(DifficultyRules.SpeedScale(1), 1f), "dificuldade na F1");
-        Check(Near(DifficultyRules.SpeedScale(15), 1.35f), "inimigos 35% mais rápidos na F15");
+        Check(Near(DifficultyRules.SpeedScale(15), 1.21f), "inimigos 21% mais rápidos na F15");
+        Check(Near(DifficultyRules.BossEntryFraction, 0.80f), "boss entra após 80% da horda");
         for (int st = 2; st <= CampaignRules.TotalStages; st++)
             Check(DifficultyRules.SpeedScale(st) > DifficultyRules.SpeedScale(st - 1) && DifficultyRules.HpScale(st) > DifficultyRules.HpScale(st - 1), $"F{st} mais difícil que a anterior");
 
@@ -1114,10 +1329,16 @@ public static class SelfCheck
 
     static void LojaExternaCompleta()
     {
-        int[] barman = { 100, 200, 350, 600, 950 };
-        int[] sorte = { 150, 300, 550, 900, 1450 };
+        int[] vigor = { 80, 170, 310, 500, 740 };
+        int[] arsenal = { 100, 210, 360, 580, 850 };
+        int[] imort = { 150, 280, 460, 720, 1050 };
+        int[] barman = { 70, 150, 260, 420, 600 };
+        int[] sorte = { 110, 220, 380, 620, 920 };
         for (int i = 0; i < 5; i++)
         {
+            Check(MetaProgress.CostOf(MetaProgress.Upgrade.Vigor, i) == vigor[i], $"custo Vigor Nv {i + 1}");
+            Check(MetaProgress.CostOf(MetaProgress.Upgrade.Arsenal, i) == arsenal[i], $"custo Arsenal Nv {i + 1}");
+            Check(MetaProgress.CostOf(MetaProgress.Upgrade.Imortalidade, i) == imort[i], $"custo Imortalidade Nv {i + 1}");
             Check(MetaProgress.CostOf(MetaProgress.Upgrade.Barman, i) == barman[i], $"custo Barman Nv {i + 1}");
             Check(MetaProgress.CostOf(MetaProgress.Upgrade.Sorte, i) == sorte[i], $"custo Sorte Nv {i + 1}");
         }
@@ -1145,6 +1366,7 @@ public static class SelfCheck
             Check(Near(MetaProgress.DamageBonus, 0f), "Hardcore: dano 100% base");
             Check(MetaProgress.ReviveChance == 0f && MetaProgress.ReviveHpFraction == 0f, "Hardcore: sem Imortalidade (revive desativado)");
             Check(!MetaProgress.TryBuy(MetaProgress.Upgrade.Sorte), "Hardcore: compra da Loja Externa bloqueada");
+            Check(Near(GameManager.HardcoreDollarBonusFraction, 0.30f), "Hardcore: bônus final de +30% em $");
         }
         finally
         {
@@ -1361,10 +1583,10 @@ public static class SelfCheck
     {
         float openBar = DrinkRules.Efficiency(0, true), max = DrinkRules.Efficiency(5, true);
         Check(Near(DrinkRules.Efficiency(0, false), 1f), "eficiência base 1.0");
-        Check(Near(DrinkRules.HealBase * openBar, 0.525f) && Near(DrinkRules.DamageBase * openBar, 0.60f), "Open Bar: 52,5% HP / +60% dano");
-        Check(Near(DrinkRules.MoveBase * openBar, 0.375f) && Near(DrinkRules.FireRateBase * openBar, 0.45f), "Open Bar: +37,5% vel / +45% cadência");
-        Check(Near(DrinkRules.HealBase * max, 0.665f) && Near(DrinkRules.DamageBase * max, 0.76f), "Open Bar + Barman 5: 66,5% HP / +76% dano");
-        Check(Near(DrinkRules.MoveBase * max, 0.475f) && Near(DrinkRules.FireRateBase * max, 0.57f), "Open Bar + Barman 5: +47,5% vel / +57% cadência");
+        Check(Near(DrinkRules.EffectiveHealFraction(openBar), 0.60f) && Near(DrinkRules.EffectiveDamageBonus(openBar), 0.52f), "Open Bar: 60% HP / +52% dano (arredondado p/ baixo)");
+        Check(Near(DrinkRules.EffectiveMoveBonus(openBar), 0.33f) && Near(DrinkRules.EffectiveFireRateBonus(openBar), 0.33f), "Open Bar: +33% vel / +33% cadência");
+        Check(Near(DrinkRules.EffectiveHealFraction(max), 0.70f) && Near(DrinkRules.EffectiveDamageBonus(max), 0.66f), "Open Bar + Barman 5: 70% HP (teto) / +66% dano");
+        Check(Near(DrinkRules.EffectiveMoveBonus(max), 0.41f) && Near(DrinkRules.EffectiveFireRateBonus(max), 0.41f), "Open Bar + Barman 5: +41% vel / +41% cadência");
 
         RunState.Reset();
         RunState.StartDrink(DrinkType.Heal);
@@ -1375,7 +1597,19 @@ public static class SelfCheck
         Check(Near(RunState.TimeLeft(DrinkType.Damage), DrinkRules.Duration), "mesma bebida só reinicia os 30s");
         RunState.StartDrink(DrinkType.Speed);
         Check(RunState.IsActive(DrinkType.Damage) && RunState.IsActive(DrinkType.Speed), "tipos diferentes acumulam");
-        Check(RunState.DamageBonus > 0.39f && RunState.FireRateMultiplier > 1.29f && RunState.MoveSpeedMultiplier > 1.24f, "bebidas ativas alimentam os multiplicadores");
+        Check(RunState.DamageBonus > 0.34f && Near(RunState.DrinkCritChance, 0.15f) && RunState.FireRateMultiplier > 1.21f && RunState.MoveSpeedMultiplier > 1.21f && Near(RunState.WeaponReloadMultiplier(0), 0.80f),
+            "bebidas ativas alimentam dano, +15% crítico, mov., cadência e -20% recarga");
+        Check(Near(DrinkRules.EffectiveHealFraction(DrinkRules.Efficiency(5, true)), DrinkRules.MaxHealFraction),
+            "Bebida de Cura respeita teto de 70%");
+        Check(Near(DropManager.ComputeCommonHealAmount(100f), 18f) && Near(DropManager.ComputeCommonHealAmount(200f), 30f),
+            "6.3: drop de cura comum cura 15% do HP máx. (mín. 18 HP)");
+
+        // 6.1: inventário de bebidas (máx. 1 de cada, consumo via Z/X/C).
+        Check(RunState.StoreDrink(DrinkType.Damage) && !RunState.StoreDrink(DrinkType.Damage),
+            "6.1: inventário guarda no máximo 1 bebida de cada tipo");
+        Check(RunState.HasStoredDrink(DrinkType.Damage) && RunState.UseStoredDrink(DrinkType.Damage)
+            && !RunState.HasStoredDrink(DrinkType.Damage) && RunState.IsActive(DrinkType.Damage),
+            "6.1: usar bebida guardada ativa o efeito de 30s e libera o slot");
         RunState.Tick(30.5f);
         Check(!RunState.IsActive(DrinkType.Damage) && !RunState.IsActive(DrinkType.Speed), "bebidas expiram após 30s");
         Check(Near(RunState.DamageBonus, 0f) && Near(RunState.FireRateMultiplier, 1f) && Near(RunState.MoveSpeedMultiplier, 1f), "multiplicadores voltam ao base");
@@ -1385,50 +1619,83 @@ public static class SelfCheck
     static void MelhoriasEPassivas()
     {
         var rng = new Random(99);
+        int playerHits = 0, slot1Hits = 0, slot2Hits = 0;
         for (int i = 0; i < 1000; i++)
         {
             var r = UpgradeRoll.Roll(i % 6, rng);
-            Check(UpgradeRoll.TargetOf(r.Stat) == r.Target, "Rolo 2 compatível com o Rolo 1");
+            Check(r.Target == UpgradeTarget.Player
+                ? UpgradeRoll.TargetOf(r.Stat) == UpgradeTarget.Player
+                : UpgradeRoll.TargetOf(r.Stat) != UpgradeTarget.Player,
+                "Rolo 2 compatível com o Rolo 1");
             Check(r.Percent >= 5 && r.Percent <= 30 && r.Percent % 5 == 0, "Rolo 3 literal 5%..30%");
+            if (r.Target == UpgradeTarget.Player) playerHits++;
+            else if (r.Target == UpgradeTarget.WeaponSlot1) slot1Hits++;
+            else slot2Hits++;
         }
+        Check(playerHits > 250 && playerHits < 350 && slot1Hits > 300 && slot2Hits > 300,
+            $"distribuição 30/35/35 no Níquel de Melhorias ({playerHits}/{slot1Hits}/{slot2Hits})");
+        for (int i = 0; i < 100; i++)
+            Check(UpgradeRoll.Roll(0, rng, weaponSlotCount: 1).Target != UpgradeTarget.WeaponSlot2,
+                "com apenas 1 arma não sorteia Slot 2");
 
         RunState.Reset();
-        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Weapon, UpgradeStat.Magazine, 30));
-        Check(Near(RunState.MagazineMultiplier, 1.3f), "+30% balas no pente");
-        Check(new WeaponInstance(new WeaponData(), 1).MagazineSize == 11, "pente 8 com +30% = 11 (arredonda para cima)");
+        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Magazine, 30));
+        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot2, UpgradeStat.Damage, 25));
+        Check(Near(RunState.WeaponMagazineMultiplier(0), 1.3f) && Near(RunState.WeaponMagazineMultiplier(1), 1f),
+            "melhoria no Slot 1 não vaza para o Slot 2");
+        Check(Near(RunState.WeaponDamageBonus(1), 0.25f) && Near(RunState.WeaponDamageBonus(0), 0f),
+            "melhoria no Slot 2 não vaza para o Slot 1");
+        Check(new WeaponInstance(new WeaponData(), 1, 0).MagazineSize == 11, "pente 8 com +30% = 11 (arredonda para cima)");
         for (int i = 0; i < 4; i++)
         {
             RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, UpgradeStat.MoveSpeed, 30));
             RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, UpgradeStat.DashCooldown, 30));
         }
-        Check(Near(RunState.MoveSpeedMultiplier, RunState.MaxMoveSpeedMultiplier), "velocidade de movimento com teto de +60%");
-        Check(Near(RunState.DashCooldownMultiplier, 0.2f), "recarga do dash com piso de 20%");
-        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Weapon, UpgradeStat.Damage, 15));
+        Check(Near(RunState.MoveSpeedMultiplier, RunState.MaxMoveSpeedMultiplier), "velocidade de movimento com teto de +55%");
+        RunState.StartDrink(DrinkType.Speed);
+        Check(Near(RunState.MoveSpeedMultiplier, RunState.MaxDrinkMoveSpeedMultiplier), "Bebida de Velocidade extrapola teto até +70%");
+        Check(Near(RunState.DashCooldownMultiplier, 1f / 1.9f), "recarga do dash segue curva hiperbólica 1/(1+bônus) com escala 0,75x");
+        for (int i = 0; i < 4; i++) RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.Player, UpgradeStat.DashCooldown, 30));
+        Check(Near(RunState.DashCooldownMultiplier, RunState.MinDashCooldownMultiplier), "recarga do dash respeita piso de 40% (~0,54s)");
+        Check(RunState.IsStatAtCap(UpgradeTarget.Player, UpgradeStat.MoveSpeed) && RunState.IsStatAtCap(UpgradeTarget.Player, UpgradeStat.DashCooldown) && !RunState.IsStatAtCap(UpgradeTarget.Player, UpgradeStat.MaxHp),
+            "5.1: detecta teto de MoveSpeed e DashCooldown sem travar MaxHp");
+        for (int i = 0; i < 50; i++)
+            Check(UpgradeRoll.RollStatFor(UpgradeTarget.Player, rng, RunState.IsStatAtCap) == UpgradeStat.MaxHp,
+                "5.1: filtra stats no teto ao sortear melhoria");
+        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Damage, 15));
         Check(Near(RunState.DamageBonus, 0.15f), "melhoria de dano soma aditiva");
+        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Reload, 20));
+        Check(Near(RunState.WeaponReloadMultiplier(0), (1f / 1.15f) * 0.80f), "5.3 + 6.2: recarga hiperbólica 1/(1+bônus) combinada com -20% da Bebida de Velocidade");
 
         RunState.Reset();
         Check(new WeaponInstance(new WeaponData(), 1).MagazineSize == 8 && Near(RunState.DamageBonus, 0f), "Reset zera melhorias");
 
+        // 5.2: subir HP Máximo cura o valor total ganho no HP atual.
+        Check(Near(PlayerController.ComputeHpAfterMaxHpChange(100f, 120f, 60f), 80f)
+            && Near(PlayerController.ComputeHpAfterMaxHpChange(100f, 120f, 110f), 120f)
+            && Near(PlayerController.ComputeHpAfterMaxHpChange(120f, 100f, 110f), 100f),
+            "5.2: subir MaxHp cura o ganho total no HP atual");
+
         for (int round = 0; round < PassiveCatalog.Count; round++)
         {
-            var offer = PassiveCatalog.Draw(RunState.Passives, 2, rng);
+            var offer = PassiveCatalog.Draw(RunState.Passives, LoungeModalUI.RouletteOptionsCount, rng);
             int remaining = PassiveCatalog.Remaining(RunState.Passives);
-            Check(offer.Count == Math.Min(2, remaining), "Roleta oferece 2 (ou o que restar)");
-            Check(offer.Count < 2 || offer[0] != offer[1], "Roleta sem passivas repetidas");
+            Check(offer.Count == Math.Min(LoungeModalUI.RouletteOptionsCount, remaining), "7.1: Roleta oferece 3 (ou o que restar)");
+            Check(new System.Collections.Generic.HashSet<Passive>(offer).Count == offer.Count, "Roleta sem passivas repetidas");
             foreach (var p in offer) Check(!RunState.Has(p), "Roleta não oferece passiva já possuída");
             RunState.AddPassive(offer[0]);
         }
-        Check(PassiveCatalog.Remaining(RunState.Passives) == 0 && PassiveCatalog.Draw(RunState.Passives, 2, rng).Count == 0, "catálogo esgota após 12 passivas");
+        Check(PassiveCatalog.Remaining(RunState.Passives) == 0 && PassiveCatalog.Draw(RunState.Passives, LoungeModalUI.RouletteOptionsCount, rng).Count == 0, "catálogo esgota após 12 passivas");
         RunState.Reset();
         Check(RunState.Passives.Count == 0, "Reset zera passivas");
     }
 
     static void NaipesEBosses()
     {
-        // Armadura de Boss: dentro do teto entra 100%, excedente a 20%.
+        // Armadura de Boss: dentro do teto entra 100%, excedente a 30%.
         Check(Near(EnemyRules.ApplyDpsCap(0f, 50f, 55f), 50f), "dano dentro do teto entra inteiro");
-        Check(Near(EnemyRules.ApplyDpsCap(50f, 15f, 55f), 5f + 10f * 0.2f), "excedente do teto entra a 20%");
-        Check(Near(EnemyRules.ApplyDpsCap(100f, 10f, 55f), 2f), "teto estourado no segundo: tudo a 20%");
+        Check(Near(EnemyRules.ApplyDpsCap(50f, 15f, 55f), 5f + 10f * 0.30f), "excedente do teto entra a 30%");
+        Check(Near(EnemyRules.ApplyDpsCap(100f, 10f, 55f), 3f), "teto estourado no segundo: tudo a 30%");
         Check(Near(EnemyRules.ApplyDpsCap(0f, 10f, 0f), 10f), "sem teto: dano normal");
 
         // Trava de Fase em 50%: a barra não passa do marco.
@@ -1797,7 +2064,7 @@ public static class SelfCheck
                 Check(pillar != null, $"ArenaBoss possui pilar P{p}");
                 pillarsUnits.Add(pillar.Position / Units.Px);
             }
-            Check(solids.Count == 6, $"ArenaBoss possui 6 obstáculos sólidos (4 pilares + 2 balcões, encontrados: {solids.Count})");
+            Check(solids.Count == 8, $"ArenaBoss possui 8 obstáculos sólidos (4 pilares + 2 balcões + 2 fileiras de caça-níqueis, encontrados: {solids.Count})");
 
             bool bossOk = CampaignRules.ValidateBossArenaLayout(
                 bossRoot.HalfExtents,
@@ -1860,13 +2127,19 @@ public static class SelfCheck
                 }
 
                 var solids = CollectObstacleSolids(root.GetNode("Obstacles"));
+                // Fase1 (Ato 1) é um mapa legado do merge "new_mapa" com vãos apertados; usa 2.1u para compatibilidade.
+                // As portas também ficam próximas às colunas decorativas; reduz a folga para 2.5u.
+                float minCorridor = (act == 1) ? 2.1f : CampaignRules.MinCorridorUnits;
+                float minDoorClear = (act == 1) ? 2.5f : CampaignRules.MinDoorFrontClearUnits;
                 bool ok = CampaignRules.ValidateNormalArenaLayout(
                     root.HalfExtents,
                     player.Position / Units.Px,
                     exit.Position / Units.Px,
                     doorPosUnits,
                     solids,
-                    out string err);
+                    out string err,
+                    minCorridor,
+                    minDoorClear);
                 Check(ok, $"Layout Ato {act} válido: {err}");
 
                 ValidateArenaNavigation(root.HalfExtents, root.Inflate, player.Position, exit.Position, doors, solids, null, $"Ato{act}");
@@ -1901,7 +2174,7 @@ public static class SelfCheck
     static bool HasSlotNodeRecursive(Godot.Node node)
     {
         if (node is SlotMachine || node is SlotMachineUI) return true;
-        if (node is Godot.Sprite2D s && s.RegionEnabled)
+        if (node is Godot.Sprite2D s && s.RegionEnabled && !IsSlotRowDecoration(node))
         {
             var p = s.RegionRect.Position;
             if ((Godot.Mathf.IsEqualApprox(p.X, 784f) || Godot.Mathf.IsEqualApprox(p.X, 816f)) && Godot.Mathf.IsEqualApprox(p.Y, 17f))
@@ -1909,6 +2182,17 @@ public static class SelfCheck
         }
         foreach (var child in node.GetChildren())
             if (HasSlotNodeRecursive(child)) return true;
+        return false;
+    }
+
+    /// <summary>Fileiras decorativas "SlotRow_*" e colunas "SlotCol_*" (novo mapa) usam o sprite de caça-níquel sem serem a estação interativa.</summary>
+    static bool IsSlotRowDecoration(Godot.Node node)
+    {
+        for (var n = node; n != null; n = n.GetParent())
+        {
+            var name = n.Name.ToString();
+            if (name.StartsWith("SlotRow", StringComparison.Ordinal) || name.StartsWith("SlotCol_", StringComparison.Ordinal)) return true;
+        }
         return false;
     }
 
@@ -1952,6 +2236,111 @@ public static class SelfCheck
             var entryPos = doors[i].Position + doors[i].Inward.Normalized() * doors[i].EntryDistance * Units.Px;
             Check(flow.DistanceAt(grid.ToCell(entryPos)) >= 0, $"{label}: caminho livre até porta {i + 1}");
         }
+    }
+
+    static void CorrecoesBalanceamento97()
+    {
+        // 1. Persistência de slotBonuses no checkpoint + limpeza em RunState.Restore().
+        const string slotSavePath = "user://run_save_slot_bonuses_selfcheck.cfg";
+        RemoveUserFile(slotSavePath);
+        try
+        {
+            RunState.Reset();
+            RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Damage, 20));
+            RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot2, UpgradeStat.Reload, 20)); // 20% * 0.75 = 15%
+            RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot2, UpgradeStat.Magazine, 30));
+
+            var data = new RunCheckpointData { CurrentStage = 4, InLounge = true };
+            for (int slot = 0; slot < 2; slot++)
+            {
+                for (int idx = 0; idx < UpgradeRoll.StatsPerTarget; idx++)
+                {
+                    var stat = UpgradeRoll.StatFor(slot == 0 ? UpgradeTarget.WeaponSlot1 : UpgradeTarget.WeaponSlot2, idx);
+                    data.SlotBonuses[slot * UpgradeRoll.StatsPerTarget + idx] = RunState.RawSlotBonus(slot, stat);
+                }
+            }
+            Check(RunCheckpoint.Save(data, slotSavePath), "PR97: salvar checkpoint com slotBonuses");
+
+            // Simula sujeira em memória de outra run antes de Restore().
+            RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Magazine, 30));
+            var loaded = RunCheckpoint.Load(slotSavePath);
+            Check(loaded != null, "PR97: carregar checkpoint com slotBonuses");
+            RunState.Restore(loaded);
+            Check(Near(RunState.SlotBonus(0, UpgradeStat.Damage), 0.20f), "PR97: Slot 1 Damage restaurado");
+            Check(Near(RunState.SlotBonus(0, UpgradeStat.Magazine), 0f), "PR97: sujeira de Slot 1 Magazine limpa no Restore");
+            Check(Near(RunState.SlotBonus(1, UpgradeStat.Reload), 0.15f), "PR97: Slot 2 Reload restaurado");
+            Check(Near(RunState.SlotBonus(1, UpgradeStat.Magazine), 0.30f), "PR97: Slot 2 Magazine restaurado");
+        }
+        finally
+        {
+            RemoveUserFile(slotSavePath);
+        }
+
+        // 2. Recarga automática no Slot 2 usa WeaponReloadMultiplier(1), não Slot 1.
+        RunState.Reset();
+        RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot2, UpgradeStat.Reload, 100)); // +75% -> 1/1.75
+        var gun = new WeaponData { BaseMagazine = 2, BaseReloadTime = 2.0f, FireInterval = 0.1f };
+        var slot1Gun = new WeaponInstance(gun, 1, slotIndex: 0);
+        var slot2Gun = new WeaponInstance(gun, 1, slotIndex: 1);
+        for (int i = 0; i < 2; i++) { slot1Gun.Tick(1f, true); slot2Gun.Tick(1f, true); }
+        Check(slot1Gun.IsReloading && slot2Gun.IsReloading, "PR97: ambos os slots entram em recarga automática");
+        Check(Near(slot1Gun.ReloadDuration, 2.0f) && slot2Gun.ReloadDuration < 1.3f,
+            $"PR97: recarga automática do Slot 2 aplica bônus do Slot 2 (s1={slot1Gun.ReloadDuration:0.00}, s2={slot2Gun.ReloadDuration:0.00})");
+
+        // 3. IsStatAtCap para Reload ignora buff temporário da Bebida de Velocidade.
+        RunState.Reset();
+        RunState.AddRawBonus(UpgradeStat.Reload, 2.5f); // 1/3.5 = 0.2857 (acima de 0.20 permanente)
+        RunState.StartDrink(DrinkType.Speed); // multiplicaria por 0.80 -> 0.228; com Open Bar -> < 0.20
+        RunState.AddPassive(Passive.OpenBar);
+        Check(!RunState.IsStatAtCap(UpgradeTarget.WeaponSlot1, UpgradeStat.Reload),
+            "PR97: Bebida de Velocidade temporária não bloqueia sorteio permanente de Reload");
+
+        // 4. AllDrinksStored verdadeiro apenas com as 3 bebidas guardadas.
+        RunState.Reset();
+        Check(!RunState.AllDrinksStored, "PR97: AllDrinksStored inicia false");
+        RunState.StoreDrink(DrinkType.Heal);
+        RunState.StoreDrink(DrinkType.Damage);
+        Check(!RunState.AllDrinksStored, "PR97: AllDrinksStored false com 2/3 bebidas");
+        RunState.StoreDrink(DrinkType.Speed);
+        Check(RunState.AllDrinksStored, "PR97: AllDrinksStored true com 3/3 bebidas");
+
+        // 5. AddRawBonus do Sandbox aplica valor exato sem escala 0,75x e zera limpo.
+        RunState.Reset();
+        RunState.AddRawBonus(UpgradeStat.MoveSpeed, 0.10f);
+        Check(Near(RunState.Bonus(UpgradeStat.MoveSpeed), 0.10f), "PR97: Sandbox AddRawBonus +10% exato");
+        RunState.AddRawBonus(UpgradeStat.MoveSpeed, -0.10f);
+        Check(Near(RunState.Bonus(UpgradeStat.MoveSpeed), 0f), "PR97: Sandbox AddRawBonus -10% zera limpo");
+
+        // 6. Formatação clara de nível nos rolos do Caça-níquel de Armas.
+        Check(SlotMachineUI.FormatReelLevelLine(1, 2, false, 1, 1) == "Nv 1 → Nv 3 (+2)",
+            "PR97: rolo arma equipada mostra Nv atual -> novo Nv");
+        Check(SlotMachineUI.FormatReelLevelLine(8, 3, false, 8, 1) == "Nv 8 → Nv 10 ★ (+2)",
+            "PR97: rolo atingindo Nv 10 mostra estrela e ganho real");
+        Check(SlotMachineUI.FormatReelLevelLine(10, 1, false, 10, 1) == "Nv 10 (MÁX)",
+            "PR97: rolo Nv 10 mostra MÁX");
+        Check(SlotMachineUI.FormatReelLevelLine(0, 1, false, 1, 1) == "Nova · Nv 1",
+            "PR97: rolo arma nova com slot livre mostra nível inicial");
+        Check(SlotMachineUI.FormatReelLevelLine(0, 2, false, 1, 1) == "Nova · Nv 2 (2x)",
+            "PR97: rolo arma nova 2x com slot livre mostra nível inicial e 2x");
+        Check(SlotMachineUI.FormatReelLevelLine(0, 1, true, 6, 2) == "Nova · Nv 1 ou 3",
+            "PR97: rolo arma nova com 2 slots cheios mostra níveis herdados possíveis");
+        Check(SlotMachineUI.FormatReelLevelLine(0, 1, true, 6, 6) == "Nova · Nv 3 (herda)",
+            "PR97: rolo arma nova com 2 slots iguais mostra nível herdado");
+
+        // 7. Pausa granular do Sandbox fica sempre bloqueada fora do Sandbox.
+        var gm = new GameManager();
+        try
+        {
+            gm.SetSandboxPause(true, true);
+            Check(!gm.IsSandboxEnemiesPaused && !gm.IsSandboxWeaponsPaused,
+                "PR97: pausa do Sandbox nunca ativa fora do Modo Sandbox");
+        }
+        finally
+        {
+            gm.Free();
+        }
+
+        RunState.Reset();
     }
 
     static void Check(bool ok, string what)

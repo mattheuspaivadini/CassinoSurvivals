@@ -8,8 +8,10 @@ using System.Collections.Generic;
 /// </summary>
 public static class RunState
 {
-    /// <summary>Teto de velocidade de movimento acumulada (PDF, seção 3: +60%).</summary>
-    public const float MaxMoveSpeedMultiplier = 1.6f;
+    /// <summary>Teto de velocidade de movimento acumulada (permanente/Sangue Frio: +55%; Bebidas extrapolam até +70%).</summary>
+    public const float MaxMoveSpeedMultiplier = 1.55f;
+    public const float MaxDrinkMoveSpeedMultiplier = 1.70f;
+    public const float MinDashCooldownMultiplier = 0.40f;
     const float MinTimeMultiplier = 0.2f;
 
     public static readonly Random Rng = new Random();
@@ -18,7 +20,9 @@ public static class RunState
     public static event Action Changed;
 
     static readonly float[] drinkTimers = new float[DrinkRules.Count];
+    static readonly bool[] storedDrinks = new bool[DrinkRules.Count];
     static readonly float[] bonuses = new float[Enum.GetValues(typeof(UpgradeStat)).Length];
+    static readonly float[,] slotBonuses = new float[2, UpgradeRoll.StatsPerTarget];
     static readonly HashSet<Passive> passives = new HashSet<Passive>();
 
     public static IReadOnlyCollection<Passive> Passives => passives;
@@ -30,17 +34,22 @@ public static class RunState
     public static bool IsPerfectBluffReady => Has(Passive.BlefePerfeito) && PerfectBluffCooldownLeft <= 0f;
     /// <summary>Contador de inimigos comuns abatidos para Troco em Sangue (cura 5% a cada 20).</summary>
     public static int BloodChangeKillCount { get; private set; }
+    /// <summary>Imortalidade (Loja Externa): verdadeiro após reviver 1x na partida atual.</summary>
+    public static bool ReviveUsed { get; set; }
 
     public static void Reset()
     {
         Array.Clear(drinkTimers, 0, drinkTimers.Length);
+        Array.Clear(storedDrinks, 0, storedDrinks.Length);
         Array.Clear(bonuses, 0, bonuses.Length);
+        Array.Clear(slotBonuses, 0, slotBonuses.Length);
         passives.Clear();
         SavedHp = null;
         SavedWeapons.Clear();
         SavedSelectedWeapon = 0;
         PerfectBluffCooldownLeft = 0f;
         BloodChangeKillCount = 0;
+        ReviveUsed = false;
         Changed?.Invoke();
     }
 
@@ -51,7 +60,9 @@ public static class RunState
     public static void Restore(RunCheckpointData data)
     {
         Array.Clear(drinkTimers, 0, drinkTimers.Length);
+        Array.Clear(storedDrinks, 0, storedDrinks.Length);
         Array.Clear(bonuses, 0, bonuses.Length);
+        Array.Clear(slotBonuses, 0, slotBonuses.Length);
         passives.Clear();
         SavedWeapons.Clear();
 
@@ -61,12 +72,23 @@ public static class RunState
             SavedSelectedWeapon = 0;
             PerfectBluffCooldownLeft = 0f;
             BloodChangeKillCount = 0;
+            ReviveUsed = false;
             Changed?.Invoke();
             return;
         }
 
         for (int i = 0; i < bonuses.Length && i < data.Bonuses.Length; i++) bonuses[i] = data.Bonuses[i];
+        for (int slot = 0; slot < 2; slot++)
+        {
+            for (int idx = 0; idx < UpgradeRoll.StatsPerTarget; idx++)
+            {
+                int flat = slot * UpgradeRoll.StatsPerTarget + idx;
+                if (flat < data.SlotBonuses.Length)
+                    slotBonuses[slot, idx] = data.SlotBonuses[flat];
+            }
+        }
         for (int i = 0; i < drinkTimers.Length && i < data.DrinkTimers.Length; i++) drinkTimers[i] = data.DrinkTimers[i];
+        for (int i = 0; i < storedDrinks.Length && i < data.StoredDrinks.Length; i++) storedDrinks[i] = data.StoredDrinks[i];
         foreach (var passive in data.Passives)
             if (Enum.IsDefined(typeof(Passive), passive)) passives.Add(passive);
 
@@ -75,6 +97,7 @@ public static class RunState
         SavedSelectedWeapon = data.SelectedWeapon;
         PerfectBluffCooldownLeft = Math.Max(0f, data.PerfectBluffCooldownLeft);
         BloodChangeKillCount = Math.Max(0, data.BloodChangeKillCount);
+        ReviveUsed = data.ReviveUsed;
         Changed?.Invoke();
     }
 
@@ -103,6 +126,50 @@ public static class RunState
 
     public static float TimeLeft(DrinkType t) => drinkTimers[(int)t];
     public static bool IsActive(DrinkType t) => drinkTimers[(int)t] > 0f;
+    public static bool HasStoredDrink(DrinkType t) => storedDrinks[(int)t];
+    public static bool AllDrinksStored => storedDrinks[0] && storedDrinks[1] && storedDrinks[2];
+
+    /// <summary>Guarda até 1 bebida de cada tipo no inventário para uso tático em combate (Z/X/C).</summary>
+    public static bool StoreDrink(DrinkType t)
+    {
+        if (storedDrinks[(int)t]) return false;
+        storedDrinks[(int)t] = true;
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>Open Bar: sorteia 1 bebida aleatória que ainda não esteja guardada ao entrar em nova fase.</summary>
+    public static DrinkType? GrantRandomOpenBarDrink()
+    {
+        if (!Has(Passive.OpenBar)) return null;
+        Span<DrinkType> missing = stackalloc DrinkType[DrinkRules.Count];
+        int count = 0;
+        for (int i = 0; i < DrinkRules.Count; i++)
+        {
+            var t = (DrinkType)i;
+            if (!storedDrinks[i]) missing[count++] = t;
+        }
+        if (count == 0) return null;
+        var chosen = missing[Rng.Next(count)];
+        StoreDrink(chosen);
+        return chosen;
+    }
+
+    /// <summary>Consome uma bebida guardada no inventário; retorna false se vazia ou se Cura com HP cheio.</summary>
+    public static bool UseStoredDrink(DrinkType t)
+    {
+        if (!storedDrinks[(int)t]) return false;
+        if (t == DrinkType.Heal && !(GameManager.Instance?.TutorialActive ?? false))
+        {
+            var p = PlayerController.Instance;
+            if (p != null && Godot.GodotObject.IsInstanceValid(p) && p.CurrentHp >= p.MaxHp - 0.01f)
+                return false;
+        }
+        storedDrinks[(int)t] = false;
+        Consume(t);
+        Changed?.Invoke();
+        return true;
+    }
 
     /// <summary>Bebidas com duração: tipos diferentes acumulam; a mesma só reinicia os 30s.</summary>
     public static void StartDrink(DrinkType t)
@@ -117,17 +184,20 @@ public static class RunState
         if (t == DrinkType.Heal)
         {
             var p = PlayerController.Instance;
-            if (p != null && Godot.GodotObject.IsInstanceValid(p)) p.Heal(p.MaxHp * DrinkRules.HealBase * Efficiency);
+            if (p != null && Godot.GodotObject.IsInstanceValid(p)) p.Heal(p.MaxHp * DrinkRules.EffectiveHealFraction(Efficiency));
             return;
         }
         StartDrink(t);
     }
 
-    /// <summary>Chamado pelo GameManager só com o jogo rodando (pausa e modais não gastam o buff).</summary>
-    public static void Tick(float dt)
+    /// <summary>Chamado pelo GameManager durante a partida; na Sala de Descanso, tickDrinks = false preserva a duração das bebidas sem congelar o cooldown de Blefe Perfeito.</summary>
+    public static void Tick(float dt, bool tickDrinks = true)
     {
-        for (int i = 0; i < drinkTimers.Length; i++)
-            if (drinkTimers[i] > 0f) drinkTimers[i] = Math.Max(0f, drinkTimers[i] - dt);
+        if (tickDrinks)
+        {
+            for (int i = 0; i < drinkTimers.Length; i++)
+                if (drinkTimers[i] > 0f) drinkTimers[i] = Math.Max(0f, drinkTimers[i] - dt);
+        }
         if (PerfectBluffCooldownLeft > 0f)
             PerfectBluffCooldownLeft = Math.Max(0f, PerfectBluffCooldownLeft - dt);
     }
@@ -136,9 +206,43 @@ public static class RunState
 
     public static float Bonus(UpgradeStat s) => bonuses[(int)s];
 
+    /// <summary>Bônus exclusivo do slot (sem somar o bônus global de <c>bonuses[]</c>); usado na serialização de checkpoint.</summary>
+    public static float RawSlotBonus(int slotIndex, UpgradeStat s)
+    {
+        int weaponStatIdx = (int)s - UpgradeRoll.StatsPerTarget;
+        if (weaponStatIdx < 0 || weaponStatIdx >= UpgradeRoll.StatsPerTarget) return 0f;
+        int clampedSlot = Math.Clamp(slotIndex, 0, 1);
+        return slotBonuses[clampedSlot, weaponStatIdx];
+    }
+
+    public static float SlotBonus(int slotIndex, UpgradeStat s)
+    {
+        int weaponStatIdx = (int)s - UpgradeRoll.StatsPerTarget;
+        if (weaponStatIdx < 0 || weaponStatIdx >= UpgradeRoll.StatsPerTarget) return 0f;
+        int clampedSlot = Math.Clamp(slotIndex, 0, 1);
+        return bonuses[(int)s] + slotBonuses[clampedSlot, weaponStatIdx];
+    }
+
+    /// <summary>Ajuste direto sem escala 0,75x para o painel de atributos do Modo Sandbox.</summary>
+    public static void AddRawBonus(UpgradeStat stat, float delta)
+    {
+        bonuses[(int)stat] = Math.Max(0f, bonuses[(int)stat] + delta);
+        Changed?.Invoke();
+    }
+
     public static void ApplyUpgrade(UpgradeResult r)
     {
-        bonuses[(int)r.Stat] += r.Percent / 100f;
+        float delta = UpgradeRoll.EffectiveFraction(r.Stat, r.Percent);
+        int weaponStatIdx = (int)r.Stat - UpgradeRoll.StatsPerTarget;
+        if (weaponStatIdx >= 0 && weaponStatIdx < UpgradeRoll.StatsPerTarget &&
+            (r.Target == UpgradeTarget.WeaponSlot1 || r.Target == UpgradeTarget.WeaponSlot2))
+        {
+            slotBonuses[UpgradeRoll.SlotIndexOf(r.Target), weaponStatIdx] += delta;
+        }
+        else
+        {
+            bonuses[(int)r.Stat] += delta;
+        }
         Changed?.Invoke();
     }
 
@@ -178,35 +282,71 @@ public static class RunState
         return PassiveRules.BloodChangeCommonHeal;
     }
 
-    /// <summary>Sangue Frio: até +35% de velocidade e cadência conforme o HP do jogador cai.</summary>
-    public static float ColdBloodBonus
+    /// <summary>Sangue Frio: até +30% de cadência e +25% de movimento conforme o HP do jogador cai.</summary>
+    public static float ColdBloodFireRateBonus
     {
         get
         {
             if (!Has(Passive.SangueFrio)) return 0f;
             var p = PlayerController.Instance;
             if (p == null || !Godot.GodotObject.IsInstanceValid(p)) return 0f;
-            return PassiveRules.ColdBloodBonus(p.CurrentHp, p.MaxHp);
+            return PassiveRules.ColdBloodFireRateBonus(p.CurrentHp, p.MaxHp);
+        }
+    }
+
+    public static float ColdBloodMoveBonus
+    {
+        get
+        {
+            if (!Has(Passive.SangueFrio)) return 0f;
+            var p = PlayerController.Instance;
+            if (p == null || !Godot.GodotObject.IsInstanceValid(p)) return 0f;
+            return PassiveRules.ColdBloodMoveBonus(p.CurrentHp, p.MaxHp);
         }
     }
 
     // ---------- Derivados lidos pelo combate ----------
 
-    /// <summary>Soma aditiva da fórmula do PDF: DanoBase × (1 + Nível + Arsenal + MelhoriasDano + BebidaDano).</summary>
-    public static float DamageBonus =>
-        Bonus(UpgradeStat.Damage) + (IsActive(DrinkType.Damage) ? DrinkRules.DamageBase * Efficiency : 0f);
+    /// <summary>Soma dos bônus de dano da run (melhorias do slot + Bebida de Dano).</summary>
+    public static float WeaponDamageBonus(int slotIndex) =>
+        SlotBonus(slotIndex, UpgradeStat.Damage) + (IsActive(DrinkType.Damage) ? DrinkRules.EffectiveDamageBonus(Efficiency) : 0f);
 
-    public static float FireRateMultiplierFor(float coldBloodBonus) =>
-        1f + (IsActive(DrinkType.Speed) ? DrinkRules.FireRateBase * Efficiency : 0f) + Math.Max(0f, coldBloodBonus);
+    public static float DamageBonus => WeaponDamageBonus(0);
 
-    public static float MoveSpeedMultiplierFor(float coldBloodBonus) => Math.Min(MaxMoveSpeedMultiplier,
-        1f + Bonus(UpgradeStat.MoveSpeed) + (IsActive(DrinkType.Speed) ? DrinkRules.MoveBase * Efficiency : 0f) + Math.Max(0f, coldBloodBonus));
+    public static float DrinkCritChance => IsActive(DrinkType.Damage) ? DrinkRules.DamageCritChanceBase : 0f;
 
-    public static float FireRateMultiplier => FireRateMultiplierFor(ColdBloodBonus);
-    public static float MoveSpeedMultiplier => MoveSpeedMultiplierFor(ColdBloodBonus);
+    public static float DrinkReloadMultiplier =>
+        IsActive(DrinkType.Speed) ? Math.Max(0.50f, 1f - DrinkRules.EffectiveReloadReduction(Efficiency)) : 1f;
 
-    public static float DashCooldownMultiplier => Math.Max(MinTimeMultiplier, 1f - Bonus(UpgradeStat.DashCooldown));
-    public static float MagazineMultiplier => 1f + Bonus(UpgradeStat.Magazine);
-    public static float ReloadMultiplier => Math.Max(MinTimeMultiplier, 1f - Bonus(UpgradeStat.Reload));
+    public static float FireRateMultiplierFor(float coldBloodFireRateBonus) =>
+        1f + (IsActive(DrinkType.Speed) ? DrinkRules.EffectiveFireRateBonus(Efficiency) : 0f) + Math.Max(0f, coldBloodFireRateBonus);
+
+    public static float MoveSpeedMultiplierFor(float coldBloodMoveBonus)
+    {
+        float permanent = Math.Min(MaxMoveSpeedMultiplier, 1f + Bonus(UpgradeStat.MoveSpeed));
+        float drinkSpeed = IsActive(DrinkType.Speed) ? DrinkRules.EffectiveMoveBonus(Efficiency) : 0f;
+        return Math.Min(MaxDrinkMoveSpeedMultiplier, permanent + Math.Max(0f, coldBloodMoveBonus) + drinkSpeed);
+    }
+
+    public static float FireRateMultiplier => FireRateMultiplierFor(ColdBloodFireRateBonus);
+    public static float MoveSpeedMultiplier => MoveSpeedMultiplierFor(ColdBloodMoveBonus);
+
+    public static float DashCooldownMultiplier => Math.Max(MinDashCooldownMultiplier, 1f / (1f + Math.Max(0f, Bonus(UpgradeStat.DashCooldown))));
+    public static float WeaponMagazineMultiplier(int slotIndex) => 1f + SlotBonus(slotIndex, UpgradeStat.Magazine);
+    public static float MagazineMultiplier => WeaponMagazineMultiplier(0);
+    public static float PermanentWeaponReloadMultiplier(int slotIndex) =>
+        Math.Max(MinTimeMultiplier, 1f / (1f + Math.Max(0f, SlotBonus(slotIndex, UpgradeStat.Reload))));
+    public static float WeaponReloadMultiplier(int slotIndex) =>
+        Math.Max(MinTimeMultiplier, PermanentWeaponReloadMultiplier(slotIndex) * DrinkReloadMultiplier);
+    public static float ReloadMultiplier => WeaponReloadMultiplier(0);
     public static float MaxHpBonus => Bonus(UpgradeStat.MaxHp);
+
+    /// <summary>Verdadeiro quando o stat já atingiu o teto/piso permanente e não deve ser sorteado (5.1).</summary>
+    public static bool IsStatAtCap(UpgradeTarget target, UpgradeStat stat) => stat switch
+    {
+        UpgradeStat.MoveSpeed => Bonus(UpgradeStat.MoveSpeed) >= MaxMoveSpeedMultiplier - 1f - 0.0001f,
+        UpgradeStat.DashCooldown => DashCooldownMultiplier <= MinDashCooldownMultiplier + 0.0001f,
+        UpgradeStat.Reload => PermanentWeaponReloadMultiplier(UpgradeRoll.SlotIndexOf(target)) <= MinTimeMultiplier + 0.0001f,
+        _ => false,
+    };
 }

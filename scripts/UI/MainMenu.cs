@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 
 /// <summary>
@@ -11,9 +12,13 @@ public partial class MainMenu : Control
     Control mainPage, howToPlayPage, shopPage, settingsPage, hardcoreModal;
     ShopPanel shop;
     Label dollars;
+    readonly List<PauseMenu.VolumeControlBinding> volumeControls = new List<PauseMenu.VolumeControlBinding>();
     CheckButton shakeToggle;
+    CheckButton fullscreenToggle;
+    CheckButton developerToggle;
     Button continueButton;
     Button playButton;
+    Button sandboxButton;
     Button codexButton;
     NotificationBadge codexBadge;
 
@@ -42,7 +47,13 @@ public partial class MainMenu : Control
         shopPage = BuildShopPage();
         settingsPage = BuildSettingsPage();
         hardcoreModal = BuildHardcoreModal();
+        DeveloperSettings.Changed += OnDeveloperModeChanged;
         ShowPage(mainPage);
+    }
+
+    public override void _ExitTree()
+    {
+        DeveloperSettings.Changed -= OnDeveloperModeChanged;
     }
 
     public override void _UnhandledInput(InputEvent e)
@@ -112,11 +123,17 @@ public partial class MainMenu : Control
         col.AddChild(MakeSectionDivider());
         var utilRow = new HBoxContainer();
         utilRow.AddThemeConstantOverride("separation", 10);
-        var sbBtn = MakeButton("Sandbox", () => GameManager.Instance.StartEnemySandbox(), UiTone.Slate, fontSize: 15, height: 38f);
+        sandboxButton = MakeButton("Sandbox", () =>
+        {
+            if (!DeveloperSettings.Enabled) return;
+            GameManager.Instance?.StartEnemySandbox();
+        }, UiTone.Slate, fontSize: 15, height: 38f);
+        sandboxButton.Name = "SandboxButton";
+        sandboxButton.Visible = ShouldShowSandboxButton(DeveloperSettings.Enabled);
         var cfgBtn = MakeButton("Opções", () => ShowPage(settingsPage), UiTone.Slate, fontSize: 15, height: 38f);
         var quitBtn = MakeButton("Sair", () => GetTree().Quit(), UiTone.Slate, fontSize: 15, height: 38f);
-        sbBtn.SizeFlagsHorizontal = cfgBtn.SizeFlagsHorizontal = quitBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        utilRow.AddChild(sbBtn);
+        sandboxButton.SizeFlagsHorizontal = cfgBtn.SizeFlagsHorizontal = quitBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        utilRow.AddChild(sandboxButton);
         utilRow.AddChild(cfgBtn);
         utilRow.AddChild(quitBtn);
         col.AddChild(utilRow);
@@ -286,16 +303,42 @@ public partial class MainMenu : Control
 
     Control BuildSettingsPage()
     {
-        var col = Page(-420f, 420f, -310f, 310f, CasinoUiTheme.PurpleAccent);
+        var col = Page(-420f, 420f, -365f, 365f, CasinoUiTheme.PurpleAccent);
         col.AddChild(CasinoUiTheme.MakeTitle("CONFIGURAÇÕES", 46, CasinoUiTheme.Gold));
-        PauseMenu.AddVolumeRow(col, "Geral", "Master");
-        PauseMenu.AddVolumeRow(col, "Música", AudioManager.MusicBus);
-        PauseMenu.AddVolumeRow(col, "Efeitos", AudioManager.SfxBus);
+        volumeControls.Clear();
+        volumeControls.Add(PauseMenu.AddVolumeRow(col, "Geral", "Master"));
+        volumeControls.Add(PauseMenu.AddVolumeRow(col, "Música", AudioManager.MusicBus));
+        volumeControls.Add(PauseMenu.AddVolumeRow(col, "Efeitos", AudioManager.SfxBus));
         shakeToggle = PauseMenu.AddShakeToggle(col);
-        PauseMenu.AddFullscreenToggle(col);
+        fullscreenToggle = PauseMenu.AddFullscreenToggle(col);
+        developerToggle = PauseMenu.AddDeveloperModeToggle(col);
         col.AddChild(MakeButton("VOLTAR  (ESC)", () => ShowPage(mainPage), UiTone.Gold, fontSize: 24, height: 54f));
         return col;
     }
+
+    void SyncSettingsControls()
+    {
+        foreach (var vol in volumeControls) vol.Sync();
+        shakeToggle?.SetPressedNoSignal(GameFeel.ShakeEnabled);
+        fullscreenToggle?.SetPressedNoSignal(DisplaySettings.Fullscreen);
+        developerToggle?.SetPressedNoSignal(DeveloperSettings.Enabled);
+    }
+
+    void OnDeveloperModeChanged(bool enabled)
+    {
+        RefreshSandboxButton();
+        if (developerToggle != null && IsInstanceValid(developerToggle))
+            developerToggle.SetPressedNoSignal(enabled);
+    }
+
+    void RefreshSandboxButton()
+    {
+        if (sandboxButton != null && IsInstanceValid(sandboxButton))
+            sandboxButton.Visible = ShouldShowSandboxButton(DeveloperSettings.Enabled);
+    }
+
+    /// <summary>Regra pura de visibilidade do botão Sandbox no Menu Principal (liberado apenas no Modo Desenvolvedor).</summary>
+    public static bool ShouldShowSandboxButton(bool developerModeEnabled) => developerModeEnabled;
 
     /// <summary>Página centralizada sobre um painel escuro com borda neon e sombra suave.</summary>
     VBoxContainer Page(float left, float right, float top, float bottom, Color borderColor)
@@ -329,11 +372,12 @@ public partial class MainMenu : Control
         howToPlayPage.GetParent<Control>().Visible = page == howToPlayPage;
         shopPage.GetParent<Control>().Visible = page == shopPage;
         settingsPage.GetParent<Control>().Visible = page == settingsPage;
-        if (page == settingsPage) shakeToggle?.SetPressedNoSignal(GameFeel.ShakeEnabled);
+        if (page == settingsPage) SyncSettingsControls();
         if (page == mainPage)
         {
             RefreshContinueButton();
             RefreshCodexButton();
+            RefreshSandboxButton();
         }
     }
 

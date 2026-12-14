@@ -53,14 +53,24 @@ public partial class LoungeStation : Node2D
             if (VisualObstacle != null)
             {
                 VisualObstacle.Visible = false;
-                foreach (Node child in VisualObstacle.GetChildren())
-                    if (child is CollisionShape2D cs) cs.SetDeferred(CollisionShape2D.PropertyName.Disabled, true);
+                RemoveSolidAndDisable(VisualObstacle);
             }
             SpawnVanishedDebris();
             return;
         }
 
         RefreshTitleLabel();
+    }
+
+    static void RemoveSolidAndDisable(Node node)
+    {
+        if (node.IsInGroup("solid")) node.RemoveFromGroup("solid");
+        foreach (Node child in node.GetChildren())
+        {
+            if (child is CollisionShape2D cs)
+                cs.SetDeferred(CollisionShape2D.PropertyName.Disabled, true);
+            RemoveSolidAndDisable(child);
+        }
     }
 
     void SpawnVanishedDebris()
@@ -73,9 +83,10 @@ public partial class LoungeStation : Node2D
             Color = new Color(0.08f, 0.04f, 0.10f, 0.85f),
             Position = new Vector2(-46f, -24f),
             Size = new Vector2(92f, 48f),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
         });
-        var wire1 = new ColorRect { Color = new Color(1f, 0.25f, 0.35f, 0.9f), Position = new Vector2(-24f, -4f), Size = new Vector2(26f, 4f) };
-        var wire2 = new ColorRect { Color = new Color(0.25f, 0.85f, 1f, 0.9f), Position = new Vector2(4f, 4f), Size = new Vector2(24f, 4f) };
+        var wire1 = new ColorRect { Color = new Color(1f, 0.25f, 0.35f, 0.9f), Position = new Vector2(-24f, -4f), Size = new Vector2(26f, 4f), MouseFilter = Control.MouseFilterEnum.Ignore };
+        var wire2 = new ColorRect { Color = new Color(0.25f, 0.85f, 1f, 0.9f), Position = new Vector2(4f, 4f), Size = new Vector2(24f, 4f), MouseFilter = Control.MouseFilterEnum.Ignore };
         spot.AddChild(wire1);
         spot.AddChild(wire2);
         var lbl = new Label
@@ -84,6 +95,7 @@ public partial class LoungeStation : Node2D
             HorizontalAlignment = HorizontalAlignment.Center,
             Position = new Vector2(-80f, -52f),
             Size = new Vector2(160f, 24f),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         lbl.AddThemeFontSizeOverride("font_size", 16);
         lbl.AddThemeColorOverride("font_color", new Color(1f, 0.45f, 0.35f));
@@ -124,7 +136,7 @@ public partial class LoungeStation : Node2D
 
     public bool CanInteract(int currentChips)
     {
-        if (IsRemoved || NoPassivesLeft) return false;
+        if (IsRemoved || NoPassivesLeft || BarInventoryFull) return false;
         if (SandboxIgnoresLimits) return currentChips >= Cost;
         int usesInRun = StationType == LoungeStationType.Roulette ? RouletteUsesInRun : 0;
         int runLimit = MaxUsesPerRun > 0 ? MaxUsesPerRun : LoungeRules.RouletteDefaultRunLimit;
@@ -145,6 +157,9 @@ public partial class LoungeStation : Node2D
     /// <summary>Roleta sem passivas restantes no catálogo fica indisponível.</summary>
     bool NoPassivesLeft => StationType == LoungeStationType.Roulette && PassiveCatalog.Remaining(RunState.Passives) <= 0;
 
+    /// <summary>Bar com as 3 bebidas já guardadas no inventário fica indisponível até o jogador consumir alguma.</summary>
+    bool BarInventoryFull => StationType == LoungeStationType.Bar && RunState.AllDrinksStored;
+
     /// <summary>Cobra as fichas e conta o uso. Chamado pelo modal no momento do giro/compra.</summary>
     public bool TryPay()
     {
@@ -161,6 +176,11 @@ public partial class LoungeStation : Node2D
         if (NoPassivesLeft)
         {
             text = "SEM PASSIVAS RESTANTES";
+            return 2;
+        }
+        if (BarInventoryFull)
+        {
+            text = "BEBIDAS CHEIAS (Z/X/C)";
             return 2;
         }
         int usesInRun = StationType == LoungeStationType.Roulette ? RouletteUsesInRun : 0;

@@ -31,7 +31,7 @@ public partial class ChampagnePuddle : Node2D
 
     public override void _Process(double delta)
     {
-        if (GameManager.Instance != null && GameManager.Instance.State != GameState.Playing) return;
+        if (GameManager.Instance != null && (GameManager.Instance.State != GameState.Playing || GameManager.Instance.IsSandboxEnemiesPaused)) return;
         float dt = (float)delta;
 
         elapsed += dt;
@@ -49,7 +49,7 @@ public partial class ChampagnePuddle : Node2D
             float reach = radiusPx + player.RadiusPx * 0.45f;
             if ((player.GlobalPosition - GlobalPosition).LengthSquared() <= reach * reach)
             {
-                player.TakeDamage(damagePerTick);
+                player.TakeDamage(damagePerTick, isPuddle: true);
                 tickTimer = TickInterval;
             }
         }

@@ -9,14 +9,14 @@ public partial class PlayerController : RigidBody2D
 	public static PlayerController Instance { get; private set; }
 
 	[Export] public float MaxHp { get; set; } = 100f;
-	[Export] public float MoveSpeed { get; set; } = 6f;
-	[Export] public float RollSpeed { get; set; } = 15f;
-	[Export] public float RollDuration { get; set; } = 0.25f;
-	[Export] public float RollCooldown { get; set; } = 0.6f;
+	[Export] public float MoveSpeed { get; set; } = 6.2f;
+	[Export] public float RollSpeed { get; set; } = 14.5f;
+	[Export] public float RollDuration { get; set; } = 0.22f;
+	[Export] public float RollCooldown { get; set; } = 1.35f;
 	/// <summary>Janela de input buffer do Dash (s): apertar Espaço um pouco antes do fim do cooldown ainda dispara (#59).</summary>
 	[Export] public float RollBufferDuration { get; set; } = 0.12f;
-	/// <summary>Invulnerabilidade pós-dano (PDF, seção 3: 0,5s). Evita múltiplos golpes no dash/poças.</summary>
-	[Export] public float InvulnerabilityDuration { get; set; } = 0.5f;
+	/// <summary>Invulnerabilidade pós-dano (0,6s). Evita derretimento por enxames/combos.</summary>
+	[Export] public float InvulnerabilityDuration { get; set; } = 0.6f;
 	/// <summary>Raio (unidades) usado nas checagens de contato/coleta por distância.</summary>
 	[Export] public float Radius { get; set; } = 0.4f;
 
@@ -56,6 +56,7 @@ public partial class PlayerController : RigidBody2D
 	float rollCooldownDuration;
 	float rollBufferTimer;
 	float bluffAuraPhase;
+	float bluffSpeedTimer;
 	uint defaultCollisionLayer;
 	uint defaultCollisionMask;
 	bool ghosting;
@@ -93,18 +94,29 @@ public partial class PlayerController : RigidBody2D
 		RunState.Changed += RefreshMaxHp;
 	}
 
-	public override void _ExitTree() => RunState.Changed -= RefreshMaxHp;
+	public override void _ExitTree()
+	{
+		RunState.Changed -= RefreshMaxHp;
+		if (Instance == this) Instance = null;
+	}
 
 	float ComputeMaxHp() => baseMaxHp * (MetaProgress.HpMultiplier + RunState.MaxHpBonus);
 
 	/// <summary>Recalcula o HP máximo após uma melhoria, mantendo a fração de vida atual.</summary>
+	public static float ComputeHpAfterMaxHpChange(float oldMax, float newMax, float currentHp)
+	{
+		float delta = newMax - oldMax;
+		return delta > 0f
+			? Mathf.Min(newMax, currentHp + delta)
+			: Mathf.Min(newMax, currentHp);
+	}
+
 	void RefreshMaxHp()
 	{
 		float max = ComputeMaxHp();
 		if (Mathf.IsEqualApprox(max, MaxHp)) return;
-		float fraction = MaxHp > 0f ? CurrentHp / MaxHp : 1f;
+		CurrentHp = ComputeHpAfterMaxHpChange(MaxHp, max, CurrentHp);
 		MaxHp = max;
-		CurrentHp = Mathf.Min(MaxHp, MaxHp * fraction);
 		EmitSignal(SignalName.HpChanged, CurrentHp, MaxHp);
 	}
 
@@ -172,11 +184,10 @@ public partial class PlayerController : RigidBody2D
 	public override void _PhysicsProcess(double delta)
 	{
 		float dt = (float)delta;
+		if (bluffSpeedTimer > 0f) bluffSpeedTimer = Mathf.Max(0f, bluffSpeedTimer - dt);
 		Vector2 input = Input.GetVector("move_left", "move_right", "move_up", "move_down");
 		bool canRoll = GameManager.Instance == null || GameManager.Instance.State == GameState.Playing;
 		bool rollPressed = canRoll && Input.IsActionJustPressed("roll");
-
-		if (rollCooldownTimer > 0f) rollCooldownTimer = Mathf.Max(0f, rollCooldownTimer - dt);
 
 		if (rollTimer > 0f)
 		{
@@ -194,6 +205,10 @@ public partial class PlayerController : RigidBody2D
 				PlayAnim("roll_" + DirName(rollDirection));
 				return;
 			}
+		}
+		else if (rollCooldownTimer > 0f)
+		{
+			rollCooldownTimer = Mathf.Max(0f, rollCooldownTimer - dt);
 		}
 
 		(rollBufferTimer, bool shouldRoll) = StepDashBuffer(rollBufferTimer, dt, rollPressed, canRoll, isRolling: false, rollCooldownTimer, RollBufferDuration);
@@ -217,7 +232,7 @@ public partial class PlayerController : RigidBody2D
 			return;
 		}
 
-		float speedMult = Mathf.Min(RunState.MoveSpeedMultiplier, RunState.MaxMoveSpeedMultiplier);
+		float speedMult = RunState.MoveSpeedMultiplier + (bluffSpeedTimer > 0f ? PassiveRules.PerfectBluffSpeedBonus : 0f);
 		Vector2 moveDir = input.LengthSquared() > 0.01f ? ApplyCornerSlide(input) : Vector2.Zero;
 		LinearVelocity = moveDir * MoveSpeed * speedMult * Units.Px;
 		if (input.LengthSquared() > 0.01f)
@@ -398,24 +413,39 @@ public partial class PlayerController : RigidBody2D
 		return toMouse.LengthSquared() < 1f ? Vector2.Right : toMouse.Normalized();
 	}
 
-	public void TakeDamage(float amount, bool isContact = false)
+	public void TakeDamage(float amount, bool isContact = false, bool isPuddle = false)
 	{
-		if (DebugGodMode || CurrentHp <= 0f || invulnTimer > 0f || GameManager.Instance.State != GameState.Playing) return;
-		// Blefe Perfeito (passiva #8): dash imune atravessa inimigos sem sofrer dano de contato.
-		if (isContact && IsBluffImmune) return;
+		var gm = GameManager.Instance;
+		if (DebugGodMode || CurrentHp <= 0f || invulnTimer > 0f || (gm != null && (gm.IsTransitioning || gm.State != GameState.Playing))) return;
+		// Dash atravessa poças de champanhe sem tomar tick no ar; Blefe Perfeito dá imunidade TOTAL no dash.
+		if (isPuddle && IsRolling) return;
+		if (IsBluffImmune)
+		{
+			if (bluffSpeedTimer <= 0f)
+			{
+				bluffSpeedTimer = PassiveRules.PerfectBluffSpeedDuration;
+				GameFeel.FloatingText(this, GlobalPosition + new Vector2(0f, -24f), "BLEFE! +15% VEL", GameFeel.Cyan);
+			}
+			return;
+		}
 
+		amount *= PassiveRules.ColdBloodDamageMultiplier(RunState.Has(Passive.SangueFrio), CurrentHp, MaxHp);
 		invulnTimer = InvulnerabilityDuration;
 		CurrentHp = Mathf.Max(0f, CurrentHp - amount);
 		Flash(Colors.Red);
 		AudioManager.Instance?.PlayPlayerHurt();
 		GameFeel.Shake(Mathf.Clamp(amount * 0.4f, 4f, 14f), 0.18f);
 
-		// Virar a Mesa (passiva #7): ao sofrer dano (inclusive no dash), empurra inimigos colados.
-		if (RunState.Has(Passive.VirarAMesa)) TriggerFlipTablePulse();
+		// Virar a Mesa (passiva #7): ao sofrer dano (inclusive no dash), empurra inimigos, limpa projéteis e dá +0,35s i-frames.
+		if (RunState.Has(Passive.VirarAMesa))
+		{
+			invulnTimer += PassiveRules.FlipTableExtraIFrames;
+			TriggerFlipTablePulse();
+		}
 
 		if (CurrentHp <= 0f && TryRevive()) return;
 		EmitSignal(SignalName.HpChanged, CurrentHp, MaxHp);
-		if (CurrentHp <= 0f) GameManager.Instance.GameOver();
+		if (CurrentHp <= 0f) gm?.GameOver();
 	}
 
 	void TriggerFlipTablePulse()
@@ -423,6 +453,7 @@ public partial class PlayerController : RigidBody2D
 		float radiusPx = PassiveRules.FlipTableRadiusUnits * Units.Px;
 		GameFeel.PulseRing(this, GlobalPosition, radiusPx, GameFeel.Neon, 0.28f);
 		GameFeel.WorldBurst(this, GlobalPosition, GameFeel.Neon, 24, 340f);
+		EnemyProjectile.ClearInRadius(GlobalPosition, radiusPx);
 
 		var spawner = EnemySpawner.Instance;
 		if (spawner == null) return;
@@ -437,14 +468,17 @@ public partial class PlayerController : RigidBody2D
 		}
 	}
 
-	bool reviveUsed;
-
-	/// <summary>Imortalidade (Loja Externa): 1x por partida, chance de voltar com parte do HP.</summary>
+	/// <summary>Imortalidade (Loja Externa): 1x garantido por partida, limpa projéteis próximos e dá 1,5s de i-frames.</summary>
 	bool TryRevive()
 	{
-		if (reviveUsed || GD.Randf() >= MetaProgress.ReviveChance) return false;
-		reviveUsed = true;
+		if (RunState.ReviveUsed || MetaProgress.ReviveChance <= 0f || GD.Randf() >= MetaProgress.ReviveChance) return false;
+		RunState.ReviveUsed = true;
 		CurrentHp = MaxHp * MetaProgress.ReviveHpFraction;
+		invulnTimer = 1.5f;
+		float pulseRadius = 5.0f * Units.Px;
+		EnemyProjectile.ClearInRadius(GlobalPosition, pulseRadius);
+		GameFeel.PulseRing(this, GlobalPosition, pulseRadius, GameFeel.Gold, 0.35f);
+		GameFeel.FloatingText(this, GlobalPosition + new Vector2(0f, -28f), "IMORTAL!", GameFeel.Gold);
 		Flash(new Color(1f, 0.85f, 0.15f));
 		EmitSignal(SignalName.HpChanged, CurrentHp, MaxHp);
 		return true;

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 
 /// <summary>
@@ -6,6 +7,8 @@ using Godot;
 /// </summary>
 public partial class EnemyProjectile : Node2D
 {
+    public static readonly List<EnemyProjectile> All = new List<EnemyProjectile>();
+
     Vector2 velocity;
     float damage, life, radius;
     Color color;
@@ -32,22 +35,47 @@ public partial class EnemyProjectile : Node2D
         return p;
     }
 
+    public override void _EnterTree() => All.Add(this);
+    public override void _ExitTree() => All.Remove(this);
+
+    /// <summary>Remove projéteis inimigos dentro do raio especificado (usado por Virar a Mesa).</summary>
+    public static int ClearInRadius(Vector2 origin, float radiusPx)
+    {
+        float r2 = radiusPx * radiusPx;
+        int removed = 0;
+        for (int i = All.Count - 1; i >= 0; i--)
+        {
+            var p = All[i];
+            if (!IsInstanceValid(p)) { All.RemoveAt(i); continue; }
+            if ((p.GlobalPosition - origin).LengthSquared() <= r2)
+            {
+                p.QueueFree();
+                removed++;
+            }
+        }
+        return removed;
+    }
+
     public override void _Process(double delta)
     {
-        if (GameManager.Instance != null && GameManager.Instance.State != GameState.Playing) return;
+        if (GameManager.Instance != null && (GameManager.Instance.State != GameState.Playing || GameManager.Instance.IsSandboxEnemiesPaused)) return;
         float dt = (float)delta;
         life -= dt;
         if (life <= 0f) { QueueFree(); return; }
 
         Vector2 previous = GlobalPosition;
-        GlobalPosition += velocity * dt;
+        Vector2 targetPos = GlobalPosition + velocity * dt;
+        var arena = Arena.Instance;
+        bool hitSolid = Projectile.TrySweepSolid(arena, previous, targetPos, out Vector2 freeEnd);
+        if (hitSolid) targetPos = freeEnd;
+        GlobalPosition = targetPos;
 
         var player = PlayerController.Instance;
         if (player != null && IsInstanceValid(player))
         {
             float reach = radius + player.RadiusPx;
-            Vector2 closest = Geometry2D.GetClosestPointToSegment(player.GlobalPosition, previous, GlobalPosition);
-            if (player.GlobalPosition.DistanceSquaredTo(closest) <= reach * reach)
+            Vector2 closest = Geometry2D.GetClosestPointToSegment(player.GlobalPosition, previous, targetPos);
+            if ((arena == null || !arena.IsSolid(closest)) && player.GlobalPosition.DistanceSquaredTo(closest) <= reach * reach)
             {
                 player.TakeDamage(damage);
                 QueueFree();
@@ -55,7 +83,7 @@ public partial class EnemyProjectile : Node2D
             }
         }
 
-        if (Arena.Instance != null && Arena.Instance.IsSolid(GlobalPosition)) QueueFree();
+        if (hitSolid) QueueFree();
     }
 
     public override void _Draw()

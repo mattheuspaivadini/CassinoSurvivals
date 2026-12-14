@@ -21,6 +21,7 @@ public partial class LoungeModalUI : CanvasLayer
     HBoxContainer optionsRow;
     readonly List<Button> options = new List<Button>(3);
     readonly List<TextureRect> optionIcons = new List<TextureRect>(3);
+    readonly List<Label> optionTitles = new List<Label>(3);
     readonly List<Label> optionLabels = new List<Label>(3);
     readonly Dictionary<string, Texture2D> texCache = new Dictionary<string, Texture2D>();
     Button actionButton, closeButton;
@@ -96,12 +97,12 @@ public partial class LoungeModalUI : CanvasLayer
             inner.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             inner.OffsetLeft = 12f; inner.OffsetRight = -12f;
             inner.OffsetTop = 12f; inner.OffsetBottom = -12f;
-            inner.AddThemeConstantOverride("separation", 8);
+            inner.AddThemeConstantOverride("separation", 6);
             b.AddChild(inner);
 
             var icon = new TextureRect
             {
-                CustomMinimumSize = new Vector2(210f, 210f),
+                CustomMinimumSize = new Vector2(184f, 184f),
                 SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
@@ -111,16 +112,30 @@ public partial class LoungeModalUI : CanvasLayer
             };
             inner.AddChild(icon);
 
-            var lbl = new Label
+            var titleLbl = new Label
             {
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                CustomMinimumSize = new Vector2(0f, 26f),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            titleLbl.AddThemeFontSizeOverride("font_size", 20);
+            titleLbl.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+            titleLbl.AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
+            CasinoUiTheme.ApplyOutline(titleLbl, 3, shadow: false);
+            inner.AddChild(titleLbl);
+
+            var lbl = new Label
+            {
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Top,
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 SizeFlagsVertical = Control.SizeFlags.ExpandFill,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
             lbl.AddThemeFontSizeOverride("font_size", 18);
-            lbl.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+            lbl.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
             lbl.AddThemeColorOverride("font_color", CasinoUiTheme.TextPrimary);
             CasinoUiTheme.ApplyOutline(lbl, 3, shadow: false);
             inner.AddChild(lbl);
@@ -128,6 +143,7 @@ public partial class LoungeModalUI : CanvasLayer
             optionsRow.AddChild(b);
             options.Add(b);
             optionIcons.Add(icon);
+            optionTitles.Add(titleLbl);
             optionLabels.Add(lbl);
         }
 
@@ -185,17 +201,18 @@ public partial class LoungeModalUI : CanvasLayer
             default: ShowRouletteIdle(); break;
         }
 
-        GameManager.Instance.SetPaused(true);
+        GameManager.Instance?.SetPaused(true);
         root.Visible = true;
     }
 
     void Close()
     {
-        if (busy || !root.Visible) return;
+        if (!IsInstanceValid(this) || !IsInsideTree()) return;
+        if (busy || root == null || !IsInstanceValid(root) || !root.Visible) return;
         AudioManager.Instance?.StopSlotSpin();
         root.Visible = false;
         station = null;
-        GameManager.Instance.SetPaused(false);
+        GameManager.Instance?.SetPaused(false);
     }
 
     string ChipsLine => $"FICHAS: {GameManager.Instance.Chips}   ·   CUSTO: {station.Cost}";
@@ -227,12 +244,18 @@ public partial class LoungeModalUI : CanvasLayer
         else if (station.StationType == LoungeStationType.Roulette) SpinRoulette();
     }
 
-    void SetOptionCard(int i, string text, string texPath)
+    void SetOptionCard(int i, string cardTitle, string texPath, string cardDesc = null)
     {
         var tex = LoadTexture(texPath);
         optionIcons[i].Texture = tex;
         optionIcons[i].Visible = tex != null;
-        optionLabels[i].Text = text;
+
+        bool hasDesc = !string.IsNullOrEmpty(cardDesc);
+        optionTitles[i].Text = cardTitle;
+        optionTitles[i].SizeFlagsVertical = hasDesc ? Control.SizeFlags.ShrinkBegin : Control.SizeFlags.ExpandFill;
+        optionTitles[i].AddThemeColorOverride("font_color", hasDesc ? CasinoUiTheme.GoldBright : CasinoUiTheme.TextPrimary);
+        optionLabels[i].Visible = hasDesc;
+        optionLabels[i].Text = cardDesc ?? string.Empty;
     }
 
     Texture2D LoadTexture(string resPath)
@@ -264,10 +287,12 @@ public partial class LoungeModalUI : CanvasLayer
     {
         if (target == UpgradeTarget.Player) return "res://assets/molduras/quem/player.png";
         var ws = PlayerController.Instance?.GetNodeOrNull<WeaponSystem>("WeaponSystem");
-        WeaponData active = ws != null && ws.Weapons.Count > 0
-            ? ws.Weapons[Mathf.Clamp(ws.Selected, 0, ws.Weapons.Count - 1)].Data
-            : null;
-        return SlotMachineUI.WeaponFramePath(active);
+        int slotIdx = UpgradeRoll.SlotIndexOf(target);
+        if (ws != null && slotIdx < ws.Weapons.Count && ws.Weapons[slotIdx]?.Data != null)
+            return SlotMachineUI.WeaponFramePath(ws.Weapons[slotIdx].Data);
+        return target == UpgradeTarget.WeaponSlot2
+            ? "res://assets/molduras/armas/escopeta.png"
+            : "res://assets/molduras/armas/pistola.png";
     }
 
     static string WhatFramePath(UpgradeStat stat) => stat switch
@@ -298,28 +323,54 @@ public partial class LoungeModalUI : CanvasLayer
 
     // ---------- Balcão do Bar ----------
 
+    static bool IsPlayerAtFullHp()
+    {
+        var player = PlayerController.Instance;
+        return player != null && IsInstanceValid(player) && player.CurrentHp >= player.MaxHp - 0.01f;
+    }
+
+    static string DrinkKeyLabel(DrinkType t) => t switch
+    {
+        DrinkType.Heal => "Z",
+        DrinkType.Damage => "X",
+        _ => "C",
+    };
+
     void ShowBar()
     {
         actionButton.Visible = false;
         float eff = RunState.Efficiency;
-        body.Text = $"Escolha uma bebida. Tipos diferentes acumulam; repetir só reinicia os {DrinkRules.Duration:0}s.\n{ChipsLine}";
+        body.Text = $"Guarde até 1 bebida de cada para usar quando quiser ([Z] Cura · [X] Dano · [C] Vel.).\n{ChipsLine}";
         SetOptions(DrinkRules.Count, true);
+        bool canPay = GameManager.Instance != null && station.CanInteract(GameManager.Instance.Chips);
         for (int i = 0; i < DrinkRules.Count; i++)
         {
             var t = (DrinkType)i;
-            string active = RunState.IsActive(t) ? $"\n(ativa: {Mathf.CeilToInt(RunState.TimeLeft(t))}s)" : "";
-            SetOptionCard(i, $"{DrinkRules.Name(t)}\n{DrinkRules.Describe(t, eff)}{active}", DrinkFramePath(t));
-            options[i].Disabled = !station.CanInteract(GameManager.Instance.Chips);
+            bool alreadyStored = RunState.HasStoredDrink(t);
+            string header = DrinkRules.IsTimed(t)
+                ? $"{DrinkRules.Name(t)} [{DrinkKeyLabel(t)}] · {DrinkRules.Duration:0}s"
+                : $"{DrinkRules.Name(t)} [{DrinkKeyLabel(t)}]";
+            string stateTag = alreadyStored
+                ? "\nGUARDADA"
+                : (RunState.IsActive(t) ? $"\nAtiva ({Mathf.CeilToInt(RunState.TimeLeft(t))}s)" : "");
+            SetOptionCard(i, header, DrinkFramePath(t), $"{DrinkRules.DescribeBarShort(t, eff)}{stateTag}");
+            options[i].Disabled = !canPay || alreadyStored;
         }
     }
 
     void BuyDrink(DrinkType t)
     {
+        if (RunState.HasStoredDrink(t))
+        {
+            ShowBar();
+            result.Text = $"Você já tem {DrinkRules.Name(t)} guardada [{DrinkKeyLabel(t)}]!";
+            return;
+        }
         if (!station.TryPay()) return;
-        RunState.Consume(t);
+        RunState.StoreDrink(t);
         GameManager.Instance?.SaveLoungeCheckpoint();
         ShowBar();
-        result.Text = $"Bebida de {DrinkRules.Name(t)}! {DrinkRules.Describe(t, RunState.Efficiency)}";
+        result.Text = $"{DrinkRules.Name(t)} guardada! Pressione [{DrinkKeyLabel(t)}] em combate para usar.";
     }
 
     // ---------- Caça-níquel de Melhorias ----------
@@ -345,14 +396,21 @@ public partial class LoungeModalUI : CanvasLayer
         AudioManager.Instance?.StartSlotSpin();
 
         // Sorte (Tabela B) decide o valor antes da animação.
-        var roll = UpgradeRoll.Roll(MetaProgress.LuckLevel, RunState.Rng);
+        var ws = PlayerController.Instance?.GetNodeOrNull<WeaponSystem>("WeaponSystem");
+        int slotCount = ws != null && IsInstanceValid(ws) ? Mathf.Max(1, ws.Weapons.Count) : 1;
+        var roll = UpgradeRoll.Roll(MetaProgress.LuckLevel, RunState.Rng, slotCount, RunState.IsStatAtCap);
 
         for (float t = 0f; t < SpinDuration; t += SpinTick)
         {
-            var target = (UpgradeTarget)RunState.Rng.Next(2);
+            var target = UpgradeRoll.RollTarget(RunState.Rng, slotCount);
             ShowUpgradeReels(target, UpgradeRoll.StatFor(target, RunState.Rng.Next(UpgradeRoll.StatsPerTarget)), 5 * (1 + RunState.Rng.Next(6)));
-            await ToSignal(GetTree().CreateTimer(SpinTick), SceneTreeTimer.SignalName.Timeout);
+            var tree = GetTree();
+            if (tree == null) return;
+            await ToSignal(tree.CreateTimer(SpinTick), SceneTreeTimer.SignalName.Timeout);
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
         }
+
+        if (!IsInstanceValid(this) || !IsInsideTree() || station == null || !IsInstanceValid(station)) return;
 
         ShowUpgradeReels(roll.Target, roll.Stat, roll.Percent);
         AudioManager.Instance?.StopSlotSpin();
@@ -364,34 +422,44 @@ public partial class LoungeModalUI : CanvasLayer
             AudioManager.Instance?.PlayJackpot();
             GameFeel.Flash(this, GameFeel.Gold);
             GameFeel.Shake(9f, 0.35f);
-            GameFeel.Burst(this, options[2].GetGlobalRect().GetCenter(), GameFeel.Gold, 48, 520f, 1.1f, 16f);
-            GameFeel.Burst(this, options[2].GetGlobalRect().GetCenter(), GameFeel.Cyan, 20, 600f, 1.0f, 14f);
+            if (options.Count > 2 && IsInstanceValid(options[2]))
+            {
+                GameFeel.Burst(this, options[2].GetGlobalRect().GetCenter(), GameFeel.Gold, 48, 520f, 1.1f, 16f);
+                GameFeel.Burst(this, options[2].GetGlobalRect().GetCenter(), GameFeel.Cyan, 20, 600f, 1.0f, 14f);
+            }
         }
         else AudioManager.Instance?.PlaySlotWin();
 
         string verb = roll.Stat == UpgradeStat.DashCooldown || roll.Stat == UpgradeStat.Reload ? "-" : "+";
-        result.Text = $"{UpgradeRoll.TargetName(roll.Target)}: {verb}{roll.Percent}% {UpgradeRoll.StatName(roll.Stat)} (permanente na run)";
+        float effectivePct = UpgradeRoll.EffectiveFraction(roll.Stat, roll.Percent) * 100f;
+        string pctLabel = Mathf.Abs(effectivePct - Mathf.Round(effectivePct)) < 0.05f ? $"{effectivePct:0}" : $"{effectivePct:0.#}";
+        string scaleNote = UpgradeRoll.IsScaledStat(roll.Stat) ? $" ({roll.Percent}% × 0,75)" : string.Empty;
+        result.Text = $"{UpgradeRoll.TargetName(roll.Target)}: {verb}{pctLabel}% {FormatUpgradeStatName(roll.Stat)}{scaleNote} (permanente na run)";
         body.Text = $"3 rolos: QUEM? · O QUÊ? · QUANTO? (5% a 30%)\n{ChipsLine}";
         busy = false;
         closeButton.Disabled = false;
         actionButton.Text = $"GIRAR DE NOVO ({station.Cost} FICHA)";
-        actionButton.Disabled = !station.CanInteract(GameManager.Instance.Chips);
+        actionButton.Disabled = GameManager.Instance == null || !station.CanInteract(GameManager.Instance.Chips);
     }
+
+    static string FormatUpgradeStatName(UpgradeStat stat) =>
+        stat == UpgradeStat.Reload ? "TEMPO DE RECARGA" : UpgradeRoll.StatName(stat);
 
     void ShowUpgradeReels(UpgradeTarget target, UpgradeStat stat, int percent)
     {
         SetOptionCard(0, UpgradeRoll.TargetName(target), WhoFramePath(target));
-        SetOptionCard(1, UpgradeRoll.StatName(stat), WhatFramePath(stat));
+        SetOptionCard(1, FormatUpgradeStatName(stat), WhatFramePath(stat));
         SetOptionCard(2, $"{percent}%", $"res://assets/molduras/quanto/{percent}.png");
     }
 
     // ---------- Mesa de Roleta ----------
 
-    readonly List<Passive> offered = new List<Passive>(2);
+    public const int RouletteOptionsCount = 3;
+    readonly List<Passive> offered = new List<Passive>(RouletteOptionsCount);
 
     void ShowRouletteIdle()
     {
-        body.Text = $"Sorteia 2 passivas únicas e você escolhe 1. Máx. 1 por sala.\n{ChipsLine}";
+        body.Text = $"Sorteia {RouletteOptionsCount} passivas únicas e você escolhe 1. Máx. 1 por sala.\n{ChipsLine}";
         SetOptions(0, false);
         actionButton.Visible = true;
         actionButton.Text = $"GIRAR ({station.Cost} FICHAS)";
@@ -408,7 +476,7 @@ public partial class LoungeModalUI : CanvasLayer
         AudioManager.Instance?.PlayRouletteSpin();
 
         offered.Clear();
-        offered.AddRange(PassiveCatalog.Draw(RunState.Passives, 2, RunState.Rng));
+        offered.AddRange(PassiveCatalog.Draw(RunState.Passives, RouletteOptionsCount, RunState.Rng));
         SetOptions(offered.Count, false);
 
         for (float t = 0f; t < SpinDuration; t += SpinTick)
@@ -418,13 +486,18 @@ public partial class LoungeModalUI : CanvasLayer
                 var rp = (Passive)RunState.Rng.Next(PassiveCatalog.Count);
                 SetOptionCard(i, PassiveCatalog.Name(rp), PassiveFramePath(rp));
             }
-            await ToSignal(GetTree().CreateTimer(SpinTick), SceneTreeTimer.SignalName.Timeout);
+            var tree = GetTree();
+            if (tree == null) return;
+            await ToSignal(tree.CreateTimer(SpinTick), SceneTreeTimer.SignalName.Timeout);
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
         }
+
+        if (!IsInstanceValid(this) || !IsInsideTree()) return;
 
         for (int i = 0; i < offered.Count; i++)
         {
             var p = offered[i];
-            SetOptionCard(i, $"{PassiveCatalog.Name(p)}\n{PassiveCatalog.Description(p)}", PassiveFramePath(p));
+            SetOptionCard(i, PassiveCatalog.Name(p), PassiveFramePath(p), PassiveCatalog.Description(p));
             options[i].Disabled = false;
         }
         AudioManager.Instance?.PlaySlotWin();
@@ -447,7 +520,10 @@ public partial class LoungeModalUI : CanvasLayer
         GameFeel.Burst(this, options[i].GetGlobalRect().GetCenter(), GameFeel.Cyan, 22, 620f, 1.0f, 14f);
         result.Text = $"{PassiveCatalog.Name(p)} equipada!";
 
-        await ToSignal(GetTree().CreateTimer(CloseDelay), SceneTreeTimer.SignalName.Timeout);
+        var tree = GetTree();
+        if (tree == null) return;
+        await ToSignal(tree.CreateTimer(CloseDelay), SceneTreeTimer.SignalName.Timeout);
+        if (!IsInstanceValid(this) || !IsInsideTree()) return;
         busy = false;
         Close();
     }

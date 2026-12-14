@@ -1,4 +1,4 @@
-﻿[gd_resource type="Resource" script_class="WeaponData" format=3 uid="uid://cbf6js3a53x0h"]
+[gd_resource type="Resource" script_class="WeaponData" format=3 uid="uid://cbf6js3a53x0h"]
 
 [ext_resource type="Script" uid="uid://obuihq4yvepn" path="res://scripts/Resources/WeaponData.cs" id="1_s"]
 [ext_resource type="Texture2D" uid="uid://bqrftolrp84rb" path="res://assets/GunsAssetPack/Individual_Gun_Sprites/Black_and_White_Outline/Revolver.png" id="2_tex"]
@@ -7,17 +7,17 @@
 
 [resource]
 script = ExtResource("1_s")
-WeaponName = "RevÃ³lver"
+WeaponName = "Revólver"
 ProjectileColor = Color(1, 0.85, 0.2, 1)
 WeaponSprite = ExtResource("2_tex")
 WeaponSpriteScale = 2.8
 MuzzleOffsetPx = 17.0
 MuzzleOffsetY = 2.5
 FiringRowIndex = 12
-BaseDamage = 26.0
+BaseDamage = 32.0
 BaseMagazine = 6
-BaseReloadTime = 1.1
-FireInterval = 0.434783
+BaseReloadTime = 1.05
+FireInterval = 0.45
 Range = 12.0
 ProjectileSpeed = 1000.0
 ProjectileLifetime = 1.2

@@ -166,7 +166,7 @@ public static class GameFeel
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         label.AddThemeFontSizeOverride("font_size", fontSize);
-        label.AddThemeFontOverride("font", new SystemFont { FontWeight = 800 });
+        label.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
         label.AddThemeColorOverride("font_color", color);
         label.AddThemeColorOverride("font_outline_color", Colors.Black);
         label.AddThemeConstantOverride("outline_size", 5);
@@ -201,6 +201,14 @@ public static class GameFeel
         g.AddPoint(0.25f, c);
         g.SetColor(g.GetPointCount() - 1, new Color(c, 0f));
         return g;
+    }
+
+    /// <summary>Libera caches estáticos de recursos do GameFeel ao encerrar o jogo.</summary>
+    public static void ClearTextureCache()
+    {
+        if (shakeTween != null && shakeTween.IsValid()) shakeTween.Kill();
+        shakeTween = null;
+        particleTexture = null;
     }
 
     /// <summary>Textura radial suave compartilhada pelas partículas neon (evita quadradinhos duros).</summary>

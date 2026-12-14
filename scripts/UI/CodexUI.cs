@@ -74,6 +74,8 @@ public partial class CodexUI : CanvasLayer
 
     public override void _ExitTree()
     {
+        previewStage?.PausePreview(releaseFrames: true);
+        texCache.Clear();
         if (instance == this) instance = null;
         if (didPauseGame)
         {
@@ -128,6 +130,7 @@ public partial class CodexUI : CanvasLayer
     void Close()
     {
         if (!root.Visible) return;
+        previewStage?.PausePreview();
         root.Visible = false;
         if (didPauseGame)
         {
@@ -370,11 +373,13 @@ public partial class CodexUI : CanvasLayer
             BbcodeEnabled = true,
             FitContent = true,
             ScrollActive = false,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
         detailBody.AddThemeFontSizeOverride("normal_font_size", 16);
         detailBody.AddThemeFontOverride("normal_font", CasinoUiTheme.BoldFont);
         detailBody.AddThemeFontSizeOverride("bold_font_size", 16);
+        detailBody.AddThemeFontOverride("bold_font", CasinoUiTheme.HeavyFont);
         detailBody.AddThemeColorOverride("default_color", CasinoUiTheme.TextPrimary);
         bodyScroll.AddChild(detailBody);
 
@@ -443,6 +448,7 @@ public partial class CodexUI : CanvasLayer
 
         if (isCombos)
         {
+            previewStage?.PausePreview();
             RefreshCombosPage();
         }
         else
@@ -818,6 +824,7 @@ public partial class CodexUI : CanvasLayer
         var entry = CodexCatalog.Get(selectedId);
         if (entry == null)
         {
+            previewStage?.PausePreview();
             detailClaimBanner.Visible = false;
             stageFrame.Visible = false;
             detailName.Text = "RECOMPENSA DISPONÍVEL!";

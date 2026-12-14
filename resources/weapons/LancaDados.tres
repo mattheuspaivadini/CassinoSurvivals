@@ -1,4 +1,4 @@
-﻿[gd_resource type="Resource" script_class="WeaponData" format=3 uid="uid://b8ndlls3pljfg"]
+[gd_resource type="Resource" script_class="WeaponData" format=3 uid="uid://b8ndlls3pljfg"]
 
 [ext_resource type="Script" uid="uid://obuihq4yvepn" path="res://scripts/Resources/WeaponData.cs" id="1_s"]
 [ext_resource type="Texture2D" uid="uid://cpmv57q5wdl44" path="res://assets/GunsAssetPack/Individual_Gun_Sprites/Black_and_White_Outline/Rifle.png" id="2_tex"]
@@ -7,23 +7,23 @@
 
 [resource]
 script = ExtResource("1_s")
-WeaponName = "Rifle de CaÃ§a"
+WeaponName = "Rifle de Caça"
 ProjectileColor = Color(0.4, 1, 0.3, 1)
 WeaponSprite = ExtResource("2_tex")
 WeaponSpriteScale = 3.1
 MuzzleOffsetPx = 31.0
 MuzzleOffsetY = 2.0
 FiringRowIndex = 11
-BaseDamage = 44.0
-BaseMagazine = 6
-BaseReloadTime = 1.9
-FireInterval = 0.740741
+BaseDamage = 46.0
+BaseMagazine = 7
+BaseReloadTime = 1.65
+FireInterval = 0.68
 ProjectilesPerShot = 1
 SpreadAngle = 0.0
 Range = 14.0
 ProjectileSpeed = 1200.0
 ProjectileLifetime = 1.5
-PierceCount = 0
+PierceCount = 1
 ProjectileSheet = ExtResource("3_tex")
 ProjectileRegion = Rect2(30, 14, 9, 5)
 ProjectileScale = 2.4

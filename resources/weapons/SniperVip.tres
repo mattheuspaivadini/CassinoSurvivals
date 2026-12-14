@@ -1,4 +1,4 @@
-﻿[gd_resource type="Resource" script_class="WeaponData" format=3]
+[gd_resource type="Resource" script_class="WeaponData" format=3]
 
 [ext_resource type="Script" uid="uid://obuihq4yvepn" path="res://scripts/Resources/WeaponData.cs" id="1_s"]
 [ext_resource type="Texture2D" uid="uid://7xapttjxnbxr" path="res://assets/GunsAssetPack/Individual_Gun_Sprites/Black_and_White_Outline/SniperRifle.png" id="2_tex"]
@@ -14,16 +14,16 @@ WeaponSpriteScale = 3.1
 MuzzleOffsetPx = 31.0
 MuzzleOffsetY = 4.0
 FiringRowIndex = 12
-BaseDamage = 68.0
+BaseDamage = 76.0
 BaseMagazine = 4
-BaseReloadTime = 2.4
-FireInterval = 1.111111
+BaseReloadTime = 2.3
+FireInterval = 1.25
 ProjectilesPerShot = 1
 SpreadAngle = 0.0
-Range = 16.0
+Range = 16.5
 ProjectileSpeed = 1500.0
 ProjectileLifetime = 1.6
-PierceCount = 2
+PierceCount = 3
 ProjectileSheet = ExtResource("3_tex")
 ProjectileRegion = Rect2(30, 14, 9, 5)
 ProjectileScale = 2.8

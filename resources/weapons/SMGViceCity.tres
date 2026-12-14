@@ -1,4 +1,4 @@
-﻿[gd_resource type="Resource" script_class="WeaponData" format=3 uid="uid://2on40v7g1i7c"]
+[gd_resource type="Resource" script_class="WeaponData" format=3 uid="uid://2on40v7g1i7c"]
 
 [ext_resource type="Script" uid="uid://obuihq4yvepn" path="res://scripts/Resources/WeaponData.cs" id="1_s"]
 [ext_resource type="Texture2D" uid="uid://cj0haxi2ogwqh" path="res://assets/GunsAssetPack/Individual_Gun_Sprites/Black_and_White_Outline/MachineGun.png" id="2_tex"]
@@ -14,11 +14,11 @@ WeaponSpriteScale = 3.0
 MuzzleOffsetPx = 29.0
 MuzzleOffsetY = 3.5
 FiringRowIndex = 10
-BaseDamage = 8.0
-BaseMagazine = 60
-BaseReloadTime = 3.0
-FireInterval = 0.117647
-SpreadAngle = 3.0
+BaseDamage = 8.5
+BaseMagazine = 55
+BaseReloadTime = 2.8
+FireInterval = 0.12
+SpreadAngle = 4.0
 Range = 10.0
 ProjectileSpeed = 1000.0
 ProjectileLifetime = 1.2

@@ -19,7 +19,7 @@ public partial class Enemy : RigidBody2D
     public float DamageMultiplier => damageMultiplierUsed;
     public float HpMultiplier => hpMultiplierUsed;
     /// <summary>Velocidade de movimento (u/s) já com escala da fase e lentidão do Gelo no Copo.</summary>
-    public float MoveSpeed => Data.MoveSpeed * speedMultiplierUsed * (slowTimer > 0f ? PassiveRules.SlowSpeedMultiplier : 1f);
+    public float MoveSpeed => Data.MoveSpeed * speedMultiplierUsed * (slowTimer > 0f ? PassiveRules.SlowSpeedMultiplierFor(Data.IsBoss) : 1f);
     float speedMultiplierUsed = 1f;
     public bool IsDead => dead;
     public bool IsSlowed => slowTimer > 0f;
@@ -47,7 +47,7 @@ public partial class Enemy : RigidBody2D
     public float HpBarTopOffset { get; private set; } = 36f;
     string currentAnim, overrideAnim;
     float hp, hpMultiplierUsed = 1f, damageMultiplierUsed = 1f, contactTimer, flashTimer, flankAngle, fuseTimer, overrideAnimTimer;
-    float slowTimer, statusVisualTimer;
+    float slowTimer, statusVisualTimer, allInKnockbackCooldown;
     float stuckTimer, unstuckTimer, unstuckSign = 1f;
     Vector2 stuckOrigin;
     bool contactWarnActive;
@@ -88,6 +88,7 @@ public partial class Enemy : RigidBody2D
         overrideAnim = null;
         overrideAnimTimer = 0f;
         slowTimer = 0f;
+        allInKnockbackCooldown = 0f;
         statusVisualTimer = 0f;
         stuckTimer = 0f;
         unstuckTimer = 0f;
@@ -149,6 +150,11 @@ public partial class Enemy : RigidBody2D
         if (dead) return;
         var player = PlayerController.Instance;
         if (player == null || (GameManager.Instance != null && GameManager.Instance.State != GameState.Playing)) return;
+        if (GameManager.Instance != null && GameManager.Instance.IsSandboxEnemiesPaused)
+        {
+            LinearVelocity = Vector2.Zero;
+            return;
+        }
         float dt = (float)delta;
 
         Vector2 pos = GlobalPosition;
@@ -315,7 +321,10 @@ public partial class Enemy : RigidBody2D
     public Vector2 SteerTo(Vector2 target, float speedUnits)
     {
         var arena = Arena.Instance;
-        Vector2 dir = arena == null ? (target - GlobalPosition).Normalized() : arena.Steer(GlobalPosition, target);
+        Vector2 delta = target - GlobalPosition;
+        Vector2 dir = arena == null
+            ? (delta.LengthSquared() > 1e-6f ? delta.Normalized() : Vector2.Zero)
+            : arena.Steer(GlobalPosition, target);
         return WithSeparation(dir, speedUnits);
     }
 
@@ -393,7 +402,14 @@ public partial class Enemy : RigidBody2D
             target += Vector2.FromAngle(flankAngle) * FlankRadius * Units.Px;
 
         var arena = Arena.Instance;
-        return arena == null ? (target - pos).Normalized() : arena.Steer(pos, target);
+        if (arena == null)
+        {
+            Vector2 delta = target - pos;
+            return delta.LengthSquared() > 1e-6f ? delta.Normalized() : Vector2.Zero;
+        }
+        if (target != playerPos && !arena.Grid.LineClear(pos, target))
+            return arena.Steer(pos, playerPos);
+        return arena.Steer(pos, target);
     }
 
     /// <summary>Gelo no Copo (passiva #3): -30% de velocidade por 1,5s (novos acertos reiniciam).</summary>
@@ -410,6 +426,13 @@ public partial class Enemy : RigidBody2D
         if (dead || shotDamage <= 0f) return;
         burn.Apply(shotDamage);
         QueueRedraw();
+    }
+
+    public void ApplyAllInKnockback(Vector2 dir)
+    {
+        if (allInKnockbackCooldown > 0f) return;
+        allInKnockbackCooldown = PassiveRules.AllInCooldownPerEnemy;
+        ApplyKnockback(dir, PassiveRules.AllInKnockbackSpeedPx);
     }
 
     /// <summary>All-In / Virar a Mesa (passivas #5 e #7): empurrão respeitando Paus e Bosses.</summary>
@@ -438,9 +461,10 @@ public partial class Enemy : RigidBody2D
         if (dead) return;
         float dt = (float)delta;
 
-        bool playing = GameManager.Instance == null || GameManager.Instance.State == GameState.Playing;
+        bool playing = GameManager.Instance == null || (GameManager.Instance.State == GameState.Playing && !GameManager.Instance.IsSandboxEnemiesPaused);
         if (playing)
         {
+            if (allInKnockbackCooldown > 0f) allInKnockbackCooldown = Mathf.Max(0f, allInKnockbackCooldown - dt);
             bool hadSlow = slowTimer > 0f;
             if (slowTimer > 0f)
             {
@@ -531,15 +555,15 @@ public partial class Enemy : RigidBody2D
     public static bool ShouldDrawGoldenHpBar(bool isDead, EnemyData data, float currentHp, float maxHp) =>
         ShouldDrawHpBar(isDead, data, currentHp, maxHp) && data.IsGolden;
 
-    public void TakeDamage(float amount, bool isCrit = false, bool fromDot = false, bool allowDomino = true)
+    public float TakeDamage(float amount, bool isCrit = false, bool fromDot = false, bool allowDomino = true)
     {
-        if (dead || hp <= 0f) return;
+        if (dead || hp <= 0f) return 0f;
         if (Brain != null) amount = Brain.FilterDamage(amount);
         if (amount <= 0f)
         {
             sprite.Modulate = new Color(1f, 0.85f, 0.3f); // invulnerável: brilho dourado em vez do flash
             flashTimer = 0.06f;
-            return;
+            return 0f;
         }
         hp -= amount;
         sprite.Modulate = isCrit ? GameFeel.Gold : fromDot ? new Color(1f, 0.52f, 0.14f) : Colors.White;
@@ -547,6 +571,7 @@ public partial class Enemy : RigidBody2D
         if (Data != null && !Data.IsBoss) hpBarOverlay?.QueueRedraw();
         if (!fromDot) AudioManager.Instance?.PlayEnemyHit();
         if (hp <= 0f) ResolveDeath(killedByPlayer: true, allowDomino: allowDomino);
+        return amount;
     }
 
     void ResolveDeath(bool killedByPlayer, bool explode = true, bool allowSplit = true, bool allowGuaranteedDrop = true, bool allowDomino = true)
@@ -555,6 +580,7 @@ public partial class Enemy : RigidBody2D
         dead = true;
         fusing = false;
         slowTimer = 0f;
+        allInKnockbackCooldown = 0f;
         burn.Clear();
         knockbackVelocity = Vector2.Zero;
         QueueRedraw();
@@ -637,7 +663,8 @@ public partial class Enemy : RigidBody2D
     void TriggerDominoExplosion()
     {
         float radiusPx = PassiveRules.DominoRadiusUnits * Units.Px;
-        float dmg = PassiveRules.DominoDamage(MaxHp);
+        int act = GameManager.Instance != null ? CampaignRules.ForStage(GameManager.Instance.CurrentStage).Act : 1;
+        float dmg = PassiveRules.DominoDamage(MaxHp, act);
         Vector2 origin = GlobalPosition;
 
         GameFeel.PulseRing(this, origin, radiusPx, new Color(1f, 0.55f, 0.16f), 0.24f);
@@ -664,7 +691,7 @@ public partial class Enemy : RigidBody2D
     void TriggerExplosion(bool dealBlastDamage)
     {
         float blastPx = Data.ExplosionRadius * Units.Px;
-        if (dealBlastDamage && PlayerController.Instance != null)
+        if (dealBlastDamage && PlayerController.Instance != null && !(GameManager.Instance?.IsSandboxEnemiesPaused == true))
         {
             var player = PlayerController.Instance;
             float reach = blastPx + player.RadiusPx;
@@ -704,6 +731,7 @@ public partial class Enemy : RigidBody2D
             {
                 Rect2 inner = Arena.Instance.Bounds.Grow(-1.1f * Units.Px);
                 spawnPos = spawnPos.Clamp(inner.Position, inner.End);
+                if (Arena.Instance.IsSolid(spawnPos)) spawnPos = GlobalPosition;
             }
             spawner.Spawn(minionData, spawnPos, hpMultiplierUsed, isExtra: !splitPrecounted, damageMultiplier: damageMultiplierUsed, precountedSplit: splitPrecounted);
         }

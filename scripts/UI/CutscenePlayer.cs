@@ -17,7 +17,10 @@ public partial class CutscenePlayer : Control
     Button advance;
     Label counter;
     int index;
-    bool busy;
+    bool leaving;
+    Tween pageTween;
+
+    bool IsPageAnimating => pageTween != null && pageTween.IsValid() && pageTween.IsRunning();
 
     public override void _Ready()
     {
@@ -85,8 +88,17 @@ public partial class CutscenePlayer : Control
         CasinoUiTheme.ApplyOutline(counter, 4);
         AddChild(counter);
 
-        if (Pages.Count == 0) { StartGame(); return; }
+        if (Pages.Count == 0) { StartEmptyWhenReady(); return; }
         UpdateUi(0);
+    }
+
+    async void StartEmptyWhenReady()
+    {
+        while (IsInstanceValid(this) && IsInsideTree() && GameManager.Instance?.IsTransitioning == true)
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (!IsInstanceValid(this) || !IsInsideTree() || leaving) return;
+        leaving = true;
+        StartGame();
     }
 
     public override void _UnhandledInput(InputEvent e)
@@ -106,8 +118,10 @@ public partial class CutscenePlayer : Control
 
     void Skip()
     {
-        if (busy) return;
-        busy = true;
+        if (leaving || GameManager.Instance?.IsTransitioning == true) return;
+        leaving = true;
+        if (pageTween != null && pageTween.IsValid()) pageTween.Kill();
+        pageTween = null;
         StartGame();
     }
 
@@ -121,23 +135,25 @@ public partial class CutscenePlayer : Control
 
     async void Next()
     {
-        if (busy) return;
-        busy = true;
+        if (leaving || IsPageAnimating || GameManager.Instance?.IsTransitioning == true) return;
         if (index >= Pages.Count - 1)
         {
+            leaving = true;
             var fadeOut = CreateTween();
             fadeOut.TweenProperty(strip, "modulate:a", 0f, FadeTime);
             await ToSignal(fadeOut, Tween.SignalName.Finished);
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
             StartGame();
             return;
         }
 
         int nextIndex = index + 1;
         UpdateUi(nextIndex);
-        var tween = CreateTween();
-        tween.TweenProperty(pageNodes[nextIndex], "modulate:a", 1f, FadeTime);
-        await ToSignal(tween, Tween.SignalName.Finished);
-        busy = false;
+        pageTween = CreateTween();
+        pageTween.TweenProperty(pageNodes[nextIndex], "modulate:a", 1f, FadeTime);
+        await ToSignal(pageTween, Tween.SignalName.Finished);
+        if (!IsInstanceValid(this) || !IsInsideTree() || leaving) return;
+        pageTween = null;
     }
 
     void StartGame()
@@ -149,8 +165,11 @@ public partial class CutscenePlayer : Control
             return;
         }
         gm?.ActivateCampaignAt(1);
-        gm?.SetPaused(false);
         if (gm != null) gm.TransitionTo(NextScene);
-        else GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, NextScene);
+        else
+        {
+            GetTree().Paused = false;
+            GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, NextScene);
+        }
     }
 }

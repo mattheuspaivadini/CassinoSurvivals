@@ -29,10 +29,13 @@ public sealed class RunCheckpointData
     public int SelectedWeapon;
 
     public readonly float[] Bonuses = new float[Enum.GetValues(typeof(UpgradeStat)).Length];
+    public readonly float[] SlotBonuses = new float[2 * UpgradeRoll.StatsPerTarget];
     public readonly List<Passive> Passives = new List<Passive>(PassiveCatalog.Count);
     public readonly float[] DrinkTimers = new float[DrinkRules.Count];
+    public readonly bool[] StoredDrinks = new bool[DrinkRules.Count];
     public float PerfectBluffCooldownLeft;
     public int BloodChangeKillCount;
+    public bool ReviveUsed;
     public int CommonKills;
     public int GoldenKills;
     public int BossKills;
@@ -87,6 +90,7 @@ public static class RunCheckpoint
                 SelectedWeapon = Math.Max(0, (int)cfg.GetValue("checkpoint", "selected_weapon", 0)),
                 PerfectBluffCooldownLeft = SanitizeFloat((float)cfg.GetValue("checkpoint", "perfect_bluff", 0f)),
                 BloodChangeKillCount = Math.Max(0, (int)cfg.GetValue("checkpoint", "blood_kills", 0)),
+                ReviveUsed = (bool)cfg.GetValue("checkpoint", "revive_used", false),
                 CommonKills = Math.Max(0, (int)cfg.GetValue("checkpoint", "common_kills", 0)),
                 GoldenKills = Math.Max(0, (int)cfg.GetValue("checkpoint", "golden_kills", 0)),
                 BossKills = Math.Max(0, (int)cfg.GetValue("checkpoint", "boss_kills", 0)),
@@ -107,7 +111,11 @@ public static class RunCheckpoint
                 : 0;
 
             ReadFloatArray((string)cfg.GetValue("run", "bonuses", string.Empty), data.Bonuses);
+            ReadFloatArray((string)cfg.GetValue("run", "slot_bonuses", string.Empty), data.SlotBonuses);
             ReadFloatArray((string)cfg.GetValue("run", "drinks", string.Empty), data.DrinkTimers);
+            string[] stored = Split((string)cfg.GetValue("run", "stored_drinks", string.Empty), ',');
+            for (int i = 0; i < data.StoredDrinks.Length && i < stored.Length; i++)
+                data.StoredDrinks[i] = stored[i] == "1";
 
             string[] passives = Split((string)cfg.GetValue("run", "passives", string.Empty), ',');
             var seenPassives = new HashSet<Passive>();
@@ -152,6 +160,7 @@ public static class RunCheckpoint
             cfg.SetValue("checkpoint", "selected_weapon", Math.Max(0, data.SelectedWeapon));
             cfg.SetValue("checkpoint", "perfect_bluff", SanitizeFloat(data.PerfectBluffCooldownLeft));
             cfg.SetValue("checkpoint", "blood_kills", Math.Max(0, data.BloodChangeKillCount));
+            cfg.SetValue("checkpoint", "revive_used", data.ReviveUsed);
             cfg.SetValue("checkpoint", "common_kills", Math.Max(0, data.CommonKills));
             cfg.SetValue("checkpoint", "golden_kills", Math.Max(0, data.GoldenKills));
             cfg.SetValue("checkpoint", "boss_kills", Math.Max(0, data.BossKills));
@@ -172,6 +181,11 @@ public static class RunCheckpoint
                 bonuses[i] = data.Bonuses[i].ToString("R", CultureInfo.InvariantCulture);
             cfg.SetValue("run", "bonuses", string.Join(",", bonuses));
 
+            var slotBonuses = new string[data.SlotBonuses.Length];
+            for (int i = 0; i < data.SlotBonuses.Length; i++)
+                slotBonuses[i] = data.SlotBonuses[i].ToString("R", CultureInfo.InvariantCulture);
+            cfg.SetValue("run", "slot_bonuses", string.Join(",", slotBonuses));
+
             var passives = new List<string>(data.Passives.Count);
             foreach (var passive in data.Passives) passives.Add(((int)passive).ToString(CultureInfo.InvariantCulture));
             cfg.SetValue("run", "passives", string.Join(",", passives));
@@ -180,6 +194,9 @@ public static class RunCheckpoint
             for (int i = 0; i < data.DrinkTimers.Length; i++)
                 drinks[i] = Math.Max(0f, data.DrinkTimers[i]).ToString("R", CultureInfo.InvariantCulture);
             cfg.SetValue("run", "drinks", string.Join(",", drinks));
+            var stored = new string[data.StoredDrinks.Length];
+            for (int i = 0; i < data.StoredDrinks.Length; i++) stored[i] = data.StoredDrinks[i] ? "1" : "0";
+            cfg.SetValue("run", "stored_drinks", string.Join(",", stored));
 
             return cfg.Save(file) == Error.Ok;
         }

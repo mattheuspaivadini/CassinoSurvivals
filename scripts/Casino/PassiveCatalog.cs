@@ -31,18 +31,18 @@ public static class PassiveCatalog
 
     static readonly string[] Descriptions =
     {
-        "Todas as armas ganham +1 de perfuração",
-        "Inimigos abatidos por você explodem em área curta",
-        "Projéteis aplicam -30% de velocidade por 1,5s",
-        "Projéteis queimam: +30% do dano ao longo de 1,5s",
-        "Todas as balas aplicam empurrão",
-        "Arma guardada recarrega em 0,8s e +25% dano ao trocar (1,5s)",
-        "Ao sofrer dano, libera um pulso que empurra inimigos",
-        "A cada 15s, o próximo dash atravessa sem dano",
-        "Bebidas 50% mais eficientes",
-        "Cura 5% a cada 20 abates e 3% por Dourado",
+        "Todas as armas ganham +1 de perfuração (70% de dano no alvo extra)",
+        "Inimigos abatidos explodem em área curta causando 25% da vida do alvo (escala por Ato)",
+        "Projéteis aplicam -30% de velocidade (-15% em Bosses) por 1,5s",
+        "Projéteis queimam: +25% do dano ao longo de 1,5s",
+        "Balas aplicam empurrão leve (cooldown de 0,25s por inimigo)",
+        "Arma guardada recarrega em 2s; +25% dano por 3s ao trocar (2s de recarga após o bônus)",
+        "Ao sofrer dano: empurra inimigos ao redor, destrói projéteis próximos e dá +0,35s de invulnerabilidade",
+        "A cada 7s, o dash ganha imunidade total e +15% de velocidade por 1,5s ao atravessar ataques",
+        "Bebidas +50% eficientes, dobro de drops e +1 bebida aleatória ao entrar em nova fase",
+        "Cura 4% a cada 20 abates e 4% por Dourado",
         "20% de chance de crítico (2x de dano)",
-        "Menos HP, mais velocidade e cadência (até +35%)",
+        "Menos HP, mais cadência (até +30%) e movimento (+25%); -15% dano recebido abaixo de 35% HP",
     };
 
     public static string Name(Passive p) => Names[(int)p];

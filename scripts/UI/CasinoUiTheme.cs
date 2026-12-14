@@ -61,8 +61,24 @@ public static class CasinoUiTheme
     static SystemFont boldFont;
     static SystemFont heavyFont;
 
-    public static Font BoldFont => boldFont ??= new SystemFont { FontWeight = 800 };
-    public static Font HeavyFont => heavyFont ??= new SystemFont { FontWeight = 900 };
+    /// <summary>
+    /// Cadeia explícita de fontes de sistema. O Windows resolve por Segoe UI/Segoe UI Symbol e o Linux cai
+    /// para Noto/DejaVu Sans, garantindo os glifos decorativos (★ ▶ ● ✓ — × · ♠ ♥ ♦ ♣) nos dois sistemas.
+    /// </summary>
+    static readonly string[] SystemFontNames =
+    {
+        "Segoe UI", "Segoe UI Symbol", "Noto Sans", "Noto Sans Symbols2", "DejaVu Sans", "Arial", "Liberation Sans",
+    };
+
+    static SystemFont CreateSystemFont(int weight) => new SystemFont
+    {
+        FontNames = SystemFontNames,
+        FontWeight = weight,
+        AllowSystemFallback = true,
+    };
+
+    public static Font BoldFont => boldFont ??= CreateSystemFont(800);
+    public static Font HeavyFont => heavyFont ??= CreateSystemFont(900);
 
     public static void ClearTextureCache() => texCache.Clear();
 
@@ -120,6 +136,7 @@ public static class CasinoUiTheme
     public static void StyleButton(Button btn, UiTone tone, int fontSize = 24, float minHeight = 52f)
     {
         if (btn == null) return;
+        btn.Flat = false;
         btn.FocusMode = Control.FocusModeEnum.None;
         if (minHeight > 0f && btn.CustomMinimumSize.Y < minHeight)
             btn.CustomMinimumSize = new Vector2(btn.CustomMinimumSize.X, minHeight);
@@ -149,6 +166,7 @@ public static class CasinoUiTheme
     public static void StyleOptionCardButton(Button btn, Color accentBorder, bool highlighted = false)
     {
         if (btn == null) return;
+        btn.Flat = false;
         btn.FocusMode = Control.FocusModeEnum.None;
         Color bg = highlighted ? new Color(0.19f, 0.11f, 0.28f, 0.97f) : new Color(0.12f, 0.05f, 0.20f, 0.96f);
         Color hover = bg.Lightened(0.12f);

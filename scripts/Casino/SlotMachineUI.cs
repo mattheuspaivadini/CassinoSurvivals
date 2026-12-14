@@ -2,8 +2,9 @@ using System.Collections.Generic;
 using Godot;
 
 /// <summary>
-/// Modal do Caça-níquel de Armas: pausa o jogo, cobra o giro, sorteia o tier pela Tabela A de Sorte
-/// e só então anima os 3 rolos. O jogador escolhe 1 slot ou RECUSA o giro (a ficha não volta).
+/// Modal do Caça-níquel de Armas: pausa o jogo, exibe confirmação (GIRAR / SAIR sem custo),
+/// cobra o giro ao confirmar, sorteia o tier pela Tabela A de Sorte e anima os 3 rolos.
+/// O jogador escolhe 1 slot (com opção VOLTAR na substituição) ou RECUSA o giro (a ficha não volta).
 /// </summary>
 public partial class SlotMachineUI : CanvasLayer
 {
@@ -18,6 +19,8 @@ public partial class SlotMachineUI : CanvasLayer
     [Export] public float SpinTick { get; set; } = 0.06f;
     [Export] public float CloseDelay { get; set; } = 1.3f;
 
+    enum ModalPhase { Closed, Idle, Spinning, Choosing, Replacing, Closing }
+
     WeaponData[] reels = new WeaponData[3];
     readonly Button[] buttons = new Button[3];
     readonly ColorRect[] colors = new ColorRect[3];
@@ -25,14 +28,18 @@ public partial class SlotMachineUI : CanvasLayer
     readonly Label[] labels = new Label[3];
     readonly Dictionary<string, Texture2D> texCache = new Dictionary<string, Texture2D>();
     Control panel;
+    Label infoLabel;
     Label resultText;
+    Button spinButton;
+    Button exitButton;
     Button declineButton;
     Control replaceBox;
     Label replacePrompt;
-    Button replaceSlot1Button, replaceSlot2Button, discardWeaponButton;
+    Button replaceSlot1Button, replaceSlot2Button, backToReelsButton, discardWeaponButton;
+    LoungeStation activeStation;
     WeaponData pendingWeapon;
     int pendingMatches, pendingLevels;
-    bool choosing;
+    ModalPhase phase = ModalPhase.Closed;
 
     public override void _Ready()
     {
@@ -40,23 +47,51 @@ public partial class SlotMachineUI : CanvasLayer
         ProcessMode = ProcessModeEnum.Always; // roda com o jogo pausado
         panel = GetNode<Control>("Panel");
         resultText = GetNode<Label>("Panel/Result");
+        resultText.AnchorLeft = 0.5f; resultText.AnchorRight = 0.5f;
+        resultText.AnchorTop = 0.5f; resultText.AnchorBottom = 0.5f;
+        resultText.OffsetLeft = -490f; resultText.OffsetRight = 490f;
+        resultText.OffsetTop = 118f; resultText.OffsetBottom = 186f;
+        resultText.HorizontalAlignment = HorizontalAlignment.Center;
+        resultText.VerticalAlignment = VerticalAlignment.Center;
+        resultText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        resultText.AddThemeFontSizeOverride("font_size", 24);
         resultText.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
         resultText.AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
         CasinoUiTheme.ApplyOutline(resultText, 5);
+
+        infoLabel = new Label
+        {
+            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
+            OffsetLeft = -480f, OffsetRight = 480f, OffsetTop = -184f, OffsetBottom = -152f,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        infoLabel.AddThemeFontSizeOverride("font_size", 20);
+        infoLabel.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
+        infoLabel.AddThemeColorOverride("font_color", CasinoUiTheme.TextPrimary);
+        CasinoUiTheme.ApplyOutline(infoLabel, 3, shadow: false);
+        panel.AddChild(infoLabel);
+
         for (int i = 0; i < 3; i++)
         {
             int idx = i;
             buttons[i] = GetNode<Button>($"Panel/Slot{i}");
             colors[i] = GetNode<ColorRect>($"Panel/Slot{i}/Color");
             labels[i] = GetNode<Label>($"Panel/Slot{i}/Label");
+            buttons[i].Flat = false;
             CasinoUiTheme.StyleOptionCardButton(buttons[i], CasinoUiTheme.Gold, highlighted: true);
+            colors[i].Visible = false;
             labels[i].AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+            labels[i].HorizontalAlignment = HorizontalAlignment.Center;
+            labels[i].VerticalAlignment = VerticalAlignment.Center;
+            labels[i].AutowrapMode = TextServer.AutowrapMode.WordSmart;
             CasinoUiTheme.ApplyOutline(labels[i], 4);
 
             icons[i] = new TextureRect
             {
                 AnchorLeft = 0f, AnchorRight = 1f, AnchorTop = 0f, AnchorBottom = 1f,
-                OffsetLeft = 14f, OffsetRight = -14f, OffsetTop = 10f, OffsetBottom = -48f,
+                OffsetLeft = 14f, OffsetRight = -14f, OffsetTop = 10f, OffsetBottom = -72f,
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                 TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
@@ -66,42 +101,92 @@ public partial class SlotMachineUI : CanvasLayer
             buttons[i].AddChild(icons[i]);
             buttons[i].MoveChild(icons[i], labels[i].GetIndex());
 
-            labels[i].AnchorLeft = 0f; labels[i].AnchorRight = 1f;
-            labels[i].AnchorTop = 1f; labels[i].AnchorBottom = 1f;
-            labels[i].OffsetLeft = 8f; labels[i].OffsetRight = -8f;
-            labels[i].OffsetTop = -44f; labels[i].OffsetBottom = -6f;
-            labels[i].AddThemeFontSizeOverride("font_size", 22);
-            labels[i].AddThemeColorOverride("font_color", Colors.White);
-
+            ApplyWeaponLabelLayout(i);
             buttons[i].Pressed += () => Choose(idx);
         }
+
+        var bottomRow = new HBoxContainer
+        {
+            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
+            OffsetLeft = -460f, OffsetRight = 460f, OffsetTop = 196f, OffsetBottom = 254f,
+            Alignment = BoxContainer.AlignmentMode.Center,
+        };
+        bottomRow.AddThemeConstantOverride("separation", 24);
+        panel.AddChild(bottomRow);
+
+        spinButton = new Button
+        {
+            CustomMinimumSize = new Vector2(270f, 54f),
+            FocusMode = Control.FocusModeEnum.None,
+        };
+        CasinoUiTheme.StyleButton(spinButton, UiTone.Gold, fontSize: 21, minHeight: 54f);
+        spinButton.Pressed += OnSpinPressed;
+        bottomRow.AddChild(spinButton);
+
+        exitButton = new Button
+        {
+            Text = "SAIR  (ESC)",
+            CustomMinimumSize = new Vector2(220f, 54f),
+            FocusMode = Control.FocusModeEnum.None,
+        };
+        CasinoUiTheme.StyleButton(exitButton, UiTone.Slate, fontSize: 21, minHeight: 54f);
+        exitButton.Pressed += CloseImmediate;
+        bottomRow.AddChild(exitButton);
 
         declineButton = new Button
         {
             Text = "RECUSAR GIRO",
-            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
-            OffsetLeft = -165f, OffsetRight = 165f, OffsetTop = 122f, OffsetBottom = 172f,
+            CustomMinimumSize = new Vector2(270f, 54f),
             FocusMode = Control.FocusModeEnum.None,
+            Visible = false,
         };
-        CasinoUiTheme.StyleButton(declineButton, UiTone.Slate, fontSize: 20, minHeight: 50f);
+        CasinoUiTheme.StyleButton(declineButton, UiTone.Slate, fontSize: 20, minHeight: 54f);
         declineButton.Pressed += Decline;
-        panel.AddChild(declineButton);
+        bottomRow.AddChild(declineButton);
 
         BuildReplacementModal();
         panel.Visible = false;
     }
 
+    void ApplyCenteredLabelLayout(int i, int fontSize)
+    {
+        labels[i].AnchorLeft = 0f; labels[i].AnchorRight = 1f;
+        labels[i].AnchorTop = 0f; labels[i].AnchorBottom = 1f;
+        labels[i].OffsetLeft = 8f; labels[i].OffsetRight = -8f;
+        labels[i].OffsetTop = 8f; labels[i].OffsetBottom = -8f;
+        labels[i].VerticalAlignment = VerticalAlignment.Center;
+        labels[i].AddThemeFontSizeOverride("font_size", fontSize);
+    }
+
+    void ApplyWeaponLabelLayout(int i)
+    {
+        labels[i].AnchorLeft = 0f; labels[i].AnchorRight = 1f;
+        labels[i].AnchorTop = 1f; labels[i].AnchorBottom = 1f;
+        labels[i].OffsetLeft = 8f; labels[i].OffsetRight = -8f;
+        labels[i].OffsetTop = -68f; labels[i].OffsetBottom = -6f;
+        labels[i].VerticalAlignment = VerticalAlignment.Top;
+        labels[i].AddThemeFontSizeOverride("font_size", 18);
+    }
+
     void BuildReplacementModal()
     {
+        var backdrop = new ColorRect
+        {
+            Color = new Color(0f, 0f, 0f, 0.55f),
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            Visible = false,
+        };
+        backdrop.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        panel.AddChild(backdrop);
+        replaceBox = backdrop;
+
         var box = new PanelContainer
         {
             AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
-            OffsetLeft = -460f, OffsetRight = 460f, OffsetTop = -170f, OffsetBottom = 170f,
-            Visible = false,
+            OffsetLeft = -460f, OffsetRight = 460f, OffsetTop = -195f, OffsetBottom = 195f,
         };
         CasinoUiTheme.StylePanel(box, CasinoUiTheme.Gold, marginH: 28, marginV: 22, bgAlpha: 0.98f);
-        panel.AddChild(box);
-        replaceBox = box;
+        backdrop.AddChild(box);
 
         var col = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         col.AddThemeConstantOverride("separation", 18);
@@ -112,30 +197,37 @@ public partial class SlotMachineUI : CanvasLayer
             HorizontalAlignment = HorizontalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        replacePrompt.AddThemeFontSizeOverride("font_size", 23);
+        replacePrompt.AddThemeFontSizeOverride("font_size", 22);
         replacePrompt.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
         replacePrompt.AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
         CasinoUiTheme.ApplyOutline(replacePrompt, 4);
         col.AddChild(replacePrompt);
 
-        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        row.AddThemeConstantOverride("separation", 16);
-        col.AddChild(row);
+        var slotsRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        slotsRow.AddThemeConstantOverride("separation", 18);
+        col.AddChild(slotsRow);
 
-        replaceSlot1Button = MakeReplaceButton(row, () => ConfirmReplace(0), UiTone.Cyan);
-        replaceSlot2Button = MakeReplaceButton(row, () => ConfirmReplace(1), UiTone.Purple);
-        discardWeaponButton = MakeReplaceButton(row, DiscardPending, UiTone.Slate);
+        replaceSlot1Button = MakeReplaceButton(slotsRow, () => ConfirmReplace(0), UiTone.Cyan, 380f, 80f, 19);
+        replaceSlot2Button = MakeReplaceButton(slotsRow, () => ConfirmReplace(1), UiTone.Purple, 380f, 80f, 19);
+
+        var actionsRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        actionsRow.AddThemeConstantOverride("separation", 18);
+        col.AddChild(actionsRow);
+
+        backToReelsButton = MakeReplaceButton(actionsRow, BackToReels, UiTone.Gold, 250f, 54f, 19);
+        backToReelsButton.Text = "VOLTAR";
+        discardWeaponButton = MakeReplaceButton(actionsRow, DiscardPending, UiTone.Slate, 250f, 54f, 19);
         discardWeaponButton.Text = "DESCARTAR";
     }
 
-    static Button MakeReplaceButton(Container parent, System.Action onPressed, UiTone tone)
+    static Button MakeReplaceButton(Container parent, System.Action onPressed, UiTone tone, float minWidth, float minHeight, int fontSize)
     {
         var b = new Button
         {
-            CustomMinimumSize = new Vector2(265f, 80f),
+            CustomMinimumSize = new Vector2(minWidth, minHeight),
             FocusMode = Control.FocusModeEnum.None,
         };
-        CasinoUiTheme.StyleButton(b, tone, fontSize: 19, minHeight: 80f);
+        CasinoUiTheme.StyleButton(b, tone, fontSize: fontSize, minHeight: minHeight);
         b.Pressed += onPressed;
         parent.AddChild(b);
         return b;
@@ -151,42 +243,159 @@ public partial class SlotMachineUI : CanvasLayer
     {
         if (panel == null || !panel.Visible || !e.IsActionPressed("ui_cancel")) return;
         GetViewport().SetInputAsHandled(); // impede o PauseMenu de abrir por cima durante giro/escolha
+        if (phase == ModalPhase.Idle)
+            CloseImmediate();
+        else if (phase == ModalPhase.Replacing)
+            BackToReels();
     }
 
-    /// <summary>Sem estação (máquina antiga da arena/sandbox): custa 1 ficha.</summary>
+    /// <summary>Abre o modal em estado inicial sem cobrar fichas; sem estação (arena/sandbox), custa 1 ficha.</summary>
     public void Open(LoungeStation fromStation = null)
     {
         var gm = GameManager.Instance;
-        if (panel.Visible || WeaponPool == null || WeaponPool.Count == 0) return;
+        if (gm == null || panel == null || !IsInstanceValid(panel) || panel.Visible || WeaponPool == null || WeaponPool.Count == 0) return;
         if (fromStation != null ? !fromStation.CanInteract(gm.Chips) : gm.Chips <= 0) return;
-        bool paid = fromStation != null ? fromStation.TryPay() : gm.TrySpendChip();
-        if (!paid) return;
-        gm.SaveLoungeCheckpoint(); // giro pago: o gasto fica salvo mesmo se fechar durante a animação
 
-        gm.SetPaused(true);
+        activeStation = fromStation;
         pendingWeapon = null;
         if (replaceBox != null) replaceBox.Visible = false;
+
+        gm.SetPaused(true);
         panel.Visible = true;
+        ShowIdle();
+    }
+
+    int CurrentCost => activeStation != null && IsInstanceValid(activeStation) ? activeStation.Cost : 1;
+
+    bool CanAffordSpin()
+    {
+        var gm = GameManager.Instance;
+        if (gm == null) return false;
+        return activeStation != null && IsInstanceValid(activeStation)
+            ? activeStation.CanInteract(gm.Chips)
+            : gm.Chips > 0;
+    }
+
+    void RefreshChipsInfo()
+    {
+        var gm = GameManager.Instance;
+        int chips = gm != null ? gm.Chips : 0;
+        int cost = CurrentCost;
+        string costText = cost == 1 ? "1 FICHA" : $"{cost} FICHAS";
+        infoLabel.Text = $"FICHAS: {chips}   ·   CUSTO: {costText}";
+    }
+
+    void ShowIdle()
+    {
+        phase = ModalPhase.Idle;
+        RefreshChipsInfo();
+        for (int i = 0; i < 3; i++)
+        {
+            icons[i].Visible = false;
+            colors[i].Visible = false;
+            ApplyCenteredLabelLayout(i, 56);
+            labels[i].AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
+            labels[i].Text = "?";
+            buttons[i].Disabled = true;
+        }
+
+        int cost = CurrentCost;
+        string costText = cost == 1 ? "1 FICHA" : $"{cost} FICHAS";
+        resultText.Text = "Sorteie 3 armas e escolha 1 para equipar ou evoluir.";
+        spinButton.Text = $"GIRAR ({costText})";
+        spinButton.Visible = true;
+        spinButton.Disabled = !CanAffordSpin();
+        exitButton.Visible = true;
+        exitButton.Disabled = false;
+        declineButton.Visible = false;
+        declineButton.Disabled = true;
+    }
+
+    void OnSpinPressed()
+    {
+        if (phase != ModalPhase.Idle) return;
+        var gm = GameManager.Instance;
+        if (gm == null) return;
+
+        bool paid;
+        if (activeStation != null)
+        {
+            if (!IsInstanceValid(activeStation)) return;
+            paid = activeStation.TryPay(); // cobra as fichas, contabiliza o uso e salva o checkpoint 1 única vez
+        }
+        else
+        {
+            paid = gm.TrySpendChip();
+            if (paid) gm.SaveLoungeCheckpoint();
+        }
+        if (!paid) return;
+
+        RefreshChipsInfo();
         Spin();
+    }
+
+    public const float EquippedWeaponRollWeight = 1.3f;
+
+    float[] BuildPoolWeights(IReadOnlyList<WeaponData> pool)
+    {
+        var weights = new float[pool.Count];
+        bool hasWs = WeaponSystem != null && IsInstanceValid(WeaponSystem);
+        for (int i = 0; i < pool.Count; i++)
+        {
+            var owned = hasWs ? WeaponSystem.Find(pool[i]) : null;
+            weights[i] = owned != null && owned.Level < WeaponInstance.MaxLevel ? EquippedWeaponRollWeight : 1f;
+        }
+        return weights;
+    }
+
+    List<WeaponData> BuildEligiblePool()
+    {
+        var eligible = new List<WeaponData>(WeaponPool.Count);
+        bool hasWs = WeaponSystem != null && IsInstanceValid(WeaponSystem);
+        for (int i = 0; i < WeaponPool.Count; i++)
+        {
+            var w = WeaponPool[i];
+            if (w == null) continue;
+            var owned = hasWs ? WeaponSystem.Find(w) : null;
+            if (owned != null && owned.Level >= WeaponInstance.MaxLevel) continue;
+            eligible.Add(w);
+        }
+        if (eligible.Count > 0) return eligible;
+
+        // Fallback caso todas as armas do pool já estejam no nível máximo (Nv 10).
+        for (int i = 0; i < WeaponPool.Count; i++)
+            if (WeaponPool[i] != null) eligible.Add(WeaponPool[i]);
+        return eligible;
     }
 
     async void Spin()
     {
+        phase = ModalPhase.Spinning;
+        spinButton.Visible = false;
+        exitButton.Visible = false;
+        declineButton.Visible = true;
         SetButtons(false);
         resultText.Text = "Girando...";
         AudioManager.Instance?.StartSlotSpin();
 
+        var eligiblePool = BuildEligiblePool();
+        var weights = BuildPoolWeights(eligiblePool);
         // Sorte (Tabela A) decide o tier ANTES da animação; os rolos só exibem o resultado.
         int tier = LuckTables.RollWeaponTier(MetaProgress.LuckLevel, RunState.Rng);
-        reels = WeaponSlotRoll.BuildReels(new List<WeaponData>(WeaponPool), tier, RunState.Rng);
+        reels = WeaponSlotRoll.BuildReels(eligiblePool, tier, RunState.Rng, weights);
 
         for (float t = 0f; t < SpinDuration; t += SpinTick)
         {
-            for (int i = 0; i < 3; i++) ShowReel(i, RandomWeapon());
-            await ToSignal(GetTree().CreateTimer(SpinTick), SceneTreeTimer.SignalName.Timeout);
+            for (int i = 0; i < 3; i++) ShowReel(i, RandomWeapon(eligiblePool));
+            var tree = GetTree();
+            if (tree == null) return;
+            await ToSignal(tree.CreateTimer(SpinTick), SceneTreeTimer.SignalName.Timeout);
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
         }
 
-        for (int i = 0; i < 3; i++) ShowReel(i, reels[i]);
+        if (!IsInstanceValid(this) || !IsInsideTree() || panel == null || !IsInstanceValid(panel)) return;
+
+        for (int i = 0; i < 3; i++) ShowReel(i, reels[i], finalResult: true);
         AudioManager.Instance?.StopSlotSpin();
 
         bool jackpot = SlotRules.IsJackpot(reels);
@@ -197,14 +406,13 @@ public partial class SlotMachineUI : CanvasLayer
             JackpotFx();
         }
         else AudioManager.Instance?.PlaySlotWin();
+        phase = ModalPhase.Choosing;
         SetButtons(true);
-        choosing = true;
     }
 
     void Choose(int index)
     {
-        if (!choosing) return;
-        choosing = false;
+        if (phase != ModalPhase.Choosing || WeaponSystem == null || !IsInstanceValid(WeaponSystem)) return;
         SetButtons(false);
 
         var chosen = reels[index];
@@ -213,19 +421,34 @@ public partial class SlotMachineUI : CanvasLayer
 
         if (WeaponSystem.NeedsSlotReplacement(chosen))
         {
+            phase = ModalPhase.Replacing;
             ShowReplacementModal(chosen, matches, levels);
             return;
         }
 
-        bool owned = WeaponSystem.Find(chosen) != null;
+        var existing = WeaponSystem.Find(chosen);
+        bool owned = existing != null;
+        int before = owned ? existing.Level : 0;
         WeaponSystem.AddOrUpgrade(chosen, levels);
         GameManager.Instance?.SaveLoungeCheckpoint();
 
-        int now = WeaponSystem.Find(chosen).Level;
+        var after = WeaponSystem.Find(chosen);
+        int now = after != null ? after.Level : before;
+        int gained = now - before;
         string golden = now >= WeaponInstance.MaxLevel ? " (ARMA DOURADA!)" : "";
-        resultText.Text = owned
-            ? $"{chosen.WeaponName} x{matches}: +{levels} nível(is)! Agora Nv {now}{golden}"
-            : $"{chosen.WeaponName} x{matches}: EQUIPADA no Slot {WeaponSystem.Weapons.Count} (Nv {now})!";
+        if (!owned)
+        {
+            resultText.Text = $"{chosen.WeaponName} x{matches}: EQUIPADA no Slot {WeaponSystem.Weapons.Count} (Nv {now})!";
+        }
+        else if (gained <= 0)
+        {
+            resultText.Text = $"{chosen.WeaponName} já está no nível máximo (Nv {now})!";
+        }
+        else
+        {
+            string lvlWord = gained == 1 ? "nível" : "níveis";
+            resultText.Text = $"{chosen.WeaponName} x{matches}: +{gained} {lvlWord}! Agora Nv {now}{golden}";
+        }
         CloseLater();
     }
 
@@ -237,15 +460,27 @@ public partial class SlotMachineUI : CanvasLayer
 
         var s1 = WeaponSystem.Weapons[0];
         var s2 = WeaponSystem.Weapons[1];
-        replacePrompt.Text = $"2 SLOTS OCUPADOS!\n{chosen.WeaponName} x{matches} (Nv {levels})\nSubstituir Slot 1, Slot 2 ou Descartar?";
-        replaceSlot1Button.Text = $"SUBSTITUIR SLOT 1\n{s1.Data.WeaponName} (Nv {s1.Level})";
-        replaceSlot2Button.Text = $"SUBSTITUIR SLOT 2\n{s2.Data.WeaponName} (Nv {s2.Level})";
+        int newLv1 = WeaponSystem.InheritedSwapLevel(s1.Level, levels);
+        int newLv2 = WeaponSystem.InheritedSwapLevel(s2.Level, levels);
+        replacePrompt.Text = $"2 SLOTS OCUPADOS! {chosen.WeaponName} x{matches} (base Nv {levels})\nHerança parcial: a nova arma herda metade do nível da substituída!";
+        replaceSlot1Button.Text = $"SUBSTITUIR SLOT 1\n{s1.Data.WeaponName} (Nv {s1.Level}) → Nv {newLv1}";
+        replaceSlot2Button.Text = $"SUBSTITUIR SLOT 2\n{s2.Data.WeaponName} (Nv {s2.Level}) → Nv {newLv2}";
         replaceBox.Visible = true;
+    }
+
+    void BackToReels()
+    {
+        if (phase != ModalPhase.Replacing) return;
+        AudioManager.Instance?.PlaySelect();
+        pendingWeapon = null;
+        replaceBox.Visible = false;
+        phase = ModalPhase.Choosing;
+        SetButtons(true);
     }
 
     void ConfirmReplace(int slotIndex)
     {
-        if (pendingWeapon == null) return;
+        if (phase != ModalPhase.Replacing || pendingWeapon == null || WeaponSystem == null || !IsInstanceValid(WeaponSystem)) return;
         string oldName = slotIndex < WeaponSystem.Weapons.Count ? WeaponSystem.Weapons[slotIndex].Data.WeaponName : $"Slot {slotIndex + 1}";
         var w = pendingWeapon;
         int matches = pendingMatches;
@@ -254,14 +489,15 @@ public partial class SlotMachineUI : CanvasLayer
         replaceBox.Visible = false;
 
         WeaponSystem.ReplaceSlot(slotIndex, w, levels);
+        int finalLevel = slotIndex < WeaponSystem.Weapons.Count ? WeaponSystem.Weapons[slotIndex].Level : levels;
         GameManager.Instance?.SaveLoungeCheckpoint();
-        resultText.Text = $"Slot {slotIndex + 1} ({oldName}) substituído por {w.WeaponName} x{matches} (Nv {levels})!";
+        resultText.Text = $"Slot {slotIndex + 1} ({oldName}) substituído por {w.WeaponName} x{matches} (Nv {finalLevel})!";
         CloseLater();
     }
 
     void DiscardPending()
     {
-        if (pendingWeapon == null) return;
+        if (phase != ModalPhase.Replacing || pendingWeapon == null) return;
         var w = pendingWeapon;
         pendingWeapon = null;
         replaceBox.Visible = false;
@@ -271,18 +507,38 @@ public partial class SlotMachineUI : CanvasLayer
 
     void Decline()
     {
-        if (!choosing) return;
-        choosing = false;
+        if (phase != ModalPhase.Choosing) return;
         SetButtons(false);
         resultText.Text = "Giro recusado. Suas armas continuam as mesmas.";
         CloseLater();
     }
 
+    void CloseImmediate()
+    {
+        if (!IsInstanceValid(this) || !IsInsideTree()) return;
+        if (phase != ModalPhase.Idle) return;
+        AudioManager.Instance?.StopSlotSpin();
+        phase = ModalPhase.Closed;
+        activeStation = null;
+        pendingWeapon = null;
+        if (replaceBox != null) replaceBox.Visible = false;
+        if (panel != null && IsInstanceValid(panel)) panel.Visible = false;
+        GameManager.Instance?.SetPaused(false);
+    }
+
     async void CloseLater()
     {
-        await ToSignal(GetTree().CreateTimer(CloseDelay), SceneTreeTimer.SignalName.Timeout);
+        phase = ModalPhase.Closing;
+        var tree = GetTree();
+        if (tree == null) return;
+        await ToSignal(tree.CreateTimer(CloseDelay), SceneTreeTimer.SignalName.Timeout);
+        if (!IsInstanceValid(this) || !IsInsideTree()) return;
+        if (panel == null || !IsInstanceValid(panel) || !panel.Visible) return;
+        phase = ModalPhase.Closed;
+        activeStation = null;
+        pendingWeapon = null;
         panel.Visible = false;
-        GameManager.Instance.SetPaused(false);
+        GameManager.Instance?.SetPaused(false);
     }
 
     /// <summary>Jackpot: clarão dourado e confete saindo dos 3 rolos.</summary>
@@ -295,16 +551,86 @@ public partial class SlotMachineUI : CanvasLayer
         GameFeel.Burst(this, buttons[1].GetGlobalRect().GetCenter(), GameFeel.Cyan, 24, 620f, 1.0f, 14f);
     }
 
-    WeaponData RandomWeapon() => WeaponPool[RunState.Rng.Next(WeaponPool.Count)];
+    WeaponData RandomWeapon(IReadOnlyList<WeaponData> pool) =>
+        pool != null && pool.Count > 0 ? pool[RunState.Rng.Next(pool.Count)] : WeaponPool[RunState.Rng.Next(WeaponPool.Count)];
 
-    void ShowReel(int i, WeaponData w)
+    /// <summary>
+    /// Formata a linha de nível exibida sob o nome da arma no rolo final do Caça-níquel:
+    /// deixa claro o nível atual → novo nível (para arma equipada) ou o nível inicial/herdado (para arma nova).
+    /// </summary>
+    public static string FormatReelLevelLine(int ownedLevel, int rolledMatches, bool needsReplacement, int slot1Level, int slot2Level)
+    {
+        int gain = SlotRules.LevelsFor(rolledMatches);
+        if (ownedLevel >= WeaponInstance.MaxLevel)
+            return $"Nv {ownedLevel} (MÁX)";
+        if (ownedLevel > 0)
+        {
+            int nextLv = Mathf.Min(WeaponInstance.MaxLevel, ownedLevel + gain);
+            int diff = nextLv - ownedLevel;
+            return nextLv >= WeaponInstance.MaxLevel
+                ? $"Nv {ownedLevel} → Nv {nextLv} ★ (+{diff})"
+                : $"Nv {ownedLevel} → Nv {nextLv} (+{diff})";
+        }
+        if (needsReplacement)
+        {
+            int lv1 = WeaponSystem.InheritedSwapLevel(slot1Level, gain);
+            int lv2 = WeaponSystem.InheritedSwapLevel(slot2Level, gain);
+            if (lv1 == lv2)
+                return lv1 > gain ? $"Nova · Nv {lv1} (herda)" : $"Nova · Nv {lv1}";
+            int lo = Mathf.Min(lv1, lv2);
+            int hi = Mathf.Max(lv1, lv2);
+            return $"Nova · Nv {lo} ou {hi}";
+        }
+        return rolledMatches > 1 ? $"Nova · Nv {gain} ({rolledMatches}x)" : $"Nova · Nv {gain}";
+    }
+
+    void ShowReel(int i, WeaponData w, bool finalResult = false)
     {
         var tex = LoadTexture(WeaponFramePath(w));
         icons[i].Texture = tex;
         icons[i].Visible = tex != null;
-        colors[i].Color = tex != null ? new Color(0.10f, 0.06f, 0.16f, 0.92f) : w.ProjectileColor;
-        labels[i].AddThemeColorOverride("font_color", tex != null ? Colors.White : Colors.Black);
-        labels[i].Text = w.WeaponName;
+        colors[i].Visible = false;
+
+        if (tex != null) ApplyWeaponLabelLayout(i);
+        else ApplyCenteredLabelLayout(i, 22);
+
+        bool hasWs = WeaponSystem != null && IsInstanceValid(WeaponSystem);
+        var owned = hasWs ? WeaponSystem.Find(w) : null;
+        if (!finalResult)
+        {
+            if (owned != null && owned.Level >= WeaponInstance.MaxLevel)
+            {
+                labels[i].AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
+                labels[i].Text = $"{w.WeaponName}\nNv {owned.Level} (MÁX)";
+            }
+            else if (owned != null)
+            {
+                labels[i].AddThemeColorOverride("font_color", CasinoUiTheme.Cyan);
+                labels[i].Text = $"{w.WeaponName}\nNv {owned.Level}";
+            }
+            else
+            {
+                labels[i].AddThemeColorOverride("font_color", Colors.White);
+                labels[i].Text = $"{w.WeaponName}\nNova";
+            }
+            return;
+        }
+
+        int matches = SlotRules.CountMatches(reels, w);
+        bool needsReplace = hasWs && WeaponSystem.NeedsSlotReplacement(w);
+        int s1Lv = hasWs && WeaponSystem.Weapons.Count > 0 ? WeaponSystem.Weapons[0].Level : 1;
+        int s2Lv = hasWs && WeaponSystem.Weapons.Count > 1 ? WeaponSystem.Weapons[1].Level : 1;
+        int ownedLv = owned != null ? owned.Level : 0;
+        string levelLine = FormatReelLevelLine(ownedLv, matches, needsReplace, s1Lv, s2Lv);
+
+        if (owned != null && (owned.Level >= WeaponInstance.MaxLevel || owned.Level + SlotRules.LevelsFor(matches) >= WeaponInstance.MaxLevel))
+            labels[i].AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
+        else if (owned != null)
+            labels[i].AddThemeColorOverride("font_color", CasinoUiTheme.Cyan);
+        else
+            labels[i].AddThemeColorOverride("font_color", Colors.White);
+
+        labels[i].Text = $"{w.WeaponName}\n{levelLine}";
     }
 
     public static string WeaponFramePath(WeaponData w)
@@ -342,10 +668,7 @@ public partial class SlotMachineUI : CanvasLayer
     void SetButtons(bool on)
     {
         for (int i = 0; i < 3; i++)
-        {
             buttons[i].Disabled = !on;
-            colors[i].Modulate = new Color(1f, 1f, 1f, on ? 1f : 0.6f);
-        }
         declineButton.Disabled = !on;
     }
 }

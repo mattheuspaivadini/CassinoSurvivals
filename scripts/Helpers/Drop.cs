@@ -187,7 +187,9 @@ public partial class Drop : Node2D
         switch (type)
         {
             case DropType.Chip: GameManager.Instance?.AddChips(Mathf.Max(1, (int)value)); break;
-            case DropType.Heal: player?.Heal(value); break;
+            case DropType.Heal:
+                if (player != null) player.Heal(DropManager.ComputeCommonHealAmount(player.MaxHp));
+                break;
             case DropType.Points: GameManager.Instance?.AddScore((int)value); break;
             case DropType.Drink: RunState.Consume((DrinkType)(int)value); break;
         }

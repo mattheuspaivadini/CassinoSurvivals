@@ -7,6 +7,8 @@ using Godot;
 /// </summary>
 public static class ControlsGuideUI
 {
+    const string ResetTutorialButtonName = "ResetTutorialButton";
+
     public static VBoxContainer Build(
         Action onBack,
         string backLabel = "VOLTAR  (ESC)",
@@ -38,6 +40,7 @@ public static class ControlsGuideUI
 
         AddKeyRow(leftCol, "WASD / Setas", "Mover pela arena");
         AddKeyRow(leftCol, "ESPAÇO", "Dash (atravessa inimigos sem travar)");
+        AddKeyRow(leftCol, "Z / X / C", "Usar bebida guardada (Cura / Dano / Vel.)");
         AddKeyRow(leftCol, "T", "Alternar Mira Automática / Mouse");
         AddKeyRow(leftCol, "R", "Recarregar arma manualmente");
         AddKeyRow(leftCol, "1 / 2 · Scroll", "Trocar entre os 2 Slots de Arma");
@@ -70,7 +73,7 @@ public static class ControlsGuideUI
         rightCol.AddChild(CasinoUiTheme.MakeSectionHeader("SALA DE DESCANSO (4 ESTAÇÕES)", CasinoUiTheme.Magenta, 19));
 
         AddIconInfoRow(rightCol, "res://assets/molduras/bar/cura.png", "Balcão do Bar · 1 Ficha",
-            "Escolhe Bebida de Cura, Dano (30s) ou Velocidade (30s).",
+            "Guarde até 1 de cada bebida e ative no combate com [Z], [X] ou [C].",
             CasinoUiTheme.Magenta);
         AddIconInfoRow(rightCol, "res://assets/molduras/o_que/dano.png", "Melhorias · 1 Ficha",
             "Bônus permanente na run (5% a 30%) para Jogador ou Arma.",
@@ -79,7 +82,7 @@ public static class ControlsGuideUI
             "Sorteia 3 rolos entre as 8 armas (1x=+1, 2x=+2, 3x=+3 níveis).",
             CasinoUiTheme.Gold);
         AddIconInfoRow(rightCol, "res://assets/molduras/roleta/777.png", "Mesa de Roleta · 4–5 Fichas",
-            "Escolhe 1 de 2 Passivas Únicas (máx. 1 por sala).",
+            "Escolhe 1 de 3 Passivas Únicas (máx. 1 por sala).",
             CasinoUiTheme.PurpleAccent);
 
         // Rodapé com botões chanfrados
@@ -102,15 +105,16 @@ public static class ControlsGuideUI
         {
             var resetBtn = new Button
             {
+                Name = ResetTutorialButtonName,
                 Text = "REVER TUTORIAL NA PRÓXIMA RUN",
                 CustomMinimumSize = new Vector2(360f, 52f),
             };
             CasinoUiTheme.StyleButton(resetBtn, UiTone.Purple, fontSize: 18, minHeight: 52f);
+            RefreshTutorialResetButton(resetBtn, justReactivated: false);
             resetBtn.Pressed += () =>
             {
                 OnboardingGuide.ResetForNextRun();
-                resetBtn.Text = "TUTORIAL REATIVADO!";
-                resetBtn.Disabled = true;
+                RefreshTutorialResetButton(resetBtn, justReactivated: true);
             };
             footerRow.AddChild(resetBtn);
         }
@@ -125,6 +129,25 @@ public static class ControlsGuideUI
         footerRow.AddChild(backBtn);
 
         return root;
+    }
+
+    /// <summary>Atualiza o botão de reativar tutorial conforme OnboardingGuide.Completed.</summary>
+    public static void RefreshTutorialResetButton(Control guideContainer)
+    {
+        if (guideContainer == null || !GodotObject.IsInstanceValid(guideContainer)) return;
+        var resetBtn = guideContainer as Button
+            ?? guideContainer.FindChild(ResetTutorialButtonName, recursive: true, owned: false) as Button;
+        RefreshTutorialResetButton(resetBtn, justReactivated: false);
+    }
+
+    static void RefreshTutorialResetButton(Button resetBtn, bool justReactivated)
+    {
+        if (resetBtn == null || !GodotObject.IsInstanceValid(resetBtn)) return;
+        bool canReset = OnboardingGuide.Completed;
+        resetBtn.Disabled = !canReset;
+        resetBtn.Text = canReset
+            ? "REVER TUTORIAL NA PRÓXIMA RUN"
+            : justReactivated ? "TUTORIAL REATIVADO!" : "TUTORIAL ATIVO NA PRÓXIMA RUN";
     }
 
     static void AddKeyRow(Container parent, string key, string desc)

@@ -77,7 +77,7 @@ size = Vector2(240, 60)
 [sub_resource type="RectangleShape2D" id="rect_12"]
 size = Vector2(210, 150)
 
-[node name="Fase2" type="Node2D" unique_id=1205867954]
+[node name="Fase1" type="Node2D" unique_id=1205867954]
 script = ExtResource("s_arena")
 HalfExtents = Vector2(22, 26)
 
@@ -113,7 +113,6 @@ z_index = 1
 texture_filter = 1
 texture_repeat = 2
 position = Vector2(0, 1010)
-rotation = 0.11509012
 scale = Vector2(3.75, 3.75)
 texture = ExtResource("t_blue")
 region_enabled = true
@@ -1166,7 +1165,7 @@ region_enabled = true
 region_rect = Rect2(752, 17, 19, 42)
 
 [node name="SlotCol_WA" type="StaticBody2D" parent="Obstacles" unique_id=1551176663 groups=["solid"]]
-position = Vector2(-1262, -880)
+position = Vector2(-1262, -895)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/SlotCol_WA" unique_id=456599947]
@@ -1195,38 +1194,8 @@ texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(752, 17, 19, 42)
 
-[node name="SlotCol_WB" type="StaticBody2D" parent="Obstacles" unique_id=1291377751 groups=["solid"]]
-position = Vector2(-1262, 260)
-collision_mask = 0
-
-[node name="Shape" type="CollisionShape2D" parent="Obstacles/SlotCol_WB" unique_id=1975099291]
-shape = SubResource("rect_n2")
-
-[node name="S0" type="Sprite2D" parent="Obstacles/SlotCol_WB" unique_id=1036812502]
-texture_filter = 1
-position = Vector2(0, -140)
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(752, 17, 19, 42)
-
-[node name="S1" type="Sprite2D" parent="Obstacles/SlotCol_WB" unique_id=231217820]
-texture_filter = 1
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(784, 17, 19, 42)
-
-[node name="S2" type="Sprite2D" parent="Obstacles/SlotCol_WB" unique_id=277520563]
-texture_filter = 1
-position = Vector2(0, 140)
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(752, 17, 19, 42)
-
 [node name="SlotCol_EA" type="StaticBody2D" parent="Obstacles" unique_id=1117975228 groups=["solid"]]
-position = Vector2(1262, -880)
+position = Vector2(1262, -895)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/SlotCol_EA" unique_id=1951860145]
@@ -1258,41 +1227,8 @@ flip_h = true
 region_enabled = true
 region_rect = Rect2(752, 17, 19, 42)
 
-[node name="SlotCol_EB" type="StaticBody2D" parent="Obstacles" unique_id=1385004958 groups=["solid"]]
-position = Vector2(1262, 260)
-collision_mask = 0
-
-[node name="Shape" type="CollisionShape2D" parent="Obstacles/SlotCol_EB" unique_id=740674492]
-shape = SubResource("rect_n2")
-
-[node name="S0" type="Sprite2D" parent="Obstacles/SlotCol_EB" unique_id=1342984972]
-texture_filter = 1
-position = Vector2(0, -140)
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-flip_h = true
-region_enabled = true
-region_rect = Rect2(752, 17, 19, 42)
-
-[node name="S1" type="Sprite2D" parent="Obstacles/SlotCol_EB" unique_id=2104363809]
-texture_filter = 1
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-flip_h = true
-region_enabled = true
-region_rect = Rect2(784, 17, 19, 42)
-
-[node name="S2" type="Sprite2D" parent="Obstacles/SlotCol_EB" unique_id=612091368]
-texture_filter = 1
-position = Vector2(0, 140)
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-flip_h = true
-region_enabled = true
-region_rect = Rect2(752, 17, 19, 42)
-
 [node name="BarTable_W" type="StaticBody2D" parent="Obstacles" unique_id=215323802 groups=["solid"]]
-position = Vector2(-1180, 850)
+position = Vector2(-1180, 280)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/BarTable_W" unique_id=148466711]
@@ -1343,31 +1279,8 @@ texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(836, 276, 6, 10)
 
-[node name="Sofa_W" type="StaticBody2D" parent="Obstacles" unique_id=1719102827 groups=["solid"]]
-position = Vector2(-1100, 1450)
-collision_mask = 0
-
-[node name="Shape" type="CollisionShape2D" parent="Obstacles/Sofa_W" unique_id=16442973]
-shape = SubResource("rect_n4")
-
-[node name="Sofa" type="Sprite2D" parent="Obstacles/Sofa_W" unique_id=1662498075]
-texture_filter = 1
-scale = Vector2(4.6, 4.6)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(657, 262, 31, 26)
-
-[node name="Barrel" type="Sprite2D" parent="Obstacles/Sofa_W" unique_id=1163055343]
-z_index = 1
-texture_filter = 1
-position = Vector2(100, 8)
-scale = Vector2(3.6, 3.6)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(625, 300, 14, 19)
-
 [node name="BarTable_E" type="StaticBody2D" parent="Obstacles" unique_id=883006387 groups=["solid"]]
-position = Vector2(1180, 850)
+position = Vector2(1180, 280)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/BarTable_E" unique_id=487209800]
@@ -1418,84 +1331,8 @@ texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(836, 276, 6, 10)
 
-[node name="Sofa_E" type="StaticBody2D" parent="Obstacles" unique_id=576328897 groups=["solid"]]
-position = Vector2(1100, 1450)
-collision_mask = 0
-
-[node name="Shape" type="CollisionShape2D" parent="Obstacles/Sofa_E" unique_id=2135682535]
-shape = SubResource("rect_n4")
-
-[node name="Sofa" type="Sprite2D" parent="Obstacles/Sofa_E" unique_id=1434172393]
-texture_filter = 1
-scale = Vector2(4.6, 4.6)
-texture = ExtResource("t_jephed")
-flip_h = true
-region_enabled = true
-region_rect = Rect2(657, 262, 31, 26)
-
-[node name="Barrel" type="Sprite2D" parent="Obstacles/Sofa_E" unique_id=1233648887]
-z_index = 1
-texture_filter = 1
-position = Vector2(-100, 8)
-scale = Vector2(3.6, 3.6)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(625, 300, 14, 19)
-
-[node name="SouthTable_W0" type="StaticBody2D" parent="Obstacles" unique_id=135713550 groups=["solid"]]
-position = Vector2(-420, 1480)
-collision_mask = 0
-
-[node name="Shape" type="CollisionShape2D" parent="Obstacles/SouthTable_W0" unique_id=1944098704]
-shape = SubResource("rect_n3")
-
-[node name="Stool0" type="Sprite2D" parent="Obstacles/SouthTable_W0" unique_id=2054080543]
-z_index = 1
-texture_filter = 1
-position = Vector2(-62, 26)
-scale = Vector2(3.6, 3.6)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(642, 269, 13, 19)
-
-[node name="Stool1" type="Sprite2D" parent="Obstacles/SouthTable_W0" unique_id=2132182810]
-z_index = 1
-texture_filter = 1
-position = Vector2(62, 26)
-scale = Vector2(3.6, 3.6)
-texture = ExtResource("t_jephed")
-flip_h = true
-region_enabled = true
-region_rect = Rect2(642, 269, 13, 19)
-
-[node name="Table" type="Sprite2D" parent="Obstacles/SouthTable_W0" unique_id=1237728495]
-texture_filter = 1
-position = Vector2(0, -6)
-scale = Vector2(6, 6)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(624, 268, 16, 20)
-
-[node name="CockA" type="Sprite2D" parent="Obstacles/SouthTable_W0" unique_id=1985329142]
-z_index = 2
-texture_filter = 1
-position = Vector2(-18, -28)
-scale = Vector2(3, 3)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(821, 274, 6, 11)
-
-[node name="Glass" type="Sprite2D" parent="Obstacles/SouthTable_W0" unique_id=387087586]
-z_index = 2
-texture_filter = 1
-position = Vector2(18, -28)
-scale = Vector2(3, 3)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(821, 241, 7, 10)
-
 [node name="SouthTable_W1" type="StaticBody2D" parent="Obstacles" unique_id=388015328 groups=["solid"]]
-position = Vector2(-820, 1480)
+position = Vector2(-1020, 1480)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/SouthTable_W1" unique_id=2106317646]
@@ -1546,60 +1383,8 @@ texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(821, 241, 7, 10)
 
-[node name="SouthTable_E0" type="StaticBody2D" parent="Obstacles" unique_id=295129316 groups=["solid"]]
-position = Vector2(420, 1480)
-collision_mask = 0
-
-[node name="Shape" type="CollisionShape2D" parent="Obstacles/SouthTable_E0" unique_id=1717315449]
-shape = SubResource("rect_n3")
-
-[node name="Stool0" type="Sprite2D" parent="Obstacles/SouthTable_E0" unique_id=462896398]
-z_index = 1
-texture_filter = 1
-position = Vector2(-62, 26)
-scale = Vector2(3.6, 3.6)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(642, 269, 13, 19)
-
-[node name="Stool1" type="Sprite2D" parent="Obstacles/SouthTable_E0" unique_id=1106140383]
-z_index = 1
-texture_filter = 1
-position = Vector2(62, 26)
-scale = Vector2(3.6, 3.6)
-texture = ExtResource("t_jephed")
-flip_h = true
-region_enabled = true
-region_rect = Rect2(642, 269, 13, 19)
-
-[node name="Table" type="Sprite2D" parent="Obstacles/SouthTable_E0" unique_id=1357893711]
-texture_filter = 1
-position = Vector2(0, -6)
-scale = Vector2(6, 6)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(624, 268, 16, 20)
-
-[node name="CockA" type="Sprite2D" parent="Obstacles/SouthTable_E0" unique_id=2104082016]
-z_index = 2
-texture_filter = 1
-position = Vector2(-18, -28)
-scale = Vector2(3, 3)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(821, 274, 6, 11)
-
-[node name="Glass" type="Sprite2D" parent="Obstacles/SouthTable_E0" unique_id=1988196234]
-z_index = 2
-texture_filter = 1
-position = Vector2(18, -28)
-scale = Vector2(3, 3)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(821, 241, 7, 10)
-
 [node name="SouthTable_E1" type="StaticBody2D" parent="Obstacles" unique_id=884215516 groups=["solid"]]
-position = Vector2(820, 1480)
+position = Vector2(1020, 1480)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/SouthTable_E1" unique_id=1441853759]
@@ -2393,60 +2178,6 @@ scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(674, 296, 13, 24)
-
-[node name="NSuit_E6" type="Sprite2D" parent="Decor" unique_id=1318434852]
-z_index = -1
-texture_filter = 1
-position = Vector2(360, -1650)
-scale = Vector2(5.5, 5.5)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(817, 401, 14, 15)
-
-[node name="NSuit_E7" type="Sprite2D" parent="Decor" unique_id=264604098]
-z_index = -1
-texture_filter = 1
-position = Vector2(510, -1650)
-scale = Vector2(5.5, 5.5)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(834, 401, 12, 15)
-
-[node name="NSuit_E8" type="Sprite2D" parent="Decor" unique_id=152284866]
-z_index = -1
-texture_filter = 1
-position = Vector2(660, -1650)
-scale = Vector2(5.5, 5.5)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(801, 401, 14, 15)
-
-[node name="NSuit_E9" type="Sprite2D" parent="Decor" unique_id=1541893175]
-z_index = -1
-texture_filter = 1
-position = Vector2(810, -1650)
-scale = Vector2(5.5, 5.5)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(849, 401, 13, 15)
-
-[node name="NSuit_E10" type="Sprite2D" parent="Decor" unique_id=1631118188]
-z_index = -1
-texture_filter = 1
-position = Vector2(960, -1650)
-scale = Vector2(5.5, 5.5)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(817, 401, 14, 15)
-
-[node name="NSuit_E11" type="Sprite2D" parent="Decor" unique_id=782929150]
-z_index = -1
-texture_filter = 1
-position = Vector2(1110, -1650)
-scale = Vector2(5.5, 5.5)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(834, 401, 12, 15)
 
 [node name="Plant_NE2" type="Sprite2D" parent="Decor" unique_id=1136770697]
 z_index = 1
@@ -3294,7 +3025,7 @@ EliteType = ExtResource("8_res")
 BossType = ExtResource("9_res")
 DoorsRoot = NodePath("../../Doors")
 Exit = NodePath("../../Exit")
-StageLabel = "ATO 1 â€” FASE 1/5"
+StageLabel = "ATO 1 — FASE 1/5"
 
 [node name="Canvas_Static" type="CanvasLayer" parent="." unique_id=810205068]
 
@@ -3400,7 +3131,7 @@ ArrowTexture = ExtResource("t_tri")
 [node name="Canvas_EndScreen" type="CanvasLayer" parent="." unique_id=437545633]
 layer = 20
 script = ExtResource("25_scr")
-VictoryTitle = "FASE 1 CONCLUÃDA!"
+VictoryTitle = "FASE 1 CONCLUÍDA!"
 
 [node name="Panel" type="ColorRect" parent="Canvas_EndScreen" unique_id=88946437]
 anchors_preset = 15
@@ -3450,7 +3181,6 @@ offset_left = -190.0
 offset_top = 105.0
 offset_right = 190.0
 offset_bottom = 195.0
-flat = true
 
 [node name="Color" type="ColorRect" parent="Canvas_EndScreen/Panel/Restart" unique_id=850082856]
 layout_mode = 0

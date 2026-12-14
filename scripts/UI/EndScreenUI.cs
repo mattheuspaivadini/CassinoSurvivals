@@ -45,6 +45,7 @@ public partial class EndScreenUI : CanvasLayer
     {
         if (btn.GetNodeOrNull<ColorRect>("Color") is ColorRect legacyBg) legacyBg.Visible = false;
         if (btn.GetNodeOrNull<Label>("Label") is Label legacyLbl) legacyLbl.Visible = false;
+        btn.Flat = false;
         btn.Text = labelText;
         CasinoUiTheme.StyleButton(btn, tone, fontSize: 24, minHeight: 54f);
     }
@@ -65,7 +66,10 @@ public partial class EndScreenUI : CanvasLayer
     }
 
     // GameManager é autoload e sobrevive ao reload: desconecta para não chamar um nó liberado.
-    public override void _ExitTree() => GameManager.Instance.StateChanged -= OnStateChanged;
+    public override void _ExitTree()
+    {
+        if (GameManager.Instance != null) GameManager.Instance.StateChanged -= OnStateChanged;
+    }
 
     void OnStateChanged(int state)
     {
@@ -89,9 +93,11 @@ public partial class EndScreenUI : CanvasLayer
         string stageLabel = gm.CampaignActive
             ? $"Ato {CampaignRules.ForStage(gm.CurrentStage).Act} — Fase {gm.CurrentStage}/{CampaignRules.TotalStages}" + (gm.InLounge && !win ? " (Sala de Descanso)" : string.Empty)
             : "Arena Livre";
-        string cash = gm.CashedOutChips > 0
-            ? $" (inclui {gm.CashedOutChips} ficha(s) x ${GameManager.CashOutPerChip})"
-            : string.Empty;
+        var details = new List<string>(3);
+        if (gm.CashedOutChips > 0) details.Add($"{gm.CashedOutChips} ficha(s) x ${GameManager.CashOutPerChip}");
+        if (gm.ScoreDollarBonus > 0) details.Add($"+${gm.ScoreDollarBonus} dos pontos");
+        if (gm.HardcoreDollarBonus > 0) details.Add($"+${gm.HardcoreDollarBonus} Hardcore (+30%)");
+        string cash = details.Count > 0 ? $" ({string.Join(", ", details)})" : string.Empty;
         string hardcore = gm.IsHardcoreMode ? "   ·   MODO HARDCORE" : string.Empty;
 
         var sb = new StringBuilder(256);
@@ -164,5 +170,12 @@ public partial class EndScreenUI : CanvasLayer
         panel.AddChild(shop);
     }
 
-    void RefreshShop() => shop?.Refresh();
+    void RefreshShop()
+    {
+        if (shop == null) return;
+        var gm = GameManager.Instance;
+        bool hideShop = gm != null && (gm.EnemySandboxActive || gm.TutorialActive);
+        shop.Visible = !hideShop;
+        if (!hideShop) shop.Refresh();
+    }
 }

@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 /// <summary>
@@ -14,27 +15,31 @@ public static class MetaProgress
     public static readonly string[] Names = { "Vigor", "Arsenal", "Imortalidade", "Barman", "Sorte" };
     public static readonly string[] Descriptions =
     {
-        "+6% de HP máximo por nível",
+        "+8% de HP máximo por nível",
         "+5% de dano por nível",
-        "+10% de chance por nível de reviver 1x na partida",
+        "Revive 1x garantido (20%–65% HP + limpa projéteis)",
         "+8% de eficiência nas bebidas por nível",
-        "Melhora as chances dos caça-níqueis",
+        "Melhora caça-níqueis e +5%/nv drops de cura/bebida",
     };
-    // Custos do PDF por nível (Nv 1..5).
+    // Custos reequilibrados por nível (Nv 1..5, total $10.310).
     static readonly int[][] Costs =
     {
-        new[] { 100, 220, 400, 700, 1100 },
-        new[] { 120, 250, 480, 800, 1300 },
-        new[] { 180, 360, 650, 1100, 1750 },
-        new[] { 100, 200, 350, 600, 950 },
-        new[] { 150, 300, 550, 900, 1450 },
+        new[] { 80, 170, 310, 500, 740 },
+        new[] { 100, 210, 360, 580, 850 },
+        new[] { 150, 280, 460, 720, 1050 },
+        new[] { 70, 150, 260, 420, 600 },
+        new[] { 110, 220, 380, 620, 920 },
     };
+    static readonly float[] ReviveHpFractions = { 0f, 0.20f, 0.30f, 0.40f, 0.50f, 0.65f };
 
     /// <summary>Saldo salvo; carrega o arquivo na primeira leitura (antes só carregava ao ler um nível).</summary>
     public static int Dollars { get { Load(); return dollars; } private set => dollars = value; }
     static int dollars;
     static readonly int[] levels = new int[Names.Length];
     static bool loaded;
+
+    /// <summary>Impede gravação em user://meta.cfg durante --selfcheck.</summary>
+    public static bool SuppressDefaultDiskSave { get; set; }
 
     /// <summary>
     /// Modo Hardcore (issue #30): quando ativo, a meta-progressão da Loja Externa é ignorada durante a run
@@ -67,17 +72,19 @@ public static class MetaProgress
     /// <summary>Soma o ganho da partida ao saldo e salva.</summary>
     public static void Bank(int amount)
     {
+        if (amount <= 0) return;
         Load();
         Dollars += amount;
         Save();
     }
 
-    public static float HpMultiplier => HardcoreRun ? 1f : 1f + 0.06f * Level(Upgrade.Vigor);
+    public static float HpMultiplier => HardcoreRun ? 1f : 1f + 0.08f * Level(Upgrade.Vigor);
     public static float DamageBonus => HardcoreRun ? 0f : 0.05f * Level(Upgrade.Arsenal);
     public static float DamageMultiplier => 1f + DamageBonus;
-    public static float ReviveChance => HardcoreRun ? 0f : 0.1f * Level(Upgrade.Imortalidade);
-    /// <summary>Revive com 25% (Nv 1) até 50% (Nv 5) do HP.</summary>
-    public static float ReviveHpFraction => HardcoreRun ? 0f : 0.25f + 0.0625f * Mathf.Max(0, Level(Upgrade.Imortalidade) - 1);
+    public static float ReviveChance => HardcoreRun || Level(Upgrade.Imortalidade) <= 0 ? 0f : 1f;
+    /// <summary>Revive garantido com 20% (Nv 1) até 65% (Nv 5) do HP.</summary>
+    public static float ReviveHpFraction => HardcoreRun ? 0f : ReviveHpFractions[Math.Clamp(Level(Upgrade.Imortalidade), 0, MaxLevel)];
+    public static float FloorDropChanceMultiplier => HardcoreRun ? 1f : 1f + 0.05f * Level(Upgrade.Sorte);
 
     /// <summary>Linha das Tabelas A e B de Sorte (0..5). Único ponto de leitura: o Hardcore força 0 aqui.</summary>
     public static int LuckLevel => HardcoreRun ? 0 : Level(Upgrade.Sorte);
@@ -87,15 +94,60 @@ public static class MetaProgress
     {
         if (loaded) return;
         loaded = true;
-        var cfg = new ConfigFile();
-        if (cfg.Load(SavePath) != Error.Ok) return;
-        dollars = (int)cfg.GetValue("meta", "dollars", 0);
-        for (int i = 0; i < levels.Length; i++)
-            levels[i] = Mathf.Clamp((int)cfg.GetValue("upgrades", Names[i], 0), 0, MaxLevel);
+        LoadFrom(SavePath);
+    }
+
+    static int ReadInt(ConfigFile cfg, string section, string key, int fallback = 0)
+    {
+        try
+        {
+            Variant val = cfg.GetValue(section, key, fallback);
+            if (val.VariantType == Variant.Type.Int) return (int)val;
+            if (val.VariantType == Variant.Type.Float) return Mathf.RoundToInt((float)val);
+            return fallback;
+        }
+        catch
+        {
+            return fallback;
+        }
+    }
+
+    static void LoadFrom(string file)
+    {
+        try
+        {
+            var cfg = new ConfigFile();
+            if (cfg.Load(file) != Error.Ok) return;
+            dollars = Math.Max(0, ReadInt(cfg, "meta", "dollars", 0));
+            for (int i = 0; i < levels.Length; i++)
+                levels[i] = Mathf.Clamp(ReadInt(cfg, "upgrades", Names[i], 0), 0, MaxLevel);
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning($"[MetaProgress] Falha ao carregar '{file}', usando valores padrão: {e.Message}");
+            dollars = 0;
+            Array.Clear(levels, 0, levels.Length);
+        }
+    }
+
+    /// <summary>Zera o estado em memória e desliga a leitura do arquivo real (usado pelo SelfCheck).</summary>
+    public static void ResetMemoryForTest()
+    {
+        dollars = 0;
+        Array.Clear(levels, 0, levels.Length);
+        loaded = true;
+    }
+
+    /// <summary>Carrega um perfil de um arquivo específico (SelfCheck); caminho inexistente permanece zerado.</summary>
+    public static void LoadForTest(string path)
+    {
+        ResetMemoryForTest();
+        if (!string.IsNullOrEmpty(path)) LoadFrom(path);
     }
 
     static void Save()
     {
+        if (SuppressDefaultDiskSave) return;
         var cfg = new ConfigFile();
         cfg.SetValue("meta", "dollars", Dollars);
         for (int i = 0; i < levels.Length; i++) cfg.SetValue("upgrades", Names[i], levels[i]);
