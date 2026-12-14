@@ -82,36 +82,35 @@ A mira é **automática** por padrão (a arma dispara no inimigo mais próximo c
 Para avaliar rapidamente todas as funcionalidades sem depender de uma run completa:
 
 1. **Fluxo de 1º acesso (Onboarding):** clique em **JOGAR** no Menu Principal para ver a **Cutscene de abertura**, passar pela **Fase 0 (Tutorial interativo)** e entrar na **Fase 1** → **Sala de Descanso**. Ao sair para o menu e voltar, o botão **CONTINUAR** valida o sistema de autosave/checkpoint.
-2. **Testar qualquer inimigo, arma, passiva ou os 3 Chefes diretamente (Modo Sandbox):**
-   - No Menu Principal, clique em **Opções** (ou pressione **ESC** durante o jogo) e ative **Modo Desenvolvedor**.
-   - Volte ao Menu Principal e clique no botão **Sandbox** (que fica oculto por padrão para jogadores comuns).
-   - No painel do Sandbox você pode invocar qualquer inimigo (comum ou Dourado), enfrentar diretamente qualquer um dos **3 Chefes**, executar qualquer fase real (**F1–F15**), equipar todas as 8 armas, testar passivas/bebidas, ligar **God Mode**, **pausar tudo (`[P]`)** ou pausar separadamente **Inimigos/Spawns** e **Armas** (com persistência entre salas) e forçar **Trava de Fase / Fúria** dos chefes.
-3. **Almanaque, Loja Externa e Modo Hardcore:** explore o **Almanaque** (7 abas com pré-visualização animada ao vivo e recompensas em `$`), a **Loja Externa** (upgrades permanentes) e o **Modo Hardcore** no Menu Principal.
-4. **Testar novamente como 1º acesso (perfil limpo):** caso queira zerar saves, configurações e progresso para repetir o teste inicial, remova os arquivos da pasta de dados do usuário:
-   - **Windows:** `%APPDATA%\Godot\app_userdata\Cassino Survivals\`
-   - **Linux:** `~/.local/share/godot/app_userdata/Cassino Survivals/`
+2. **Testar inimigos, armas, passivas ou os 3 Chefes diretamente (Modo Sandbox):**
+   - No Menu Principal, abra **Opções** (ou pressione **ESC** em jogo) e ative **Modo Desenvolvedor**.
+   - Volte ao Menu Principal e clique em **Sandbox** *(oculto por padrão)*.
+   - No painel do Sandbox é possível invocar qualquer inimigo (comum ou Dourado), enfrentar os **3 Chefes**, iniciar qualquer fase (**F1–F15**), equipar as 8 armas, testar passivas/bebidas, ligar **God Mode**, **pausar tudo (`[P]`)** ou pausar separadamente **Inimigos** e **Armas** e forçar **Trava de Fase / Fúria**.
+3. **Almanaque, Loja Externa e Modo Hardcore:** acessíveis diretamente pelo Menu Principal.
+
+> *Para reiniciar como 1º acesso (perfil limpo), apague a pasta de dados do jogo em `%APPDATA%\Godot\app_userdata\Cassino Survivals\` (Windows) ou `~/.local/share/godot/app_userdata/Cassino Survivals/` (Linux).*
 
 ---
 
 ## Sistemas de Gameplay
 
-> **Nota:** os valores numéricos exatos de dano, HP, eficiência e escalas podem passar por ajustes de balanceamento ao longo das atualizações e podem ser consultados em tempo real dentro do próprio jogo pelo **Almanaque do Cassino** (e no código em `resources/` e `scripts/`).
+> **Nota:** os valores numéricos exatos de dano, HP, eficiência e escalas podem ser consultados em tempo real dentro do próprio jogo pelo **Almanaque do Cassino** (e no código em `resources/` e `scripts/`).
 
 ### Progressão: 3 Atos / 15 Fases
 
-A campanha possui **15 fases** divididas em **3 Atos de 5 fases**. Ao concluir cada fase, o jogador entra na **Sala de Descanso** antes de avançar. As fases **5, 10 e 15** trazem confrontos contra chefes na `ArenaBoss`.
+A campanha possui **15 fases** divididas em **3 Atos de 5 fases**. Ao concluir cada fase, o jogador entra na **Sala de Descanso** antes de avançar. As fases **5, 10 e 15** trazem confrontos contra os chefes de Ato.
 
-| Ato | Tema | Fases | Arena | Chefe |
-|:---:|---|:---:|---|---|
-| 1 | **Salão das Fichas** | 1–5 | `scenes/levels/Fase1.tscn` | **A Rainha** (Fase 5) |
-| 2 | **Mesa High Stakes** | 6–10 | `scenes/levels/ArenaAto2.tscn` | **Rei Tigre** (Fase 10) |
-| 3 | **Sala VIP** | 11–15 | `scenes/levels/ArenaAto3.tscn` | **Máquina Caça-Níquel** (Fase 15) |
+| Ato | Tema | Fases | Chefe |
+|:---:|---|:---:|---|
+| 1 | **Salão das Fichas** | 1–5 | **A Rainha** (Fase 5) |
+| 2 | **Mesa High Stakes** | 6–10 | **Rei Tigre** (Fase 10) |
+| 3 | **Sala VIP** | 11–15 | **Máquina Caça-Níquel** (Fase 15) |
 
 Os tipos de inimigos são desbloqueados em escada ao longo dos Atos. Após a Fase 14, um evento narrativo remove os caça-níqueis de armas e melhorias da Sala de Descanso antes do confronto final.
 
 ### Sala de Descanso
 
-Entre combates, o jogador investe as **Fichas** conquistadas (vindas de inimigos Dourados e Chefes) em **4 estações** usando **E**. O jogo pausa enquanto os modais estão abertos, e sair antes de confirmar o giro não cobra fichas.
+Entre combates, o jogador investe as **Fichas** conquistadas (vindas de inimigos Dourados, Chefes e marcos de pontuação) em **4 estações** usando **E**. O jogo pausa enquanto os modais estão abertos, e sair antes de confirmar o giro não cobra fichas.
 
 | Estação | Custo Base | O que faz |
 |---|:---:|---|
@@ -185,11 +184,11 @@ Versões **Douradas (VIP)** de qualquer inimigo comum surgem como elites mais fo
 
 ## Modos de Jogo e Persistência
 
-- **Tutorial (Fase 0):** missão guiada interativa com combate, coleta de fichas, Bar, uso de bebida guardada (`[Z/X/C]`), Caça-níquel de Armas e Mesa de Roleta. Roda automaticamente no 1º acesso (fora do Hardcore) e pode ser acessada a qualquer momento pelo botão **TUTORIAL (FASE 0)** no menu. Totalmente isolada de `$`, checkpoints e Almanaque.
-- **Modo Normal:** campanha completa de 15 fases com Loja Externa e progresso persistente.
-- **Modo Hardcore:** desafio raiz com status 100% base (Vigor, Arsenal e Barman desativados), Sorte travada no Nv 0, sem Imortalidade, entrada direta na Fase 1 e bônus de **`+30% $`** ao final da run.
-- **Modo Sandbox / Debug:** 100% isolado da campanha, `$` e Almanaque. Liberado ativando **Modo Desenvolvedor** nas Opções ou pela flag CLI `--enemy-sandbox`.
-- **Autosave / Checkpoint (`CONTINUAR`):** salvo automaticamente em `user://run_save.cfg` na entrada de cada fase e nas interações da Sala de Descanso (nunca no meio do combate). Saves ausentes ou corrompidos são descartados com *fallback* seguro.
+- **Tutorial (Fase 0):** missão guiada interativa (combate, fichas, Bar, uso de bebida `[Z/X/C]`, Caça-níquel de Armas e Roleta) executada no 1º acesso e rejogável pelo menu; isolada de `$`, checkpoints e Almanaque.
+- **Modo Normal:** campanha completa de 15 fases com Loja Externa ativa e progresso persistente.
+- **Modo Hardcore:** desafio raiz sem upgrades da Loja Externa (status base, Sorte travada no Nv 0, sem Imortalidade), entrada direta na Fase 1 e bônus de **`+30% $`** ao final da run.
+- **Modo Sandbox:** ambiente de testes isolado da campanha, liberado ativando **Modo Desenvolvedor** nas Opções.
+- **Autosave (`CONTINUAR`):** salvo automaticamente ao entrar em cada fase e ao usar estações da Sala de Descanso.
 
 ---
 
@@ -213,34 +212,20 @@ godot --path .
 godot --headless --path . -- --selfcheck
 ```
 
-### Como gerar os pacotes `.zip` para publicação no Itch.io
+### Gerar os pacotes `.zip` (Windows e Linux)
+Os scripts abaixo compilam em Release, exportam builds *self-contained*, validam com `--selfcheck` e geram `CassinoSurvivals-Windows.zip` e `CassinoSurvivals-Linux.zip` na pasta `builds/`:
 
-Os scripts em `scripts/Tools/` automatizam o fluxo completo: conferem os templates `4.7.2.stable.mono`, executam `godot --headless --import`, compilam em **Release**, exportam Windows e Linux, verificam se a pasta `data_CassinoSurvivals_*` está *self-contained* (`coreclr.dll` / `libcoreclr.so`), rodam `--selfcheck` na build exportada da plataforma atual e empacotam os `.zip` com pasta raiz, `LEIA-ME.txt` e permissão `+x` preservada no binário Linux.
-
-**No Windows:**
-```bat
-scripts\Tools\build_playtest.bat
-```
-*(Aceita parâmetros do `build_playtest.ps1`, como `-OnlyWindows`, `-OnlyLinux`, `-SkipImport`, `-OnlySelfCheck`, `-GodotExe` e `-DotnetRoot`.)*
-
-**No Linux:**
 ```bash
+# Windows
+scripts\Tools\build_playtest.bat
+
+# Linux
 ./scripts/Tools/build_playtest.sh
 ```
-*(Aceita `--only-windows`, `--only-linux` e `--skip-import`.)*
-
-Saídas geradas em `builds/` *(ignoradas pelo Git)*, prontas para upload no Itch.io:
-
-| Arquivo | Plataforma |
-|---|---|
-| `builds/CassinoSurvivals-Windows.zip` | Windows x64 *(principal)* |
-| `builds/CassinoSurvivals-Linux.zip` | Linux x64 |
-
-> **Dica ao publicar no Itch.io:** configure o preço como **No payments** (download em 1 clique sem popup de doação) e marque a plataforma correspondente em cada `.zip` (Windows / Linux).
 
 ---
 
-## Ficha Técnica e Arquitetura
+## Ficha Técnica e Estrutura
 
 | Item | Valor |
 |---|---|
@@ -251,36 +236,13 @@ Saídas geradas em `builds/` *(ignoradas pelo Git)*, prontas para upload no Itch
 | Cena inicial | `scenes/MainMenu.tscn` |
 
 ```text
-autoloads/          Singletons globais: GameManager, AudioManager, PauseMenu
-scenes/             Cenas base: MainMenu, Cutscene, Player, Enemy, Projectile, Drop, Helper, SlotMachine
-  levels/           Arenas: Fase1, ArenaAto2, ArenaAto3, ArenaBoss, SalaDescanso, Tutorial
-scripts/
-  Casino/           Regras e UI do cassino: SlotRules, SlotMachine(UI), LoungeRules/Station/ModalUI,
-                    DrinkRules, PassiveCatalog/Rules, LuckTables, UpgradeRoll, WeaponSlotRoll, RunState, Wayfinder
-  Enemies/          Enemy, EnemySpawner, EnemyRules, EnemyCatalog, projéteis, telegrafia e Brains (comuns/bosses)
-  Helpers/          Drop, DropManager, DropType, Helper
-  Level/            CampaignRules, DifficultyRules, Arena, ArenaGrid, FlowField, HordeDirector/Plan,
-                    RoundRules, SpawnDoor, ExitDoor, TutorialController
-  Meta/             MetaProgress (Loja Externa), RunCheckpoint (autosave), CodexCatalog/Progress (Almanaque)
-  Player/           PlayerController, OrbitingWeapon
-  Resources/        WeaponData, EnemyData
-  Tools/            build_playtest.bat, build_playtest.ps1, build_playtest.sh
-  UI/               MainMenu, HUD, ControlsGuideUI, BuildSummaryPanel, EndScreenUI, ShopPanel, CodexUI,
-                    CodexPreviewStage, EnemySandboxUI, OnboardingGuide, DisplaySettings, DeveloperSettings,
-                    GameFeel, OffscreenPointers, CasinoUiTheme
-  Weapons/          WeaponInstance, WeaponSystem, Projectile, AimSettings
-resources/
-  weapons/          .tres das 8 armas oficiais
-  enemies/          .tres de inimigos e chefes
-assets/             Sprites, molduras, tilesets, cutscene, SFX e músicas
-builds/             Saída dos pacotes .zip (ignorado pelo Git)
-docs/               Especificações e planos de design
+autoloads/     Singletons globais (GameManager, AudioManager, PauseMenu)
+scenes/        Cenas principais e arenas dos 3 Atos, Boss, Sala de Descanso e Tutorial
+scripts/       Código-fonte C# (Player, Weapons, Enemies, Casino, Level, Meta, UI e Tools)
+resources/     Dados .tres das 8 armas, inimigos e chefes
+assets/        Sprites, molduras, tilesets, cutscene, SFX e músicas
+docs/          Especificações e planos de design
 ```
-
-**Destaques de arquitetura:**
-- Regras puras (desacopladas de nós de cena) em `CampaignRules`, `DifficultyRules`, `SlotRules`, `LoungeRules`, `DrinkRules`, `PassiveRules`, `EnemyRules`, `RoundRules` e `RunCheckpoint` — validadas pelo `--selfcheck`.
-- UI reativa por *signals* (`HpChanged`, `ScoreChanged`, `ChipsChanged`, `StateChanged`) com atualização sob demanda.
-- Varredura analítica de projéteis (`LengthSquared` + `TrySweepSolid`) e lista ativa de inimigos com remoção `O(1)`.
 
 ---
 
@@ -293,24 +255,13 @@ docs/               Especificações e planos de design
 
 ## Equipe
 
-Projeto desenvolvido em equipe para a disciplina:
+Projeto desenvolvido pela **Equipe 21**:
 
-| Membro | Colaboração |
+| Integrante | Colaboração |
 |---|---|
-| **mattheuspaivadini** | Protótipo inicial em Unity, migração para Godot 4 (.NET), coordenação do repositório, trilhas/SFX (`AudioManager`) e integrações. |
-| **jhenriquecs** | Cena/FlowField/hordas, HUD/pausa, 4 estações da Sala de Descanso, Loja Externa, lógica dos Naipes/Chefes, campanha de 15 fases, `DifficultyRules`, game feel e expansão do Sandbox. |
-| **gabrielclaudinop** | Bestiário/Dourados/Troco, sistema de 2 slots e 8 armas, 12 Passivas da Roleta, Modo Sandbox (com pausa granular), onboarding/Tutorial, Almanaque do Cassino, auditoria de bugs, pipeline de build/README e gestão do GitHub Projects. |
-| **Jose-Carlos-Abreu** | `PlayerController`/dodge roll, armas orbitantes/projéteis, Modo Hardcore, autosave/checkpoint (`CONTINUAR`), game feel/crítico 777, presets iniciais de exportação, estabilidade Windows e `--selfcheck`. |
-| **lduarte-dev** | Game design/regras centrais, arenas dos 3 Atos/Boss/Sala de Descanso, integração de sprites/molduras, playtest e balanceamento final completo. |
-| **Enzuuuuu** | Arte autoral dos 4 Naipes, 3 Chefes, ataques especiais, molduras evolutivas, barras de HP, tileset vibrante das arenas, sprites de armas e polimento visual. |
-
----
-
-## Links
-
-- **Download do jogo (Itch.io):** [https://gabrielclaudinop.itch.io/cassino-survivals](https://gabrielclaudinop.itch.io/cassino-survivals)
-- **Repositório:** https://github.com/mattheuspaivadini/CassinoSurvivals
-- **Quadro de tarefas:** https://github.com/users/mattheuspaivadini/projects/5
-- **Plano de migração (Unity → Godot):** [MIGRATION_PLAN.md](MIGRATION_PLAN.md)
-
-> A versão original em Unity permanece no histórico do Git, antes do merge `feat/godot-migration`.
+| **Matheus de Paiva Fernandes Diniz** ([@mattheuspaivadini](https://github.com/mattheuspaivadini)) | Protótipo inicial · Migração para Godot · Áudio, trilhas e SFX · Coordenação do repositório |
+| **Enzo Wanderley Tomazoni** ([@Enzuuuuu](https://github.com/Enzuuuuu)) | Arte e animação dos Naipes e Chefes · Molduras e barras de HP · Tileset vibrante · Polimento visual |
+| **Lemuel Duarte Pinheiro** ([@lduarte-dev](https://github.com/lduarte-dev)) | Game design · Level design das arenas · Integração visual · Playtest · Balanceamento final |
+| **José Carlos Abreu Júnior** ([@Jose-Carlos-Abreu](https://github.com/Jose-Carlos-Abreu)) | Movimentação e armas orbitantes · Modo Hardcore · Autosave/Checkpoint · Game feel · Estabilidade e testes |
+| **José Henrique Costa Santos** ([@jhenriquecs](https://github.com/jhenriquecs)) | Campanha (15 fases) e hordas · HUD e Loja Externa · Estações do cassino · IA de Naipes/Chefes · Dificuldade |
+| **Gabriel Claudino Pimentel** ([@gabrielclaudinop](https://github.com/gabrielclaudinop)) | Bestiário e sistema de armas · 12 Passivas · Tutorial e Almanaque · Modo Sandbox · Builds, README e gestão |
