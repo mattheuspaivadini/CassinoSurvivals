@@ -2,10 +2,9 @@
 
 # Cassino Survivals
 
-**Sobreviva às hordas, gire os caça-níqueis e derrube os chefes do cassino.**
+**Sobreviva às hordas, gire os caça-níqueis e derrube os chefes do cassino**
 
-Um *survivor-like* 2D top-down feito em **Godot 4.7.2 Mono (C# / .NET 10)**: a frenesi de hordas de
-*Vampire Survivors*, o combate direto de *Hotline Miami* e o neon de um cassino de Vice City.
+Um *survivor-like* 2D top-down feito em **Godot 4.7.2 Mono (C# / .NET 10)**.
 
 ![Godot](https://img.shields.io/badge/Godot-4.7.2%20.NET-478cbf?logo=godotengine&logoColor=white)
 ![C%23](https://img.shields.io/badge/C%23-.NET%2010-239120?logo=csharp&logoColor=white)
@@ -248,18 +247,25 @@ docs/          Especificações e planos de design
 
 ## Arte e Assets
 
-- **Arte própria da equipe:** spritesheets das 4 Cartas de Naipe (Espadas, Ouros, Paus, Copas e Coraçõezinhos), chefes (**A Rainha**, **Rei Tigre** e **Máquina Caça-Níquel**), molduras das armas, bar, roleta, melhorias e loja externa, páginas da cutscene em quadrinhos, barras de HUD customizadas e identidade visual neon.
-- **Assets de terceiros utilizados:** *Dicehead and Casino Asset Pack* (jogador, fichas e garrafa), *GunsAssetPack* (armas e disparos), *2D Top Down Pixel Art Tileset Casino* (chão/elementos do salão) e efeitos sonoros/trilhas em `assets/sounds/`.
+- **Arte e áudio próprios da equipe:**
+  - **Inimigos e Chefes:** spritesheets e animações das 4 Cartas de Naipe (Espadas, Ouros, Paus, Copas e Coraçõezinhos) e dos 3 Chefes (**A Rainha**, **Rei Tigre** e **Máquina Caça-Níquel**), incluindo ataques especiais, projéteis e invocações.
+  - **Bebidas e combate:** sprites e animações de todas as bebidas (Cura, Dano e Velocidade), além dos sprites das balas e splash de tiro das armas.
+  - **Interface, drops e narrativa:** 60 molduras de UI (8 armas, 3 bebidas, 25 níveis da Loja Externa, 12 passivas da Roleta e elementos dos caça-níqueis), barras de vida customizadas (jogador e chefes), drops de Ficha Dourada e Pontos Azul, cutscene de abertura em quadrinhos (3 páginas) e identidade visual neon.
+  - **Áudio:** trilhas musicais (tema principal, tema de chefe e trilha dedicada da Rainha) e efeitos sonoros de armas, combate, bebidas, estações, telégrafos, chefes e transições produzidos pela equipe.
+- **Assets de terceiros utilizados:**
+  - [*Dicehead and Casino Asset Pack*](https://hungrygator.itch.io/dicehead-and-casino-asset-pack) (**HungryGator**, itch.io) — protagonista (*Dicehead*), Ficha, Fichona, Garrafa de Champanhe e mobílias/ambiente base.
+  - [*2D Top-Down Pixel Art Tileset: Casino*](https://gamebetweenthelines.itch.io/2d-top-down-pixel-art-tileset-casino) (**Jephed / Game Between The Lines**, itch.io) — tileset do cassino, portas/caça-níqueis/luzes animadas e base da paleta vibrante utilizada no design dos mapas.
+  - [*Pixelart Guns* (`GunsAssetPack`)](https://scrython.itch.io/pixelart-guns) (**Scrython**, itch.io) — sprites base das 8 armas e folhas de disparo.
 
 ---
 
 ## Equipe
 
-| Integrante | Colaboração |
-|---|---|
-| **Enzo Wanderley Tomazoni** ([@Enzuuuuu](https://github.com/Enzuuuuu)) | Arte e animação dos Naipes e Chefes · Molduras e barras de HP · Tileset vibrante · Polimento visual |
-| **Gabriel Claudino Pimentel** ([@gabrielclaudinop](https://github.com/gabrielclaudinop)) | Bestiário e sistema de armas · 12 Passivas · Tutorial e Almanaque · Modo Sandbox · Builds, README e gestão |
-| **José Carlos Abreu Júnior** ([@Jose-Carlos-Abreu](https://github.com/Jose-Carlos-Abreu)) | Movimentação e armas orbitantes · Modo Hardcore · Autosave/Checkpoint · Game feel · Estabilidade e testes |
-| **José Henrique Costa Santos** ([@jhenriquecs](https://github.com/jhenriquecs)) | Campanha (15 fases) e hordas · HUD e Loja Externa · Estações do cassino · IA de Naipes/Chefes · Dificuldade |
-| **Lemuel Duarte Pinheiro** ([@lduarte-dev](https://github.com/lduarte-dev)) | Game design · Level design das arenas · Integração visual · Playtest · Balanceamento final |
-| **Matheus de Paiva Fernandes Diniz** ([@mattheuspaivadini](https://github.com/mattheuspaivadini)) | Protótipo inicial · Migração para Godot · Áudio, trilhas e SFX · Coordenação do repositório |
+| Integrante | Função | Colaboração |
+|---|---|---|
+| **Enzo Wanderley Tomazoni** ([@Enzuuuuu](https://github.com/Enzuuuuu)) | Arte e Animação | Arte e animação dos Naipes, Chefes e Bebidas · Balas e splash de tiro · Design visual dos mapas |
+| **Gabriel Claudino Pimentel** ([@gabrielclaudinop](https://github.com/gabrielclaudinop)) | Programação e Produção | Bestiário e sistema de armas · 12 Passivas · Tutorial e Almanaque · Modo Sandbox · Builds, README e gestão |
+| **José Carlos Abreu Júnior** ([@Jose-Carlos-Abreu](https://github.com/Jose-Carlos-Abreu)) | Programação | Movimentação e armas orbitantes · Modo Hardcore · Autosave/Checkpoint · Game feel · Estabilidade e testes |
+| **José Henrique Costa Santos** ([@jhenriquecs](https://github.com/jhenriquecs)) | Programação | Campanha (15 fases) e hordas · HUD e Loja Externa · Estações do cassino · IA de Naipes/Chefes · Cutscene |
+| **Lemuel Duarte Pinheiro** ([@lduarte-dev](https://github.com/lduarte-dev)) | Design de Níveis | Game design · Level design das arenas · Molduras, barras de HP e drops · Playtest · Balanceamento final |
+| **Matheus de Paiva Fernandes Diniz** ([@mattheuspaivadini](https://github.com/mattheuspaivadini)) | Áudio | Protótipo inicial · Migração para Godot · Áudio, trilhas e SFX · Coordenação do repositório |
