@@ -8,7 +8,7 @@
 [ext_resource type="Resource" path="res://resources/enemies/Capanga.tres" id="6_res"]
 [ext_resource type="Resource" path="res://resources/enemies/CrupieVeloz.tres" id="7_res"]
 [ext_resource type="Resource" path="res://resources/enemies/SegurancaElite.tres" id="8_res"]
-[ext_resource type="Resource" path="res://resources/enemies/Tigrinho.tres" id="9_res"]
+[ext_resource type="Resource" path="res://resources/enemies/ReiDePaus.tres" id="9_res"]
 [ext_resource type="PackedScene" path="res://scenes/Enemy.tscn" id="10_pac"]
 [ext_resource type="Script" uid="uid://dn1li4rv3qtqr" path="res://scripts/Helpers/DropManager.cs" id="11_scr"]
 [ext_resource type="PackedScene" path="res://scenes/Drop.tscn" id="12_pac"]

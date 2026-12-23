@@ -14,7 +14,7 @@ public partial class HUD : CanvasLayer
 
     [Export] public WeaponSystem WeaponSystem { get; set; }
     [Export] public float RefreshInterval { get; set; } = 0.1f;
-    /// <summary>Fases com horda finita: mostra Ato/Fase e inimigos restantes no lugar do timer do Tigrinho.</summary>
+    /// <summary>Fases com horda finita: mostra Ato/Fase e inimigos restantes no lugar do timer do Boss.</summary>
     [Export] public HordeDirector Horde { get; set; }
 
     readonly StringBuilder sb = new StringBuilder(512);
@@ -1043,10 +1043,10 @@ public partial class HUD : CanvasLayer
                     : "SALA DE DESCANSO  |  SAÍDA SUPERIOR ABERTA";
             return;
         }
-        if (spawner.HasBossSpawned) { timerText.Text = "TIGRINHO EM CAMPO!"; return; }
+        if (spawner.HasBossSpawned) { timerText.Text = "BOSS EM CAMPO!"; return; }
         if (gm == null) return;
         int left = Mathf.Max(0, Mathf.CeilToInt(gm.BossSpawnTime - gm.Elapsed));
-        timerText.Text = $"Tigrinho em {left / 60}:{left % 60:00}";
+        timerText.Text = $"Boss em {left / 60}:{left % 60:00}";
     }
 
     void UpdateHp(float hp, float max)

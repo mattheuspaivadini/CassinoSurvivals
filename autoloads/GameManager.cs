@@ -19,9 +19,9 @@ public partial class GameManager : Node
     bool transitioning;
     public bool IsTransitioning => transitioning;
 
-    /// <summary>Segundos de partida até o Tigrinho aparecer.</summary>
+    /// <summary>Segundos de partida até o Boss aparecer.</summary>
     [Export] public float BossSpawnTime { get; set; } = 300f;
-    /// <summary>Pontos que também chamam o Tigrinho antes do tempo (0 = desativado).</summary>
+    /// <summary>Pontos que também chamam o Boss antes do tempo (0 = desativado).</summary>
     [Export] public int BossScoreThreshold { get; set; } = 25000;
 
     [Signal] public delegate void ScoreChangedEventHandler(int score);

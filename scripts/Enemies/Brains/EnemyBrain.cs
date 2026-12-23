@@ -30,7 +30,6 @@ public abstract class EnemyBrain
         EnemyBehavior.Paus => new PausBrain(),
         EnemyBehavior.Rainha => new RainhaBrain(),
         EnemyBehavior.Rei => new ReiBrain(),
-        EnemyBehavior.Tigrinho => new TigrinhoBrain(),
         EnemyBehavior.MaquinaCacaNiquel => new MaquinaCacaNiquelBrain(),
         _ => null,
     };

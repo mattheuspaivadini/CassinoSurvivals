@@ -725,7 +725,6 @@ public static class SelfCheck
             }
 
             // 5. Naipes e Bosses: executam Think e OnDeath sem erros/NaN e limpam TelegraphTint (#29)
-            var tigrinhoData = Godot.GD.Load<EnemyData>("res://resources/enemies/Tigrinho.tres");
             var brainData = new (EnemyData data, string name)[]
             {
                 (espadasData, "Espadas"),
@@ -734,7 +733,6 @@ public static class SelfCheck
                 (pausData, "Paus"),
                 (rainhaData, "Rainha"),
                 (reiData, "Rei"),
-                (tigrinhoData, "Tigrinho"),
                 (maquinaData, "Máquina"),
             };
 
@@ -1332,7 +1330,7 @@ public static class SelfCheck
         Check(f1.Count == DifficultyRules.MobsStart && f15.Count == DifficultyRules.MobsEnd, $"curva de monstros {f1.Count} -> {f15.Count}");
         for (int st = 2; st <= CampaignRules.TotalStages; st++)
             Check(DifficultyRules.Apply(RoundRules.For(st)).Count > DifficultyRules.Apply(RoundRules.For(st - 1)).Count, $"F{st} tem mais monstros que a anterior (inclui bosses)");
-        Check(f15.Boss && DifficultyRules.BossEntryKills(f15.Count) < f15.Count, "Tigrinho entra no meio da maior horda");
+        Check(f15.Boss && DifficultyRules.BossEntryKills(f15.Count) < f15.Count, "Chefe final entra no meio da maior horda");
         Check(DifficultyRules.MaxAlive >= 100 && DifficultyRules.MaxAlive < f15.Count, "teto de vivos segura a horda grande sem cortar o total");
         for (int st = 2; st <= 14; st++)
             if (!CampaignRules.IsBossStage(st) && !CampaignRules.IsBossStage(st - 1))
@@ -1773,7 +1771,7 @@ public static class SelfCheck
         var rei = EnemyCatalog.LoadBoss(BossKind.Rei);
         var maquina = EnemyCatalog.LoadBoss(CampaignRules.ForStage(15).Boss);
         Check(rainha.Behavior == EnemyBehavior.Rainha && rainha.IsBoss, "F5: A Rainha");
-        Check(rei.Behavior == EnemyBehavior.Rei && rei.IsBoss, "F10: O Rei Tigrinho");
+        Check(rei.Behavior == EnemyBehavior.Rei && rei.IsBoss, "F10: Rei Tigre");
         Check(maquina.Behavior == EnemyBehavior.MaquinaCacaNiquel && maquina.EnemyName == "Máquina de Caça-Níquel", "F15: Máquina de Caça-Níquel é o chefe final");
         var rainhaFrames = rainha.GetOrBuildFrames();
         var rf = rainhaFrames.GetFrameTexture("chase", 0) as Godot.AtlasTexture;
@@ -1799,7 +1797,7 @@ public static class SelfCheck
         var garrafa = Godot.GD.Load<EnemyData>("res://resources/enemies/Garrafa.tres");
         var fichona = Godot.GD.Load<EnemyData>("res://resources/enemies/Capanga.tres");
         var elite = Godot.GD.Load<EnemyData>("res://resources/enemies/SegurancaElite.tres");
-        var boss = Godot.GD.Load<EnemyData>("res://resources/enemies/Tigrinho.tres");
+        var boss = Godot.GD.Load<EnemyData>("res://resources/enemies/ReiDePaus.tres");
 
         Check(ficha != null && garrafa != null && fichona != null && elite != null && boss != null, "recursos .tres de inimigos carregam");
 
@@ -1819,7 +1817,7 @@ public static class SelfCheck
         Check(bf.HasAnimation("chase") && bf.GetFrameCount("chase") == 8, "Fichona: 8 frames de chase");
         Check(!fichona.Flanker && fichona.SplitEnemy != null && fichona.SplitMinCount == 3 && fichona.SplitMaxCount == 4, "Fichona vai direto e divide em 3-4 no Troco");
 
-        Check(!boss.Flanker && boss.IsBoss && boss.GetOrBuildFrames().GetFrameCount("chase") == 8, "Boss animado e sem flank");
+        Check(!boss.Flanker && boss.IsBoss && boss.GetOrBuildFrames().GetFrameCount("chase") == 4, "Boss animado e sem flank");
 
         var garrafaDourada = EnemyData.CreateGoldenVariant(garrafa);
         Check(garrafaDourada.IsGolden && garrafaDourada.GuaranteedChip && garrafaDourada.Dollars == 5, "Dourado garante 1 ficha e $5");
