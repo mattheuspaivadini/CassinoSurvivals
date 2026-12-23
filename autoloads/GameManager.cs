@@ -30,6 +30,8 @@ public partial class GameManager : Node
     [Signal] public delegate void StateChangedEventHandler(int state); // GameState
 
     public int Score { get; private set; }
+    /// <summary>Pontuação base sem multiplicador de dificuldade (sempre usada nos marcos de Fichas para justiça no Hardcore).</summary>
+    public int ScoreBase => Score;
     public int Chips { get; private set; }
     /// <summary>$ ganhos nesta partida (vão para o saldo da Loja Externa no fim).</summary>
     public int RunDollars { get; private set; }
@@ -41,7 +43,25 @@ public partial class GameManager : Node
     public int ScoreMilestoneIndex { get; private set; }
     public const int ScorePerDollar = 100;
     public const float HardcoreDollarBonusFraction = 0.30f;
-    public static readonly int[] ScoreChipMilestones = { 2500, 6000, 12000, 20000 };
+    public static readonly int[] ScoreChipMilestones = { 1500, 3500, 6500, 10500, 16000, 23000, 32000, 43000 };
+
+    /// <summary>
+    /// Retorna a pontuação necessária para o marco <paramref name="index"/> (base 0).
+    /// Índices 0–7 cobrem os 3 Atos da campanha; acima de 43.000 pts o intervalo cresce ×1,25 (múltiplos de 500).
+    /// </summary>
+    public static int ScoreMilestoneAt(int index)
+    {
+        if (index < 0) return ScoreChipMilestones[0];
+        if (index < ScoreChipMilestones.Length) return ScoreChipMilestones[index];
+        int value = ScoreChipMilestones[ScoreChipMilestones.Length - 1];
+        int interval = value - ScoreChipMilestones[ScoreChipMilestones.Length - 2]; // 11000
+        for (int i = ScoreChipMilestones.Length; i <= index; i++)
+        {
+            interval = (int)Math.Round(interval * 1.25 / 500.0, MidpointRounding.AwayFromZero) * 500;
+            value += interval;
+        }
+        return value;
+    }
     DrinkType? pendingOpenBarDrinkAnnouncement;
     public int CommonKills { get; private set; }
     public int GoldenKills { get; private set; }
@@ -134,7 +154,7 @@ public partial class GameManager : Node
         Score += amount;
         if (!TutorialActive && !EnemySandboxActive && State != GameState.GameOver && State != GameState.Victory)
         {
-            while (ScoreMilestoneIndex < ScoreChipMilestones.Length && Score >= ScoreChipMilestones[ScoreMilestoneIndex])
+            while (ScoreBase >= ScoreMilestoneAt(ScoreMilestoneIndex))
             {
                 ScoreMilestoneIndex++;
                 AddChips(1);
@@ -150,7 +170,7 @@ public partial class GameManager : Node
     void SyncScoreMilestoneIndex()
     {
         ScoreMilestoneIndex = 0;
-        while (ScoreMilestoneIndex < ScoreChipMilestones.Length && Score >= ScoreChipMilestones[ScoreMilestoneIndex])
+        while (ScoreBase >= ScoreMilestoneAt(ScoreMilestoneIndex))
             ScoreMilestoneIndex++;
     }
 

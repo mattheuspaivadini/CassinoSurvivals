@@ -1077,10 +1077,7 @@ public partial class HUD : CanvasLayer
             scoreText.Text = $"PONTOS: {score}";
             return;
         }
-        int idx = gm.ScoreMilestoneIndex;
-        scoreText.Text = idx < GameManager.ScoreChipMilestones.Length
-            ? $"PONTOS: {score}  ·  Marco {GameManager.ScoreChipMilestones[idx]} (+1 Ficha)"
-            : $"PONTOS: {score}  ·  Marcos ★";
+        scoreText.Text = $"PONTOS: {score}  ·  Marco {GameManager.ScoreMilestoneAt(gm.ScoreMilestoneIndex)} (+1 Ficha)";
     }
     void UpdateChips(int chips) => chipsText.Text = $"FICHAS: {chips}";
     void UpdateDollars(int dollars) => dollarsText.Text = $"$ {dollars}";

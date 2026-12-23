@@ -430,9 +430,17 @@ public static class SelfCheck
         Check(endText.Contains("Abates:") && endText.Contains("Pistola Nv 10★") && endText.Contains("777 Crítico"),
             "EndScreenUI: exibe abates, armas e passivas no resumo final");
         int prevChips = gm.Chips, prevScore = gm.Score, prevIdx = gm.ScoreMilestoneIndex;
-        gm.AddScore(2500);
-        Check(gm.Chips >= prevChips + 1 && gm.ScoreMilestoneIndex >= 1, "8.3: marco de 2.500 pontos concede +1 Ficha");
-        Check(gm.Score / GameManager.ScorePerDollar >= 25, "8.3: Score converte para $ na taxa Score/100");
+        int[] expectedMilestones = { 1500, 3500, 6500, 10500, 16000, 23000, 32000, 43000, 57000, 74500, 96500, 124000 };
+        for (int mi = 0; mi < expectedMilestones.Length; mi++)
+            Check(GameManager.ScoreMilestoneAt(mi) == expectedMilestones[mi],
+                $"8.3: marco #{mi + 1} = {expectedMilestones[mi]} pts (obtido {GameManager.ScoreMilestoneAt(mi)})");
+        gm.AddScore(1500);
+        Check(gm.Chips >= prevChips + 1 && gm.ScoreMilestoneIndex >= 1, "8.3: marco de 1.500 pontos concede +1 Ficha");
+        Check(gm.Score / GameManager.ScorePerDollar >= 15, "8.3: Score converte para $ na taxa Score/100");
+        int chipsBeforePost = gm.Chips;
+        gm.AddScore(57000 - gm.Score);
+        Check(gm.ScoreMilestoneIndex == 9 && gm.Chips == chipsBeforePost + 8,
+            "8.3: extensão exponencial concede Fichas após 43.000 pts");
         RunState.Reset();
 
         // 6. Fase 0 — Tutorial jogável: cena, estações de demonstração, isolamento de checkpoint e CasinoUiTheme.
