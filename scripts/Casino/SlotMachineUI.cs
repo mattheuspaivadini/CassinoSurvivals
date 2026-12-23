@@ -19,7 +19,7 @@ public partial class SlotMachineUI : CanvasLayer
     [Export] public float SpinTick { get; set; } = 0.06f;
     [Export] public float CloseDelay { get; set; } = 1.3f;
 
-    enum ModalPhase { Closed, Idle, Spinning, Choosing, Replacing, Closing }
+    enum ModalPhase { Closed, Idle, Spinning, Choosing, Replacing, Recycling, Closing }
 
     WeaponData[] reels = new WeaponData[3];
     readonly Button[] buttons = new Button[3];
@@ -32,6 +32,8 @@ public partial class SlotMachineUI : CanvasLayer
     Label resultText;
     Button spinButton;
     Button exitButton;
+    Button rerollButton;
+    Button recycleButton;
     Button declineButton;
     Control replaceBox;
     Label replacePrompt;
@@ -108,10 +110,10 @@ public partial class SlotMachineUI : CanvasLayer
         var bottomRow = new HBoxContainer
         {
             AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
-            OffsetLeft = -460f, OffsetRight = 460f, OffsetTop = 196f, OffsetBottom = 254f,
+            OffsetLeft = -490f, OffsetRight = 490f, OffsetTop = 196f, OffsetBottom = 254f,
             Alignment = BoxContainer.AlignmentMode.Center,
         };
-        bottomRow.AddThemeConstantOverride("separation", 24);
+        bottomRow.AddThemeConstantOverride("separation", 16);
         panel.AddChild(bottomRow);
 
         spinButton = new Button
@@ -133,14 +135,36 @@ public partial class SlotMachineUI : CanvasLayer
         exitButton.Pressed += CloseImmediate;
         bottomRow.AddChild(exitButton);
 
-        declineButton = new Button
+        rerollButton = new Button
         {
-            Text = "RECUSAR GIRO",
-            CustomMinimumSize = new Vector2(270f, 54f),
+            Text = $"REROLL ({RerollCost} FICHA)",
+            CustomMinimumSize = new Vector2(230f, 54f),
             FocusMode = Control.FocusModeEnum.None,
             Visible = false,
         };
-        CasinoUiTheme.StyleButton(declineButton, UiTone.Slate, fontSize: 20, minHeight: 54f);
+        CasinoUiTheme.StyleButton(rerollButton, UiTone.Cyan, fontSize: 19, minHeight: 54f);
+        rerollButton.Pressed += OnRerollPressed;
+        bottomRow.AddChild(rerollButton);
+
+        recycleButton = new Button
+        {
+            Text = "RECICLAR (+1 NV)",
+            CustomMinimumSize = new Vector2(230f, 54f),
+            FocusMode = Control.FocusModeEnum.None,
+            Visible = false,
+        };
+        CasinoUiTheme.StyleButton(recycleButton, UiTone.Gold, fontSize: 19, minHeight: 54f);
+        recycleButton.Pressed += OnRecyclePressed;
+        bottomRow.AddChild(recycleButton);
+
+        declineButton = new Button
+        {
+            Text = "RECUSAR GIRO",
+            CustomMinimumSize = new Vector2(220f, 54f),
+            FocusMode = Control.FocusModeEnum.None,
+            Visible = false,
+        };
+        CasinoUiTheme.StyleButton(declineButton, UiTone.Slate, fontSize: 19, minHeight: 54f);
         declineButton.Pressed += Decline;
         bottomRow.AddChild(declineButton);
 
@@ -207,8 +231,8 @@ public partial class SlotMachineUI : CanvasLayer
         slotsRow.AddThemeConstantOverride("separation", 18);
         col.AddChild(slotsRow);
 
-        replaceSlot1Button = MakeReplaceButton(slotsRow, () => ConfirmReplace(0), UiTone.Cyan, 380f, 80f, 19);
-        replaceSlot2Button = MakeReplaceButton(slotsRow, () => ConfirmReplace(1), UiTone.Purple, 380f, 80f, 19);
+        replaceSlot1Button = MakeReplaceButton(slotsRow, () => OnModalSlotPressed(0), UiTone.Cyan, 380f, 80f, 19);
+        replaceSlot2Button = MakeReplaceButton(slotsRow, () => OnModalSlotPressed(1), UiTone.Purple, 380f, 80f, 19);
 
         var actionsRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         actionsRow.AddThemeConstantOverride("separation", 18);
@@ -245,7 +269,7 @@ public partial class SlotMachineUI : CanvasLayer
         GetViewport().SetInputAsHandled(); // impede o PauseMenu de abrir por cima durante giro/escolha
         if (phase == ModalPhase.Idle)
             CloseImmediate();
-        else if (phase == ModalPhase.Replacing)
+        else if (phase == ModalPhase.Replacing || phase == ModalPhase.Recycling)
             BackToReels();
     }
 
@@ -266,6 +290,18 @@ public partial class SlotMachineUI : CanvasLayer
     }
 
     int CurrentCost => activeStation != null && IsInstanceValid(activeStation) ? activeStation.Cost : 1;
+    int CurrentStage => GameManager.Instance != null && GameManager.Instance.CampaignActive ? GameManager.Instance.CurrentStage : 1;
+    public const int RerollCost = 1;
+
+    bool CanAffordReroll() => GameManager.Instance != null && GameManager.Instance.Chips >= RerollCost;
+
+    bool CanRecycleAnyWeapon()
+    {
+        if (WeaponSystem == null || !IsInstanceValid(WeaponSystem)) return false;
+        for (int i = 0; i < WeaponSystem.Weapons.Count; i++)
+            if (WeaponSystem.Weapons[i].Level < WeaponInstance.MaxLevel) return true;
+        return false;
+    }
 
     bool CanAffordSpin()
     {
@@ -307,6 +343,10 @@ public partial class SlotMachineUI : CanvasLayer
         spinButton.Disabled = !CanAffordSpin();
         exitButton.Visible = true;
         exitButton.Disabled = false;
+        rerollButton.Visible = false;
+        rerollButton.Disabled = true;
+        recycleButton.Visible = false;
+        recycleButton.Disabled = true;
         declineButton.Visible = false;
         declineButton.Disabled = true;
     }
@@ -334,7 +374,7 @@ public partial class SlotMachineUI : CanvasLayer
         Spin();
     }
 
-    public const float EquippedWeaponRollWeight = 1.3f;
+    public const float EquippedWeaponRollWeight = 2.2f;
 
     float[] BuildPoolWeights(IReadOnlyList<WeaponData> pool)
     {
@@ -373,6 +413,8 @@ public partial class SlotMachineUI : CanvasLayer
         phase = ModalPhase.Spinning;
         spinButton.Visible = false;
         exitButton.Visible = false;
+        rerollButton.Visible = true;
+        recycleButton.Visible = true;
         declineButton.Visible = true;
         SetButtons(false);
         resultText.Text = "Girando...";
@@ -429,7 +471,8 @@ public partial class SlotMachineUI : CanvasLayer
         var existing = WeaponSystem.Find(chosen);
         bool owned = existing != null;
         int before = owned ? existing.Level : 0;
-        WeaponSystem.AddOrUpgrade(chosen, levels);
+        int addLevels = owned ? levels : WeaponSystem.NewWeaponLevel(levels, CurrentStage);
+        WeaponSystem.AddOrUpgrade(chosen, addLevels);
         GameManager.Instance?.SaveLoungeCheckpoint();
 
         var after = WeaponSystem.Find(chosen);
@@ -452,6 +495,69 @@ public partial class SlotMachineUI : CanvasLayer
         CloseLater();
     }
 
+    void OnModalSlotPressed(int slotIndex)
+    {
+        if (phase == ModalPhase.Replacing) ConfirmReplace(slotIndex);
+        else if (phase == ModalPhase.Recycling) ConfirmRecycle(slotIndex);
+    }
+
+    void OnRerollPressed()
+    {
+        if (phase != ModalPhase.Choosing) return;
+        var gm = GameManager.Instance;
+        if (gm == null || !gm.TrySpendChip()) return;
+        gm.SaveLoungeCheckpoint();
+        RefreshChipsInfo();
+        AudioManager.Instance?.PlaySelect();
+        Spin();
+    }
+
+    void OnRecyclePressed()
+    {
+        if (phase != ModalPhase.Choosing || WeaponSystem == null || !IsInstanceValid(WeaponSystem)) return;
+        var eligible = new List<int>(2);
+        for (int i = 0; i < WeaponSystem.Weapons.Count; i++)
+            if (WeaponSystem.Weapons[i].Level < WeaponInstance.MaxLevel) eligible.Add(i);
+        if (eligible.Count == 0) return;
+        if (eligible.Count == 1)
+        {
+            ApplyRecycle(eligible[0]);
+            return;
+        }
+
+        phase = ModalPhase.Recycling;
+        SetButtons(false);
+        var s1 = WeaponSystem.Weapons[eligible[0]];
+        var s2 = WeaponSystem.Weapons[eligible[1]];
+        replacePrompt.Text = "RECICLAR GIRO (+1 NÍVEL)\nEscolha qual arma equipada recebe +1 nível:";
+        replaceSlot1Button.Text = $"SLOT {eligible[0] + 1}\n{s1.Data.WeaponName} (Nv {s1.Level} → Nv {s1.Level + 1})";
+        replaceSlot2Button.Text = $"SLOT {eligible[1] + 1}\n{s2.Data.WeaponName} (Nv {s2.Level} → Nv {s2.Level + 1})";
+        discardWeaponButton.Visible = false;
+        replaceBox.Visible = true;
+    }
+
+    void ConfirmRecycle(int slotIndex)
+    {
+        if (phase != ModalPhase.Recycling) return;
+        replaceBox.Visible = false;
+        discardWeaponButton.Visible = true;
+        ApplyRecycle(slotIndex);
+    }
+
+    void ApplyRecycle(int slotIndex)
+    {
+        if (WeaponSystem == null || !IsInstanceValid(WeaponSystem) || slotIndex < 0 || slotIndex >= WeaponSystem.Weapons.Count) return;
+        var target = WeaponSystem.Weapons[slotIndex];
+        if (target.Level >= WeaponInstance.MaxLevel) return;
+        SetButtons(false);
+        WeaponSystem.AddOrUpgrade(target.Data, 1);
+        GameManager.Instance?.SaveLoungeCheckpoint();
+        AudioManager.Instance?.PlaySlotWin();
+        string golden = target.Level >= WeaponInstance.MaxLevel ? " (ARMA DOURADA!)" : "";
+        resultText.Text = $"Giro reciclado! {target.Data.WeaponName} +1 nível (agora Nv {target.Level}){golden}";
+        CloseLater();
+    }
+
     void ShowReplacementModal(WeaponData chosen, int matches, int levels)
     {
         pendingWeapon = chosen;
@@ -460,20 +566,23 @@ public partial class SlotMachineUI : CanvasLayer
 
         var s1 = WeaponSystem.Weapons[0];
         var s2 = WeaponSystem.Weapons[1];
-        int newLv1 = WeaponSystem.InheritedSwapLevel(s1.Level, levels);
-        int newLv2 = WeaponSystem.InheritedSwapLevel(s2.Level, levels);
-        replacePrompt.Text = $"2 SLOTS OCUPADOS! {chosen.WeaponName} x{matches} (base Nv {levels})\nHerança parcial: a nova arma herda metade do nível da substituída!";
+        int stage = CurrentStage;
+        int newLv1 = WeaponSystem.InheritedSwapLevel(s1.Level, levels, stage);
+        int newLv2 = WeaponSystem.InheritedSwapLevel(s2.Level, levels, stage);
+        replacePrompt.Text = $"2 SLOTS OCUPADOS! {chosen.WeaponName} x{matches} (tier {matches}x)\nHerança de 70% (ou Piso do Ato): a nova arma mantém o maior valor!";
         replaceSlot1Button.Text = $"SUBSTITUIR SLOT 1\n{s1.Data.WeaponName} (Nv {s1.Level}) → Nv {newLv1}";
         replaceSlot2Button.Text = $"SUBSTITUIR SLOT 2\n{s2.Data.WeaponName} (Nv {s2.Level}) → Nv {newLv2}";
+        discardWeaponButton.Visible = true;
         replaceBox.Visible = true;
     }
 
     void BackToReels()
     {
-        if (phase != ModalPhase.Replacing) return;
+        if (phase != ModalPhase.Replacing && phase != ModalPhase.Recycling) return;
         AudioManager.Instance?.PlaySelect();
         pendingWeapon = null;
         replaceBox.Visible = false;
+        discardWeaponButton.Visible = true;
         phase = ModalPhase.Choosing;
         SetButtons(true);
     }
@@ -488,7 +597,7 @@ public partial class SlotMachineUI : CanvasLayer
         pendingWeapon = null;
         replaceBox.Visible = false;
 
-        WeaponSystem.ReplaceSlot(slotIndex, w, levels);
+        WeaponSystem.ReplaceSlot(slotIndex, w, levels, inheritLevel: true, stage: CurrentStage);
         int finalLevel = slotIndex < WeaponSystem.Weapons.Count ? WeaponSystem.Weapons[slotIndex].Level : levels;
         GameManager.Instance?.SaveLoungeCheckpoint();
         resultText.Text = $"Slot {slotIndex + 1} ({oldName}) substituído por {w.WeaponName} x{matches} (Nv {finalLevel})!";
@@ -558,7 +667,7 @@ public partial class SlotMachineUI : CanvasLayer
     /// Formata a linha de nível exibida sob o nome da arma no rolo final do Caça-níquel:
     /// deixa claro o nível atual → novo nível (para arma equipada) ou o nível inicial/herdado (para arma nova).
     /// </summary>
-    public static string FormatReelLevelLine(int ownedLevel, int rolledMatches, bool needsReplacement, int slot1Level, int slot2Level)
+    public static string FormatReelLevelLine(int ownedLevel, int rolledMatches, bool needsReplacement, int slot1Level, int slot2Level, int stage = 1)
     {
         int gain = SlotRules.LevelsFor(rolledMatches);
         if (ownedLevel >= WeaponInstance.MaxLevel)
@@ -571,17 +680,18 @@ public partial class SlotMachineUI : CanvasLayer
                 ? $"Nv {ownedLevel} → Nv {nextLv} ★ (+{diff})"
                 : $"Nv {ownedLevel} → Nv {nextLv} (+{diff})";
         }
+        int floorLv = WeaponSystem.NewWeaponLevel(gain, stage);
         if (needsReplacement)
         {
-            int lv1 = WeaponSystem.InheritedSwapLevel(slot1Level, gain);
-            int lv2 = WeaponSystem.InheritedSwapLevel(slot2Level, gain);
+            int lv1 = WeaponSystem.InheritedSwapLevel(slot1Level, gain, stage);
+            int lv2 = WeaponSystem.InheritedSwapLevel(slot2Level, gain, stage);
             if (lv1 == lv2)
-                return lv1 > gain ? $"Nova · Nv {lv1} (herda)" : $"Nova · Nv {lv1}";
+                return lv1 > floorLv ? $"Nova · Nv {lv1} (herda)" : $"Nova · Nv {lv1}";
             int lo = Mathf.Min(lv1, lv2);
             int hi = Mathf.Max(lv1, lv2);
             return $"Nova · Nv {lo} ou {hi}";
         }
-        return rolledMatches > 1 ? $"Nova · Nv {gain} ({rolledMatches}x)" : $"Nova · Nv {gain}";
+        return rolledMatches > 1 ? $"Nova · Nv {floorLv} ({rolledMatches}x)" : $"Nova · Nv {floorLv}";
     }
 
     void ShowReel(int i, WeaponData w, bool finalResult = false)
@@ -621,7 +731,7 @@ public partial class SlotMachineUI : CanvasLayer
         int s1Lv = hasWs && WeaponSystem.Weapons.Count > 0 ? WeaponSystem.Weapons[0].Level : 1;
         int s2Lv = hasWs && WeaponSystem.Weapons.Count > 1 ? WeaponSystem.Weapons[1].Level : 1;
         int ownedLv = owned != null ? owned.Level : 0;
-        string levelLine = FormatReelLevelLine(ownedLv, matches, needsReplace, s1Lv, s2Lv);
+        string levelLine = FormatReelLevelLine(ownedLv, matches, needsReplace, s1Lv, s2Lv, CurrentStage);
 
         if (owned != null && (owned.Level >= WeaponInstance.MaxLevel || owned.Level + SlotRules.LevelsFor(matches) >= WeaponInstance.MaxLevel))
             labels[i].AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
@@ -669,6 +779,8 @@ public partial class SlotMachineUI : CanvasLayer
     {
         for (int i = 0; i < 3; i++)
             buttons[i].Disabled = !on;
+        rerollButton.Disabled = !on || !CanAffordReroll();
+        recycleButton.Disabled = !on || !CanRecycleAnyWeapon();
         declineButton.Disabled = !on;
     }
 }

@@ -143,22 +143,31 @@ public partial class WeaponSystem : Node
         return true;
     }
 
+    /// <summary>Piso mínimo de nível de arma nova por Ato: Ato 1 (F1–5) = 1, Ato 2 (F6–10) = 2, Ato 3 (F11–15) = 3.</summary>
+    public static int ActFloorForStage(int stage) => stage <= 5 ? 1 : stage <= 10 ? 2 : 3;
+
+    /// <summary>Nível inicial de arma nova (slot livre): PisoDoAto + (tier - 1), limitado a Nv 10.</summary>
+    public static int NewWeaponLevel(int rolledTier, int stage = 1) =>
+        Mathf.Clamp(ActFloorForStage(stage) + Mathf.Max(0, rolledTier - 1), 1, WeaponInstance.MaxLevel);
+
     /// <summary>
-    /// Nível resultante ao substituir uma arma de <paramref name="oldLevel"/> por outra sorteada com <paramref name="rolledLevels"/> (1x/2x/3x):
-    /// herda floor(oldLevel / 2) + (rolledLevels - 1), ou usa rolledLevels se for maior (máx. 10).
+    /// Nível resultante ao substituir uma arma de <paramref name="oldLevel"/> por outra sorteada com <paramref name="rolledTier"/> (1x/2x/3x):
+    /// calcula max(PisoDoAto + (tier - 1), ceil(oldLevel * 0,70) + (tier - 1)), limitado a Nv 10.
     /// </summary>
-    public static int InheritedSwapLevel(int oldLevel, int rolledLevels)
+    public static int InheritedSwapLevel(int oldLevel, int rolledTier, int stage = 1)
     {
-        int inherited = Mathf.Max(0, oldLevel) / 2 + Mathf.Max(0, rolledLevels - 1);
-        return Mathf.Clamp(Mathf.Max(rolledLevels, inherited), 1, WeaponInstance.MaxLevel);
+        int bonus = Mathf.Max(0, rolledTier - 1);
+        int floorOption = ActFloorForStage(stage) + bonus;
+        int inheritOption = Mathf.CeilToInt(Mathf.Max(0, oldLevel) * 0.70f) + bonus;
+        return Mathf.Clamp(Mathf.Max(floorOption, inheritOption), 1, WeaponInstance.MaxLevel);
     }
 
-    /// <summary>Substitui o slot escolhido (0 ou 1) pela nova arma, aplicando herança parcial de nível por padrão.</summary>
-    public bool ReplaceSlot(int slotIndex, WeaponData data, int rolledLevels, bool inheritLevel = true)
+    /// <summary>Substitui o slot escolhido (0 ou 1) pela nova arma, aplicando herança de 70% ou piso do Ato (o maior).</summary>
+    public bool ReplaceSlot(int slotIndex, WeaponData data, int rolledLevels, bool inheritLevel = true, int stage = 1)
     {
         if (data == null || slotIndex < 0 || slotIndex >= Weapons.Count) return false;
         int finalLevel = inheritLevel
-            ? InheritedSwapLevel(Weapons[slotIndex].Level, rolledLevels)
+            ? InheritedSwapLevel(Weapons[slotIndex].Level, rolledLevels, stage)
             : Mathf.Clamp(rolledLevels, 1, WeaponInstance.MaxLevel);
         Weapons[slotIndex] = new WeaponInstance(data, finalLevel, slotIndex);
         Selected = slotIndex;
