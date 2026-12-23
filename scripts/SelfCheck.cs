@@ -661,6 +661,17 @@ public static class SelfCheck
             Check(espadasBrain is EspadasBrain, "EspadasBrain instanciado");
             Check(ourosBrain is OurosBrain, "OurosBrain instanciado");
             Check(copasBrain is CopasBrain, "CopasBrain instanciado");
+            Check(CopasBrain.SummonBatch == 3 && CopasBrain.MaxHearts == 5 && CopasBrain.GlobalMaxHearts == 10
+                && Near(CopasBrain.SummonInterval, 6.0f) && Near(CopasBrain.SummonWarnTime, 0.7f),
+                "CopasBrain: limites nerfados (lote 3, máx 5/carta, 10 global, 6.0s, aviso 0.7s)");
+            Check(CopasBrain.SummonRoomWithGlobalCap(0, 0) == 3
+                && CopasBrain.SummonRoomWithGlobalCap(4, 0) == 1
+                && CopasBrain.SummonRoomWithGlobalCap(0, 8) == 2
+                && CopasBrain.SummonRoomWithGlobalCap(0, 10) == 0,
+                "CopasBrain: teto global limita invocação de coraçõezinhos");
+            var coracaoData = Godot.GD.Load<EnemyData>("res://resources/enemies/Coracaozinho.tres");
+            Check(coracaoData != null && Near(coracaoData.MaxHp, 8f) && Near(coracaoData.MoveSpeed, 4f),
+                "Coracaozinho.tres: MaxHp 8 e MoveSpeed 4.0");
             Check(pausBrain is PausBrain, "PausBrain instanciado");
 
             // 3. 3 Bosses: Rainha, Rei, Máquina de Caça-Níquel
