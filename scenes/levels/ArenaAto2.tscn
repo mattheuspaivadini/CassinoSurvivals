@@ -651,6 +651,20 @@ texture = ExtResource("t_poker")
 region_enabled = true
 region_rect = Rect2(8, 14, 48, 37)
 
+[node name="Hazards" type="Node2D" parent="."]
+
+[node name="RouletteZone_NW" type="Marker2D" parent="Hazards"]
+position = Vector2(-680, 80)
+
+[node name="RouletteZone_NE" type="Marker2D" parent="Hazards"]
+position = Vector2(680, 80)
+
+[node name="RouletteZone_SW" type="Marker2D" parent="Hazards"]
+position = Vector2(-680, 1140)
+
+[node name="RouletteZone_SE" type="Marker2D" parent="Hazards"]
+position = Vector2(680, 1140)
+
 [node name="Doors" type="Node2D" parent="." unique_id=351837444]
 z_index = 1
 
