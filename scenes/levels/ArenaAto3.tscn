@@ -688,6 +688,26 @@ texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(912, 269, 48, 83)
 
+[node name="Hazards" type="Node2D" parent="."]
+
+[node name="VipSpotlight_NW" type="Marker2D" parent="Hazards"]
+position = Vector2(-680, -980)
+
+[node name="VipSpotlight_NE" type="Marker2D" parent="Hazards"]
+position = Vector2(680, -980)
+
+[node name="VipSpotlight_W" type="Marker2D" parent="Hazards"]
+position = Vector2(-680, 120)
+
+[node name="VipSpotlight_E" type="Marker2D" parent="Hazards"]
+position = Vector2(680, 120)
+
+[node name="VipSpotlight_SW" type="Marker2D" parent="Hazards"]
+position = Vector2(-680, 1140)
+
+[node name="VipSpotlight_SE" type="Marker2D" parent="Hazards"]
+position = Vector2(680, 1140)
+
 [node name="Doors" type="Node2D" parent="." unique_id=1144859182]
 z_index = 1
 
