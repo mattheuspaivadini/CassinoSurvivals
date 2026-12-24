@@ -2027,7 +2027,7 @@ region_enabled = true
 region_rect = Rect2(615, 322, 36, 65)
 
 [node name="Plant_MidW" type="StaticBody2D" parent="WallProps" groups=["solid"]]
-position = Vector2(-1255, 670)
+position = Vector2(-1255, 820)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="WallProps/Plant_MidW"]
@@ -2055,7 +2055,7 @@ region_enabled = true
 region_rect = Rect2(615, 322, 36, 65)
 
 [node name="Plant_MidE" type="StaticBody2D" parent="WallProps" groups=["solid"]]
-position = Vector2(1255, 670)
+position = Vector2(1255, 820)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="WallProps/Plant_MidE"]
@@ -2082,6 +2082,20 @@ offset = Vector2(0, -23.75)
 flip_h = true
 region_enabled = true
 region_rect = Rect2(615, 322, 36, 65)
+
+[node name="Hazards" type="Node2D" parent="."]
+
+[node name="UnstableSlot_NW" type="Marker2D" parent="Hazards"]
+position = Vector2(-820, -320)
+
+[node name="UnstableSlot_NE" type="Marker2D" parent="Hazards"]
+position = Vector2(820, -320)
+
+[node name="UnstableSlot_SW" type="Marker2D" parent="Hazards"]
+position = Vector2(-820, 820)
+
+[node name="UnstableSlot_SE" type="Marker2D" parent="Hazards"]
+position = Vector2(820, 820)
 
 [node name="Doors" type="Node2D" parent="." unique_id=194446075]
 z_index = 1
