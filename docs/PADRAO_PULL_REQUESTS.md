@@ -10,7 +10,7 @@ Este documento define o padrão oficial para abertura e descrição de **Pull Re
 
 1. **Toda alteração entra via Pull Request:** nenhuma mudança de código, cena, arte, áudio, balanceamento ou documentação deve ir por push direto em `develop` ou `main`.
 2. **Rastreabilidade individual (avaliação da Trilha 3):** como cada integrante é avaliado individualmente, cada PR deve conter trabalho claro, coeso e atribuível ao seu autor — servindo diretamente como evidência na Ficha de Submissão e na apresentação.
-3. **Escopo focado (preferencialmente `1 issue = 1 PR`):** evite misturar features ou áreas não relacionadas no mesmo PR. Se uma entrega ficar muito grande, divida em PRs menores e encadeados apontando para a mesma issue com `Refs #NNN` e fechando no último com `Closes #NNN`.
+3. **Escopo focado e entregas parciais seguras (preferencialmente `1 issue = 1 PR`):** evite misturar features ou áreas não relacionadas no mesmo PR. Se uma entrega ficar muito grande ou precisar ser iniciada agora e concluída depois, divida em PRs menores e encadeados apontando para a mesma issue com `Refs #NNN` e fechando no último com `Closes #NNN`. **Qualquer PR parcial mergeado na `develop` com `Refs #NNN` não pode quebrar o build (`dotnet build` / `--selfcheck`) nem deixar o jogo em estado quebrado** enquanto a parte restante não for entregue.
 4. **Autonomia com transparência:** se você implementou algo que ainda não tem issue no GitHub Projects `#5` ou decidiu alterar/reduzir parte do escopo de uma issue atribuída a você, **deixe isso explícito na seção `Issue(s) Relacionada(s)`** para que a gestão consiga atualizar o board sem adivinhação.
 
 ---
