@@ -1,0 +1,196 @@
+name: Trilha 3 — Issue Guard & Dependências
+
+on:
+  issues:
+    types: [closed, reopened]
+
+permissions:
+  issues: write
+
+jobs:
+  guard-and-sync-dependencies:
+    runs-on: ubuntu-latest
+    if: contains(github.event.issue.labels.*.name, 'trilha-3')
+    steps:
+      - name: Validar critérios/dependências e sincronizar checkboxes
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const action = context.payload.action;
+            const issue = context.payload.issue;
+            const issueNumber = issue.number;
+            const rawBody = issue.body || '';
+            const normBody = rawBody.replace(/\r\n/g, '\n');
+
+            function extractSection(text, startRegex, stopRegex) {
+              const startMatch = startRegex.exec(text);
+              if (!startMatch) return '';
+              const afterStart = text.slice(startMatch.index + startMatch[0].length);
+              const stopMatch = stopRegex.exec(afterStart);
+              return stopMatch ? afterStart.slice(0, stopMatch.index) : afterStart;
+            }
+
+            function extractIssueRefs(sectionText) {
+              const refs = [];
+              const seen = new Set();
+              const re = /#(\d+)\b/g;
+              let m;
+              while ((m = re.exec(sectionText)) !== null) {
+                const n = Number(m[1]);
+                if (n !== issueNumber && !seen.has(n)) {
+                  seen.add(n);
+                  refs.push(n);
+                }
+              }
+              return refs;
+            }
+
+            function updateDepCheckboxInBody(targetBody, depNum, checked) {
+              const usesCRLF = targetBody.includes('\r\n');
+              const norm = targetBody.replace(/\r\n/g, '\n');
+              const startRe = /^###\s+Depende\s+de\s*$/im;
+              const startMatch = startRe.exec(norm);
+              if (!startMatch) return targetBody;
+
+              const secStart = startMatch.index + startMatch[0].length;
+              const rest = norm.slice(secStart);
+              const stopMatch = /\n###?\s+/.exec(rest);
+              const secEnd = stopMatch ? secStart + stopMatch.index : norm.length;
+
+              const section = norm.slice(secStart, secEnd);
+              const mark = checked ? 'x' : ' ';
+              const lineRe = new RegExp(`^(\\s*-\\s*)\\[[ xX]\\](\\s+#${depNum}\\b)`, 'gm');
+              const updatedSection = section.replace(lineRe, `$1[${mark}]$2`);
+
+              if (updatedSection === section) return targetBody;
+              const updatedNorm = norm.slice(0, secStart) + updatedSection + norm.slice(secEnd);
+              return usesCRLF ? updatedNorm.replace(/\n/g, '\r\n') : updatedNorm;
+            }
+
+            async function syncChildCheckboxes(checked) {
+              const depBySection = extractSection(
+                normBody,
+                /^###\s+Dependida\s+por\s*$/im,
+                /\n###?\s+/
+              );
+              const childNumbers = extractIssueRefs(depBySection);
+              for (const childNum of childNumbers) {
+                try {
+                  const { data: child } = await github.rest.issues.get({
+                    owner,
+                    repo,
+                    issue_number: childNum,
+                  });
+                  const currentBody = child.body || '';
+                  const nextBody = updateDepCheckboxInBody(currentBody, issueNumber, checked);
+                  if (nextBody !== currentBody) {
+                    await github.rest.issues.update({
+                      owner,
+                      repo,
+                      issue_number: childNum,
+                      body: nextBody,
+                    });
+                    core.info(`Updated checkbox #${issueNumber} -> [${checked ? 'x' : ' '}] in child #${childNum}`);
+                  }
+                } catch (err) {
+                  core.warning(`Failed to sync child #${childNum}: ${err.message}`);
+                }
+              }
+            }
+
+            if (action === 'reopened') {
+              await syncChildCheckboxes(false);
+              return;
+            }
+
+            // action === 'closed'
+            if (issue.state_reason === 'not_planned') {
+              core.info(`Issue #${issueNumber} closed as not_planned — skipping completion guards.`);
+              return;
+            }
+
+            // 1. Verificar Critérios de Conclusão
+            const criteriaSection = extractSection(
+              normBody,
+              /^##\s+Crit[eé]rios\s+de\s+Conclus[aã]o\s*$/im,
+              /\n##\s+/
+            );
+            const uncheckedCriteria = [];
+            for (const line of criteriaSection.split('\n')) {
+              const m = /^\s*-\s*\[\s\]\s*(.+)$/.exec(line);
+              if (m) uncheckedCriteria.push(m[1].trim());
+            }
+
+            // 2. Verificar TODAS as dependências (diretas e paralelas) em "### Depende de"
+            const depsSection = extractSection(
+              normBody,
+              /^###\s+Depende\s+de\s*$/im,
+              /\n###?\s+/
+            );
+            const depNumbers = extractIssueRefs(depsSection);
+            const openDeps = [];
+            for (const depNum of depNumbers) {
+              try {
+                const { data: depIssue } = await github.rest.issues.get({
+                  owner,
+                  repo,
+                  issue_number: depNum,
+                });
+                if (depIssue.state !== 'closed') {
+                  openDeps.push({ number: depNum, title: depIssue.title });
+                }
+              } catch (err) {
+                core.warning(`Could not verify dependency #${depNum}: ${err.message}`);
+              }
+            }
+
+            if (uncheckedCriteria.length > 0 || openDeps.length > 0) {
+              core.info(
+                `Reopening #${issueNumber}: ${openDeps.length} open dep(s), ${uncheckedCriteria.length} unchecked criterion(a).`
+              );
+
+              await github.rest.issues.update({
+                owner,
+                repo,
+                issue_number: issueNumber,
+                state: 'open',
+              });
+
+              const lines = [
+                '⚠️ **Esta issue foi reaberta automaticamente** porque ainda existem pendências antes do fechamento:',
+                '',
+              ];
+
+              if (openDeps.length > 0) {
+                lines.push('### Dependências ainda abertas');
+                for (const d of openDeps) {
+                  lines.push(`- #${d.number} — ${d.title}`);
+                }
+                lines.push('');
+              }
+
+              if (uncheckedCriteria.length > 0) {
+                lines.push('### Critérios de Conclusão não marcados');
+                for (const c of uncheckedCriteria) {
+                  lines.push(`- [ ] ${c}`);
+                }
+                lines.push('');
+              }
+
+              lines.push(
+                '> **Como resolver:** aguarde o fechamento das dependências acima e marque os checkboxes concluídos na descrição (ou ajuste/remova critérios caso tenha alterado o escopo por autonomia). Se a issue for cancelada, feche usando **Close as not planned**.'
+              );
+
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: issueNumber,
+                body: lines.join('\n'),
+              });
+              return;
+            }
+
+            // Tudo validado! Marcar automaticamente [x] nas issues dependentes.
+            core.info(`Issue #${issueNumber} passed all guards! Syncing child checkboxes...`);
+            await syncChildCheckboxes(true);
