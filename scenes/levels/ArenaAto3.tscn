@@ -48,9 +48,6 @@ size = Vector2(60, 240)
 [sub_resource type="RectangleShape2D" id="rect_5"]
 size = Vector2(360, 60)
 
-[sub_resource type="RectangleShape2D" id="rect_6"]
-size = Vector2(140, 248)
-
 [sub_resource type="RectangleShape2D" id="rect_10"]
 size = Vector2(320, 126)
 
@@ -414,6 +411,24 @@ texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(739, 244, 10, 8)
 
+[node name="DiceFloor0" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-710, -990)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(657, 342, 15, 18)
+
+[node name="DiceFloor1" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(710, -990)
+scale = Vector2(2.8, 2.8)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(673, 342, 15, 18)
+
 [node name="Walls" type="Node2D" parent="." unique_id=2024863827]
 z_index = -5
 
@@ -564,34 +579,6 @@ scale = Vector2(660, 1.8)
 texture = ExtResource("2_tex")
 
 [node name="Obstacles" type="Node2D" parent="." unique_id=345974356]
-
-[node name="P1" type="StaticBody2D" parent="Obstacles" unique_id=1334077086 groups=["solid"]]
-position = Vector2(-710, -990)
-collision_mask = 0
-
-[node name="Shape" type="CollisionShape2D" parent="Obstacles/P1" unique_id=210842560]
-shape = SubResource("rect_6")
-
-[node name="Sprite" type="Sprite2D" parent="Obstacles/P1" unique_id=730876071]
-texture_filter = 1
-scale = Vector2(10, 10)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(657, 342, 14, 24)
-
-[node name="P2" type="StaticBody2D" parent="Obstacles" unique_id=1617127189 groups=["solid"]]
-position = Vector2(710, -990)
-collision_mask = 0
-
-[node name="Shape" type="CollisionShape2D" parent="Obstacles/P2" unique_id=616962800]
-shape = SubResource("rect_6")
-
-[node name="Sprite" type="Sprite2D" parent="Obstacles/P2" unique_id=1588706038]
-texture_filter = 1
-scale = Vector2(10, 10)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(657, 342, 14, 24)
 
 [node name="Counter_NW" type="StaticBody2D" parent="Obstacles" unique_id=1639098968 groups=["solid"]]
 position = Vector2(-1140, -780)
