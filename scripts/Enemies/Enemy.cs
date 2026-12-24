@@ -328,14 +328,14 @@ public partial class Enemy : RigidBody2D
         return WithSeparation(dir, speedUnits);
     }
 
-    /// <summary>Move o corpo físico na hora (pulo do Tigrinho).</summary>
+    /// <summary>Move o corpo físico na hora (teleporte / pulo de boss).</summary>
     public void Teleport(Vector2 pos)
     {
         PhysicsServer2D.BodySetState(GetRid(), PhysicsServer2D.BodyState.Transform, new Transform2D(0f, pos));
         GlobalPosition = pos;
     }
 
-    /// <summary>Liga/desliga a colisão (o tigre passa por cima dos obstáculos no pulo).</summary>
+    /// <summary>Liga/desliga a colisão (usado por bosses em salto para passar sobre obstáculos).</summary>
     public void SetSolid(bool solid)
     {
         CollisionLayer = solid ? 4u : 0u;

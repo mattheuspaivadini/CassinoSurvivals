@@ -430,9 +430,17 @@ public static class SelfCheck
         Check(endText.Contains("Abates:") && endText.Contains("Pistola Nv 10★") && endText.Contains("777 Crítico"),
             "EndScreenUI: exibe abates, armas e passivas no resumo final");
         int prevChips = gm.Chips, prevScore = gm.Score, prevIdx = gm.ScoreMilestoneIndex;
-        gm.AddScore(2500);
-        Check(gm.Chips >= prevChips + 1 && gm.ScoreMilestoneIndex >= 1, "8.3: marco de 2.500 pontos concede +1 Ficha");
-        Check(gm.Score / GameManager.ScorePerDollar >= 25, "8.3: Score converte para $ na taxa Score/100");
+        int[] expectedMilestones = { 1500, 3500, 6500, 10500, 16000, 23000, 32000, 43000, 57000, 74500, 96500, 124000 };
+        for (int mi = 0; mi < expectedMilestones.Length; mi++)
+            Check(GameManager.ScoreMilestoneAt(mi) == expectedMilestones[mi],
+                $"8.3: marco #{mi + 1} = {expectedMilestones[mi]} pts (obtido {GameManager.ScoreMilestoneAt(mi)})");
+        gm.AddScore(1500);
+        Check(gm.Chips >= prevChips + 1 && gm.ScoreMilestoneIndex >= 1, "8.3: marco de 1.500 pontos concede +1 Ficha");
+        Check(gm.Score / GameManager.ScorePerDollar >= 15, "8.3: Score converte para $ na taxa Score/100");
+        int chipsBeforePost = gm.Chips;
+        gm.AddScore(57000 - gm.Score);
+        Check(gm.ScoreMilestoneIndex == 9 && gm.Chips == chipsBeforePost + 8,
+            "8.3: extensão exponencial concede Fichas após 43.000 pts");
         RunState.Reset();
 
         // 6. Fase 0 — Tutorial jogável: cena, estações de demonstração, isolamento de checkpoint e CasinoUiTheme.
@@ -661,6 +669,17 @@ public static class SelfCheck
             Check(espadasBrain is EspadasBrain, "EspadasBrain instanciado");
             Check(ourosBrain is OurosBrain, "OurosBrain instanciado");
             Check(copasBrain is CopasBrain, "CopasBrain instanciado");
+            Check(CopasBrain.SummonBatch == 3 && CopasBrain.MaxHearts == 5 && CopasBrain.GlobalMaxHearts == 10
+                && Near(CopasBrain.SummonInterval, 6.0f) && Near(CopasBrain.SummonWarnTime, 0.7f),
+                "CopasBrain: limites nerfados (lote 3, máx 5/carta, 10 global, 6.0s, aviso 0.7s)");
+            Check(CopasBrain.SummonRoomWithGlobalCap(0, 0) == 3
+                && CopasBrain.SummonRoomWithGlobalCap(4, 0) == 1
+                && CopasBrain.SummonRoomWithGlobalCap(0, 8) == 2
+                && CopasBrain.SummonRoomWithGlobalCap(0, 10) == 0,
+                "CopasBrain: teto global limita invocação de coraçõezinhos");
+            var coracaoData = Godot.GD.Load<EnemyData>("res://resources/enemies/Coracaozinho.tres");
+            Check(coracaoData != null && Near(coracaoData.MaxHp, 8f) && Near(coracaoData.MoveSpeed, 4f),
+                "Coracaozinho.tres: MaxHp 8 e MoveSpeed 4.0");
             Check(pausBrain is PausBrain, "PausBrain instanciado");
 
             // 3. 3 Bosses: Rainha, Rei, Máquina de Caça-Níquel
@@ -706,7 +725,6 @@ public static class SelfCheck
             }
 
             // 5. Naipes e Bosses: executam Think e OnDeath sem erros/NaN e limpam TelegraphTint (#29)
-            var tigrinhoData = Godot.GD.Load<EnemyData>("res://resources/enemies/Tigrinho.tres");
             var brainData = new (EnemyData data, string name)[]
             {
                 (espadasData, "Espadas"),
@@ -715,7 +733,6 @@ public static class SelfCheck
                 (pausData, "Paus"),
                 (rainhaData, "Rainha"),
                 (reiData, "Rei"),
-                (tigrinhoData, "Tigrinho"),
                 (maquinaData, "Máquina"),
             };
 
@@ -1222,16 +1239,27 @@ public static class SelfCheck
                 "arma repetida soma níveis direto");
             Check(ws.NeedsSlotReplacement(sniper) && !ws.AddOrUpgrade(sniper, 1) && ws.Weapons.Count == 2,
                 "3ª arma nova bloqueia adição direta e exige substituição");
-            Check(WeaponSystem.InheritedSwapLevel(6, 1) == 3 && WeaponSystem.InheritedSwapLevel(6, 2) == 4 && WeaponSystem.InheritedSwapLevel(6, 3) == 5,
-                "herança parcial calcula floor(Nv/2) + bônus de 2x/3x");
-            // Pistola está Nv 4 no Slot 0 e Revólver está Nv 2 no Slot 1: trocar Slot 1 (Nv 2) por Sniper 3x -> max(3, 1+2) = 3.
-            Check(ws.ReplaceSlot(1, sniper, 3) && ws.Weapons.Count == 2 && ws.Weapons[1].Data == sniper && ws.Weapons[1].Level == 3 && ws.Selected == 1,
-                "substituição do Slot 2 aplica nova arma com herança parcial");
-            // Trocar Slot 0 (Pistola Nv 4) por Rifle 1x -> floor(4/2) = Nv 2.
-            Check(ws.ReplaceSlot(0, rifle, 1) && ws.Weapons[0].Data == rifle && ws.Weapons[0].Level == 2,
-                "substituição do Slot 1 herda metade do nível (Nv 4 -> Nv 2)");
+            Check(WeaponSystem.ActFloorForStage(1) == 1 && WeaponSystem.ActFloorForStage(5) == 1
+                && WeaponSystem.ActFloorForStage(6) == 2 && WeaponSystem.ActFloorForStage(10) == 2
+                && WeaponSystem.ActFloorForStage(11) == 3 && WeaponSystem.ActFloorForStage(15) == 3,
+                "piso mínimo de arma nova por Ato: A1=1, A2=2, A3=3");
+            Check(WeaponSystem.NewWeaponLevel(1, 12) == 3 && WeaponSystem.NewWeaponLevel(3, 12) == 5,
+                "slot livre no Ato 3 entra Nv 3 (1x) e Nv 5 (3x)");
+            Check(WeaponSystem.InheritedSwapLevel(6, 1) == 5 && WeaponSystem.InheritedSwapLevel(6, 2) == 6 && WeaponSystem.InheritedSwapLevel(6, 3) == 7,
+                "herança 70% calcula ceil(Nv*0.70) + bônus de 2x/3x");
+            Check(WeaponSystem.InheritedSwapLevel(4, 1, 12) == 3
+                && WeaponSystem.InheritedSwapLevel(10, 1, 12) == 7
+                && WeaponSystem.InheritedSwapLevel(10, 2, 12) == 8
+                && WeaponSystem.InheritedSwapLevel(10, 3, 12) == 9,
+                "exemplos da proposta no Ato 3: Nv4 1x->3, Nv10 1x/2x/3x->7/8/9");
+            // Pistola está Nv 4 no Slot 0 e Revólver está Nv 2 no Slot 1 (Ato 1): trocar Slot 1 (Nv 2) por Sniper 3x -> ceil(2*0.7)+2 = 4.
+            Check(ws.ReplaceSlot(1, sniper, 3) && ws.Weapons.Count == 2 && ws.Weapons[1].Data == sniper && ws.Weapons[1].Level == 4 && ws.Selected == 1,
+                "substituição do Slot 2 aplica nova arma com herança de 70%");
+            // Trocar Slot 0 (Pistola Nv 4) por Rifle 1x -> ceil(4*0.7) = Nv 3.
+            Check(ws.ReplaceSlot(0, rifle, 1) && ws.Weapons[0].Data == rifle && ws.Weapons[0].Level == 3,
+                "substituição do Slot 1 herda 70% do nível (Nv 4 -> Nv 3)");
 
-            // Peso 1.3x para armas equipadas no Caça-níquel de Armas.
+            // Peso 2.2x para armas equipadas no Caça-níquel de Armas.
             var rngWeighted = new Random(12345);
             var pool8 = new int[] { 0, 1, 2, 3, 4, 5, 6, 7 };
             var weights8 = new float[] { SlotMachineUI.EquippedWeaponRollWeight, 1f, 1f, 1f, 1f, 1f, 1f, 1f };
@@ -1241,7 +1269,7 @@ public static class SelfCheck
                 var rolled = WeaponSlotRoll.BuildReels(pool8, 3, rngWeighted, weights8);
                 if (rolled[0] == 0) hits0++;
             }
-            Check(hits0 > 135 && hits0 < 185, $"peso 1.3x no Caça-níquel favorece arma equipada ({hits0}/1000)");
+            Check(hits0 > 195 && hits0 < 285, $"peso 2.2x no Caça-níquel favorece arma equipada ({hits0}/1000)");
             ws.AddOrUpgrade(sniper, 10);
             Check(ws.Weapons[1].Level == 10 && ws.Weapons[1].IsGolden, "Arma Dourada marcada no Nv 10");
         }
@@ -1302,7 +1330,7 @@ public static class SelfCheck
         Check(f1.Count == DifficultyRules.MobsStart && f15.Count == DifficultyRules.MobsEnd, $"curva de monstros {f1.Count} -> {f15.Count}");
         for (int st = 2; st <= CampaignRules.TotalStages; st++)
             Check(DifficultyRules.Apply(RoundRules.For(st)).Count > DifficultyRules.Apply(RoundRules.For(st - 1)).Count, $"F{st} tem mais monstros que a anterior (inclui bosses)");
-        Check(f15.Boss && DifficultyRules.BossEntryKills(f15.Count) < f15.Count, "Tigrinho entra no meio da maior horda");
+        Check(f15.Boss && DifficultyRules.BossEntryKills(f15.Count) < f15.Count, "Chefe final entra no meio da maior horda");
         Check(DifficultyRules.MaxAlive >= 100 && DifficultyRules.MaxAlive < f15.Count, "teto de vivos segura a horda grande sem cortar o total");
         for (int st = 2; st <= 14; st++)
             if (!CampaignRules.IsBossStage(st) && !CampaignRules.IsBossStage(st - 1))
@@ -1743,7 +1771,7 @@ public static class SelfCheck
         var rei = EnemyCatalog.LoadBoss(BossKind.Rei);
         var maquina = EnemyCatalog.LoadBoss(CampaignRules.ForStage(15).Boss);
         Check(rainha.Behavior == EnemyBehavior.Rainha && rainha.IsBoss, "F5: A Rainha");
-        Check(rei.Behavior == EnemyBehavior.Rei && rei.IsBoss, "F10: O Rei Tigrinho");
+        Check(rei.Behavior == EnemyBehavior.Rei && rei.IsBoss, "F10: Rei Tigre");
         Check(maquina.Behavior == EnemyBehavior.MaquinaCacaNiquel && maquina.EnemyName == "Máquina de Caça-Níquel", "F15: Máquina de Caça-Níquel é o chefe final");
         var rainhaFrames = rainha.GetOrBuildFrames();
         var rf = rainhaFrames.GetFrameTexture("chase", 0) as Godot.AtlasTexture;
@@ -1769,7 +1797,7 @@ public static class SelfCheck
         var garrafa = Godot.GD.Load<EnemyData>("res://resources/enemies/Garrafa.tres");
         var fichona = Godot.GD.Load<EnemyData>("res://resources/enemies/Capanga.tres");
         var elite = Godot.GD.Load<EnemyData>("res://resources/enemies/SegurancaElite.tres");
-        var boss = Godot.GD.Load<EnemyData>("res://resources/enemies/Tigrinho.tres");
+        var boss = Godot.GD.Load<EnemyData>("res://resources/enemies/ReiDePaus.tres");
 
         Check(ficha != null && garrafa != null && fichona != null && elite != null && boss != null, "recursos .tres de inimigos carregam");
 
@@ -1789,7 +1817,7 @@ public static class SelfCheck
         Check(bf.HasAnimation("chase") && bf.GetFrameCount("chase") == 8, "Fichona: 8 frames de chase");
         Check(!fichona.Flanker && fichona.SplitEnemy != null && fichona.SplitMinCount == 3 && fichona.SplitMaxCount == 4, "Fichona vai direto e divide em 3-4 no Troco");
 
-        Check(!boss.Flanker && boss.IsBoss && boss.GetOrBuildFrames().GetFrameCount("chase") == 8, "Boss animado e sem flank");
+        Check(!boss.Flanker && boss.IsBoss && boss.GetOrBuildFrames().GetFrameCount("chase") == 4, "Boss animado e sem flank");
 
         var garrafaDourada = EnemyData.CreateGoldenVariant(garrafa);
         Check(garrafaDourada.IsGolden && garrafaDourada.GuaranteedChip && garrafaDourada.Dollars == 5, "Dourado garante 1 ficha e $5");
@@ -2322,10 +2350,16 @@ public static class SelfCheck
             "PR97: rolo arma nova com slot livre mostra nível inicial");
         Check(SlotMachineUI.FormatReelLevelLine(0, 2, false, 1, 1) == "Nova · Nv 2 (2x)",
             "PR97: rolo arma nova 2x com slot livre mostra nível inicial e 2x");
-        Check(SlotMachineUI.FormatReelLevelLine(0, 1, true, 6, 2) == "Nova · Nv 1 ou 3",
-            "PR97: rolo arma nova com 2 slots cheios mostra níveis herdados possíveis");
-        Check(SlotMachineUI.FormatReelLevelLine(0, 1, true, 6, 6) == "Nova · Nv 3 (herda)",
-            "PR97: rolo arma nova com 2 slots iguais mostra nível herdado");
+        Check(SlotMachineUI.FormatReelLevelLine(0, 1, true, 6, 2) == "Nova · Nv 2 ou 5",
+            "PR97: rolo arma nova com 2 slots cheios mostra níveis herdados (70%) possíveis");
+        Check(SlotMachineUI.FormatReelLevelLine(0, 1, true, 6, 6) == "Nova · Nv 5 (herda)",
+            "PR97: rolo arma nova com 2 slots iguais mostra nível herdado (70%)");
+        Check(SlotMachineUI.FormatReelLevelLine(0, 1, true, 4, 4, stage: 12) == "Nova · Nv 3",
+            "v5: troca Nv4 no Ato 3 empata com piso 3");
+        Check(SlotMachineUI.FormatReelLevelLine(0, 1, true, 10, 10, stage: 12) == "Nova · Nv 7 (herda)",
+            "v5: troca Nv10 no Ato 3 usa herança 70% (Nv 7)");
+        Check(SlotMachineUI.FormatReelLevelLine(0, 3, false, 1, 1, stage: 12) == "Nova · Nv 5 (3x)",
+            "v5: slot livre no Ato 3 com 3x mostra Nv 5");
 
         // 7. Pausa granular do Sandbox fica sempre bloqueada fora do Sandbox.
         var gm = new GameManager();

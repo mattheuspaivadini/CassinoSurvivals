@@ -462,7 +462,7 @@ public partial class HordeDirector : Node
     void SpawnBoss()
     {
         phase = Phase.BossFight;
-        // Rainha (F5), Rei de Paus (F10) e Tigrinho (F15, chefe final). BossType da cena é o fallback.
+        // Rainha (F5), Rei Tigre (F10) e Máquina de Caça-Níquel (F15, chefe final). BossType da cena é o fallback.
         var source = EnemyCatalog.LoadBoss(stageSpec.Boss) ?? BossType;
         var data = source.CloneWithSharedFrames();
         data.MaxHp = spec.BossHp;

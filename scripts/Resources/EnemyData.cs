@@ -1,7 +1,7 @@
 using Godot;
 
 /// <summary>Cérebro que controla o inimigo. Chase = perseguição padrão (Ficha, Fichona, Garrafa).</summary>
-public enum EnemyBehavior { Chase, Espadas, Ouros, Copas, Paus, Rainha, Rei, Tigrinho, MaquinaCacaNiquel }
+public enum EnemyBehavior { Chase, Espadas, Ouros, Copas, Paus, Rainha, Rei, MaquinaCacaNiquel }
 
 /// <summary>Tipo de inimigo (comum, Dourado/elite ou boss). Uma única cena lê estes dados no spawn.</summary>
 [GlobalClass]

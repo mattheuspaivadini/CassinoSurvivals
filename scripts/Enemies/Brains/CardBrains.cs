@@ -122,15 +122,16 @@ public class OurosBrain : EnemyBrain
 }
 
 /// <summary>
-/// Carta de Copas (♥, "Bruxa"): não ataca; mantém distância e invoca 5 coraçõezinhos a cada 4,5s
-/// (máx. 10 vivos). Ao morrer, todos os coraçõezinhos dela morrem juntos. Com aviso de círculo 0,5s antes da invocação.
+/// Carta de Copas (♥, "Bruxa"): não ataca; mantém distância e invoca 3 coraçõezinhos a cada 6,0s
+/// (máx. 5 por carta e teto global de 10 vivos na arena). Ao morrer, todos os coraçõezinhos dela morrem juntos. Com aviso de círculo 0,7s antes da invocação.
 /// </summary>
 public class CopasBrain : EnemyBrain
 {
-    public const float SummonInterval = 4.5f;
-    public const int SummonBatch = 5;
-    public const int MaxHearts = 10;
-    const float SummonWarnTime = 0.5f;
+    public const float SummonInterval = 6.0f;
+    public const int SummonBatch = 3;
+    public const int MaxHearts = 5;
+    public const int GlobalMaxHearts = 10;
+    public const float SummonWarnTime = 0.7f;
 
     readonly List<Enemy> hearts = new List<Enemy>(MaxHearts);
     float timer = 2f, strafe = 1f;
@@ -138,6 +139,22 @@ public class CopasBrain : EnemyBrain
 
     public override bool FacePlayer => true;
     public int AliveHearts { get { Prune(); return hearts.Count; } }
+
+    public static int SummonRoomWithGlobalCap(int cardAlive, int globalAlive, int wanted = SummonBatch, int maxPerCard = MaxHearts, int maxGlobal = GlobalMaxHearts) =>
+        Mathf.Min(EnemyRules.SummonRoom(cardAlive, wanted, maxPerCard), EnemyRules.SummonRoom(globalAlive, wanted, maxGlobal));
+
+    static int CountGlobalAliveHearts(EnemySpawner spawner, string summonName)
+    {
+        int count = 0;
+        var active = spawner.Active;
+        for (int i = 0; i < active.Count; i++)
+        {
+            var e = active[i];
+            if (e != null && GodotObject.IsInstanceValid(e) && !e.IsDead && e.Data != null && e.Data.EnemyName == summonName)
+                count++;
+        }
+        return count;
+    }
 
     public override Vector2 Think(float dt, Vector2 toPlayer)
     {
@@ -163,7 +180,9 @@ public class CopasBrain : EnemyBrain
     void Summon()
     {
         if (Data.SummonEnemy == null || EnemySpawner.Instance == null) return;
-        int n = EnemyRules.SummonRoom(AliveHearts, SummonBatch, MaxHearts);
+        int globalAlive = CountGlobalAliveHearts(EnemySpawner.Instance, Data.SummonEnemy.EnemyName);
+        int n = SummonRoomWithGlobalCap(AliveHearts, globalAlive);
+        if (n <= 0) return;
         var heart = EnemyData.CreateSummon(Data.SummonEnemy);
         for (int i = 0; i < n; i++)
         {

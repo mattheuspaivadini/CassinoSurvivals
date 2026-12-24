@@ -10,7 +10,6 @@ public static class EnemyCatalog
 {
     public const string RainhaPath = "res://resources/enemies/Rainha.tres";
     public const string ReiPath = "res://resources/enemies/ReiDePaus.tres";
-    public const string TigrinhoPath = "res://resources/enemies/Tigrinho.tres";
     public const string MaquinaPath = "res://resources/enemies/MaquinaCacaNiquel.tres";
 
     static readonly Dictionary<string, EnemyData> cache = new Dictionary<string, EnemyData>();
@@ -32,7 +31,7 @@ public static class EnemyCatalog
         BossKind.Rainha => RainhaPath,
         BossKind.Rei => ReiPath,
         BossKind.MaquinaCacaNiquel => MaquinaPath,
-        _ => TigrinhoPath,
+        _ => ReiPath,
     };
 
     public static EnemyData Load(EnemyKind kind) => LoadCached(PathFor(kind));
