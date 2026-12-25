@@ -18,13 +18,25 @@ public partial class Enemy : RigidBody2D
     public float MaxHp { get; private set; }
     public float DamageMultiplier => damageMultiplierUsed;
     public float HpMultiplier => hpMultiplierUsed;
-    /// <summary>Velocidade de movimento (u/s) já com escala da fase e lentidão do Gelo no Copo.</summary>
-    public float MoveSpeed => Data.MoveSpeed * speedMultiplierUsed * (slowTimer > 0f ? PassiveRules.SlowSpeedMultiplierFor(Data.IsBoss) : 1f);
+    /// <summary>Velocidade de movimento (u/s) já com escala da fase e lentidão do Gelo no Copo / Criometralhadora.</summary>
+    public float MoveSpeed => Data.MoveSpeed * speedMultiplierUsed * EffectiveSlowMultiplier();
     float speedMultiplierUsed = 1f;
     public bool IsDead => dead;
-    public bool IsSlowed => slowTimer > 0f;
+    public bool IsSlowed => slowTimer > 0f || cryoBossSlowTimer > 0f;
     public bool IsBurning => burn.IsActive;
+    public float BurnRemainingDamage => burn.RemainingDamage;
+    public bool IsFrozen => freezeTimer > 0f;
+    public bool IsFreezeImmune => freezeImmunityTimer > 0f;
+    public int CryoStacks => cryoStacks;
+    public bool IsHouseMarked => houseMarkTimer > 0f;
     public AnimatedSprite2D Sprite => sprite;
+
+    float EffectiveSlowMultiplier()
+    {
+        if (Data != null && Data.IsBoss && cryoBossSlowTimer > 0f)
+            return WeaponEvolutionCatalog.CryoBossSlowMultiplier;
+        return slowTimer > 0f ? PassiveRules.SlowSpeedMultiplierFor(Data != null && Data.IsBoss) : 1f;
+    }
 
     /// <summary>Índice na lista ativa do EnemySpawner (remoção O(1) por swap).</summary>
     public int ActiveIndex = -1;
@@ -48,6 +60,8 @@ public partial class Enemy : RigidBody2D
     string currentAnim, overrideAnim;
     float hp, hpMultiplierUsed = 1f, damageMultiplierUsed = 1f, contactTimer, flashTimer, flankAngle, fuseTimer, overrideAnimTimer;
     float slowTimer, statusVisualTimer, allInKnockbackCooldown;
+    int cryoStacks;
+    float freezeTimer, freezeImmunityTimer, cryoBossSlowTimer, houseMarkTimer;
     float stuckTimer, unstuckTimer, unstuckSign = 1f;
     Vector2 stuckOrigin;
     bool contactWarnActive;
@@ -90,6 +104,11 @@ public partial class Enemy : RigidBody2D
         slowTimer = 0f;
         allInKnockbackCooldown = 0f;
         statusVisualTimer = 0f;
+        cryoStacks = 0;
+        freezeTimer = 0f;
+        freezeImmunityTimer = 0f;
+        cryoBossSlowTimer = 0f;
+        houseMarkTimer = 0f;
         stuckTimer = 0f;
         unstuckTimer = 0f;
         unstuckSign = GD.Randf() < 0.5f ? -1f : 1f;
@@ -156,6 +175,14 @@ public partial class Enemy : RigidBody2D
             return;
         }
         float dt = (float)delta;
+
+        if (freezeTimer > 0f)
+        {
+            LinearVelocity = Vector2.Zero;
+            knockbackVelocity = Vector2.Zero;
+            contactWarnActive = false;
+            return;
+        }
 
         Vector2 pos = GlobalPosition;
         Vector2 toPlayer = player.GlobalPosition - pos;
@@ -420,7 +447,7 @@ public partial class Enemy : RigidBody2D
         QueueRedraw();
     }
 
-    /// <summary>Mão Quente (passiva #4): acumula +30% do dano do disparo em queimadura por 1,5s.</summary>
+    /// <summary>Mão Quente (passiva #4): acumula +25% do dano do disparo em queimadura por 1,5s.</summary>
     public void ApplyBurn(float shotDamage)
     {
         if (dead || shotDamage <= 0f) return;
@@ -428,11 +455,65 @@ public partial class Enemy : RigidBody2D
         QueueRedraw();
     }
 
-    public void ApplyAllInKnockback(Vector2 dir)
+    /// <summary>M4 Incendiária: consome toda a queimadura restante do alvo para detonação em área.</summary>
+    public float ConsumeBurnRemaining()
+    {
+        float remaining = burn.ConsumeRemaining();
+        if (remaining > 0f) QueueRedraw();
+        return remaining;
+    }
+
+    /// <summary>
+    /// Criometralhadora: acumula Carga Glacial; no 7º acerto congela inimigos comuns por 1,0s
+    /// (com imunidade pós-congelamento de 3,0s). Bosses nunca congelam e recebem lentidão reforçada (-20%).
+    /// </summary>
+    public bool ApplyCryoHit()
+    {
+        if (dead) return false;
+        if (Data != null && Data.IsBoss)
+        {
+            cryoBossSlowTimer = Mathf.Max(cryoBossSlowTimer, PassiveRules.SlowDuration);
+            slowTimer = Mathf.Max(slowTimer, PassiveRules.SlowDuration);
+            QueueRedraw();
+            return false;
+        }
+
+        if (freezeTimer > 0f || freezeImmunityTimer > 0f) return false;
+
+        cryoStacks++;
+        if (cryoStacks < WeaponEvolutionCatalog.CryoHitsToFreeze)
+        {
+            QueueRedraw();
+            return false;
+        }
+
+        cryoStacks = 0;
+        freezeTimer = WeaponEvolutionCatalog.CryoFreezeDuration;
+        LinearVelocity = Vector2.Zero;
+        knockbackVelocity = Vector2.Zero;
+        if (IsInsideTree())
+        {
+            GameFeel.PulseRing(this, GlobalPosition, Radius * 1.45f, new Color(0.55f, 0.94f, 1f), 0.24f);
+            GameFeel.WorldBurst(this, GlobalPosition, new Color(0.65f, 0.96f, 1f), 14, 180f);
+        }
+        QueueRedraw();
+        return true;
+    }
+
+    /// <summary>Rifle de Precisão VIP: aplica/renova a marca Alvo da Casa (4,0s, +20% dano recebido, sem empilhar).</summary>
+    public void ApplyHouseMark(float duration = WeaponEvolutionCatalog.VipRifleMarkDuration)
+    {
+        if (dead) return;
+        houseMarkTimer = Mathf.Max(houseMarkTimer, duration);
+        QueueRedraw();
+    }
+
+    public void ApplyAllInKnockback(Vector2 dir, float speedOverride = -1f)
     {
         if (allInKnockbackCooldown > 0f) return;
         allInKnockbackCooldown = PassiveRules.AllInCooldownPerEnemy;
-        ApplyKnockback(dir, PassiveRules.AllInKnockbackSpeedPx);
+        float speed = speedOverride > 0f ? speedOverride : PassiveRules.AllInKnockbackSpeedPx;
+        ApplyKnockback(dir, speed);
     }
 
     /// <summary>All-In / Virar a Mesa (passivas #5 e #7): empurrão respeitando Paus e Bosses.</summary>
@@ -450,10 +531,41 @@ public partial class Enemy : RigidBody2D
     Color StatusTint()
     {
         Color c = Brain?.TelegraphTint ?? (Data != null ? Data.Color : Colors.White);
+        if (IsFrozen) return c * new Color(0.52f, 0.92f, 1f);
         if (IsSlowed && IsBurning) return c * new Color(0.92f, 0.78f, 0.85f);
         if (IsBurning) return c * new Color(1f, 0.60f, 0.32f);
         if (IsSlowed) return c * new Color(0.55f, 0.88f, 1f);
         return c;
+    }
+
+    /// <summary>Avança timers de cooldown e status das evoluções (congelamento, imunidade, lentidão reforçada e marca).</summary>
+    public void TickEvolutionTimers(float dt)
+    {
+        if (dt <= 0f) return;
+        if (allInKnockbackCooldown > 0f) allInKnockbackCooldown = Mathf.Max(0f, allInKnockbackCooldown - dt);
+        if (freezeTimer > 0f)
+        {
+            freezeTimer = Mathf.Max(0f, freezeTimer - dt);
+            if (freezeTimer <= 0f)
+            {
+                freezeImmunityTimer = WeaponEvolutionCatalog.CryoFreezeImmunityDuration;
+                QueueRedraw();
+            }
+        }
+        else if (freezeImmunityTimer > 0f)
+        {
+            freezeImmunityTimer = Mathf.Max(0f, freezeImmunityTimer - dt);
+        }
+        if (cryoBossSlowTimer > 0f)
+        {
+            cryoBossSlowTimer = Mathf.Max(0f, cryoBossSlowTimer - dt);
+            if (cryoBossSlowTimer <= 0f) QueueRedraw();
+        }
+        if (houseMarkTimer > 0f)
+        {
+            houseMarkTimer = Mathf.Max(0f, houseMarkTimer - dt);
+            if (houseMarkTimer <= 0f) QueueRedraw();
+        }
     }
 
     public override void _Process(double delta)
@@ -464,7 +576,7 @@ public partial class Enemy : RigidBody2D
         bool playing = GameManager.Instance == null || (GameManager.Instance.State == GameState.Playing && !GameManager.Instance.IsSandboxEnemiesPaused);
         if (playing)
         {
-            if (allInKnockbackCooldown > 0f) allInKnockbackCooldown = Mathf.Max(0f, allInKnockbackCooldown - dt);
+            TickEvolutionTimers(dt);
             bool hadSlow = slowTimer > 0f;
             if (slowTimer > 0f)
             {
@@ -519,6 +631,28 @@ public partial class Enemy : RigidBody2D
             float iceR = Radius * 1.08f;
             DrawArc(Vector2.Zero, iceR, 0f, Mathf.Tau, 24, new Color(0.45f, 0.88f, 1f, 0.75f), 2.2f);
         }
+        if (!dead && IsFrozen)
+        {
+            float fr = Radius * 1.24f;
+            DrawCircle(Vector2.Zero, fr, new Color(0.42f, 0.90f, 1f, 0.24f));
+            DrawArc(Vector2.Zero, fr, 0f, Mathf.Tau, 6, new Color(0.76f, 0.98f, 1f, 0.95f), 3.0f);
+        }
+        else if (!dead && cryoStacks > 0)
+        {
+            float frac = Mathf.Clamp((float)cryoStacks / WeaponEvolutionCatalog.CryoHitsToFreeze, 0f, 1f);
+            DrawArc(Vector2.Zero, Radius * 1.16f, -Mathf.Pi * 0.5f, -Mathf.Pi * 0.5f + Mathf.Tau * frac, 18, new Color(0.58f, 0.94f, 1f, 0.88f), 2.4f);
+        }
+        if (!dead && IsHouseMarked)
+        {
+            float mr = Radius * 1.32f;
+            Color markCol = new Color(1f, 0.34f, 0.52f, 0.92f);
+            DrawArc(Vector2.Zero, mr, 0f, Mathf.Tau, 24, markCol, 2.2f);
+            float tick = 6f;
+            DrawLine(new Vector2(-mr - tick, 0f), new Vector2(-mr + tick, 0f), markCol, 2.2f);
+            DrawLine(new Vector2(mr - tick, 0f), new Vector2(mr + tick, 0f), markCol, 2.2f);
+            DrawLine(new Vector2(0f, -mr - tick), new Vector2(0f, -mr + tick), markCol, 2.2f);
+            DrawLine(new Vector2(0f, mr - tick), new Vector2(0f, mr + tick), markCol, 2.2f);
+        }
         if (!dead && IsBurning)
         {
             for (int i = 0; i < 4; i++)
@@ -558,6 +692,7 @@ public partial class Enemy : RigidBody2D
     public float TakeDamage(float amount, bool isCrit = false, bool fromDot = false, bool allowDomino = true)
     {
         if (dead || hp <= 0f) return 0f;
+        if (houseMarkTimer > 0f) amount *= WeaponEvolutionCatalog.VipRifleMarkDamageMultiplier;
         if (Brain != null) amount = Brain.FilterDamage(amount);
         if (amount <= 0f)
         {
@@ -581,6 +716,11 @@ public partial class Enemy : RigidBody2D
         fusing = false;
         slowTimer = 0f;
         allInKnockbackCooldown = 0f;
+        cryoStacks = 0;
+        freezeTimer = 0f;
+        freezeImmunityTimer = 0f;
+        cryoBossSlowTimer = 0f;
+        houseMarkTimer = 0f;
         burn.Clear();
         knockbackVelocity = Vector2.Zero;
         QueueRedraw();
