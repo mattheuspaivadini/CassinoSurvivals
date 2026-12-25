@@ -193,6 +193,8 @@ public partial class LoungeModalUI : CanvasLayer
         closeButton.Visible = true;
         closeButton.Disabled = false;
         title.Text = LoungeRules.GetDisplayName(s.StationType);
+        for (int i = 0; i < options.Count; i++)
+            CasinoUiTheme.StyleOptionCardButton(options[i], CasinoUiTheme.PurpleAccent, highlighted: true);
 
         switch (s.StationType)
         {
@@ -475,8 +477,13 @@ public partial class LoungeModalUI : CanvasLayer
         result.Text = "A roleta está girando...";
         AudioManager.Instance?.PlayRouletteSpin();
 
+        var equippedWeapons = PlayerController.Instance?.GetNodeOrNull<WeaponSystem>("WeaponSystem")?.Weapons;
         offered.Clear();
-        offered.AddRange(PassiveCatalog.Draw(RunState.Passives, RouletteOptionsCount, RunState.Rng));
+        offered.AddRange(PassiveCatalog.DrawWeighted(
+            RunState.Passives,
+            RouletteOptionsCount,
+            RunState.Rng,
+            p => WeaponEvolutionCatalog.RouletteWeightFor(p, equippedWeapons)));
         SetOptions(offered.Count, false);
 
         for (float t = 0f; t < SpinDuration; t += SpinTick)
@@ -497,7 +504,18 @@ public partial class LoungeModalUI : CanvasLayer
         for (int i = 0; i < offered.Count; i++)
         {
             var p = offered[i];
-            SetOptionCard(i, PassiveCatalog.Name(p), PassiveFramePath(p), PassiveCatalog.Description(p));
+            string evolvableWeapon = WeaponEvolutionCatalog.FindEvolvableWeaponLabelForPassive(p, equippedWeapons);
+            string desc = PassiveCatalog.Description(p);
+            if (!string.IsNullOrEmpty(evolvableWeapon))
+            {
+                desc = $"★ EVOLUI: {evolvableWeapon}\n{desc}";
+                CasinoUiTheme.StyleOptionCardButton(options[i], CasinoUiTheme.Gold, highlighted: true);
+            }
+            else
+            {
+                CasinoUiTheme.StyleOptionCardButton(options[i], CasinoUiTheme.PurpleAccent, highlighted: true);
+            }
+            SetOptionCard(i, PassiveCatalog.Name(p), PassiveFramePath(p), desc);
             options[i].Disabled = false;
         }
         AudioManager.Instance?.PlaySlotWin();

@@ -26,6 +26,7 @@ public partial class SlotMachineUI : CanvasLayer
     readonly ColorRect[] colors = new ColorRect[3];
     readonly TextureRect[] icons = new TextureRect[3];
     readonly Label[] labels = new Label[3];
+    readonly Label[] synergyBadges = new Label[3];
     readonly Dictionary<string, Texture2D> texCache = new Dictionary<string, Texture2D>();
     Control panel;
     Label infoLabel;
@@ -102,6 +103,22 @@ public partial class SlotMachineUI : CanvasLayer
             };
             buttons[i].AddChild(icons[i]);
             buttons[i].MoveChild(icons[i], labels[i].GetIndex());
+
+            synergyBadges[i] = new Label
+            {
+                Text = "★ SINERGIA ATIVA",
+                AnchorLeft = 0f, AnchorRight = 1f, AnchorTop = 0f, AnchorBottom = 0f,
+                OffsetLeft = 6f, OffsetRight = -6f, OffsetTop = 6f, OffsetBottom = 30f,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                Visible = false,
+            };
+            synergyBadges[i].AddThemeFontSizeOverride("font_size", 14);
+            synergyBadges[i].AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+            synergyBadges[i].AddThemeColorOverride("font_color", CasinoUiTheme.Cyan);
+            CasinoUiTheme.ApplyOutline(synergyBadges[i], 4);
+            buttons[i].AddChild(synergyBadges[i]);
 
             ApplyWeaponLabelLayout(i);
             buttons[i].Pressed += () => Choose(idx);
@@ -329,6 +346,8 @@ public partial class SlotMachineUI : CanvasLayer
         {
             icons[i].Visible = false;
             colors[i].Visible = false;
+            if (synergyBadges[i] != null) synergyBadges[i].Visible = false;
+            CasinoUiTheme.StyleOptionCardButton(buttons[i], CasinoUiTheme.Gold, highlighted: true);
             ApplyCenteredLabelLayout(i, 56);
             labels[i].AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
             labels[i].Text = "?";
@@ -470,6 +489,7 @@ public partial class SlotMachineUI : CanvasLayer
 
         var existing = WeaponSystem.Find(chosen);
         bool owned = existing != null;
+        bool wasEvolved = existing?.IsEvolved == true;
         int before = owned ? existing.Level : 0;
         int addLevels = owned ? levels : WeaponSystem.NewWeaponLevel(levels, CurrentStage);
         WeaponSystem.AddOrUpgrade(chosen, addLevels);
@@ -479,18 +499,19 @@ public partial class SlotMachineUI : CanvasLayer
         int now = after != null ? after.Level : before;
         int gained = now - before;
         string golden = now >= WeaponInstance.MaxLevel ? " (ARMA DOURADA!)" : "";
+        string evolvedSuffix = after != null && after.IsEvolved && !wasEvolved ? $" ★ EVOLUIU PARA {after.DisplayName.ToUpper()}!" : "";
         if (!owned)
         {
-            resultText.Text = $"{chosen.WeaponName} x{matches}: EQUIPADA no Slot {WeaponSystem.Weapons.Count} (Nv {now})!";
+            resultText.Text = $"{chosen.WeaponName} x{matches}: EQUIPADA no Slot {WeaponSystem.Weapons.Count} (Nv {now})!{evolvedSuffix}";
         }
         else if (gained <= 0)
         {
-            resultText.Text = $"{chosen.WeaponName} já está no nível máximo (Nv {now})!";
+            resultText.Text = $"{chosen.WeaponName} já está no nível máximo (Nv {now})!{evolvedSuffix}";
         }
         else
         {
             string lvlWord = gained == 1 ? "nível" : "níveis";
-            resultText.Text = $"{chosen.WeaponName} x{matches}: +{gained} {lvlWord}! Agora Nv {now}{golden}";
+            resultText.Text = $"{chosen.WeaponName} x{matches}: +{gained} {lvlWord}! Agora Nv {now}{golden}{evolvedSuffix}";
         }
         CloseLater();
     }
@@ -549,12 +570,14 @@ public partial class SlotMachineUI : CanvasLayer
         if (WeaponSystem == null || !IsInstanceValid(WeaponSystem) || slotIndex < 0 || slotIndex >= WeaponSystem.Weapons.Count) return;
         var target = WeaponSystem.Weapons[slotIndex];
         if (target.Level >= WeaponInstance.MaxLevel) return;
+        bool wasEvolved = target.IsEvolved;
         SetButtons(false);
         WeaponSystem.AddOrUpgrade(target.Data, 1);
         GameManager.Instance?.SaveLoungeCheckpoint();
         AudioManager.Instance?.PlaySlotWin();
         string golden = target.Level >= WeaponInstance.MaxLevel ? " (ARMA DOURADA!)" : "";
-        resultText.Text = $"Giro reciclado! {target.Data.WeaponName} +1 nível (agora Nv {target.Level}){golden}";
+        string evolvedSuffix = target.IsEvolved && !wasEvolved ? $" ★ EVOLUIU PARA {target.DisplayName.ToUpper()}!" : "";
+        resultText.Text = $"Giro reciclado! {target.Data.WeaponName} +1 nível (agora Nv {target.Level}){golden}{evolvedSuffix}";
         CloseLater();
     }
 
@@ -598,9 +621,11 @@ public partial class SlotMachineUI : CanvasLayer
         replaceBox.Visible = false;
 
         WeaponSystem.ReplaceSlot(slotIndex, w, levels, inheritLevel: true, stage: CurrentStage);
-        int finalLevel = slotIndex < WeaponSystem.Weapons.Count ? WeaponSystem.Weapons[slotIndex].Level : levels;
+        var installed = slotIndex < WeaponSystem.Weapons.Count ? WeaponSystem.Weapons[slotIndex] : null;
+        int finalLevel = installed != null ? installed.Level : levels;
+        string evolvedSuffix = installed != null && installed.IsEvolved ? $" ★ EVOLUIU PARA {installed.DisplayName.ToUpper()}!" : "";
         GameManager.Instance?.SaveLoungeCheckpoint();
-        resultText.Text = $"Slot {slotIndex + 1} ({oldName}) substituído por {w.WeaponName} x{matches} (Nv {finalLevel})!";
+        resultText.Text = $"Slot {slotIndex + 1} ({oldName}) substituído por {w.WeaponName} x{matches} (Nv {finalLevel})!{evolvedSuffix}";
         CloseLater();
     }
 
@@ -708,6 +733,8 @@ public partial class SlotMachineUI : CanvasLayer
         var owned = hasWs ? WeaponSystem.Find(w) : null;
         if (!finalResult)
         {
+            if (synergyBadges[i] != null) synergyBadges[i].Visible = false;
+            CasinoUiTheme.StyleOptionCardButton(buttons[i], CasinoUiTheme.Gold, highlighted: true);
             if (owned != null && owned.Level >= WeaponInstance.MaxLevel)
             {
                 labels[i].AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
@@ -725,6 +752,14 @@ public partial class SlotMachineUI : CanvasLayer
             }
             return;
         }
+
+        bool hasSynergy = WeaponEvolutionCatalog.HasActiveSynergy(w, hasWs ? WeaponSystem.Weapons : null, RunState.Has);
+        if (synergyBadges[i] != null)
+        {
+            synergyBadges[i].Visible = hasSynergy;
+            synergyBadges[i].Text = "★ SINERGIA ATIVA";
+        }
+        CasinoUiTheme.StyleOptionCardButton(buttons[i], hasSynergy ? CasinoUiTheme.Cyan : CasinoUiTheme.Gold, highlighted: true);
 
         int matches = SlotRules.CountMatches(reels, w);
         bool needsReplace = hasWs && WeaponSystem.NeedsSlotReplacement(w);
