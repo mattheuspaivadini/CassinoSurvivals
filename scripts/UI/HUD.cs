@@ -952,17 +952,20 @@ public partial class HUD : CanvasLayer
             if (w == null || w.Data == null) continue;
             bool selected = i == WeaponSystem.Selected;
             bool golden = w.IsGolden;
+            bool evolved = w.IsEvolved;
 
             var tex = LoadTexture(SlotMachineUI.WeaponFramePath(w.Data));
             card.Icon.Texture = tex;
             card.Icon.Visible = tex != null;
             card.Icon.Modulate = golden ? new Color(1f, 0.92f, 0.45f) : (selected ? Colors.White : new Color(0.75f, 0.75f, 0.8f));
 
-            card.Header.Text = $"[{i + 1}] {w.Data.WeaponName}";
-            card.Header.AddThemeColorOverride("font_color", golden ? new Color(1f, 0.88f, 0.25f) : (selected ? Colors.White : new Color(0.78f, 0.78f, 0.85f)));
+            card.Header.Text = $"[{i + 1}] {w.DisplayName}";
+            card.Header.AddThemeColorOverride("font_color", golden ? new Color(1f, 0.88f, 0.25f) : (evolved ? CasinoUiTheme.Cyan : (selected ? Colors.White : new Color(0.78f, 0.78f, 0.85f))));
 
-            card.LevelLabel.Text = golden ? "★ NV 10 · ARMA DOURADA" : $"Nv {w.Level}/{WeaponInstance.MaxLevel}" + (w.Level >= WeaponData.FireRateMilestoneLevel ? " · +15% Cad." : "");
-            card.LevelLabel.AddThemeColorOverride("font_color", golden ? new Color(1f, 0.84f, 0.18f) : new Color(0.75f, 0.85f, 1f));
+            card.LevelLabel.Text = golden
+                ? (evolved ? "★ NV 10 · EVOLUÍDA" : "★ NV 10 · ARMA DOURADA")
+                : $"Nv {w.Level}/{WeaponInstance.MaxLevel}" + (evolved ? " · ★ EVOLUÍDA" : (w.Level >= WeaponData.FireRateMilestoneLevel ? " · +15% Cad." : ""));
+            card.LevelLabel.AddThemeColorOverride("font_color", golden ? new Color(1f, 0.84f, 0.18f) : (evolved ? CasinoUiTheme.GoldBright : new Color(0.75f, 0.85f, 1f)));
 
             card.BarBg.Visible = true;
             float barW = card.BarBg.Size.X > 1f ? card.BarBg.Size.X : 146f;

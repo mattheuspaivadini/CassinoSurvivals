@@ -228,8 +228,13 @@ public partial class OrbitingWeapon : Node2D
         if (weaponSystem.Weapons.Count == 0) return;
 
         int selected = Mathf.Clamp(weaponSystem.Selected, 0, weaponSystem.Weapons.Count - 1);
-        WeaponData data = weaponSystem.Weapons[selected].Data;
-        Texture2D texture = data?.WeaponSprite;
+        WeaponInstance inst = weaponSystem.Weapons[selected];
+        WeaponData data = inst.Data;
+        Texture2D texture = null;
+        string evolvedSpritePath = WeaponEvolutionCatalog.GetEvolvedSpritePath(inst.Evolution);
+        if (!string.IsNullOrEmpty(evolvedSpritePath) && ResourceLoader.Exists(evolvedSpritePath))
+            texture = GD.Load<Texture2D>(evolvedSpritePath);
+        texture ??= data?.WeaponSprite;
         if (texture == null)
         {
             data = GD.Load<WeaponData>(ResolveFallbackPath(data?.WeaponName ?? string.Empty));
@@ -253,6 +258,9 @@ public partial class OrbitingWeapon : Node2D
         WeaponSprite.Texture = texture;
         WeaponSprite.Scale = Vector2.One * weaponScale;
         WeaponSprite.Position = new Vector2(GripAdvance, 0f);
+        WeaponSprite.Modulate = inst.IsEvolved && string.IsNullOrEmpty(evolvedSpritePath) && WeaponEvolutionCatalog.TryGetSpec(inst.Evolution, out var evoSpec)
+            ? Colors.White.Lerp(evoSpec.AccentColor, 0.42f)
+            : Colors.White;
 
         if (FlashSprite != null) FlashSprite.Visible = false;
         if (ShellSprite != null) ShellSprite.Visible = false;

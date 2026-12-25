@@ -234,18 +234,20 @@ public partial class EnemySandboxUI : CanvasLayer
             weaponsPage.AddChild(card);
 
             var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", 6);
+            row.AddThemeConstantOverride("separation", 4);
             card.AddChild(row);
 
-            row.AddChild(MakeThumb(CasinoUiTheme.LoadTexture(SlotMachineUI.WeaponFramePath(data)), 28));
-            var name = MakeLabel(data.WeaponName, 13, CasinoUiTheme.TextPrimary);
+            row.AddChild(MakeThumb(CasinoUiTheme.LoadTexture(SlotMachineUI.WeaponFramePath(data)), 26));
+            var name = MakeLabel(data.WeaponName, 12, CasinoUiTheme.TextPrimary);
             name.AutowrapMode = TextServer.AutowrapMode.Off;
+            name.ClipText = true;
             name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             name.VerticalAlignment = VerticalAlignment.Center;
             row.AddChild(name);
             row.AddChild(MakeSmallButton("Pegar", () => GiveWeapon(data, 0), UiTone.Cyan));
             row.AddChild(MakeSmallButton("+1", () => GiveWeapon(data, 1), UiTone.Purple));
             row.AddChild(MakeSmallButton("★", () => GiveWeapon(data, WeaponInstance.MaxLevel), UiTone.Gold));
+            row.AddChild(MakeSmallButton("Evo", () => EvolveWeaponInSandbox(data), UiTone.Emerald));
         }
 
         var levelRow = new HBoxContainer();
@@ -258,6 +260,7 @@ public partial class EnemySandboxUI : CanvasLayer
         levelRow.AddChild(MakeButton("Nv 1", () => SetSelectedWeaponLevel(1), UiTone.Slate, 12));
         levelRow.AddChild(MakeButton("Nv 5", () => SetSelectedWeaponLevel(5), UiTone.Cyan, 12));
         levelRow.AddChild(MakeButton("Nv 10 ★", () => SetSelectedWeaponLevel(10), UiTone.Gold, 12));
+        weaponsPage.AddChild(MakeButton("EVOLUIR NA MÃO (1 CLIQUE)", EvolveSelectedInSandbox, UiTone.Emerald, 12));
 
         // 7 arquétipos de inimigos com seletor de quantidade (1x, 10x, 50x, 100x) e ícones reais
         enemiesPage.AddChild(MakeSectionHeader("INIMIGOS (QUANTIDADE POR CLIQUE)"));
@@ -745,9 +748,32 @@ public partial class EnemySandboxUI : CanvasLayer
         var ws = CurrentWeapons();
         if (ws == null || ws.Weapons.Count == 0) return;
         int idx = Mathf.Clamp(ws.Selected, 0, ws.Weapons.Count - 1);
-        var data = ws.Weapons[idx].Data;
-        ws.ReplaceSlot(idx, data, level, inheritLevel: false);
-        SetStatus($"{data.WeaponName} ajustada para Nv {level}");
+        var current = ws.Weapons[idx];
+        var keepEvo = level >= WeaponEvolutionCatalog.MinEvolutionLevel ? current.Evolution : WeaponEvolutionId.None;
+        ws.ReplaceSlot(idx, current.Data, level, inheritLevel: false, preserveEvolution: keepEvo);
+        SetStatus($"{ws.Weapons[idx].DisplayName} ajustada para Nv {level}");
+    }
+
+    void EvolveSelectedInSandbox()
+    {
+        var ws = CurrentWeapons();
+        if (ws == null || !ws.SandboxEvolveSelected(out var spec))
+        {
+            SetStatus("Arma na mão não possui evolução cadastrada");
+            return;
+        }
+        SetStatus($"Evoluída: {spec.BaseWeaponDisplayName} → {spec.EvolvedName}");
+    }
+
+    void EvolveWeaponInSandbox(WeaponData data)
+    {
+        var ws = CurrentWeapons();
+        if (ws == null || !ws.SandboxEvolveWeapon(data, out var spec))
+        {
+            SetStatus($"{data?.WeaponName ?? "Arma"} não possui evolução cadastrada");
+            return;
+        }
+        SetStatus($"Evoluída (1 clique): {spec.BaseWeaponDisplayName} → {spec.EvolvedName}");
     }
 
     void SpawnEnemy(EnemySandboxRules.EnemyOption opt)
