@@ -1,18 +1,41 @@
 using Godot;
 
 /// <summary>
-/// Aplica transparência suave de 30% (alpha = 0.70) ao sprite da coluna quando
-/// o jogador ou qualquer inimigo/boss vivo passa por trás dela, evitando surpresas.
+/// Aplica transparência suave de 50% (alpha = 0.50) apenas à parte superior do pilar
+/// (topo + fuste) quando o jogador ou qualquer inimigo/boss vivo passa por trás dele,
+/// mantendo a base (UV.y >= BaseStartUv) 100% opaca para preservar a leitura do obstáculo.
 /// </summary>
 public partial class PillarBehindFade : Sprite2D
 {
-    [Export] public float FadedAlpha { get; set; } = 0.70f;
+    const string FadeShaderCode = @"
+shader_type canvas_item;
+uniform float fade_alpha : hint_range(0.0, 1.0) = 1.0;
+uniform float base_start_uv : hint_range(0.0, 1.0) = 0.765;
+void fragment() {
+    vec4 tex = texture(TEXTURE, UV);
+    float a = mix(fade_alpha, 1.0, step(base_start_uv, UV.y));
+    COLOR = vec4(tex.rgb, tex.a * a);
+}
+";
+
+    [Export] public float FadedAlpha { get; set; } = 0.50f;
     [Export] public float FadeSpeed { get; set; } = 8f;
+    [Export] public float BaseStartUv { get; set; } = 0.765f;
     [Export] public float HalfWidthPx { get; set; } = 105f;
     [Export] public float MinYOffset { get; set; } = -295f;
     [Export] public float MaxYOffset { get; set; } = 0f;
 
+    ShaderMaterial fadeMaterial;
     float currentAlpha = 1f;
+
+    public override void _Ready()
+    {
+        var shader = new Shader { Code = FadeShaderCode };
+        fadeMaterial = new ShaderMaterial { Shader = shader };
+        fadeMaterial.SetShaderParameter("fade_alpha", 1f);
+        fadeMaterial.SetShaderParameter("base_start_uv", BaseStartUv);
+        Material = fadeMaterial;
+    }
 
     public override void _Process(double delta)
     {
@@ -24,7 +47,7 @@ public partial class PillarBehindFade : Sprite2D
         if (Mathf.IsEqualApprox(next, currentAlpha)) return;
 
         currentAlpha = next;
-        Modulate = new Color(1f, 1f, 1f, currentAlpha);
+        fadeMaterial?.SetShaderParameter("fade_alpha", currentAlpha);
     }
 
     bool IsAnyActorBehind()
