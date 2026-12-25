@@ -1,6 +1,7 @@
+using System;
 using Godot;
 
-/// <summary>Estado de runtime de uma arma equipada: nível, munição e timers.</summary>
+/// <summary>Estado de runtime de uma arma equipada: nível, evolução, munição e timers.</summary>
 public class WeaponInstance
 {
     public readonly WeaponData Data;
@@ -11,6 +12,10 @@ public class WeaponInstance
     public const int MaxLevel = 10;
 
     public int Level { get; private set; }
+    public WeaponEvolutionId Evolution { get; private set; }
+    public bool IsEvolved => Evolution != WeaponEvolutionId.None;
+    public string DisplayName => IsEvolved ? WeaponEvolutionCatalog.GetName(Evolution) : Data.WeaponName;
+    public int M4BurnHitCounter { get; private set; }
     public int Ammo { get; private set; }
     public bool IsGolden => Level >= MaxLevel;
     public bool IsReloading => reloadTimer > 0f;
@@ -24,13 +29,53 @@ public class WeaponInstance
 
     float fireTimer, reloadTimer, reloadDuration = 1f, holsterTimer, quickDrawBuffTimer;
 
-    public WeaponInstance(WeaponData data, int level, int slotIndex = 0)
+    public WeaponInstance(WeaponData data, int level, int slotIndex = 0, WeaponEvolutionId evolution = WeaponEvolutionId.None)
     {
         Data = data;
         ColorHex = data.ProjectileColor.ToHtml(false);
         SlotIndex = Mathf.Max(0, slotIndex);
         Level = Mathf.Clamp(level, 1, MaxLevel);
+        Evolution = WeaponEvolutionCatalog.Sanitize((int)evolution);
         Ammo = MagazineSize;
+    }
+
+    /// <summary>Tempo de recarga efetivo da instância, incluindo -15% das Pistolas Gêmeas.</summary>
+    public float EffectiveReloadTime()
+    {
+        float time = Data.ReloadTime(Level) * RunState.WeaponReloadMultiplier(SlotIndex);
+        if (Evolution == WeaponEvolutionId.PistolasGemeas)
+            time = Mathf.Max(0.15f, time * WeaponEvolutionCatalog.TwinPistolsReloadMultiplier);
+        return time;
+    }
+
+    /// <summary>Tenta evoluir automaticamente quando Nv 5+ e passiva correspondente estiverem satisfeitos.</summary>
+    public bool TryAutoEvolve(Func<Passive, bool> hasPassive)
+    {
+        if (!WeaponEvolutionCatalog.CanEvolve(Data, Level, Evolution, hasPassive, out var evolvedId))
+            return false;
+        Evolution = evolvedId;
+        M4BurnHitCounter = 0;
+        return true;
+    }
+
+    /// <summary>Ativa diretamente uma evolução na instância (uso do Modo Sandbox / restauração).</summary>
+    public bool ForceEvolve(WeaponEvolutionId id)
+    {
+        id = WeaponEvolutionCatalog.Sanitize((int)id);
+        if (id == WeaponEvolutionId.None || Evolution == id) return false;
+        Evolution = id;
+        M4BurnHitCounter = 0;
+        return true;
+    }
+
+    /// <summary>M4 Incendiária: contabiliza acerto em alvo em chamas e retorna true exatamente a cada 4º acerto.</summary>
+    public bool RegisterM4BurnHit()
+    {
+        if (Evolution != WeaponEvolutionId.M4Incendiaria) return false;
+        M4BurnHitCounter++;
+        if (M4BurnHitCounter < WeaponEvolutionCatalog.M4IncendiaryHitsRequired) return false;
+        M4BurnHitCounter = 0;
+        return true;
     }
 
     /// <summary>Sobe níveis e recarrega o pente na hora (recompensa do caça-níquel).</summary>
@@ -46,7 +91,7 @@ public class WeaponInstance
     public bool TryManualReload()
     {
         if (!CanManualReload) return false;
-        reloadTimer = reloadDuration = Data.ReloadTime(Level) * RunState.WeaponReloadMultiplier(SlotIndex);
+        reloadTimer = reloadDuration = EffectiveReloadTime();
         holsterTimer = 0f;
         return true;
     }
@@ -93,7 +138,7 @@ public class WeaponInstance
 
         fireTimer = Data.FireIntervalAt(Level) / RunState.FireRateMultiplier; // Marco Nv 5 + Bebida de Velocidade
         Ammo--;
-        if (Ammo <= 0) reloadTimer = reloadDuration = Data.ReloadTime(Level) * RunState.WeaponReloadMultiplier(SlotIndex);
+        if (Ammo <= 0) reloadTimer = reloadDuration = EffectiveReloadTime();
         return true;
     }
 }

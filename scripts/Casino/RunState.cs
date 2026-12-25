@@ -28,7 +28,11 @@ public static class RunState
     public static IReadOnlyCollection<Passive> Passives => passives;
     public static float? SavedHp { get; set; }
     public static readonly List<(string Path, int Level)> SavedWeapons = new List<(string, int)>();
+    public static readonly List<WeaponEvolutionId> SavedWeaponEvolutions = new List<WeaponEvolutionId>();
     public static int SavedSelectedWeapon { get; set; }
+
+    public static WeaponEvolutionId SavedWeaponEvolutionAt(int index) =>
+        index >= 0 && index < SavedWeaponEvolutions.Count ? SavedWeaponEvolutions[index] : WeaponEvolutionId.None;
     /// <summary>Recarga restante do Blefe Perfeito (0 = próximo dash imune a contato).</summary>
     public static float PerfectBluffCooldownLeft { get; private set; }
     public static bool IsPerfectBluffReady => Has(Passive.BlefePerfeito) && PerfectBluffCooldownLeft <= 0f;
@@ -46,6 +50,7 @@ public static class RunState
         passives.Clear();
         SavedHp = null;
         SavedWeapons.Clear();
+        SavedWeaponEvolutions.Clear();
         SavedSelectedWeapon = 0;
         PerfectBluffCooldownLeft = 0f;
         BloodChangeKillCount = 0;
@@ -65,6 +70,7 @@ public static class RunState
         Array.Clear(slotBonuses, 0, slotBonuses.Length);
         passives.Clear();
         SavedWeapons.Clear();
+        SavedWeaponEvolutions.Clear();
 
         if (data == null)
         {
@@ -93,7 +99,12 @@ public static class RunState
             if (Enum.IsDefined(typeof(Passive), passive)) passives.Add(passive);
 
         SavedHp = data.SavedHp >= 0f ? data.SavedHp : null;
-        foreach (var (path, level) in data.Weapons) SavedWeapons.Add((path, level));
+        for (int i = 0; i < data.Weapons.Count; i++)
+        {
+            var (path, level) = data.Weapons[i];
+            SavedWeapons.Add((path, level));
+            SavedWeaponEvolutions.Add(data.GetWeaponEvolution(i));
+        }
         SavedSelectedWeapon = data.SelectedWeapon;
         PerfectBluffCooldownLeft = Math.Max(0f, data.PerfectBluffCooldownLeft);
         BloodChangeKillCount = Math.Max(0, data.BloodChangeKillCount);
@@ -111,11 +122,15 @@ public static class RunState
         var ws = p.GetNodeOrNull<WeaponSystem>("WeaponSystem");
         if (ws == null || ws.Weapons.Count == 0) return;
         SavedWeapons.Clear();
+        SavedWeaponEvolutions.Clear();
         for (int i = 0; i < ws.Weapons.Count; i++)
         {
             var w = ws.Weapons[i];
             if (w.Data != null && !string.IsNullOrEmpty(w.Data.ResourcePath))
+            {
                 SavedWeapons.Add((w.Data.ResourcePath, w.Level));
+                SavedWeaponEvolutions.Add(w.Evolution);
+            }
         }
         SavedSelectedWeapon = ws.Selected;
     }

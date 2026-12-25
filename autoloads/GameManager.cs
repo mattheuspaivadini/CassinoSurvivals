@@ -502,7 +502,11 @@ public partial class GameManager : Node
             data.DrinkTimers[(int)drink] = RunState.TimeLeft(drink);
             data.StoredDrinks[(int)drink] = RunState.HasStoredDrink(drink);
         }
-        foreach (var (path, level) in RunState.SavedWeapons) data.Weapons.Add((path, level));
+        for (int i = 0; i < RunState.SavedWeapons.Count; i++)
+        {
+            data.Weapons.Add(RunState.SavedWeapons[i]);
+            data.WeaponEvolutions.Add(RunState.SavedWeaponEvolutionAt(i));
+        }
         return data;
     }
 
