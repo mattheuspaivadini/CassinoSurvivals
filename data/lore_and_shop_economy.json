@@ -1,0 +1,281 @@
+{
+  "version": "checkpoint-8-v1",
+  "encoding": "UTF-8",
+  "currency": "dollars",
+  "removed_legacy_upgrades": ["Barman"],
+  "notes": {
+    "unlock_mode": "dollars_or_achievement",
+    "unlock_rule": "Cada personagem bloqueado pode ser comprado na Loja a qualquer momento por 1.200 $ (a conquista NAO e trava nem pre-requisito para compra) OU desbloqueado gratuitamente como alternativa ao concluir a respectiva conquista acumulativa.",
+    "passive_level_rule": "O Nv 1 da Passiva Exclusiva ja vem incluso como base ao desbloquear o personagem (e e o nivel fixo no Modo Hardcore). No Modo Normal, os niveis 2 a 5 sao evoluidos com $.",
+    "economy_baseline": {
+      "full_campaign_dollars": 1413,
+      "full_campaign_kills_approx": 2350,
+      "partial_act1_dollars_approx": "200-350",
+      "partial_act2_dollars_approx": "600-800"
+    }
+  },
+  "layer1_global_upgrades": [
+    {
+      "id": "vigor",
+      "name": "Vigor",
+      "description": "+8% de HP máximo por nível (total: 8% -> 40%)",
+      "max_level": 5,
+      "costs": [80, 170, 310, 500, 740],
+      "total_cost": 1800
+    },
+    {
+      "id": "arsenal",
+      "name": "Arsenal",
+      "description": "+5% de dano global por nível (total: 5% -> 25%)",
+      "max_level": 5,
+      "costs": [100, 210, 360, 580, 850],
+      "total_cost": 2100
+    },
+    {
+      "id": "imortalidade",
+      "name": "Imortalidade",
+      "description": "Revive 1x garantido por partida (20% -> 65% HP + limpa projéteis + 1,5s invulnerável)",
+      "max_level": 5,
+      "costs": [150, 280, 460, 720, 1050],
+      "total_cost": 2660
+    },
+    {
+      "id": "sorte",
+      "name": "Sorte",
+      "description": "Melhora probabilidades nas Tabelas A e B dos Caça-Níqueis e +5%/nível de chance de drops de cura/bebida",
+      "max_level": 5,
+      "costs": [110, 220, 380, 620, 920],
+      "total_cost": 2250
+    }
+  ],
+  "totals": {
+    "layer1_global_total": 8810,
+    "layer2_character_unlocks_total": 3600,
+    "layer2_passives_total": 8000,
+    "layer2_total": 11600,
+    "grand_total": 20410
+  },
+  "layer2_characters": [
+    {
+      "id": "dicehead",
+      "name": "Dicehead",
+      "title": "O Profissional",
+      "starter_weapon": "Pistola",
+      "passive_name": "Mão da Casa",
+      "unlock_mode": "starter",
+      "unlock_cost_dollars": 0,
+      "unlock_achievement": null,
+      "passive_costs_by_level": [0, 160, 340, 580, 920],
+      "passive_total_cost": 2000,
+      "lore_chapters": [
+        {
+          "chapter": 1,
+          "id": "lore_dicehead_1",
+          "title": "Currículo de Risco",
+          "unlock_source": "Inicial (desbloqueado desde o início)",
+          "achievement_ref": null,
+          "secret": false,
+          "text": "Antes do Grand Royale, Dicehead já vivia de roubar lugares que se diziam impenetráveis. Passou por dezenas de cassinos, sempre confiando mais na própria sorte do que em planos bem feitos. Quando leu no jornal que ninguém tinha conseguido tirar um centavo do Grand Royale, resolveu tentar a sorte lá dentro."
+        },
+        {
+          "chapter": 2,
+          "id": "lore_dicehead_2",
+          "title": "A Proposta do Níquel",
+          "unlock_source": "Conquista: Primeira Aposta (Vença o Ato 1 com o Dicehead)",
+          "achievement_ref": "Primeira Aposta",
+          "secret": false,
+          "text": "Ao tentar levar a Ficha Especial, a sirene disparou e os lasers trancaram todas as saídas. Sem ter para onde correr, cercado por fichas e cartas se mexendo sozinhas, Dicehead ouviu um pequeno caça-níquel chamá-lo de um canto do salão. A máquina dizia saber como abrir a saída, mas só se ele derrubasse quem mandava nos andares."
+        },
+        {
+          "chapter": 3,
+          "id": "lore_dicehead_3",
+          "title": "Os Antigos Donos",
+          "unlock_source": "Conquista: Rodada Dupla (Vença o Ato 2 com o Dicehead)",
+          "achievement_ref": "Rodada Dupla",
+          "secret": false,
+          "text": "Dicehead foi seguindo as direções do pequeno níquel andar por andar. Primeiro passou pela Rainha, depois encarou o Rei Tigre. O níquel sempre sabia exatamente onde ficava cada sala e cada atalho, mas desconversava toda vez que Dicehead perguntava como ele conhecia tanto da casa."
+        },
+        {
+          "chapter": 4,
+          "id": "lore_dicehead_4",
+          "title": "O Novo Dono",
+          "unlock_source": "Conquista Secreta: A Casa Sempre Vence (Vença a Máquina Caça-Níquel usando o Dicehead)",
+          "achievement_ref": "A Casa Sempre Vence",
+          "secret": true,
+          "text": "Quando os antigos chefes caíram, a última porta abriu, mas não dava para a rua. O pequeno níquel cresceu em meio a faíscas e engrenagens até virar a Máquina Caça-Níquel. Ele só tinha usado Dicehead para limpar o caminho e assumir o controle do Grand Royale. O plano quase deu certo, mas o níquel subestimou o grande apostador e dessa vez a casa perdeu."
+        }
+      ]
+    },
+    {
+      "id": "barman",
+      "name": "Barman",
+      "title": "O Dono do Balcão",
+      "starter_weapon": "Coquetel Molotov",
+      "passive_name": "Mixologia",
+      "unlock_mode": "dollars_or_achievement",
+      "unlock_cost_dollars": 1200,
+      "unlock_achievement": {
+        "id": "unlock_barman_cliente_recorrente",
+        "name": "Cliente Recorrente",
+        "goal": "Compre 50 bebidas (acumulado).",
+        "metric": "drinks_bought_total",
+        "target": 50,
+        "reward": "Desbloqueia o personagem Barman gratuitamente (também libera Coquetel Molotov no pool global)."
+      },
+      "passive_costs_by_level": [0, 160, 340, 580, 920],
+      "passive_total_cost": 2000,
+      "lore_chapters": [
+        {
+          "chapter": 1,
+          "id": "lore_barman_1",
+          "title": "Receita de Esquina",
+          "unlock_source": "Ao desbloquear o Barman na Loja ou via conquista Cliente Recorrente",
+          "achievement_ref": "Cliente Recorrente",
+          "secret": false,
+          "text": "Antes de ir trabalhar no Grand Royale, ele passou anos em bares de esquina onde qualquer discussão virava briga. Foi lá que aprendeu duas coisas que nunca esqueceu: misturar um bom trago para levantar quem está no chão e improvisar fogo rápido quando a conversa termina mal."
+        },
+        {
+          "chapter": 2,
+          "id": "lore_barman_2",
+          "title": "Último Pedido",
+          "unlock_source": "Conquista: Dose Letal (Elimine 150 inimigos com poças de Coquetel Molotov usando o Barman)",
+          "achievement_ref": "Dose Letal",
+          "secret": false,
+          "text": "Atrás do balcão do Grand Royale, ele já conhecia quase todo mundo pelo copo antes mesmo de saber o nome. Quando a sirene tocou e o salão virou bagunça, ele nem tentou correr para a porta travada. Apagou a luz do bar, encheu duas garrafas com álcool de limpeza e riscou o fósforo."
+        },
+        {
+          "chapter": 3,
+          "id": "lore_barman_3",
+          "title": "Ritmo de Balcão",
+          "unlock_source": "Conquista: Clientes Satisfeitos (Complete a Fase 15 com o Barman tendo usado 10+ bebidas na run)",
+          "achievement_ref": "Clientes Satisfeitos",
+          "secret": false,
+          "text": "Quem aguenta balcão lotado todo fim de semana aprende a manter a cabeça fria com dez pedidos ao mesmo tempo. Mesmo atravessando o cassino inteiro sob ataque, o Barman manteve o mesmo ritmo de sempre, tomando a bebida certa na hora certa para segurar até o final."
+        },
+        {
+          "chapter": 4,
+          "id": "lore_barman_4",
+          "title": "Por Conta da Casa",
+          "unlock_source": "Conquista Secreta: Alcoolizado (Com o Barman + Open Bar, esteja com as 3 bebidas ativas ao mesmo tempo)",
+          "achievement_ref": "Alcoolizado",
+          "secret": true,
+          "text": "Ele guardava três garrafas especiais embaixo do balcão, reservadas para o dia em que finalmente pedisse demissão. No meio daquela madrugada maluca, virou as três de uma vez, jogou o avental no chão e decidiu que aquela seria a última conta que ele pagaria naquele lugar."
+        }
+      ]
+    },
+    {
+      "id": "patricinha",
+      "name": "Patricinha (Valentina)",
+      "title": "A Herdeira do Andar VIP",
+      "starter_weapon": "Bolsa VIP",
+      "passive_name": "Cartão Black",
+      "unlock_mode": "dollars_or_achievement",
+      "unlock_cost_dollars": 1200,
+      "unlock_achievement": {
+        "id": "unlock_patricinha_cartao_sem_limite",
+        "name": "Cartão Sem Limite",
+        "goal": "Gaste 3.000 $ na Loja (acumulado).",
+        "metric": "shop_dollars_spent_total",
+        "target": 3000,
+        "reward": "Desbloqueia a personagem Patricinha (Valentina) gratuitamente (também libera Bolsa VIP no pool global)."
+      },
+      "passive_costs_by_level": [0, 160, 340, 580, 920],
+      "passive_total_cost": 2000,
+      "lore_chapters": [
+        {
+          "chapter": 1,
+          "id": "lore_patricinha_1",
+          "title": "Nome na Lista",
+          "unlock_source": "Ao desbloquear a Patricinha na Loja ou via conquista Cartão Sem Limite",
+          "achievement_ref": "Cartão Sem Limite",
+          "secret": false,
+          "text": "Valentina cresceu indo em festas fechadas onde todo mundo puxava assunto por causa do sobrenome da família. Naquela noite, apareceu no Grand Royale sem avisar os pais, só para curtir a área VIP com a própria mesada. Deu azar: a sirene tocou bem na hora e trancou todo mundo lá dentro."
+        },
+        {
+          "chapter": 2,
+          "id": "lore_patricinha_2",
+          "title": "Olho para Dinheiro",
+          "unlock_source": "Conquista: Troco em Dobro (Junte 600 $ em uma única run jogando com a Patricinha)",
+          "achievement_ref": "Troco em Dobro",
+          "secret": false,
+          "text": "Valentina nunca precisou de dinheiro, mas sempre odiou sair no prejuízo. Se ia ter que atravessar o salão inteiro enfrentando fichas e cartas malucas, fazia questão de cobrar por isso. No fim da noite, tinha juntado mais do que trouxe só por pura questão de orgulho."
+        },
+        {
+          "chapter": 3,
+          "id": "lore_patricinha_3",
+          "title": "Quero Tudo",
+          "unlock_source": "Conquista: Herdeira (Compre todas as passivas e armas jogando com a Patricinha — 22/22)",
+          "achievement_ref": "Herdeira",
+          "secret": false,
+          "text": "Escolher uma coisa só nunca foi o forte dela. Quando viu que os caça-níqueis de armas e as mesas de roleta ainda funcionavam, Valentina tratou a fuga como uma ida ao shopping. Foi comprando tudo o que aparecia na frente até zerar o catálogo do andar VIP."
+        },
+        {
+          "chapter": 4,
+          "id": "lore_patricinha_4",
+          "title": "Sem Limite",
+          "unlock_source": "Conquista Secreta: Cartão Black (Todas as Passivas Globais e a Passiva Exclusiva de um personagem no Nv 5)",
+          "achievement_ref": "Cartão Black",
+          "secret": true,
+          "text": "Em casa, usar o cartão preto sempre rendia sermão no dia seguinte. Depois de bancar cada melhoria do próprio bolso e atravessar o Grand Royale inteiro sozinha, Valentina percebeu que não precisava mais pedir permissão nem explicar fatura para ninguém."
+        }
+      ]
+    },
+    {
+      "id": "seguranca",
+      "name": "Segurança",
+      "title": "O Último Turno",
+      "starter_weapon": "Taco / Cassetete Tático",
+      "passive_name": "Ronda Blindada",
+      "unlock_mode": "dollars_or_achievement",
+      "unlock_cost_dollars": 1200,
+      "unlock_achievement": {
+        "id": "unlock_seguranca_hora_extra",
+        "name": "Hora Extra",
+        "goal": "Abata 3.000 inimigos (acumulado).",
+        "metric": "enemies_killed_total",
+        "target": 3000,
+        "reward": "Desbloqueia o personagem Segurança gratuitamente (também libera Taco / Cassetete Tático no pool global)."
+      },
+      "passive_costs_by_level": [0, 160, 340, 580, 920],
+      "passive_total_cost": 2000,
+      "lore_chapters": [
+        {
+          "chapter": 1,
+          "id": "lore_seguranca_1",
+          "title": "Faltava Uma Semana",
+          "unlock_source": "Ao desbloquear o Segurança na Loja ou via conquista Hora Extra",
+          "achievement_ref": "Hora Extra",
+          "secret": false,
+          "text": "Depois de vinte anos fazendo segurança noturna em casas de aposta, faltava só uma semana para ele finalmente se aposentar. Mesmo assim, aceitou cobrir a madrugada no Grand Royale para quebrar o galho de um colega novato, e acabou trancado lá dentro quando um ladrão com cabeça de dado disparou a sirene."
+        },
+        {
+          "chapter": 2,
+          "id": "lore_seguranca_2",
+          "title": "Escola da Portaria",
+          "unlock_source": "Conquista: Linha de Frente (Corte 100 projéteis inimigos com o Taco / Cassetete usando o Segurança)",
+          "achievement_ref": "Linha de Frente",
+          "secret": false,
+          "text": "Antes de vestir o uniforme chique do Grand Royale, ele trabalhou muitos anos separando briga em salões de sinuca bem mais pesados. Foi ali que pegou reflexo para cortar ataque vindo de qualquer lado e aprendeu a resolver problema no braço usando um taco firme."
+        },
+        {
+          "chapter": 3,
+          "id": "lore_seguranca_3",
+          "title": "Código de Serviço",
+          "unlock_source": "Conquista: Quebrando a Banca (Vença o Rei Tigre com menos de 20% de HP usando o Segurança)",
+          "achievement_ref": "Quebrando a Banca",
+          "secret": false,
+          "text": "Quando as luzes ficaram vermelhas, metade da segurança correu pelos fundos. Ele continuou firme no posto. Os donos do cassino mal sabiam seu nome, mas em vinte anos de profissão ele nunca tinha abandonado um turno pela metade, e não seria um tigre furioso que mudaria isso."
+        },
+        {
+          "chapter": 4,
+          "id": "lore_seguranca_4",
+          "title": "Aposentadoria Adiantada",
+          "unlock_source": "Conquista Secreta: Manutenção Preventiva (Vença a Máquina Caça-Níquel causando dano apenas com o Taco de Sinuca)",
+          "achievement_ref": "Manutenção Preventiva",
+          "secret": true,
+          "text": "Ele nunca gostou de arma de fogo. Achava barulhenta demais e dizia que só estragava o carpete. Quando desmontou a Máquina Caça-Níquel na base do taco de sinuca, tirou o crachá do uniforme, deixou em cima das peças quebradas e foi embora sem bater o ponto."
+        }
+      ]
+    }
+  ]
+}
