@@ -20,10 +20,12 @@
 [ext_resource type="Script" uid="uid://6kfg64opypqj" path="res://scripts/Level/SpawnDoor.cs" id="s_door"]
 [ext_resource type="Script" uid="uid://b0c4qruthj5rg" path="res://scripts/Level/ExitDoor.cs" id="s_exit"]
 [ext_resource type="Script" uid="uid://bjxm45f1ydfq4" path="res://scripts/Level/HordeDirector.cs" id="s_horde"]
+[ext_resource type="Script" path="res://scripts/Level/PillarBehindFade.cs" id="s_pillar_fade"]
 [ext_resource type="Script" uid="uid://ctmmgmjq0nfgq" path="res://scripts/UI/OffscreenPointers.cs" id="s_pointers"]
 [ext_resource type="Texture2D" uid="uid://cnox0p5arse6j" path="res://assets/levels/fase1/exit_arch.png" id="t_arch"]
 [ext_resource type="Texture2D" uid="uid://dt5ao7gocaf6y" path="res://assets/levels/fase1/carpet_blue.png" id="t_blue"]
 [ext_resource type="Texture2D" uid="uid://mmrj4tmxj35r" path="res://assets/2D Top Down Pixel Art Tileset Casino/Casino_Tileset_1024x512_Vibrante.png" id="t_jephed"]
+[ext_resource type="Texture2D" uid="uid://cbd5kuwuhc10k" path="res://assets/levels/fase1/marble_column.png" id="t_marble_col"]
 [ext_resource type="Texture2D" uid="uid://dyhs3nj2epsbs" path="res://assets/levels/fase1/carpet_red.png" id="t_red"]
 [ext_resource type="Texture2D" uid="uid://isphlrscrovn" path="res://assets/sprites/Triangle.png" id="t_tri"]
 [ext_resource type="Texture2D" uid="uid://csnqnuqtrksvv" path="res://assets/levels/fase1/wall_face.png" id="t_wallface"]
@@ -44,13 +46,13 @@ size = Vector2(60, 240)
 size = Vector2(360, 60)
 
 [sub_resource type="RectangleShape2D" id="rect_6"]
-size = Vector2(140, 248)
+size = Vector2(140, 100)
 
 [sub_resource type="RectangleShape2D" id="rect_10"]
-size = Vector2(240, 180)
+size = Vector2(184, 236)
 
 [sub_resource type="RectangleShape2D" id="rect_slotrow"]
-size = Vector2(880, 150)
+size = Vector2(880, 190)
 
 [sub_resource type="RectangleShape2D" id="rect_11"]
 size = Vector2(240, 60)
@@ -58,7 +60,11 @@ size = Vector2(240, 60)
 [sub_resource type="RectangleShape2D" id="rect_12"]
 size = Vector2(210, 150)
 
+[sub_resource type="RectangleShape2D" id="rect_plant"]
+size = Vector2(56, 44)
+
 [node name="ArenaBoss" type="Node2D" unique_id=823535374]
+y_sort_enabled = true
 script = ExtResource("s_arena")
 HalfExtents = Vector2(26, 12)
 CameraMargin = 1.5
@@ -109,8 +115,8 @@ region_rect = Rect2(0, 0, 64, 64)
 modulate = Color(0, 0, 0, 0.42)
 z_index = 3
 texture_filter = 1
-position = Vector2(-1440, 120)
-scale = Vector2(6.4, 3.4)
+position = Vector2(-1492, 12)
+scale = Vector2(3.2, 5.4)
 texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(896, 464, 48, 46)
@@ -119,8 +125,48 @@ region_rect = Rect2(896, 464, 48, 46)
 modulate = Color(0, 0, 0, 0.42)
 z_index = 3
 texture_filter = 1
-position = Vector2(1440, 120)
-scale = Vector2(6.4, 3.4)
+position = Vector2(1492, 12)
+scale = Vector2(3.2, 5.4)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Shadow_P1" type="Sprite2D" parent="Floor"]
+modulate = Color(0, 0, 0, 0.45)
+z_index = 3
+texture_filter = 1
+position = Vector2(-440, -226)
+scale = Vector2(4, 2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Shadow_P2" type="Sprite2D" parent="Floor"]
+modulate = Color(0, 0, 0, 0.45)
+z_index = 3
+texture_filter = 1
+position = Vector2(440, -226)
+scale = Vector2(4, 2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Shadow_P3" type="Sprite2D" parent="Floor"]
+modulate = Color(0, 0, 0, 0.45)
+z_index = 3
+texture_filter = 1
+position = Vector2(-440, 514)
+scale = Vector2(4, 2)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Shadow_P4" type="Sprite2D" parent="Floor"]
+modulate = Color(0, 0, 0, 0.45)
+z_index = 3
+texture_filter = 1
+position = Vector2(440, 514)
+scale = Vector2(4, 2)
 texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(896, 464, 48, 46)
@@ -391,117 +437,116 @@ scale = Vector2(780, 1.8)
 texture = ExtResource("2_tex")
 
 [node name="Obstacles" type="Node2D" parent="." unique_id=771909473]
+y_sort_enabled = true
 
 [node name="P1" type="StaticBody2D" parent="Obstacles" unique_id=1990325611 groups=["solid"]]
-position = Vector2(-600, -270)
+y_sort_enabled = true
+position = Vector2(-440, -370)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/P1" unique_id=232486508]
+position = Vector2(0, 104)
 shape = SubResource("rect_6")
 
 [node name="Sprite" type="Sprite2D" parent="Obstacles/P1" unique_id=1889799797]
+z_index = 3
 texture_filter = 1
-scale = Vector2(10, 10)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(657, 342, 14, 24)
+position = Vector2(0, 105)
+scale = Vector2(5, 5)
+texture = ExtResource("t_marble_col")
+offset = Vector2(0, -21)
+script = ExtResource("s_pillar_fade")
 
 [node name="P2" type="StaticBody2D" parent="Obstacles" unique_id=2106270780 groups=["solid"]]
-position = Vector2(600, -270)
+y_sort_enabled = true
+position = Vector2(440, -370)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/P2" unique_id=209204607]
+position = Vector2(0, 104)
 shape = SubResource("rect_6")
 
 [node name="Sprite" type="Sprite2D" parent="Obstacles/P2" unique_id=1713913743]
+z_index = 3
 texture_filter = 1
-scale = Vector2(10, 10)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(657, 342, 14, 24)
+position = Vector2(0, 105)
+scale = Vector2(5, 5)
+texture = ExtResource("t_marble_col")
+offset = Vector2(0, -21)
+script = ExtResource("s_pillar_fade")
 
 [node name="P3" type="StaticBody2D" parent="Obstacles" unique_id=1261096903 groups=["solid"]]
-position = Vector2(-600, 270)
+y_sort_enabled = true
+position = Vector2(-440, 370)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/P3" unique_id=141531218]
+position = Vector2(0, 104)
 shape = SubResource("rect_6")
 
 [node name="Sprite" type="Sprite2D" parent="Obstacles/P3" unique_id=1798035210]
+z_index = 3
 texture_filter = 1
-scale = Vector2(10, 10)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(657, 342, 14, 24)
+position = Vector2(0, 105)
+scale = Vector2(5, 5)
+texture = ExtResource("t_marble_col")
+offset = Vector2(0, -21)
+script = ExtResource("s_pillar_fade")
 
 [node name="P4" type="StaticBody2D" parent="Obstacles" unique_id=1123389737 groups=["solid"]]
-position = Vector2(600, 270)
+y_sort_enabled = true
+position = Vector2(440, 370)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/P4" unique_id=3421177]
+position = Vector2(0, 104)
 shape = SubResource("rect_6")
 
 [node name="Sprite" type="Sprite2D" parent="Obstacles/P4" unique_id=2121274609]
+z_index = 3
 texture_filter = 1
-scale = Vector2(10, 10)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(657, 342, 14, 24)
+position = Vector2(0, 105)
+scale = Vector2(5, 5)
+texture = ExtResource("t_marble_col")
+offset = Vector2(0, -21)
+script = ExtResource("s_pillar_fade")
 
 [node name="Counter_W" type="StaticBody2D" parent="Obstacles" unique_id=508880520 groups=["solid"]]
-position = Vector2(-1440, 0)
+position = Vector2(-1492, 0)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/Counter_W" unique_id=1539637975]
+position = Vector2(23, 0)
 shape = SubResource("rect_10")
 
 [node name="Table" type="Sprite2D" parent="Obstacles/Counter_W" unique_id=1028345225]
 texture_filter = 1
-position = Vector2(0, 12)
-scale = Vector2(2.4, 2.6)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(928, 369, 96, 50)
-
-[node name="Palm" type="Sprite2D" parent="Obstacles/Counter_W" unique_id=734762195]
-z_index = 2
-texture_filter = 1
-position = Vector2(-72, -62)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
-region_rect = Rect2(615, 318, 36, 67)
+region_rect = Rect2(976, 269, 48, 83)
 
 [node name="Counter_E" type="StaticBody2D" parent="Obstacles" unique_id=569473412 groups=["solid"]]
-position = Vector2(1440, 0)
+position = Vector2(1492, 0)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/Counter_E" unique_id=389532224]
+position = Vector2(-23, 0)
 shape = SubResource("rect_10")
 
 [node name="Table" type="Sprite2D" parent="Obstacles/Counter_E" unique_id=30113078]
 texture_filter = 1
-position = Vector2(0, 12)
-scale = Vector2(2.4, 2.6)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(928, 369, 96, 50)
-
-[node name="Palm" type="Sprite2D" parent="Obstacles/Counter_E" unique_id=1193699563]
-z_index = 2
-texture_filter = 1
-position = Vector2(72, -62)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
-flip_h = true
 region_enabled = true
-region_rect = Rect2(615, 318, 36, 67)
+region_rect = Rect2(912, 269, 48, 83)
 
 [node name="SlotRow_E" type="StaticBody2D" parent="Obstacles" unique_id=2070871840 groups=["solid"]]
-position = Vector2(970, -665)
+position = Vector2(940, -665)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/SlotRow_E" unique_id=742598673]
+position = Vector2(0, 40)
 shape = SubResource("rect_slotrow")
 
 [node name="S0" type="Sprite2D" parent="Obstacles/SlotRow_E" unique_id=229188514]
@@ -592,10 +637,11 @@ region_enabled = true
 region_rect = Rect2(752, 17, 19, 42)
 
 [node name="SlotRow_W" type="StaticBody2D" parent="Obstacles" unique_id=1795598823 groups=["solid"]]
-position = Vector2(-970, -665)
+position = Vector2(-940, -665)
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/SlotRow_W" unique_id=1299768908]
+position = Vector2(0, 40)
 shape = SubResource("rect_slotrow")
 
 [node name="S0" type="Sprite2D" parent="Obstacles/SlotRow_W" unique_id=646948295]
@@ -1271,6 +1317,7 @@ collision_mask = 2
 shape = SubResource("rect_12")
 
 [node name="Player" parent="." unique_id=238702488 instance=ExtResource("3_pac")]
+y_sort_enabled = true
 position = Vector2(0, 510)
 
 [node name="Managers" type="Node" parent="." unique_id=1766606153]
@@ -1483,12 +1530,186 @@ horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 3
 
+[node name="WallProps" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="Plant_NW" type="StaticBody2D" parent="WallProps" groups=["solid"]]
+position = Vector2(-1300, -320)
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="WallProps/Plant_NW"]
+position = Vector2(0, 74)
+shape = SubResource("rect_plant")
+
+[node name="Shadow" type="Sprite2D" parent="WallProps/Plant_NW"]
+modulate = Color(0, 0, 0, 0.42)
+z_index = -1
+texture_filter = 1
+position = Vector2(0, 86)
+scale = Vector2(1.8, 1)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Sprite" type="Sprite2D" parent="WallProps/Plant_NW"]
+z_index = 3
+texture_filter = 1
+position = Vector2(0, 76)
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+offset = Vector2(0, -23.75)
+region_enabled = true
+region_rect = Rect2(615, 322, 36, 65)
+
+[node name="Plant_NE" type="StaticBody2D" parent="WallProps" groups=["solid"]]
+position = Vector2(1300, -320)
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="WallProps/Plant_NE"]
+position = Vector2(0, 74)
+shape = SubResource("rect_plant")
+
+[node name="Shadow" type="Sprite2D" parent="WallProps/Plant_NE"]
+modulate = Color(0, 0, 0, 0.42)
+z_index = -1
+texture_filter = 1
+position = Vector2(0, 86)
+scale = Vector2(1.8, 1)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Sprite" type="Sprite2D" parent="WallProps/Plant_NE"]
+z_index = 3
+texture_filter = 1
+position = Vector2(0, 76)
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+offset = Vector2(0, -23.75)
+flip_h = true
+region_enabled = true
+region_rect = Rect2(615, 322, 36, 65)
+
+[node name="Plant_SW" type="StaticBody2D" parent="WallProps" groups=["solid"]]
+position = Vector2(-1300, 320)
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="WallProps/Plant_SW"]
+position = Vector2(0, 74)
+shape = SubResource("rect_plant")
+
+[node name="Shadow" type="Sprite2D" parent="WallProps/Plant_SW"]
+modulate = Color(0, 0, 0, 0.42)
+z_index = -1
+texture_filter = 1
+position = Vector2(0, 86)
+scale = Vector2(1.8, 1)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Sprite" type="Sprite2D" parent="WallProps/Plant_SW"]
+z_index = 3
+texture_filter = 1
+position = Vector2(0, 76)
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+offset = Vector2(0, -23.75)
+region_enabled = true
+region_rect = Rect2(615, 322, 36, 65)
+
+[node name="Plant_SE" type="StaticBody2D" parent="WallProps" groups=["solid"]]
+position = Vector2(1300, 320)
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="WallProps/Plant_SE"]
+position = Vector2(0, 74)
+shape = SubResource("rect_plant")
+
+[node name="Shadow" type="Sprite2D" parent="WallProps/Plant_SE"]
+modulate = Color(0, 0, 0, 0.42)
+z_index = -1
+texture_filter = 1
+position = Vector2(0, 86)
+scale = Vector2(1.8, 1)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Sprite" type="Sprite2D" parent="WallProps/Plant_SE"]
+z_index = 3
+texture_filter = 1
+position = Vector2(0, 76)
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+offset = Vector2(0, -23.75)
+flip_h = true
+region_enabled = true
+region_rect = Rect2(615, 322, 36, 65)
+
+[node name="Plant_EntradaW" type="StaticBody2D" parent="WallProps" groups=["solid"]]
+position = Vector2(-300, 640)
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="WallProps/Plant_EntradaW"]
+position = Vector2(0, 74)
+shape = SubResource("rect_plant")
+
+[node name="Shadow" type="Sprite2D" parent="WallProps/Plant_EntradaW"]
+modulate = Color(0, 0, 0, 0.42)
+z_index = -1
+texture_filter = 1
+position = Vector2(0, 86)
+scale = Vector2(1.8, 1)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Sprite" type="Sprite2D" parent="WallProps/Plant_EntradaW"]
+z_index = 3
+texture_filter = 1
+position = Vector2(0, 76)
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+offset = Vector2(0, -23.75)
+region_enabled = true
+region_rect = Rect2(615, 322, 36, 65)
+
+[node name="Plant_EntradaE" type="StaticBody2D" parent="WallProps" groups=["solid"]]
+position = Vector2(300, 640)
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="WallProps/Plant_EntradaE"]
+position = Vector2(0, 74)
+shape = SubResource("rect_plant")
+
+[node name="Shadow" type="Sprite2D" parent="WallProps/Plant_EntradaE"]
+modulate = Color(0, 0, 0, 0.42)
+z_index = -1
+texture_filter = 1
+position = Vector2(0, 86)
+scale = Vector2(1.8, 1)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(896, 464, 48, 46)
+
+[node name="Sprite" type="Sprite2D" parent="WallProps/Plant_EntradaE"]
+z_index = 3
+texture_filter = 1
+position = Vector2(0, 76)
+scale = Vector2(3.2, 3.2)
+texture = ExtResource("t_jephed")
+offset = Vector2(0, -23.75)
+flip_h = true
+region_enabled = true
+region_rect = Rect2(615, 322, 36, 65)
+
 [node name="Decor" type="Node2D" parent="." unique_id=554779097]
 
 [node name="StoolW0" type="Sprite2D" parent="Decor" unique_id=383802001]
 z_index = 1
 texture_filter = 1
-position = Vector2(-1330, -120)
+position = Vector2(-1402, -60)
 scale = Vector2(3.6, 3.6)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1497,7 +1718,7 @@ region_rect = Rect2(642, 269, 13, 19)
 [node name="StoolW1" type="Sprite2D" parent="Decor" unique_id=1165028605]
 z_index = 1
 texture_filter = 1
-position = Vector2(-1330, 120)
+position = Vector2(-1402, 60)
 scale = Vector2(3.6, 3.6)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1534,7 +1755,7 @@ region_rect = Rect2(736, 321, 15, 4)
 [node name="StoolE0" type="Sprite2D" parent="Decor" unique_id=1916691615]
 z_index = 1
 texture_filter = 1
-position = Vector2(1330, -120)
+position = Vector2(1402, -60)
 scale = Vector2(3.6, 3.6)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1543,7 +1764,7 @@ region_rect = Rect2(642, 269, 13, 19)
 [node name="StoolE1" type="Sprite2D" parent="Decor" unique_id=552104969]
 z_index = 1
 texture_filter = 1
-position = Vector2(1330, 120)
+position = Vector2(1402, 60)
 scale = Vector2(3.6, 3.6)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1577,44 +1798,6 @@ texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(736, 321, 15, 4)
 
-[node name="ChairA0" type="Sprite2D" parent="Decor" unique_id=1487935130]
-z_index = -1
-texture_filter = 1
-position = Vector2(-480, 0)
-rotation = 1.5708
-scale = Vector2(3.8, 3.8)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(658, 292, 13, 28)
-
-[node name="ChairA1" type="Sprite2D" parent="Decor" unique_id=509218210]
-z_index = -1
-texture_filter = 1
-position = Vector2(480, 0)
-rotation = -1.5708
-scale = Vector2(3.8, 3.8)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(658, 292, 13, 28)
-
-[node name="ChairA2" type="Sprite2D" parent="Decor" unique_id=1803844607]
-z_index = -1
-texture_filter = 1
-position = Vector2(0, -360)
-scale = Vector2(3.8, 3.8)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(658, 292, 13, 28)
-
-[node name="ChairA3" type="Sprite2D" parent="Decor" unique_id=758338579]
-z_index = 1
-texture_filter = 1
-position = Vector2(0, 360)
-scale = Vector2(3.8, 3.8)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(674, 296, 13, 24)
-
 [node name="BossChips0" type="Sprite2D" parent="Decor" unique_id=687140975]
 z_index = 1
 texture_filter = 1
@@ -1644,86 +1827,10 @@ texture = ExtResource("t_jephed")
 region_enabled = true
 region_rect = Rect2(739, 244, 10, 8)
 
-[node name="Plant_NW" type="Sprite2D" parent="Decor" unique_id=694581861]
-z_index = 1
-texture_filter = 1
-position = Vector2(-1300, -320)
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(615, 318, 36, 67)
-
-[node name="Plant_NE" type="Sprite2D" parent="Decor" unique_id=1774608925]
-z_index = 1
-texture_filter = 1
-position = Vector2(1300, -320)
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-flip_h = true
-region_enabled = true
-region_rect = Rect2(615, 318, 36, 67)
-
-[node name="Plant_SW" type="Sprite2D" parent="Decor" unique_id=871583087]
-z_index = 1
-texture_filter = 1
-position = Vector2(-1300, 320)
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(615, 318, 36, 67)
-
-[node name="Plant_SE" type="Sprite2D" parent="Decor" unique_id=1054081657]
-z_index = 1
-texture_filter = 1
-position = Vector2(1300, 320)
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-flip_h = true
-region_enabled = true
-region_rect = Rect2(615, 318, 36, 67)
-
-[node name="Plant_BossW" type="Sprite2D" parent="Decor" unique_id=209144375]
-z_index = -1
-texture_filter = 1
-position = Vector2(-280, -480)
-scale = Vector2(2.6, 2.6)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(615, 318, 36, 67)
-
-[node name="Plant_BossE" type="Sprite2D" parent="Decor" unique_id=1265171436]
-z_index = -1
-texture_filter = 1
-position = Vector2(280, -480)
-scale = Vector2(2.6, 2.6)
-texture = ExtResource("t_jephed")
-flip_h = true
-region_enabled = true
-region_rect = Rect2(615, 318, 36, 67)
-
-[node name="Plant_EntradaW" type="Sprite2D" parent="Decor" unique_id=567690393]
-z_index = 1
-texture_filter = 1
-position = Vector2(-300, 640)
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-region_enabled = true
-region_rect = Rect2(615, 322, 36, 65)
-
-[node name="Plant_EntradaE" type="Sprite2D" parent="Decor" unique_id=862181117]
-z_index = 1
-texture_filter = 1
-position = Vector2(300, 640)
-scale = Vector2(3.2, 3.2)
-texture = ExtResource("t_jephed")
-flip_h = true
-region_enabled = true
-region_rect = Rect2(615, 322, 36, 65)
-
 [node name="NStool_W0" type="Sprite2D" parent="Decor" unique_id=1726312825]
 z_index = 1
 texture_filter = 1
-position = Vector2(-570, -502)
+position = Vector2(-540, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1732,7 +1839,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_E0" type="Sprite2D" parent="Decor" unique_id=272879471]
 z_index = 1
 texture_filter = 1
-position = Vector2(570, -502)
+position = Vector2(540, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1741,7 +1848,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_W1" type="Sprite2D" parent="Decor" unique_id=1773628031]
 z_index = 1
 texture_filter = 1
-position = Vector2(-650, -502)
+position = Vector2(-620, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1750,7 +1857,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_E1" type="Sprite2D" parent="Decor" unique_id=1487933280]
 z_index = 1
 texture_filter = 1
-position = Vector2(650, -502)
+position = Vector2(620, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1759,7 +1866,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_W2" type="Sprite2D" parent="Decor" unique_id=1566521050]
 z_index = 1
 texture_filter = 1
-position = Vector2(-730, -502)
+position = Vector2(-700, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1768,7 +1875,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_E2" type="Sprite2D" parent="Decor" unique_id=56202353]
 z_index = 1
 texture_filter = 1
-position = Vector2(730, -502)
+position = Vector2(700, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1777,7 +1884,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_W3" type="Sprite2D" parent="Decor" unique_id=1313297530]
 z_index = 1
 texture_filter = 1
-position = Vector2(-810, -502)
+position = Vector2(-780, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1786,7 +1893,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_E3" type="Sprite2D" parent="Decor" unique_id=352640922]
 z_index = 1
 texture_filter = 1
-position = Vector2(810, -502)
+position = Vector2(780, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1795,7 +1902,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_W4" type="Sprite2D" parent="Decor" unique_id=542042206]
 z_index = 1
 texture_filter = 1
-position = Vector2(-890, -502)
+position = Vector2(-860, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1804,7 +1911,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_E4" type="Sprite2D" parent="Decor" unique_id=1208729577]
 z_index = 1
 texture_filter = 1
-position = Vector2(890, -502)
+position = Vector2(860, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1813,7 +1920,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_W5" type="Sprite2D" parent="Decor" unique_id=421327391]
 z_index = 1
 texture_filter = 1
-position = Vector2(-970, -502)
+position = Vector2(-940, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1822,7 +1929,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_E5" type="Sprite2D" parent="Decor" unique_id=108109005]
 z_index = 1
 texture_filter = 1
-position = Vector2(970, -502)
+position = Vector2(940, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1831,7 +1938,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_W6" type="Sprite2D" parent="Decor" unique_id=1754726730]
 z_index = 1
 texture_filter = 1
-position = Vector2(-1050, -502)
+position = Vector2(-1020, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1840,7 +1947,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_E6" type="Sprite2D" parent="Decor" unique_id=1598106415]
 z_index = 1
 texture_filter = 1
-position = Vector2(1050, -502)
+position = Vector2(1020, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1849,7 +1956,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_W7" type="Sprite2D" parent="Decor" unique_id=1643406358]
 z_index = 1
 texture_filter = 1
-position = Vector2(-1130, -502)
+position = Vector2(-1100, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1858,7 +1965,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_E7" type="Sprite2D" parent="Decor" unique_id=942206597]
 z_index = 1
 texture_filter = 1
-position = Vector2(1130, -502)
+position = Vector2(1100, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1867,7 +1974,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_W8" type="Sprite2D" parent="Decor" unique_id=1063178991]
 z_index = 1
 texture_filter = 1
-position = Vector2(-1210, -502)
+position = Vector2(-1180, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1876,7 +1983,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_E8" type="Sprite2D" parent="Decor" unique_id=2078942704]
 z_index = 1
 texture_filter = 1
-position = Vector2(1210, -502)
+position = Vector2(1180, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1885,7 +1992,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_W9" type="Sprite2D" parent="Decor" unique_id=1576144284]
 z_index = 1
 texture_filter = 1
-position = Vector2(-1290, -502)
+position = Vector2(-1260, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1894,7 +2001,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_E9" type="Sprite2D" parent="Decor" unique_id=467001264]
 z_index = 1
 texture_filter = 1
-position = Vector2(1290, -502)
+position = Vector2(1260, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1903,7 +2010,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_W10" type="Sprite2D" parent="Decor" unique_id=1260371798]
 z_index = 1
 texture_filter = 1
-position = Vector2(-1370, -502)
+position = Vector2(-1340, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
@@ -1912,7 +2019,7 @@ region_rect = Rect2(674, 296, 13, 24)
 [node name="NStool_E10" type="Sprite2D" parent="Decor" unique_id=2118514183]
 z_index = 1
 texture_filter = 1
-position = Vector2(1370, -502)
+position = Vector2(1340, -567)
 scale = Vector2(2.8, 2.8)
 texture = ExtResource("t_jephed")
 region_enabled = true
