@@ -23,6 +23,8 @@ public partial class LoungeModalUI : CanvasLayer
     readonly List<TextureRect> optionIcons = new List<TextureRect>(3);
     readonly List<Label> optionTitles = new List<Label>(3);
     readonly List<Label> optionLabels = new List<Label>(3);
+    readonly List<PanelContainer> optionBadges = new List<PanelContainer>(3);
+    readonly List<Label> optionBadgeLabels = new List<Label>(3);
     readonly Dictionary<string, Texture2D> texCache = new Dictionary<string, Texture2D>();
     Button actionButton, closeButton;
     bool busy;
@@ -140,11 +142,41 @@ public partial class LoungeModalUI : CanvasLayer
             CasinoUiTheme.ApplyOutline(lbl, 3, shadow: false);
             inner.AddChild(lbl);
 
+            var badgePanel = new PanelContainer
+            {
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                Visible = false,
+            };
+            badgePanel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+            {
+                BgColor = WeaponEvolutionCatalog.DiamondDarkBg,
+                BorderColor = WeaponEvolutionCatalog.DiamondColor,
+                BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
+                CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8, CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8,
+                ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 5, ContentMarginBottom = 5,
+            });
+            var badgeLbl = new Label
+            {
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            badgeLbl.AddThemeFontSizeOverride("font_size", 15);
+            badgeLbl.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+            badgeLbl.AddThemeColorOverride("font_color", WeaponEvolutionCatalog.DiamondBright);
+            CasinoUiTheme.ApplyOutline(badgeLbl, 3, shadow: false);
+            badgePanel.AddChild(badgeLbl);
+            inner.AddChild(badgePanel);
+
             optionsRow.AddChild(b);
             options.Add(b);
             optionIcons.Add(icon);
             optionTitles.Add(titleLbl);
             optionLabels.Add(lbl);
+            optionBadges.Add(badgePanel);
+            optionBadgeLabels.Add(badgeLbl);
         }
 
         result = MakeLabel(26, CasinoUiTheme.GoldBright);
@@ -194,7 +226,10 @@ public partial class LoungeModalUI : CanvasLayer
         closeButton.Disabled = false;
         title.Text = LoungeRules.GetDisplayName(s.StationType);
         for (int i = 0; i < options.Count; i++)
+        {
             CasinoUiTheme.StyleOptionCardButton(options[i], CasinoUiTheme.PurpleAccent, highlighted: true);
+            if (i < optionBadges.Count) optionBadges[i].Visible = false;
+        }
 
         switch (s.StationType)
         {
@@ -246,18 +281,28 @@ public partial class LoungeModalUI : CanvasLayer
         else if (station.StationType == LoungeStationType.Roulette) SpinRoulette();
     }
 
-    void SetOptionCard(int i, string cardTitle, string texPath, string cardDesc = null)
+    void SetOptionCard(int i, string cardTitle, string texPath, string cardDesc = null, string evolutionBadge = null)
     {
         var tex = LoadTexture(texPath);
         optionIcons[i].Texture = tex;
         optionIcons[i].Visible = tex != null;
 
+        bool hasBadge = !string.IsNullOrEmpty(evolutionBadge);
+        optionIcons[i].CustomMinimumSize = hasBadge ? new Vector2(146f, 146f) : new Vector2(184f, 184f);
+
         bool hasDesc = !string.IsNullOrEmpty(cardDesc);
         optionTitles[i].Text = cardTitle;
         optionTitles[i].SizeFlagsVertical = hasDesc ? Control.SizeFlags.ShrinkBegin : Control.SizeFlags.ExpandFill;
-        optionTitles[i].AddThemeColorOverride("font_color", hasDesc ? CasinoUiTheme.GoldBright : CasinoUiTheme.TextPrimary);
+        optionTitles[i].AddThemeColorOverride("font_color", hasBadge ? WeaponEvolutionCatalog.DiamondBright : (hasDesc ? CasinoUiTheme.GoldBright : CasinoUiTheme.TextPrimary));
         optionLabels[i].Visible = hasDesc;
+        optionLabels[i].AddThemeFontSizeOverride("font_size", hasBadge ? 16 : 18);
         optionLabels[i].Text = cardDesc ?? string.Empty;
+
+        if (i < optionBadges.Count)
+        {
+            optionBadges[i].Visible = hasBadge;
+            if (hasBadge) optionBadgeLabels[i].Text = evolutionBadge;
+        }
     }
 
     Texture2D LoadTexture(string resPath)
@@ -506,16 +551,9 @@ public partial class LoungeModalUI : CanvasLayer
             var p = offered[i];
             string evolvableWeapon = WeaponEvolutionCatalog.FindEvolvableWeaponLabelForPassive(p, equippedWeapons);
             string desc = PassiveCatalog.Description(p);
-            if (!string.IsNullOrEmpty(evolvableWeapon))
-            {
-                desc = $"★ EVOLUI: {evolvableWeapon}\n{desc}";
-                CasinoUiTheme.StyleOptionCardButton(options[i], CasinoUiTheme.Gold, highlighted: true);
-            }
-            else
-            {
-                CasinoUiTheme.StyleOptionCardButton(options[i], CasinoUiTheme.PurpleAccent, highlighted: true);
-            }
-            SetOptionCard(i, PassiveCatalog.Name(p), PassiveFramePath(p), desc);
+            bool hasEvo = !string.IsNullOrEmpty(evolvableWeapon);
+            CasinoUiTheme.StyleOptionCardButton(options[i], hasEvo ? WeaponEvolutionCatalog.DiamondColor : CasinoUiTheme.PurpleAccent, highlighted: true);
+            SetOptionCard(i, PassiveCatalog.Name(p), PassiveFramePath(p), desc, hasEvo ? $"◆ EVOLUI: {evolvableWeapon}" : null);
             options[i].Disabled = false;
         }
         AudioManager.Instance?.PlaySlotWin();

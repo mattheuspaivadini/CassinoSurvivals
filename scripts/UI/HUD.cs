@@ -486,15 +486,15 @@ public partial class HUD : CanvasLayer
         passivesScroll.AddChild(passivesRow);
     }
 
-    /// <summary>PDF, seção 2: exibição dos 2 Slots de Arma no rodapé com nível, munição, barra de recarga e destaque dourado no Nv 10.</summary>
+    /// <summary>PDF, seção 2: exibição dos 2 Slots de Arma no rodapé com nível, munição, barra de recarga e destaque Dourado/Diamante.</summary>
     void BuildWeaponSlotsBar()
     {
         weaponSlotsRow = new HBoxContainer
         {
             AnchorLeft = 1f, AnchorRight = 1f,
             AnchorTop = 1f, AnchorBottom = 1f,
-            OffsetLeft = -556f, OffsetRight = -28f,
-            OffsetTop = -126f, OffsetBottom = -20f,
+            OffsetLeft = -696f, OffsetRight = -24f,
+            OffsetTop = -128f, OffsetBottom = -20f,
             Alignment = BoxContainer.AlignmentMode.End,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
@@ -513,7 +513,7 @@ public partial class HUD : CanvasLayer
             };
             var panel = new PanelContainer
             {
-                CustomMinimumSize = new Vector2(256f, 106f),
+                CustomMinimumSize = new Vector2(328f, 108f),
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
             panel.AddThemeStyleboxOverride("panel", style);
@@ -542,31 +542,32 @@ public partial class HUD : CanvasLayer
             info.AddThemeConstantOverride("separation", 3);
             row.AddChild(info);
 
-            var header = new Label { ClipText = true, MouseFilter = Control.MouseFilterEnum.Ignore };
-            header.AddThemeFontSizeOverride("font_size", 18);
+            var header = new Label { ClipText = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+            header.AddThemeFontSizeOverride("font_size", 16);
             header.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
             info.AddChild(header);
 
-            var levelLabel = new Label { MouseFilter = Control.MouseFilterEnum.Ignore };
-            levelLabel.AddThemeFontSizeOverride("font_size", 15);
+            var levelLabel = new Label { ClipText = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+            levelLabel.AddThemeFontSizeOverride("font_size", 14);
             levelLabel.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
             info.AddChild(levelLabel);
 
-            var ammoLabel = new Label { MouseFilter = Control.MouseFilterEnum.Ignore };
-            ammoLabel.AddThemeFontSizeOverride("font_size", 15);
+            var ammoLabel = new Label { ClipText = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+            ammoLabel.AddThemeFontSizeOverride("font_size", 14);
             ammoLabel.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
             info.AddChild(ammoLabel);
 
             var barBg = new ColorRect
             {
-                CustomMinimumSize = new Vector2(146f, 10f),
+                CustomMinimumSize = new Vector2(180f, 10f),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
                 Color = new Color(0.14f, 0.12f, 0.20f, 0.95f),
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
             var barFill = new ColorRect
             {
                 AnchorLeft = 0f, AnchorRight = 0f, AnchorTop = 0f, AnchorBottom = 1f,
-                OffsetLeft = 0f, OffsetRight = 146f, OffsetTop = 0f, OffsetBottom = 0f,
+                OffsetLeft = 0f, OffsetRight = 220f, OffsetTop = 0f, OffsetBottom = 0f,
                 Color = new Color(0.35f, 0.95f, 1f),
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
@@ -957,18 +958,34 @@ public partial class HUD : CanvasLayer
             var tex = LoadTexture(SlotMachineUI.WeaponFramePath(w.Data));
             card.Icon.Texture = tex;
             card.Icon.Visible = tex != null;
-            card.Icon.Modulate = golden ? new Color(1f, 0.92f, 0.45f) : (selected ? Colors.White : new Color(0.75f, 0.75f, 0.8f));
+            card.Icon.Modulate = (golden && evolved)
+                ? new Color(0.95f, 0.97f, 0.72f)
+                : golden
+                    ? new Color(1f, 0.92f, 0.45f)
+                    : evolved
+                        ? new Color(0.84f, 0.98f, 1f)
+                        : (selected ? Colors.White : new Color(0.75f, 0.75f, 0.8f));
 
             card.Header.Text = $"[{i + 1}] {w.DisplayName}";
-            card.Header.AddThemeColorOverride("font_color", golden ? new Color(1f, 0.88f, 0.25f) : (evolved ? CasinoUiTheme.Cyan : (selected ? Colors.White : new Color(0.78f, 0.78f, 0.85f))));
+            card.Header.AddThemeColorOverride("font_color",
+                evolved
+                    ? WeaponEvolutionCatalog.DiamondBright
+                    : golden
+                        ? new Color(1f, 0.88f, 0.25f)
+                        : (selected ? Colors.White : new Color(0.78f, 0.78f, 0.85f)));
 
             card.LevelLabel.Text = golden
-                ? (evolved ? "★ NV 10 · EVOLUÍDA" : "★ NV 10 · ARMA DOURADA")
-                : $"Nv {w.Level}/{WeaponInstance.MaxLevel}" + (evolved ? " · ★ EVOLUÍDA" : (w.Level >= WeaponData.FireRateMilestoneLevel ? " · +15% Cad." : ""));
-            card.LevelLabel.AddThemeColorOverride("font_color", golden ? new Color(1f, 0.84f, 0.18f) : (evolved ? CasinoUiTheme.GoldBright : new Color(0.75f, 0.85f, 1f)));
+                ? (evolved ? "★◆ NV 10 · DOURADA + EVOL." : "★ NV 10 · ARMA DOURADA")
+                : $"Nv {w.Level}/{WeaponInstance.MaxLevel}" + (evolved ? " · ◆ EVOLUÍDA" : (w.Level >= WeaponData.FireRateMilestoneLevel ? " · +15% Cad." : ""));
+            card.LevelLabel.AddThemeColorOverride("font_color",
+                golden
+                    ? WeaponEvolutionCatalog.DiamondGoldColor
+                    : evolved
+                        ? WeaponEvolutionCatalog.DiamondColor
+                        : new Color(0.75f, 0.85f, 1f));
 
             card.BarBg.Visible = true;
-            float barW = card.BarBg.Size.X > 1f ? card.BarBg.Size.X : 146f;
+            float barW = card.BarBg.Size.X > 1f ? card.BarBg.Size.X : 220f;
             if (w.IsReloading)
             {
                 card.AmmoLabel.Text = $"RECARREGANDO {(int)(w.ReloadProgress * 100f)}%";
@@ -982,13 +999,28 @@ public partial class HUD : CanvasLayer
                 card.AmmoLabel.Text = $"{w.Ammo} / {mag}";
                 card.AmmoLabel.AddThemeColorOverride("font_color", selected ? new Color(0.92f, 0.97f, 1f) : new Color(0.7f, 0.72f, 0.78f));
                 card.BarFill.OffsetRight = barW * Mathf.Clamp((float)w.Ammo / mag, 0f, 1f);
-                card.BarFill.Color = golden ? new Color(1f, 0.84f, 0.18f) : (selected ? new Color(0.35f, 0.95f, 1f) : new Color(0.5f, 0.55f, 0.65f));
+                card.BarFill.Color = golden
+                    ? WeaponEvolutionCatalog.DiamondGoldColor
+                    : evolved
+                        ? WeaponEvolutionCatalog.DiamondColor
+                        : (selected ? new Color(0.35f, 0.95f, 1f) : new Color(0.5f, 0.55f, 0.65f));
             }
 
-            if (golden)
+            if (golden && evolved)
+            {
+                // Combinação Dourado + Diamante (fundo dourado rico com borda Diamante luminosa)
+                card.Style.BgColor = selected ? new Color(0.24f, 0.18f, 0.04f, 0.96f) : new Color(0.14f, 0.11f, 0.03f, 0.85f);
+                card.Style.BorderColor = selected ? WeaponEvolutionCatalog.DiamondColor : new Color(0.52f, 0.84f, 0.92f, 0.88f);
+            }
+            else if (golden)
             {
                 card.Style.BgColor = selected ? new Color(0.24f, 0.17f, 0.03f, 0.95f) : new Color(0.14f, 0.10f, 0.02f, 0.82f);
                 card.Style.BorderColor = selected ? new Color(1f, 0.88f, 0.20f) : new Color(0.82f, 0.65f, 0.15f, 0.85f);
+            }
+            else if (evolved)
+            {
+                card.Style.BgColor = selected ? new Color(0.05f, 0.16f, 0.26f, 0.96f) : new Color(0.03f, 0.10f, 0.17f, 0.84f);
+                card.Style.BorderColor = selected ? WeaponEvolutionCatalog.DiamondColor : new Color(0.36f, 0.72f, 0.84f, 0.82f);
             }
             else
             {

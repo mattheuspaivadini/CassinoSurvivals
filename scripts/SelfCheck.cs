@@ -2656,6 +2656,15 @@ public static class SelfCheck
             Check(sbWs.Weapons[0].Level == 10 && sbWs.SandboxEvolveWeapon(rifle, out _) &&
                   sbWs.Weapons[0].Level == 10 && sandboxEvents == 3,
                 "Sandbox: re-clicar Evo preserva Nv 10 e não dispara evento duplicado");
+
+            // Diminuir nível (-1) preserva evolução acima de Nv 5 e remove evolução ao cair abaixo de Nv 5.
+            Check(sbWs.SandboxAdjustWeaponLevel(rifle, -1, out int lv9) && lv9 == 9 && sbWs.Weapons[0].IsEvolved,
+                "Sandbox -1: Nv 10 -> Nv 9 mantém evolução");
+            Check(sbWs.SandboxAdjustWeaponLevel(smg, -1, out int lv4) && lv4 == 4 && !sbWs.Weapons[1].IsEvolved,
+                "Sandbox -1: Nv 5 -> Nv 4 remove evolução para permitir retestar gatilho");
+            Check(WeaponEvolutionCatalog.DescribeRecipesForPassive(Passive.SaqueRapido) == "Pistola → Pistolas Gêmeas" &&
+                  WeaponEvolutionCatalog.DescribeRecipesForPassive(Passive.OpenBar) == null,
+                "Sandbox Passivas: indica qual arma cada passiva evolui");
         }
         finally
         {

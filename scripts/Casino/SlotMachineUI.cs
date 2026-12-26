@@ -26,6 +26,7 @@ public partial class SlotMachineUI : CanvasLayer
     readonly ColorRect[] colors = new ColorRect[3];
     readonly TextureRect[] icons = new TextureRect[3];
     readonly Label[] labels = new Label[3];
+    readonly PanelContainer[] synergyBadgePanels = new PanelContainer[3];
     readonly Label[] synergyBadges = new Label[3];
     readonly Dictionary<string, Texture2D> texCache = new Dictionary<string, Texture2D>();
     Control panel;
@@ -104,21 +105,36 @@ public partial class SlotMachineUI : CanvasLayer
             buttons[i].AddChild(icons[i]);
             buttons[i].MoveChild(icons[i], labels[i].GetIndex());
 
-            synergyBadges[i] = new Label
+            var badgePanel = new PanelContainer
             {
-                Text = "★ SINERGIA ATIVA",
-                AnchorLeft = 0f, AnchorRight = 1f, AnchorTop = 0f, AnchorBottom = 0f,
-                OffsetLeft = 6f, OffsetRight = -6f, OffsetTop = 6f, OffsetBottom = 30f,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
+                AnchorLeft = 0f, AnchorRight = 1f, AnchorTop = 1f, AnchorBottom = 1f,
+                OffsetLeft = 14f, OffsetRight = -14f, OffsetTop = -38f, OffsetBottom = -8f,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
                 Visible = false,
             };
-            synergyBadges[i].AddThemeFontSizeOverride("font_size", 14);
-            synergyBadges[i].AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
-            synergyBadges[i].AddThemeColorOverride("font_color", CasinoUiTheme.Cyan);
-            CasinoUiTheme.ApplyOutline(synergyBadges[i], 4);
-            buttons[i].AddChild(synergyBadges[i]);
+            badgePanel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+            {
+                BgColor = WeaponEvolutionCatalog.DiamondDarkBg,
+                BorderColor = WeaponEvolutionCatalog.DiamondColor,
+                BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
+                CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8, CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8,
+                ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 3, ContentMarginBottom = 3,
+            });
+            var badgeLbl = new Label
+            {
+                Text = "◆ SINERGIA ATIVA",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            badgeLbl.AddThemeFontSizeOverride("font_size", 14);
+            badgeLbl.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+            badgeLbl.AddThemeColorOverride("font_color", WeaponEvolutionCatalog.DiamondBright);
+            CasinoUiTheme.ApplyOutline(badgeLbl, 3, shadow: false);
+            badgePanel.AddChild(badgeLbl);
+            buttons[i].AddChild(badgePanel);
+            synergyBadgePanels[i] = badgePanel;
+            synergyBadges[i] = badgeLbl;
 
             ApplyWeaponLabelLayout(i);
             buttons[i].Pressed += () => Choose(idx);
@@ -199,14 +215,17 @@ public partial class SlotMachineUI : CanvasLayer
         labels[i].AddThemeFontSizeOverride("font_size", fontSize);
     }
 
-    void ApplyWeaponLabelLayout(int i)
+    void ApplyWeaponLabelLayout(int i, bool withSynergyBadge = false)
     {
+        icons[i].OffsetTop = 10f;
+        icons[i].OffsetBottom = withSynergyBadge ? -100f : -72f;
         labels[i].AnchorLeft = 0f; labels[i].AnchorRight = 1f;
         labels[i].AnchorTop = 1f; labels[i].AnchorBottom = 1f;
         labels[i].OffsetLeft = 8f; labels[i].OffsetRight = -8f;
-        labels[i].OffsetTop = -68f; labels[i].OffsetBottom = -6f;
-        labels[i].VerticalAlignment = VerticalAlignment.Top;
-        labels[i].AddThemeFontSizeOverride("font_size", 18);
+        labels[i].OffsetTop = withSynergyBadge ? -96f : -68f;
+        labels[i].OffsetBottom = withSynergyBadge ? -42f : -6f;
+        labels[i].VerticalAlignment = VerticalAlignment.Center;
+        labels[i].AddThemeFontSizeOverride("font_size", withSynergyBadge ? 16 : 18);
     }
 
     void BuildReplacementModal()
@@ -346,7 +365,7 @@ public partial class SlotMachineUI : CanvasLayer
         {
             icons[i].Visible = false;
             colors[i].Visible = false;
-            if (synergyBadges[i] != null) synergyBadges[i].Visible = false;
+            if (synergyBadgePanels[i] != null) synergyBadgePanels[i].Visible = false;
             CasinoUiTheme.StyleOptionCardButton(buttons[i], CasinoUiTheme.Gold, highlighted: true);
             ApplyCenteredLabelLayout(i, 56);
             labels[i].AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
@@ -733,7 +752,8 @@ public partial class SlotMachineUI : CanvasLayer
         var owned = hasWs ? WeaponSystem.Find(w) : null;
         if (!finalResult)
         {
-            if (synergyBadges[i] != null) synergyBadges[i].Visible = false;
+            if (synergyBadgePanels[i] != null) synergyBadgePanels[i].Visible = false;
+            if (tex != null) ApplyWeaponLabelLayout(i, withSynergyBadge: false);
             CasinoUiTheme.StyleOptionCardButton(buttons[i], CasinoUiTheme.Gold, highlighted: true);
             if (owned != null && owned.Level >= WeaponInstance.MaxLevel)
             {
@@ -754,12 +774,13 @@ public partial class SlotMachineUI : CanvasLayer
         }
 
         bool hasSynergy = WeaponEvolutionCatalog.HasActiveSynergy(w, hasWs ? WeaponSystem.Weapons : null, RunState.Has);
-        if (synergyBadges[i] != null)
+        if (tex != null) ApplyWeaponLabelLayout(i, withSynergyBadge: hasSynergy);
+        if (synergyBadgePanels[i] != null)
         {
-            synergyBadges[i].Visible = hasSynergy;
-            synergyBadges[i].Text = "★ SINERGIA ATIVA";
+            synergyBadgePanels[i].Visible = hasSynergy;
+            synergyBadges[i].Text = "◆ SINERGIA ATIVA";
         }
-        CasinoUiTheme.StyleOptionCardButton(buttons[i], hasSynergy ? CasinoUiTheme.Cyan : CasinoUiTheme.Gold, highlighted: true);
+        CasinoUiTheme.StyleOptionCardButton(buttons[i], hasSynergy ? WeaponEvolutionCatalog.DiamondColor : CasinoUiTheme.Gold, highlighted: true);
 
         int matches = SlotRules.CountMatches(reels, w);
         bool needsReplace = hasWs && WeaponSystem.NeedsSlotReplacement(w);
