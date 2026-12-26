@@ -33,6 +33,12 @@ public readonly record struct WeaponEvolutionSpec(
 /// </summary>
 public static class WeaponEvolutionCatalog
 {
+    /// <summary>Paleta unificada de Evolução (Diamante) e combinação Diamante + Dourado (Nv 10 evoluída).</summary>
+    public static readonly Color DiamondColor = new Color(0.50f, 0.94f, 1f);
+    public static readonly Color DiamondBright = new Color(0.84f, 0.99f, 1f);
+    public static readonly Color DiamondDarkBg = new Color(0.05f, 0.17f, 0.27f, 0.96f);
+    public static readonly Color DiamondGoldColor = new Color(1f, 0.86f, 0.32f);
+
     /// <summary>Nível mínimo da arma equipada para ativar sua evolução ao possuir a passiva correspondente.</summary>
     public const int MinEvolutionLevel = 5;
 
@@ -87,56 +93,56 @@ public static class WeaponEvolutionCatalog
             "Pistola",
             Passive.SaqueRapido,
             "Pistolas Gêmeas",
-            new Color(0.25f, 0.96f, 1f)),
+            DiamondColor),
         new WeaponEvolutionSpec(
             WeaponEvolutionId.TamborDaFortuna,
             "res://resources/weapons/RevolverHighRoller.tres",
             "Revólver",
             Passive.Critico777,
             "Tambor da Fortuna",
-            new Color(1f, 0.86f, 0.22f)),
+            DiamondColor),
         new WeaponEvolutionSpec(
             WeaponEvolutionId.CanhaoRoyalFlush,
             "res://resources/weapons/EscopetaRoyalFlush.tres",
             "Escopeta",
             Passive.EfeitoDomino,
             "Canhão Royal Flush",
-            new Color(1f, 0.50f, 0.16f)),
+            DiamondColor),
         new WeaponEvolutionSpec(
             WeaponEvolutionId.M4Incendiaria,
             "res://resources/weapons/M4Tatica.tres",
             "M4",
             Passive.MaoQuente,
             "M4 Incendiária",
-            new Color(1f, 0.36f, 0.18f)),
+            DiamondColor),
         new WeaponEvolutionSpec(
             WeaponEvolutionId.AkPesada,
             "res://resources/weapons/AK47Cassino.tres",
             "AK-47",
             Passive.AllIn,
             "AK Pesada",
-            new Color(1f, 0.56f, 0.24f)),
+            DiamondColor),
         new WeaponEvolutionSpec(
             WeaponEvolutionId.Criometralhadora,
             "res://resources/weapons/SMGViceCity.tres",
             "Machine Gun",
             Passive.GeloNoCopo,
             "Criometralhadora",
-            new Color(0.45f, 0.90f, 1f)),
+            DiamondColor),
         new WeaponEvolutionSpec(
             WeaponEvolutionId.RifleDePrecisaoVip,
             "res://resources/weapons/LancaDados.tres",
             "Rifle de Caça",
             Passive.SangueFrio,
             "Rifle de Precisão VIP",
-            new Color(0.38f, 1f, 0.54f)),
+            DiamondColor),
         new WeaponEvolutionSpec(
             WeaponEvolutionId.SniperLaser,
             "res://resources/weapons/SniperVip.tres",
             "Sniper",
             Passive.CalibrePesado,
             "Sniper Laser",
-            new Color(0.88f, 0.38f, 1f)),
+            DiamondColor),
     };
 
     public static IReadOnlyList<WeaponEvolutionSpec> All => Specs;
@@ -285,6 +291,19 @@ public static class WeaponEvolutionCatalog
             }
         }
         return true;
+    }
+
+    /// <summary>Descrição curta de qual(is) arma(s) uma passiva evolui (usada na aba PASSIVAS do Sandbox).</summary>
+    public static string DescribeRecipesForPassive(Passive passive)
+    {
+        List<string> items = null;
+        for (int i = 0; i < Specs.Length; i++)
+        {
+            if (Specs[i].RequiredPassive != passive) continue;
+            items ??= new List<string>(2);
+            items.Add($"{Specs[i].BaseWeaponDisplayName} → {Specs[i].EvolvedName}");
+        }
+        return items == null ? null : string.Join(" · ", items);
     }
 
     /// <summary>Verifica se o identificador numérico carregado de save corresponde a uma evolução válida.</summary>

@@ -80,7 +80,7 @@ public static partial class EvolutionFx
         readonly Vector2 startPos;
         readonly Vector2 endPos;
         readonly bool crit;
-        const float Duration = 0.18f;
+        const float Duration = 0.22f;
         float elapsed;
 
         public LaserBeamNode() { }
@@ -90,7 +90,7 @@ public static partial class EvolutionFx
             startPos = from;
             endPos = to;
             crit = isCrit;
-            ZIndex = 9;
+            ZIndex = 12;
         }
 
         public override void _Process(double delta)
@@ -107,17 +107,78 @@ public static partial class EvolutionFx
         public override void _Draw()
         {
             float t = Mathf.Clamp(elapsed / Duration, 0f, 1f);
-            float alpha = 1f - t;
-            float widthScale = 1f - t * 0.65f;
+            float alpha = 1f - t * t;
+            float widthScale = 1f - t * 0.55f;
 
-            Color glow = crit ? new Color(1f, 0.86f, 0.22f, alpha * 0.45f) : new Color(0.86f, 0.30f, 1f, alpha * 0.45f);
-            Color mid = crit ? new Color(1f, 0.92f, 0.48f, alpha * 0.85f) : new Color(0.95f, 0.52f, 1f, alpha * 0.85f);
-            Color core = new Color(1f, 1f, 1f, alpha);
+            // Estilo Cassino VIP: halo rubi/diamante, feixe dourado e núcleo champanhe incandescente
+            Color outerHalo = crit
+                ? new Color(WeaponEvolutionCatalog.DiamondColor, alpha * 0.48f)
+                : new Color(0.95f, 0.14f, 0.30f, alpha * 0.46f);
+            Color goldMid = new Color(1f, 0.84f, 0.24f, alpha * 0.92f);
+            Color core = new Color(1f, 0.99f, 0.92f, alpha);
 
-            DrawLine(startPos, endPos, glow, (crit ? 20f : 16f) * widthScale, antialiased: true);
-            DrawLine(startPos, endPos, mid, (crit ? 10f : 8f) * widthScale, antialiased: true);
-            DrawLine(startPos, endPos, core, (crit ? 4.5f : 3.5f) * widthScale, antialiased: true);
-            DrawCircle(endPos, (crit ? 12f : 9f) * widthScale, mid);
+            DrawLine(startPos, endPos, outerHalo, (crit ? 22f : 18f) * widthScale, antialiased: true);
+            DrawLine(startPos, endPos, goldMid, (crit ? 10.5f : 8.5f) * widthScale, antialiased: true);
+            DrawLine(startPos, endPos, core, (crit ? 4.5f : 3.4f) * widthScale, antialiased: true);
+
+            // Detalhes de cassino ao longo do feixe: losangos de Ouros (♦) dourados/rubi cintilantes
+            Vector2 delta = endPos - startPos;
+            float length = delta.Length();
+            if (length > 24f)
+            {
+                Vector2 dir = delta / length;
+                Vector2 perp = dir.Orthogonal();
+                const float spacing = 54f;
+                int count = Mathf.Clamp((int)(length / spacing), 1, 24);
+                for (int i = 1; i <= count; i++)
+                {
+                    float frac = (float)i / (count + 1);
+                    Vector2 p = startPos.Lerp(endPos, frac);
+                    float pulse = 0.72f + 0.28f * Mathf.Sin(i * 1.9f + t * 14f);
+                    float rx = (crit ? 9.5f : 7.8f) * widthScale * pulse;
+                    float ry = (crit ? 6.2f : 5.0f) * widthScale * pulse;
+                    bool diamondAccent = crit || (i & 1) == 0;
+                    Color fill = diamondAccent
+                        ? new Color(1f, 0.90f, 0.36f, alpha * 0.95f)
+                        : new Color(1f, 0.24f, 0.38f, alpha * 0.92f);
+                    DrawDiamond(p, dir, perp, rx, ry, fill);
+                    DrawDiamond(p, dir, perp, rx * 0.45f, ry * 0.45f, core);
+                }
+            }
+
+            // Clarão estrela de Jackpot (4 pontas) na boca do cano e no impacto final
+            DrawFourPointStar(startPos, (crit ? 14f : 10f) * widthScale, goldMid, core);
+            DrawFourPointStar(endPos, (crit ? 22f : 17f) * widthScale, crit ? new Color(WeaponEvolutionCatalog.DiamondBright, alpha) : goldMid, core);
+        }
+
+        void DrawDiamond(Vector2 center, Vector2 dir, Vector2 perp, float rx, float ry, Color col)
+        {
+            var pts = new[]
+            {
+                center + dir * rx,
+                center + perp * ry,
+                center - dir * rx,
+                center - perp * ry,
+            };
+            DrawColoredPolygon(pts, col);
+        }
+
+        void DrawFourPointStar(Vector2 center, float r, Color outer, Color inner)
+        {
+            float thin = r * 0.26f;
+            var pts = new[]
+            {
+                center + new Vector2(0f, -r),
+                center + new Vector2(thin, -thin),
+                center + new Vector2(r, 0f),
+                center + new Vector2(thin, thin),
+                center + new Vector2(0f, r),
+                center + new Vector2(-thin, thin),
+                center + new Vector2(-r, 0f),
+                center + new Vector2(-thin, -thin),
+            };
+            DrawColoredPolygon(pts, outer);
+            DrawCircle(center, r * 0.24f, inner);
         }
     }
 }

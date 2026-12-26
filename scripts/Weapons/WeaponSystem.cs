@@ -152,14 +152,49 @@ public partial class WeaponSystem : Node
     void ShowEvolutionFeedback(WeaponInstance w)
     {
         if (!IsInsideTree() || w == null || !w.IsEvolved) return;
-        Color accent = WeaponEvolutionCatalog.TryGetSpec(w.Evolution, out var spec) ? spec.AccentColor : GameFeel.Gold;
+        Color accent = w.IsGolden ? WeaponEvolutionCatalog.DiamondGoldColor : WeaponEvolutionCatalog.DiamondColor;
         AudioManager.Instance?.PlayJackpot();
-        HUD.Instance?.ShowBanner($"★ EVOLUÇÃO! {w.Data.WeaponName} → {w.DisplayName}!", accent, 3.2f);
+        string prefix = w.IsGolden ? "★◆ EVOLUÇÃO DOURADA!" : "◆ EVOLUÇÃO!";
+        HUD.Instance?.ShowBanner($"{prefix} {w.Data.WeaponName} → {w.DisplayName}!", accent, 3.2f);
         if (GetParent() is Node2D owner && IsInstanceValid(owner))
         {
-            GameFeel.PulseRing(this, owner.GlobalPosition, 1.8f * Units.Px, accent, 0.30f);
-            GameFeel.WorldBurst(this, owner.GlobalPosition, accent, 28, 300f);
+            GameFeel.PulseRing(this, owner.GlobalPosition, 1.8f * Units.Px, WeaponEvolutionCatalog.DiamondColor, 0.30f);
+            GameFeel.WorldBurst(this, owner.GlobalPosition, WeaponEvolutionCatalog.DiamondColor, 24, 300f);
+            if (w.IsGolden)
+                GameFeel.WorldBurst(this, owner.GlobalPosition, WeaponEvolutionCatalog.DiamondGoldColor, 18, 280f);
         }
+    }
+
+    /// <summary>
+    /// Modo Sandbox: ajusta o nível de qualquer arma equipada (incluindo diminuir em -1).
+    /// Se cair abaixo de Nv 5, remove a evolução para permitir testar novamente a transição Nv 4 → Nv 5.
+    /// </summary>
+    public bool SandboxAdjustWeaponLevel(WeaponData data, int delta, out int newLevel)
+    {
+        newLevel = 0;
+        if (data == null || delta == 0) return false;
+        int idx = -1;
+        for (int i = 0; i < Weapons.Count; i++)
+            if (Weapons[i].Data == data) { idx = i; break; }
+        if (idx < 0) return false;
+
+        var current = Weapons[idx];
+        int target = Mathf.Clamp(current.Level + delta, 1, WeaponInstance.MaxLevel);
+        newLevel = target;
+        if (target == current.Level) return false;
+
+        if (delta > 0)
+        {
+            current.AddLevels(target - current.Level);
+            CheckAutoEvolutions(notifyFeedback: true);
+        }
+        else
+        {
+            var keepEvo = target >= WeaponEvolutionCatalog.MinEvolutionLevel ? current.Evolution : WeaponEvolutionId.None;
+            Weapons[idx] = new WeaponInstance(current.Data, target, current.SlotIndex, keepEvo);
+        }
+        EmitSignal(SignalName.WeaponsChanged);
+        return true;
     }
 
     /// <summary>

@@ -55,6 +55,10 @@ public partial class OrbitingWeapon : Node2D
     float fireTimer;
     float kickTimer;
     int fireFrame;
+    bool currentWeaponEvolved;
+    bool currentWeaponGolden;
+    bool currentUsesCustomEvolvedSprite;
+    float evoShimmerTime;
 
     public override void _Ready()
     {
@@ -255,12 +259,13 @@ public partial class OrbitingWeapon : Node2D
         fireTimer = 0f;
         kickTimer = 0f;
         fireFrame = 0;
+        currentWeaponEvolved = inst.IsEvolved;
+        currentWeaponGolden = inst.IsGolden;
+        currentUsesCustomEvolvedSprite = !string.IsNullOrEmpty(evolvedSpritePath) && ResourceLoader.Exists(evolvedSpritePath);
         WeaponSprite.Texture = texture;
         WeaponSprite.Scale = Vector2.One * weaponScale;
         WeaponSprite.Position = new Vector2(GripAdvance, 0f);
-        WeaponSprite.Modulate = inst.IsEvolved && string.IsNullOrEmpty(evolvedSpritePath) && WeaponEvolutionCatalog.TryGetSpec(inst.Evolution, out var evoSpec)
-            ? Colors.White.Lerp(evoSpec.AccentColor, 0.42f)
-            : Colors.White;
+        UpdateEvolutionTint(0f);
 
         if (FlashSprite != null) FlashSprite.Visible = false;
         if (ShellSprite != null) ShellSprite.Visible = false;
@@ -346,6 +351,7 @@ public partial class OrbitingWeapon : Node2D
             kickX = -KickPx * (1f - p * p);
         }
         WeaponSprite.Position = new Vector2(GripAdvance + kickX, 0f);
+        UpdateEvolutionTint(dt);
 
         if (fireTimer > 0f && firingAtlas != null && staticWeaponTexture != null)
         {
@@ -364,6 +370,33 @@ public partial class OrbitingWeapon : Node2D
         else if (staticWeaponTexture != null && WeaponSprite.Texture != staticWeaponTexture)
         {
             WeaponSprite.Texture = staticWeaponTexture;
+        }
+    }
+
+    /// <summary>
+    /// Padrão visual único para evoluções na mão do jogador: Diamante uniforme (Nv 5–9) e
+    /// cintilação Diamante + Dourado quando a arma também é Dourada (Nv 10 ★).
+    /// </summary>
+    void UpdateEvolutionTint(float dt)
+    {
+        if (WeaponSprite == null) return;
+        if (!currentWeaponEvolved || currentUsesCustomEvolvedSprite)
+        {
+            if (WeaponSprite.Modulate != Colors.White) WeaponSprite.Modulate = Colors.White;
+            return;
+        }
+
+        evoShimmerTime += dt;
+        if (currentWeaponGolden)
+        {
+            float pulse = 0.5f + 0.5f * Mathf.Sin(evoShimmerTime * 4.5f);
+            Color blend = WeaponEvolutionCatalog.DiamondColor.Lerp(WeaponEvolutionCatalog.DiamondGoldColor, pulse);
+            WeaponSprite.Modulate = Colors.White.Lerp(blend, 0.52f);
+        }
+        else
+        {
+            float pulse = 0.38f + 0.14f * (0.5f + 0.5f * Mathf.Sin(evoShimmerTime * 3.6f));
+            WeaponSprite.Modulate = Colors.White.Lerp(WeaponEvolutionCatalog.DiamondColor, pulse);
         }
     }
 }
