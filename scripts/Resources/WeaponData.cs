@@ -97,4 +97,43 @@ public partial class WeaponData : Resource
     public float FireRateBonus(int level) => level >= FireRateMilestoneLevel ? FireRateMilestoneBonus : 0f;
 
     public float FireIntervalAt(int level) => FireInterval / (1f + FireRateBonus(level));
+
+    /// <summary>
+    /// Comportamento da arma no disparo (PDF, seção 4 e Issue #110).
+    /// Ballistic = projétil reto (padrão das 8 armas atuais, compatível).
+    /// ExplosiveLob = arremesso em parábola que detona em área (Bomba de Pavio).
+    /// Mine = ficha-mina de proximidade (Ficha-Mina).
+    /// HazardLob = coquetel que deixa poça aliada (Coquetel Molotov).
+    /// Boomerang / MeleeArc = reservados para a issue #111.
+    /// </summary>
+    public enum WeaponBehavior
+    {
+        Ballistic,
+        ExplosiveLob,
+        Mine,
+        HazardLob,
+        Boomerang,
+        MeleeArc,
+    }
+
+    [ExportGroup("Comportamento")]
+    [Export] public WeaponBehavior Behavior { get; set; } = WeaponBehavior.Ballistic;
+
+    [ExportGroup("Comportamento (explosivos/área — Issue #110)")]
+    /// <summary>Raio da explosão em unidades de mundo (ExplosiveLob e Mine).</summary>
+    [Export] public float BlastRadius { get; set; } = 0f;
+    /// <summary>Raio de gatilho da mina em unidades de mundo (Mine).</summary>
+    [Export] public float MineTriggerRadius { get; set; } = 0f;
+    /// <summary>Duração da lentidão da mina em segundos (Mine).</summary>
+    [Export] public float MineSlowDuration { get; set; } = 0f;
+    /// <summary>Multiplicador de velocidade da lentidão da mina (Mine, 1f = sem lentidão).</summary>
+    [Export] public float MineSlowMultiplier { get; set; } = 1f;
+    /// <summary>Raio da poça aliada em unidades de mundo (HazardLob).</summary>
+    [Export] public float PuddleRadius { get; set; } = 0f;
+    /// <summary>Duração total da poça aliada em segundos (HazardLob).</summary>
+    [Export] public float PuddleDuration { get; set; } = 0f;
+    /// <summary>Dano por segundo da poça aliada (HazardLob).</summary>
+    [Export] public float PuddleDPS { get; set; } = 0f;
+    /// <summary>Intervalo entre ticks da poça aliada em segundos (HazardLob).</summary>
+    [Export] public float PuddleTickInterval { get; set; } = 0f;
 }

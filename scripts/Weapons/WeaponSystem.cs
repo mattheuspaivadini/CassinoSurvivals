@@ -20,6 +20,9 @@ public partial class WeaponSystem : Node
         "res://resources/weapons/SMGViceCity.tres",
         "res://resources/weapons/LancaDados.tres",
         "res://resources/weapons/SniperVip.tres",
+        "res://resources/weapons/BombaDePavio.tres",
+        "res://resources/weapons/FichaMina.tres",
+        "res://resources/weapons/CoquetelMolotov.tres",
     };
 
     const string ProjectileSheetPath = "res://assets/GunsAssetPack/Gun_Sprite_Sheet/gun_sprite_sheet.png";
@@ -388,9 +391,6 @@ public partial class WeaponSystem : Node
     static float ReloadElapsed(WeaponInstance w) =>
         w.IsReloading ? w.ReloadProgress * w.ReloadDuration : 0f;
 
-    Enemy autoTarget;
-    ulong autoTargetFrame = ulong.MaxValue;
-
     /// <summary>
     /// Alvo da mira automática: inimigo mais próximo dentro do alcance da arma selecionada e sem
     /// obstáculo no caminho do tiro. Calculado uma vez por frame (arma e disparo consultam).
@@ -425,6 +425,9 @@ public partial class WeaponSystem : Node
             float sq = (e.GlobalPosition - from).LengthSquared();
             if (sq >= bestSq) continue;
             if (arena != null && !arena.ShotClear(from, e.GlobalPosition)) continue;
+            // #110: Mine não mira inimigo com mina próxima (1.2u).
+            if (d.Behavior == WeaponData.WeaponBehavior.Mine && Mine.HasMineNear(e.GlobalPosition, 1.2f * Units.Px))
+                continue;
             bestSq = sq;
             best = e;
         }
@@ -433,9 +436,21 @@ public partial class WeaponSystem : Node
 
     void Fire(WeaponInstance w)
     {
-        if (ProjectileScene == null) return;
-
         var d = w.Data;
+
+        // #110: comportamentos não-balísticos (ExplosiveLob, Mine, HazardLob)
+        if (d.Behavior == WeaponData.WeaponBehavior.ExplosiveLob || d.Behavior == WeaponData.WeaponBehavior.HazardLob)
+        {
+            FireLob(w, leavePuddle: d.Behavior == WeaponData.WeaponBehavior.HazardLob);
+            return;
+        }
+        if (d.Behavior == WeaponData.WeaponBehavior.Mine)
+        {
+            FireMine(w);
+            return;
+        }
+
+        if (ProjectileScene == null) return;
         var player = (Node2D)GetParent();
         var orbiting = GetOrbitingWeapon();
 
@@ -483,4 +498,83 @@ public partial class WeaponSystem : Node
         }
         PlayFireSound(d);
     }
+
+    #region #110 — Comportamentos explosivos/área
+
+    /// <summary>Arremesso em parábola (ExplosiveLob / HazardLob): detona em área ao atingir inimigo, sólido ou alcance.</summary>
+    void FireLob(WeaponInstance w, bool leavePuddle)
+    {
+        var d = w.Data;
+        var player = (Node2D)GetParent();
+        var orbiting = GetOrbitingWeapon();
+
+        Vector2 muzzle = orbiting != null ? orbiting.GetMuzzleGlobalPosition(out bool _) : player.GlobalPosition;
+        Vector2 baseDir = orbiting != null ? orbiting.GetAimDirection() : player.GetGlobalMousePosition() - player.GlobalPosition;
+        if (baseDir.LengthSquared() < 0.0001f) baseDir = Vector2.Right;
+        baseDir = baseDir.Normalized();
+
+        // Alvo: mira automática (exige ShotClear) ou direção manual × alcance.
+        Vector2 target;
+        if (AimSettings.Auto && TryGetAutoAim(out Vector2 autoTarget))
+        {
+            var arena = Arena.Instance;
+            if (arena != null && !arena.ShotClear(muzzle, autoTarget)) return;
+            target = autoTarget;
+        }
+        else
+        {
+            target = muzzle + baseDir * d.Range * Units.Px;
+        }
+
+        // Parábola: position(t) = start + v*t + 0.5*g*t², g para baixo (Y+).
+        // Para chegar em target no tempo t: v = (target - start - 0.5*g*t²) / t
+        const float Gravity = 900f; // px/s²
+        float flightTime = 0.75f;
+        Vector2 g = new Vector2(0f, Gravity);
+        Vector2 displacement = target - muzzle;
+        Vector2 velocity = (displacement - 0.5f * g * flightTime * flightTime) / flightTime;
+
+        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, 0f);
+
+        var lob = new LobProjectile();
+        GetTree().CurrentScene.AddChild(lob);
+        lob.Launch(muzzle, velocity, damage, d.BlastRadius, flightTime, leavePuddle,
+            d.PuddleRadius, d.PuddleDuration, d.PuddleDPS, d.PuddleTickInterval);
+
+        PlayFireSound(d);
+    }
+
+    /// <summary>Arremesso de ficha-mina (Mine): viaja até o alcance parando em sólidos, vira mina armada no solo.</summary>
+    void FireMine(WeaponInstance w)
+    {
+        var d = w.Data;
+        var player = (Node2D)GetParent();
+        var orbiting = GetOrbitingWeapon();
+
+        Vector2 muzzle = orbiting != null ? orbiting.GetMuzzleGlobalPosition(out bool _) : player.GlobalPosition;
+        Vector2 baseDir = orbiting != null ? orbiting.GetAimDirection() : player.GetGlobalMousePosition() - player.GlobalPosition;
+        if (baseDir.LengthSquared() < 0.0001f) baseDir = Vector2.Right;
+        baseDir = baseDir.Normalized();
+
+        float throwRange = d.Range * Units.Px;
+        Vector2 end = muzzle + baseDir * throwRange;
+
+        // Para em sólidos (Colisão Única).
+        var arena = Arena.Instance;
+        Vector2 landPos = end;
+        if (arena != null && Projectile.TrySweepSolid(arena, muzzle, end, out Vector2 freePoint))
+            landPos = freePoint;
+
+        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, 0f);
+        var mine = new Mine();
+        GetTree().CurrentScene.AddChild(mine);
+        mine.Setup(landPos, damage, d.BlastRadius, d.MineTriggerRadius, d.MineSlowDuration);
+
+        PlayFireSound(d);
+    }
+
+    #endregion
+
+    Enemy autoTarget;
+    ulong autoTargetFrame = ulong.MaxValue;
 }

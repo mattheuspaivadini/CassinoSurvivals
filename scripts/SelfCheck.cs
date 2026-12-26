@@ -149,15 +149,15 @@ public static class SelfCheck
     /// </summary>
     static void AlmanaqueCassino61()
     {
-        // 1. Integridade do catálogo (43 entradas em 6 categorias + 36 combos na aba COMBOS = 79 itens).
-        Check(CodexCatalog.TotalCount == 43, $"Almanaque: catálogo com 43 entradas (atual={CodexCatalog.TotalCount})");
+        // 1. Integridade do catálogo (46 entradas em 6 categorias + 36 combos na aba COMBOS = 82 itens).
+        Check(CodexCatalog.TotalCount == 46, $"Almanaque: catálogo com 46 entradas (atual={CodexCatalog.TotalCount})");
         Check(CodexCatalog.ByCategory(CodexCategory.EnemiesAndBosses).Count == 11, "Almanaque: 11 inimigos/bosses");
-        Check(CodexCatalog.ByCategory(CodexCategory.Weapons).Count == 8, "Almanaque: 8 armas oficiais");
+        Check(CodexCatalog.ByCategory(CodexCategory.Weapons).Count == 11, "Almanaque: 11 armas oficiais");
         Check(CodexCatalog.ByCategory(CodexCategory.Passives).Count == 12, "Almanaque: 12 passivas");
         Check(CodexCatalog.ByCategory(CodexCategory.Drinks).Count == 3, "Almanaque: 3 bebidas na aba BEBIDAS");
         Check(CodexCatalog.ByCategory(CodexCategory.ExternalShop).Count == 5, "Almanaque: 5 habilidades na aba LOJA");
         Check(CodexCatalog.ByCategory(CodexCategory.Stations).Count == 4, "Almanaque: 4 locais na aba ESTAÇÕES");
-        Check(CodexProgress.TotalAllItems == 79, "Almanaque: total unificado de 79 itens (43 + 36 combos)");
+        Check(CodexProgress.TotalAllItems == 82, "Almanaque: total unificado de 82 itens (46 + 36 combos)");
 
         // Recompensas em $ válidas apenas para monstros, armas, passivas e combos (0 para bebidas/estações/loja).
         Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get("enemy_ficha")) == 8, "Almanaque: inimigo comum dá $8");
@@ -275,7 +275,7 @@ public static class SelfCheck
             Check(!CodexProgress.CanRecord(enemySandboxActive: false, tutorialActive: true), "Almanaque: bloqueado na Fase 0 (Tutorial)");
             Check(CodexProgress.CanRecord(enemySandboxActive: false, tutorialActive: false), "Almanaque: liberado na campanha normal");
 
-            // 5. Palco animado (CodexPreviewStage): configura todas as 43 entradas sem erros.
+            // 5. Palco animado (CodexPreviewStage): configura todas as 46 entradas sem erros.
             var stage = new CodexPreviewStage();
             try
             {
@@ -1194,15 +1194,31 @@ public static class SelfCheck
         var mg = Godot.GD.Load<WeaponData>("res://resources/weapons/SMGViceCity.tres");
         var rifle = Godot.GD.Load<WeaponData>("res://resources/weapons/LancaDados.tres");
         var sniper = Godot.GD.Load<WeaponData>("res://resources/weapons/SniperVip.tres");
+        var bomba = Godot.GD.Load<WeaponData>("res://resources/weapons/BombaDePavio.tres");
+        var mina = Godot.GD.Load<WeaponData>("res://resources/weapons/FichaMina.tres");
+        var coquetel = Godot.GD.Load<WeaponData>("res://resources/weapons/CoquetelMolotov.tres");
 
-        var all = new[] { pistola, revolver, escopeta, m4, ak47, mg, rifle, sniper };
-        Check(WeaponSystem.OfficialWeaponPaths.Length == 8, "catálogo oficial tem 8 armas");
+        var all = new[] { pistola, revolver, escopeta, m4, ak47, mg, rifle, sniper, bomba, mina, coquetel };
+        Check(WeaponSystem.OfficialWeaponPaths.Length == 11, "catálogo oficial tem 11 armas");
         for (int i = 0; i < all.Length; i++)
         {
             Check(all[i] != null, $"arma oficial #{i + 1} carrega");
             Check(all[i].WeaponSprite != null, $"{all[i].WeaponName} tem sprite");
             Check(!string.IsNullOrEmpty(SlotMachineUI.WeaponFramePath(all[i])), $"{all[i].WeaponName} tem moldura");
         }
+
+        // #110: comportamento das 3 armas explosivas/área.
+        Check(bomba.Behavior == WeaponData.WeaponBehavior.ExplosiveLob, "Bomba de Pavio: Behavior = ExplosiveLob");
+        Check(mina.Behavior == WeaponData.WeaponBehavior.Mine, "Ficha-Mina: Behavior = Mine");
+        Check(coquetel.Behavior == WeaponData.WeaponBehavior.HazardLob, "Coquetel Molotov: Behavior = HazardLob");
+        Check(Near(bomba.BlastRadius, 2.4f), "Bomba de Pavio: raio de explosão 2.4u");
+        Check(Near(mina.BlastRadius, 2.2f), "Ficha-Mina: raio de explosão 2.2u");
+        Check(Near(mina.MineTriggerRadius, 1.1f), "Ficha-Mina: raio de gatilho 1.1u");
+        Check(Near(mina.MineSlowDuration, 1.0f), "Ficha-Mina: lentidão 1.0s");
+        Check(Near(coquetel.PuddleRadius, 2.0f), "Coquetel Molotov: raio da poça 2.0u");
+        Check(Near(coquetel.PuddleDPS, 18f), "Coquetel Molotov: DPS da poça 18");
+        Check(Near(coquetel.PuddleTickInterval, 0.4f), "Coquetel Molotov: tick da poça 0.4s");
+
         Check(SlotMachineUI.WeaponFramePath(ak47).EndsWith("ak47.png"), "moldura AK-47 mapeada");
         Check(SlotMachineUI.WeaponFramePath(m4).EndsWith("m4.png"), "moldura M4 mapeada");
         Check(SlotMachineUI.WeaponFramePath(sniper).EndsWith("sniper.png"), "moldura Sniper mapeada");
