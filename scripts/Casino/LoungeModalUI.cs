@@ -25,6 +25,7 @@ public partial class LoungeModalUI : CanvasLayer
     readonly List<Label> optionLabels = new List<Label>(3);
     readonly List<PanelContainer> optionBadges = new List<PanelContainer>(3);
     readonly List<Label> optionBadgeLabels = new List<Label>(3);
+    readonly List<PrestigeCardOverlay> optionPrestiges = new List<PrestigeCardOverlay>(3);
     readonly Dictionary<string, Texture2D> texCache = new Dictionary<string, Texture2D>();
     Button actionButton, closeButton;
     bool busy;
@@ -168,8 +169,10 @@ public partial class LoungeModalUI : CanvasLayer
             badgeLbl.AddThemeColorOverride("font_color", WeaponEvolutionCatalog.DiamondBright);
             CasinoUiTheme.ApplyOutline(badgeLbl, 3, shadow: false);
             badgePanel.AddChild(badgeLbl);
+            PrestigeCardOverlay.Attach(badgePanel, WeaponPrestigeTier.Diamond, compact: true);
             inner.AddChild(badgePanel);
 
+            var cardPrestige = PrestigeCardOverlay.Attach(b);
             optionsRow.AddChild(b);
             options.Add(b);
             optionIcons.Add(icon);
@@ -177,6 +180,7 @@ public partial class LoungeModalUI : CanvasLayer
             optionLabels.Add(lbl);
             optionBadges.Add(badgePanel);
             optionBadgeLabels.Add(badgeLbl);
+            optionPrestiges.Add(cardPrestige);
         }
 
         result = MakeLabel(26, CasinoUiTheme.GoldBright);
@@ -229,6 +233,7 @@ public partial class LoungeModalUI : CanvasLayer
         {
             CasinoUiTheme.StyleOptionCardButton(options[i], CasinoUiTheme.PurpleAccent, highlighted: true);
             if (i < optionBadges.Count) optionBadges[i].Visible = false;
+            if (i < optionPrestiges.Count) optionPrestiges[i].Tier = WeaponPrestigeTier.None;
         }
 
         switch (s.StationType)
@@ -303,6 +308,8 @@ public partial class LoungeModalUI : CanvasLayer
             optionBadges[i].Visible = hasBadge;
             if (hasBadge) optionBadgeLabels[i].Text = evolutionBadge;
         }
+        if (i < optionPrestiges.Count)
+            optionPrestiges[i].Tier = hasBadge ? WeaponPrestigeTier.Diamond : WeaponPrestigeTier.None;
     }
 
     Texture2D LoadTexture(string resPath)
@@ -552,7 +559,7 @@ public partial class LoungeModalUI : CanvasLayer
             string evolvableWeapon = WeaponEvolutionCatalog.FindEvolvableWeaponLabelForPassive(p, equippedWeapons);
             string desc = PassiveCatalog.Description(p);
             bool hasEvo = !string.IsNullOrEmpty(evolvableWeapon);
-            CasinoUiTheme.StyleOptionCardButton(options[i], hasEvo ? WeaponEvolutionCatalog.DiamondColor : CasinoUiTheme.PurpleAccent, highlighted: true);
+            CasinoUiTheme.StyleOptionCardButton(options[i], hasEvo ? WeaponEvolutionCatalog.DiamondBright : CasinoUiTheme.PurpleAccent, highlighted: true);
             SetOptionCard(i, PassiveCatalog.Name(p), PassiveFramePath(p), desc, hasEvo ? $"◆ EVOLUI: {evolvableWeapon}" : null);
             options[i].Disabled = false;
         }

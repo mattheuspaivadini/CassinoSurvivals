@@ -28,6 +28,7 @@ public partial class SlotMachineUI : CanvasLayer
     readonly Label[] labels = new Label[3];
     readonly PanelContainer[] synergyBadgePanels = new PanelContainer[3];
     readonly Label[] synergyBadges = new Label[3];
+    readonly PrestigeCardOverlay[] slotPrestiges = new PrestigeCardOverlay[3];
     readonly Dictionary<string, Texture2D> texCache = new Dictionary<string, Texture2D>();
     Control panel;
     Label infoLabel;
@@ -132,9 +133,11 @@ public partial class SlotMachineUI : CanvasLayer
             badgeLbl.AddThemeColorOverride("font_color", WeaponEvolutionCatalog.DiamondBright);
             CasinoUiTheme.ApplyOutline(badgeLbl, 3, shadow: false);
             badgePanel.AddChild(badgeLbl);
+            PrestigeCardOverlay.Attach(badgePanel, WeaponPrestigeTier.Diamond, compact: true);
             buttons[i].AddChild(badgePanel);
             synergyBadgePanels[i] = badgePanel;
             synergyBadges[i] = badgeLbl;
+            slotPrestiges[i] = PrestigeCardOverlay.Attach(buttons[i]);
 
             ApplyWeaponLabelLayout(i);
             buttons[i].Pressed += () => Choose(idx);
@@ -366,6 +369,7 @@ public partial class SlotMachineUI : CanvasLayer
             icons[i].Visible = false;
             colors[i].Visible = false;
             if (synergyBadgePanels[i] != null) synergyBadgePanels[i].Visible = false;
+            if (slotPrestiges[i] != null) slotPrestiges[i].Tier = WeaponPrestigeTier.None;
             CasinoUiTheme.StyleOptionCardButton(buttons[i], CasinoUiTheme.Gold, highlighted: true);
             ApplyCenteredLabelLayout(i, 56);
             labels[i].AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
@@ -753,6 +757,7 @@ public partial class SlotMachineUI : CanvasLayer
         if (!finalResult)
         {
             if (synergyBadgePanels[i] != null) synergyBadgePanels[i].Visible = false;
+            if (slotPrestiges[i] != null) slotPrestiges[i].Tier = WeaponPrestigeTier.None;
             if (tex != null) ApplyWeaponLabelLayout(i, withSynergyBadge: false);
             CasinoUiTheme.StyleOptionCardButton(buttons[i], CasinoUiTheme.Gold, highlighted: true);
             if (owned != null && owned.Level >= WeaponInstance.MaxLevel)
@@ -780,7 +785,23 @@ public partial class SlotMachineUI : CanvasLayer
             synergyBadgePanels[i].Visible = hasSynergy;
             synergyBadges[i].Text = "◆ SINERGIA ATIVA";
         }
-        CasinoUiTheme.StyleOptionCardButton(buttons[i], hasSynergy ? WeaponEvolutionCatalog.DiamondColor : CasinoUiTheme.Gold, highlighted: true);
+        bool willBeGold = owned != null && (owned.Level >= WeaponInstance.MaxLevel || owned.Level + SlotRules.LevelsFor(SlotRules.CountMatches(reels, w)) >= WeaponInstance.MaxLevel);
+        bool willBeDiamond = hasSynergy || owned?.IsEvolved == true;
+        if (slotPrestiges[i] != null)
+        {
+            slotPrestiges[i].Tier = (willBeGold && willBeDiamond)
+                ? WeaponPrestigeTier.DiamondGold
+                : willBeDiamond
+                    ? WeaponPrestigeTier.Diamond
+                    : willBeGold
+                        ? WeaponPrestigeTier.Gold
+                        : WeaponPrestigeTier.None;
+        }
+        CasinoUiTheme.StyleOptionCardButton(buttons[i],
+            (willBeGold && willBeDiamond) ? WeaponEvolutionCatalog.DiamondGoldColor
+            : hasSynergy ? WeaponEvolutionCatalog.DiamondBright
+            : CasinoUiTheme.Gold,
+            highlighted: true);
 
         int matches = SlotRules.CountMatches(reels, w);
         bool needsReplace = hasWs && WeaponSystem.NeedsSlotReplacement(w);

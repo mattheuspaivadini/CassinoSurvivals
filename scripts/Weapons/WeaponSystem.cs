@@ -152,14 +152,15 @@ public partial class WeaponSystem : Node
     void ShowEvolutionFeedback(WeaponInstance w)
     {
         if (!IsInsideTree() || w == null || !w.IsEvolved) return;
-        Color accent = w.IsGolden ? WeaponEvolutionCatalog.DiamondGoldColor : WeaponEvolutionCatalog.DiamondColor;
+        Color accent = w.IsGolden ? WeaponEvolutionCatalog.DiamondGoldColor : WeaponEvolutionCatalog.DiamondBright;
+        var prestige = w.IsGolden ? WeaponPrestigeTier.DiamondGold : WeaponPrestigeTier.Diamond;
         AudioManager.Instance?.PlayJackpot();
-        string prefix = w.IsGolden ? "★◆ EVOLUÇÃO DOURADA!" : "◆ EVOLUÇÃO!";
-        HUD.Instance?.ShowBanner($"{prefix} {w.Data.WeaponName} → {w.DisplayName}!", accent, 3.2f);
+        string prefix = w.IsGolden ? "★◆ EVOLUÇÃO OURO + DIAMANTE!" : "◆ EVOLUÇÃO DIAMANTE!";
+        HUD.Instance?.ShowBanner($"{prefix} {w.Data.WeaponName} → {w.DisplayName}!", accent, 3.2f, prestige);
         if (GetParent() is Node2D owner && IsInstanceValid(owner))
         {
-            GameFeel.PulseRing(this, owner.GlobalPosition, 1.8f * Units.Px, WeaponEvolutionCatalog.DiamondColor, 0.30f);
-            GameFeel.WorldBurst(this, owner.GlobalPosition, WeaponEvolutionCatalog.DiamondColor, 24, 300f);
+            GameFeel.PulseRing(this, owner.GlobalPosition, 1.8f * Units.Px, WeaponEvolutionCatalog.DiamondBright, 0.30f);
+            GameFeel.WorldBurst(this, owner.GlobalPosition, WeaponEvolutionCatalog.DiamondBright, 24, 300f);
             if (w.IsGolden)
                 GameFeel.WorldBurst(this, owner.GlobalPosition, WeaponEvolutionCatalog.DiamondGoldColor, 18, 280f);
         }

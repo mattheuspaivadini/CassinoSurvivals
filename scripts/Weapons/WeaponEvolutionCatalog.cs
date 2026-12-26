@@ -33,11 +33,13 @@ public readonly record struct WeaponEvolutionSpec(
 /// </summary>
 public static class WeaponEvolutionCatalog
 {
-    /// <summary>Paleta unificada de Evolução (Diamante) e combinação Diamante + Dourado (Nv 10 evoluída).</summary>
-    public static readonly Color DiamondColor = new Color(0.50f, 0.94f, 1f);
-    public static readonly Color DiamondBright = new Color(0.84f, 0.99f, 1f);
-    public static readonly Color DiamondDarkBg = new Color(0.05f, 0.17f, 0.27f, 0.96f);
-    public static readonly Color DiamondGoldColor = new Color(1f, 0.86f, 0.32f);
+    /// <summary>Paleta cristalina de Diamante (Evolução) e Ouro+Diamante (Nv 10 evoluída).</summary>
+    public static readonly Color DiamondColor = new Color(0.74f, 0.96f, 1.00f);
+    public static readonly Color DiamondBright = new Color(0.95f, 0.99f, 1.00f);
+    public static readonly Color DiamondFacet = new Color(0.54f, 0.86f, 1.00f);
+    public static readonly Color DiamondPrismatic = new Color(0.84f, 0.80f, 1.00f);
+    public static readonly Color DiamondDarkBg = new Color(0.08f, 0.14f, 0.24f, 0.96f);
+    public static readonly Color DiamondGoldColor = new Color(1.00f, 0.86f, 0.30f);
 
     /// <summary>Nível mínimo da arma equipada para ativar sua evolução ao possuir a passiva correspondente.</summary>
     public const int MinEvolutionLevel = 5;

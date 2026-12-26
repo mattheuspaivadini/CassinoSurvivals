@@ -135,9 +135,32 @@ public partial class BuildSummaryPanel : PanelContainer
 
     static PanelContainer MakeWeaponCard(int slot, WeaponInstance w)
     {
+        bool golden = w.IsGolden;
+        bool evolved = w.IsEvolved;
         var card = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-        Color border = w.IsGolden ? CasinoUiTheme.Gold : CasinoUiTheme.Cyan;
-        CasinoUiTheme.StyleCard(card, border, CasinoUiTheme.CardBg, padH: 12, padV: 8, radius: 10);
+        Color border = (golden && evolved)
+            ? WeaponEvolutionCatalog.DiamondGoldColor
+            : evolved
+                ? WeaponEvolutionCatalog.DiamondBright
+                : golden
+                    ? CasinoUiTheme.Gold
+                    : CasinoUiTheme.Cyan;
+        Color bg = (golden && evolved)
+            ? new Color(0.22f, 0.15f, 0.05f, 0.96f)
+            : evolved
+                ? WeaponEvolutionCatalog.DiamondDarkBg
+                : CasinoUiTheme.CardBg;
+        CasinoUiTheme.StyleCard(card, border, bg, padH: 12, padV: 8, radius: 10);
+
+        WeaponPrestigeTier prestige = (golden && evolved)
+            ? WeaponPrestigeTier.DiamondGold
+            : evolved
+                ? WeaponPrestigeTier.Diamond
+                : golden
+                    ? WeaponPrestigeTier.Gold
+                    : WeaponPrestigeTier.None;
+        if (prestige != WeaponPrestigeTier.None)
+            PrestigeCardOverlay.Attach(card, prestige);
 
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         row.AddThemeConstantOverride("separation", 12);
@@ -164,21 +187,28 @@ public partial class BuildSummaryPanel : PanelContainer
         col.AddThemeConstantOverride("separation", 3);
         row.AddChild(col);
 
-        string tag = w.IsGolden ? "  ★ DOURADA" : string.Empty;
+        string tag = (golden && evolved)
+            ? "  ★◆ OURO + DIAMANTE"
+            : evolved
+                ? "  ◆ EVOLUÍDA"
+                : golden
+                    ? "  ★ DOURADA"
+                    : string.Empty;
         var title = new Label
         {
-            Text = $"[{slot}] {w.Data.WeaponName}  ·  Nv {w.Level}/{WeaponInstance.MaxLevel}{tag}",
+            Text = $"[{slot}] {w.DisplayName}  ·  Nv {w.Level}/{WeaponInstance.MaxLevel}{tag}",
             MouseFilter = MouseFilterEnum.Ignore,
         };
         title.AddThemeFontSizeOverride("font_size", 16);
         title.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
-        title.AddThemeColorOverride("font_color", w.IsGolden ? CasinoUiTheme.GoldBright : CasinoUiTheme.TextPrimary);
+        title.AddThemeColorOverride("font_color",
+            evolved ? WeaponEvolutionCatalog.DiamondBright : (golden ? CasinoUiTheme.GoldBright : CasinoUiTheme.TextPrimary));
         CasinoUiTheme.ApplyOutline(title, 3, shadow: false);
         col.AddChild(title);
 
         float shotDmg = w.Data.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, RunState.WeaponDamageBonus(w.SlotIndex), 1f);
         float rate = 1f / Mathf.Max(0.01f, w.Data.FireIntervalAt(w.Level) / RunState.FireRateMultiplier);
-        float reload = w.Data.ReloadTime(w.Level) * RunState.WeaponReloadMultiplier(w.SlotIndex);
+        float reload = w.EffectiveReloadTime();
         string dmgStr = w.Data.ProjectilesPerShot > 1 ? $"{w.Data.ProjectilesPerShot}×{shotDmg:0.#}" : $"{shotDmg:0.#}";
 
         var stats = new Label
@@ -262,12 +292,18 @@ public partial class BuildSummaryPanel : PanelContainer
                 if (w?.Data == null) continue;
                 float shotDmg = w.Data.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, RunState.WeaponDamageBonus(w.SlotIndex), 1f);
                 float rate = 1f / Mathf.Max(0.01f, w.Data.FireIntervalAt(w.Level) / RunState.FireRateMultiplier);
-                float reload = w.Data.ReloadTime(w.Level) * RunState.WeaponReloadMultiplier(w.SlotIndex);
-                string tag = w.IsGolden ? " [color=#FFD133]★ DOURADA[/color]" : string.Empty;
+                float reload = w.EffectiveReloadTime();
+                string tag = (w.IsGolden && w.IsEvolved)
+                    ? " [color=#FFD133]★◆ OURO + DIAMANTE[/color]"
+                    : w.IsEvolved
+                        ? " [color=#BEF6FF]◆ EVOLUÍDA[/color]"
+                        : w.IsGolden
+                            ? " [color=#FFD133]★ DOURADA[/color]"
+                            : string.Empty;
                 string dmgStr = w.Data.ProjectilesPerShot > 1
                     ? $"{w.Data.ProjectilesPerShot}×{shotDmg:0.#}"
                     : $"{shotDmg:0.#}";
-                sb.Append($"• [b]Slot {i + 1}: {w.Data.WeaponName}[/b] (Nv {w.Level}/{WeaponInstance.MaxLevel}){tag}\n");
+                sb.Append($"• [b]Slot {i + 1}: {w.DisplayName}[/b] (Nv {w.Level}/{WeaponInstance.MaxLevel}){tag}\n");
                 sb.Append($"   [color=#B8C6DB]Dano {dmgStr} · Pente {w.MagazineSize} · {rate:0.0}/s · Rec. {reload:0.00}s[/color]\n");
             }
         }

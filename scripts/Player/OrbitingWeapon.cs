@@ -266,6 +266,7 @@ public partial class OrbitingWeapon : Node2D
         WeaponSprite.Scale = Vector2.One * weaponScale;
         WeaponSprite.Position = new Vector2(GripAdvance, 0f);
         UpdateEvolutionTint(0f);
+        QueueRedraw();
 
         if (FlashSprite != null) FlashSprite.Visible = false;
         if (ShellSprite != null) ShellSprite.Visible = false;
@@ -374,29 +375,116 @@ public partial class OrbitingWeapon : Node2D
     }
 
     /// <summary>
-    /// Padrão visual único para evoluções na mão do jogador: Diamante uniforme (Nv 5–9) e
-    /// cintilação Diamante + Dourado quando a arma também é Dourada (Nv 10 ★).
+    /// Acabamento visual na arma orbitante:
+    /// - Dourada (Nv 10): reflexo metálico dourado + faíscas douradas;
+    /// - Evoluída (Nv 5–9): brilho cristalino branco-diamante + faíscas de diamante;
+    /// - Dourada + Evoluída (Nv 10): cintilação prismática Ouro↔Diamante + gema e faíscas duplas.
     /// </summary>
     void UpdateEvolutionTint(float dt)
     {
         if (WeaponSprite == null) return;
-        if (!currentWeaponEvolved || currentUsesCustomEvolvedSprite)
+        bool hasPrestige = currentWeaponEvolved || currentWeaponGolden;
+        if (!hasPrestige)
         {
             if (WeaponSprite.Modulate != Colors.White) WeaponSprite.Modulate = Colors.White;
             return;
         }
 
         evoShimmerTime += dt;
-        if (currentWeaponGolden)
+        QueueRedraw();
+
+        if (currentWeaponEvolved && currentUsesCustomEvolvedSprite)
         {
-            float pulse = 0.5f + 0.5f * Mathf.Sin(evoShimmerTime * 4.5f);
-            Color blend = WeaponEvolutionCatalog.DiamondColor.Lerp(WeaponEvolutionCatalog.DiamondGoldColor, pulse);
-            WeaponSprite.Modulate = Colors.White.Lerp(blend, 0.52f);
+            if (WeaponSprite.Modulate != Colors.White) WeaponSprite.Modulate = Colors.White;
+            return;
+        }
+
+        if (currentWeaponEvolved && currentWeaponGolden)
+        {
+            float pulse = 0.5f + 0.5f * Mathf.Sin(evoShimmerTime * 4.2f);
+            Color crystal = new Color(1.12f, 1.18f, 1.24f);
+            Color gold = new Color(1.18f, 1.04f, 0.62f);
+            WeaponSprite.Modulate = crystal.Lerp(gold, pulse);
+        }
+        else if (currentWeaponEvolved)
+        {
+            float pulse = 0.5f + 0.5f * Mathf.Sin(evoShimmerTime * 3.8f);
+            Color baseCrystal = new Color(0.96f, 1.08f, 1.18f);
+            Color glintCrystal = new Color(1.18f, 1.24f, 1.28f);
+            WeaponSprite.Modulate = baseCrystal.Lerp(glintCrystal, pulse);
         }
         else
         {
-            float pulse = 0.38f + 0.14f * (0.5f + 0.5f * Mathf.Sin(evoShimmerTime * 3.6f));
-            WeaponSprite.Modulate = Colors.White.Lerp(WeaponEvolutionCatalog.DiamondColor, pulse);
+            float pulse = 0.5f + 0.5f * Mathf.Sin(evoShimmerTime * 3.2f);
+            Color warmGold = new Color(1.12f, 1.00f, 0.64f);
+            Color brightGold = new Color(1.20f, 1.10f, 0.76f);
+            WeaponSprite.Modulate = warmGold.Lerp(brightGold, pulse);
         }
+    }
+
+    public override void _Draw()
+    {
+        if (!currentWeaponEvolved && !currentWeaponGolden) return;
+        float centerX = GripAdvance + muzzleTipX * weaponScale * 0.5f;
+        float spanX = Mathf.Max(14f, muzzleTipX * weaponScale * 0.55f);
+        float spanY = 14f;
+
+        if (currentWeaponEvolved && currentWeaponGolden)
+        {
+            // Diamante + Ouro: 4 faíscas alternadas + pequena gema lapidada acima da arma
+            DrawOrbitSparkle(centerX, spanX, spanY, 0, WeaponEvolutionCatalog.DiamondBright, 6.2f);
+            DrawOrbitSparkle(centerX, spanX, spanY, 1, WeaponEvolutionCatalog.DiamondGoldColor, 5.8f);
+            DrawOrbitSparkle(centerX, spanX, spanY, 2, WeaponEvolutionCatalog.DiamondFacet, 5.4f);
+            DrawOrbitSparkle(centerX, spanX, spanY, 3, new Color(1f, 0.94f, 0.55f), 5.6f);
+
+            float bob = Mathf.Sin(evoShimmerTime * 4.5f) * 2.5f;
+            Vector2 gemPos = new Vector2(centerX, -spanY - 7f + bob);
+            DrawMiniGem(gemPos, 5.2f, WeaponEvolutionCatalog.DiamondBright, WeaponEvolutionCatalog.DiamondGoldColor);
+        }
+        else if (currentWeaponEvolved)
+        {
+            // Diamante: 3 faíscas cristalinas branco-diamante + faceta
+            DrawOrbitSparkle(centerX, spanX, spanY, 0, WeaponEvolutionCatalog.DiamondBright, 5.8f);
+            DrawOrbitSparkle(centerX, spanX, spanY, 1, WeaponEvolutionCatalog.DiamondFacet, 5.0f);
+            DrawOrbitSparkle(centerX, spanX, spanY, 2, WeaponEvolutionCatalog.DiamondPrismatic, 4.8f);
+        }
+        else
+        {
+            // Dourada (Nv 10): 2 faíscas douradas sutis
+            DrawOrbitSparkle(centerX, spanX, spanY, 0, WeaponEvolutionCatalog.DiamondGoldColor, 5.2f);
+            DrawOrbitSparkle(centerX, spanX, spanY, 2, new Color(1f, 0.95f, 0.58f), 4.6f);
+        }
+    }
+
+    void DrawOrbitSparkle(float centerX, float spanX, float spanY, int idx, Color col, float maxR)
+    {
+        float phase = (evoShimmerTime * 0.95f + idx * 0.25f) % 1f;
+        float alpha = Mathf.Sin(phase * Mathf.Pi);
+        if (alpha < 0.08f) return;
+        float angle = idx * 1.57f + evoShimmerTime * 1.4f;
+        Vector2 p = new Vector2(centerX + Mathf.Cos(angle) * spanX, Mathf.Sin(angle) * spanY);
+        float r = maxR * (0.45f + 0.55f * alpha);
+        float t = r * 0.25f;
+        DrawColoredPolygon(new[]
+        {
+            p + new Vector2(0f, -r), p + new Vector2(t, -t),
+            p + new Vector2(r, 0f), p + new Vector2(t, t),
+            p + new Vector2(0f, r), p + new Vector2(-t, t),
+            p + new Vector2(-r, 0f), p + new Vector2(-t, -t),
+        }, new Color(col, alpha * 0.92f));
+        DrawCircle(p, r * 0.24f, new Color(Colors.White, alpha));
+    }
+
+    void DrawMiniGem(Vector2 c, float r, Color fill, Color rim)
+    {
+        var pts = new[]
+        {
+            c + new Vector2(0f, -r),
+            c + new Vector2(r * 0.78f, 0f),
+            c + new Vector2(0f, r),
+            c + new Vector2(-r * 0.78f, 0f),
+        };
+        DrawColoredPolygon(pts, fill);
+        DrawPolyline(new[] { pts[0], pts[1], pts[2], pts[3], pts[0] }, rim, 1.5f);
     }
 }
