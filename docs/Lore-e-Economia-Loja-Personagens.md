@@ -83,12 +83,12 @@ O antigo upgrade global **`Barman`** (`1.500 $`) foi **removido** (sua mecânica
 ### Segurança — *O Último Turno*
 - **Cap. 1 — Faltava Uma Semana** *(Ao desbloquear o Segurança na Loja ou via conquista Hora Extra)*  
   Depois de vinte anos fazendo segurança noturna em casas de aposta, faltava só uma semana para ele finalmente se aposentar. Mesmo assim, aceitou cobrir a madrugada no Grand Royale para quebrar o galho de um colega novato, e acabou trancado lá dentro quando um ladrão com cabeça de dado disparou a sirene.
-- **Cap. 2 — Escola da Portaria** *(Conquista: Linha de Frente — Corte 100 projéteis inimigos com o Taco / Cassetete usando o Segurança)*  
-  Antes de vestir o uniforme chique do Grand Royale, ele trabalhou muitos anos separando briga em salões de sinuca bem mais pesados. Foi ali que pegou reflexo para cortar ataque vindo de qualquer lado e aprendeu a resolver problema no braço usando um taco firme.
+- **Cap. 2 — Escola da Portaria** *(Conquista: Linha de Frente — Corte 100 projéteis inimigos com o Cassetete Tático usando o Segurança)*  
+  Antes de vestir o uniforme chique do Grand Royale, ele trabalhou muitos anos separando briga na portaria de boates bem mais pesadas. Foi ali que pegou reflexo para cortar ataque vindo de qualquer lado e aprendeu a resolver problema no braço usando um cassetete firme.
 - **Cap. 3 — Código de Serviço** *(Conquista: Quebrando a Banca — Vença o Rei Tigre com menos de 20% de HP usando o Segurança)*  
   Quando as luzes ficaram vermelhas, metade da segurança correu pelos fundos. Ele continuou firme no posto. Os donos do cassino mal sabiam seu nome, mas em vinte anos de profissão ele nunca tinha abandonado um turno pela metade, e não seria um tigre furioso que mudaria isso.
-- **Cap. 4 — Aposentadoria Adiantada** *(Secreta: Manutenção Preventiva — Vença a Máquina Caça-Níquel causando dano apenas com o Taco de Sinuca)*  
-  Ele nunca gostou de arma de fogo. Achava barulhenta demais e dizia que só estragava o carpete. Quando desmontou a Máquina Caça-Níquel na base do taco de sinuca, tirou o crachá do uniforme, deixou em cima das peças quebradas e foi embora sem bater o ponto.
+- **Cap. 4 — Aposentadoria Adiantada** *(Secreta: Manutenção Preventiva — Vença a Máquina Caça-Níquel causando dano apenas com o Cassetete Tático)*  
+  Ele nunca gostou de arma de fogo. Achava barulhenta demais e dizia que só estragava o carpete. Quando desmontou a Máquina Caça-Níquel na base do cassetete, tirou o crachá do uniforme, deixou em cima das peças quebradas e foi embora sem bater o ponto.
 
 ---
 

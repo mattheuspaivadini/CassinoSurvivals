@@ -224,7 +224,7 @@
       "id": "seguranca",
       "name": "Segurança",
       "title": "O Último Turno",
-      "starter_weapon": "Taco / Cassetete Tático",
+      "starter_weapon": "Cassetete Tático",
       "passive_name": "Ronda Blindada",
       "unlock_mode": "dollars_or_achievement",
       "unlock_cost_dollars": 1200,
@@ -234,7 +234,7 @@
         "goal": "Abata 3.000 inimigos (acumulado).",
         "metric": "enemies_killed_total",
         "target": 3000,
-        "reward": "Desbloqueia o personagem Segurança gratuitamente (também libera Taco / Cassetete Tático no pool global)."
+        "reward": "Desbloqueia o personagem Segurança gratuitamente (também libera Cassetete Tático no pool global)."
       },
       "passive_costs_by_level": [0, 160, 340, 580, 920],
       "passive_total_cost": 2000,
@@ -252,10 +252,10 @@
           "chapter": 2,
           "id": "lore_seguranca_2",
           "title": "Escola da Portaria",
-          "unlock_source": "Conquista: Linha de Frente (Corte 100 projéteis inimigos com o Taco / Cassetete usando o Segurança)",
+          "unlock_source": "Conquista: Linha de Frente (Corte 100 projéteis inimigos com o Cassetete Tático usando o Segurança)",
           "achievement_ref": "Linha de Frente",
           "secret": false,
-          "text": "Antes de vestir o uniforme chique do Grand Royale, ele trabalhou muitos anos separando briga em salões de sinuca bem mais pesados. Foi ali que pegou reflexo para cortar ataque vindo de qualquer lado e aprendeu a resolver problema no braço usando um taco firme."
+          "text": "Antes de vestir o uniforme chique do Grand Royale, ele trabalhou muitos anos separando briga na portaria de boates bem mais pesados. Foi ali que pegou reflexo para cortar ataque vindo de qualquer lado e aprendeu a resolver problema no braço usando um cassetete firme."
         },
         {
           "chapter": 3,
@@ -270,10 +270,10 @@
           "chapter": 4,
           "id": "lore_seguranca_4",
           "title": "Aposentadoria Adiantada",
-          "unlock_source": "Conquista Secreta: Manutenção Preventiva (Vença a Máquina Caça-Níquel causando dano apenas com o Taco de Sinuca)",
+          "unlock_source": "Conquista Secreta: Manutenção Preventiva (Vença a Máquina Caça-Níquel causando dano apenas com o Cassetete Tático)",
           "achievement_ref": "Manutenção Preventiva",
           "secret": true,
-          "text": "Ele nunca gostou de arma de fogo. Achava barulhenta demais e dizia que só estragava o carpete. Quando desmontou a Máquina Caça-Níquel na base do taco de sinuca, tirou o crachá do uniforme, deixou em cima das peças quebradas e foi embora sem bater o ponto."
+          "text": "Ele nunca gostou de arma de fogo. Achava barulhenta demais e dizia que só estragava o carpete. Quando desmontou a Máquina Caça-Níquel na base do cassetete, tirou o crachá do uniforme, deixou em cima das peças quebradas e foi embora sem bater o ponto."
         }
       ]
     }
