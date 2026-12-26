@@ -265,17 +265,18 @@ public abstract class BossBrain : EnemyBrain
             if (e != null && GodotObject.IsInstanceValid(e) && !e.IsDead) e.Kill();
     }
 
-    public override void Draw(Enemy canvas)
+    public override void Draw(CanvasItem canvas)
     {
         if (!Invulnerable) return;
-        // Escudo giratório de cartas: indica que tiros não causam dano.
-        float r = Self.Radius * 1.25f;
+        // Escudo giratório de cartas acima do sprite: indica que tiros não causam dano.
+        float r = Mathf.Max(Self.Radius * 1.25f, Self.VisualRadius + 8f);
+        canvas.DrawArc(Vector2.Zero, r, 0f, Mathf.Tau, 48, new Color(0f, 0f, 0f, 0.55f), 5.5f);
+        canvas.DrawArc(Vector2.Zero, r, 0f, Mathf.Tau, 48, new Color(1f, 0.85f, 0.3f, 0.85f), 3f);
         for (int i = 0; i < 8; i++)
         {
             Vector2 c = Vector2.FromAngle(shieldAngle + Mathf.Tau * i / 8) * r;
-            canvas.DrawRect(new Rect2(c - new Vector2(7f, 10f), new Vector2(14f, 20f)), new Color(1f, 0.85f, 0.3f, 0.85f));
+            canvas.DrawRect(new Rect2(c - new Vector2(7f, 10f), new Vector2(14f, 20f)), new Color(1f, 0.85f, 0.3f, 0.92f));
         }
-        canvas.DrawArc(Vector2.Zero, r, 0f, Mathf.Tau, 48, new Color(1f, 0.85f, 0.3f, 0.5f), 3f);
     }
 
     // ---------- Utilitários dos ataques ----------
