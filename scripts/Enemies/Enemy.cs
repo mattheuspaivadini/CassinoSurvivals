@@ -63,7 +63,7 @@ public partial class Enemy : RigidBody2D
     Vector2 baseSpriteScale = Vector2.One;
     public float HpBarTopOffset { get; private set; } = 36f;
     string currentAnim, overrideAnim;
-    float hp, hpMultiplierUsed = 1f, damageMultiplierUsed = 1f, contactTimer, flashTimer, hitPunchTimer, flankAngle, fuseTimer, overrideAnimTimer;
+    float hp, hpMultiplierUsed = 1f, damageMultiplierUsed = 1f, contactTimer, flashTimer, flashCooldown, hitPunchTimer, flankAngle, fuseTimer, overrideAnimTimer;
     float slowTimer, statusVisualTimer, allInKnockbackCooldown;
     int cryoStacks;
     float freezeTimer, freezeImmunityTimer, cryoBossSlowTimer, houseMarkTimer;
@@ -103,6 +103,7 @@ public partial class Enemy : RigidBody2D
         fuseTimer = 0f;
         contactTimer = 0f;
         flashTimer = 0f;
+        flashCooldown = 0f;
         hitPunchTimer = 0f;
         currentAnim = null;
         overrideAnim = null;
@@ -621,11 +622,13 @@ public partial class Enemy : RigidBody2D
             return;
         }
 
+        if (flashCooldown > 0f) flashCooldown = Mathf.Max(0f, flashCooldown - dt);
+
         if (hitPunchTimer > 0f)
         {
             hitPunchTimer = Mathf.Max(0f, hitPunchTimer - dt);
-            float p = hitPunchTimer / 0.10f;
-            sprite.Scale = baseSpriteScale * (1f + 0.10f * p);
+            float p = hitPunchTimer / 0.055f;
+            sprite.Scale = baseSpriteScale * (1f + 0.07f * p);
         }
         else if (sprite.Scale != baseSpriteScale)
         {
@@ -644,8 +647,12 @@ public partial class Enemy : RigidBody2D
 
     public override void _Draw()
     {
-        // Apenas o telégrafo de chão da explosão da Garrafa fica abaixo dos sprites;
-        // arcos, escudo de Boss, efeitos e barra/badges ficam em EnemyHpBarOverlay (ZIndex = 20, sempre visíveis).
+        // Aviso de contato e telégrafo de chão ficam atrás dos sprites (nunca cortam o rosto do jogador).
+        if (!dead && contactWarnActive)
+        {
+            float warnR = Radius * 1.18f;
+            DrawArc(Vector2.Zero, warnR, contactWarnAngle - 0.65f, contactWarnAngle + 0.65f, 12, new Color(1f, 0.22f, 0.18f, 0.85f), 3.0f);
+        }
         if (!fusing || dead) return;
         float total = Mathf.Max(0.05f, Data.ExplosionFuse);
         float progress = Mathf.Clamp(1f - fuseTimer / total, 0f, 1f);
@@ -673,14 +680,18 @@ public partial class Enemy : RigidBody2D
         if (amount <= 0f)
         {
             sprite.Modulate = new Color(1f, 0.85f, 0.3f); // invulnerável: brilho dourado em vez do flash
-            flashTimer = 0.08f;
+            flashTimer = 0.055f;
             return 0f;
         }
         hp -= amount;
-        // Feedback de dano consistente com o jogador (flash vermelho + leve impacto em comuns e bosses).
-        sprite.Modulate = fromDot ? new Color(1f, 0.38f, 0.14f) : Colors.Red;
-        flashTimer = fromDot ? 0.06f : (isCrit ? 0.12f : 0.10f);
-        if (!fromDot) hitPunchTimer = 0.10f;
+        // Flash vermelho imediato e curto (~45ms) com micro-cooldown para piscar limpo mesmo sob metralhadora.
+        if (flashCooldown <= 0f)
+        {
+            sprite.Modulate = fromDot ? new Color(1f, 0.44f, 0.18f) : new Color(1f, 0.32f, 0.28f);
+            flashTimer = fromDot ? 0.032f : (isCrit ? 0.055f : 0.045f);
+            flashCooldown = fromDot ? 0.075f : 0.095f;
+            if (!fromDot) hitPunchTimer = 0.055f;
+        }
         hpBarOverlay?.QueueRedraw();
         if (!fromDot) AudioManager.Instance?.PlayEnemyHit();
         if (hp <= 0f) ResolveDeath(killedByPlayer: true, allowDomino: allowDomino);
@@ -692,6 +703,8 @@ public partial class Enemy : RigidBody2D
         if (dead) return;
         dead = true;
         fusing = false;
+        flashTimer = 0f;
+        flashCooldown = 0f;
         hitPunchTimer = 0f;
         slowTimer = 0f;
         allInKnockbackCooldown = 0f;
@@ -943,9 +956,20 @@ public partial class EnemyHpBarOverlay : Node2D
         }
         else if (owner.CryoStacks > 0)
         {
-            float frac = Mathf.Clamp((float)owner.CryoStacks / WeaponEvolutionCatalog.CryoHitsToFreeze, 0f, 1f);
-            DrawArc(Vector2.Zero, ringR, 0f, Mathf.Tau, 28, new Color(0.05f, 0.08f, 0.14f, 0.55f), 4.6f);
-            DrawArc(Vector2.Zero, ringR, -Mathf.Pi * 0.5f, -Mathf.Pi * 0.5f + Mathf.Tau * frac, 24, WeaponEvolutionCatalog.DiamondColor, 3.2f);
+            // 7 segmentos discretos (gominhos) deixando claro o medidor de 7 cargas até congelar.
+            int totalSegs = WeaponEvolutionCatalog.CryoHitsToFreeze;
+            float stepAngle = Mathf.Tau / totalSegs;
+            const float gapRad = 0.14f;
+            for (int seg = 0; seg < totalSegs; seg++)
+            {
+                float a0 = -Mathf.Pi * 0.5f + seg * stepAngle + gapRad * 0.5f;
+                float a1 = -Mathf.Pi * 0.5f + (seg + 1) * stepAngle - gapRad * 0.5f;
+                bool filled = seg < owner.CryoStacks;
+                DrawArc(Vector2.Zero, ringR, a0, a1, 8, new Color(0.02f, 0.04f, 0.08f, 0.65f), 5.2f);
+                DrawArc(Vector2.Zero, ringR, a0, a1, 8,
+                    filled ? WeaponEvolutionCatalog.DiamondBright : new Color(0.28f, 0.44f, 0.56f, 0.45f),
+                    filled ? 3.2f : 2.0f);
+            }
             ringR += ringStep;
         }
 
@@ -961,12 +985,6 @@ public partial class EnemyHpBarOverlay : Node2D
             DrawLine(new Vector2(0f, -ringR - tick), new Vector2(0f, -ringR + tick), tipCol, 2.8f);
             DrawLine(new Vector2(0f, ringR - tick), new Vector2(0f, ringR + tick), tipCol, 2.8f);
             ringR += ringStep;
-        }
-
-        if (owner.ContactWarnActive)
-        {
-            DrawArc(Vector2.Zero, ringR, owner.ContactWarnAngle - 0.65f, owner.ContactWarnAngle + 0.65f, 14, new Color(0f, 0f, 0f, 0.55f), 5.6f);
-            DrawArc(Vector2.Zero, ringR, owner.ContactWarnAngle - 0.65f, owner.ContactWarnAngle + 0.65f, 14, new Color(1f, 0.22f, 0.18f, 0.96f), 3.4f);
         }
 
         if (owner.IsBurning)
