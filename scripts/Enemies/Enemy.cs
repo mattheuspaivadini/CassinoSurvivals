@@ -53,6 +53,7 @@ public partial class Enemy : RigidBody2D
     bool contactWarnActive;
     float contactWarnAngle;
     PassiveRules.BurnState burn;
+    PassiveRules.PuddleResidualState puddleResidual;
     Vector2 knockbackVelocity;
     Vector2 entry;
     bool entering, fusing, dead;
@@ -96,6 +97,7 @@ public partial class Enemy : RigidBody2D
         stuckOrigin = GlobalPosition;
         contactWarnActive = false;
         burn.Clear();
+        puddleResidual.Clear();
         knockbackVelocity = Vector2.Zero;
 
         CollisionLayer = 4;
@@ -428,6 +430,23 @@ public partial class Enemy : RigidBody2D
         QueueRedraw();
     }
 
+    /// <summary>Coquetel Molotov: aplica/renova o residual de 1,0s para quem sai da poça (não soma DPS).</summary>
+    public void ApplyPuddleResidual(float dps, float tickInterval)
+    {
+        if (dead) return;
+        puddleResidual.Apply(dps, tickInterval);
+        QueueRedraw();
+    }
+
+    /// <summary>Tenta consumir um tick de poça sobre o teto compartilhado (nunca soma DPS com o residual).</summary>
+    public bool TryTakePuddleTick(float damage, float tickInterval)
+    {
+        if (dead || damage <= 0f) return false;
+        if (!puddleResidual.TryPuddleTick(tickInterval)) return false;
+        TakeDamage(damage, fromDot: true);
+        return true;
+    }
+
     public void ApplyAllInKnockback(Vector2 dir)
     {
         if (allInKnockbackCooldown > 0f) return;
@@ -476,6 +495,13 @@ public partial class Enemy : RigidBody2D
                 statusVisualTimer += dt;
                 float burnDmg = burn.Tick(dt);
                 if (burnDmg > 0f) TakeDamage(burnDmg, fromDot: true);
+                if (dead) return;
+                QueueRedraw();
+            }
+            float puddleDot = puddleResidual.Advance(dt);
+            if (puddleDot > 0f)
+            {
+                TakeDamage(puddleDot, fromDot: true);
                 if (dead) return;
                 QueueRedraw();
             }
@@ -582,6 +608,7 @@ public partial class Enemy : RigidBody2D
         slowTimer = 0f;
         allInKnockbackCooldown = 0f;
         burn.Clear();
+        puddleResidual.Clear();
         knockbackVelocity = Vector2.Zero;
         QueueRedraw();
         hpBarOverlay?.QueueRedraw();

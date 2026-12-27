@@ -1218,6 +1218,65 @@ public static class SelfCheck
         Check(Near(coquetel.PuddleRadius, 2.0f), "Coquetel Molotov: raio da poça 2.0u");
         Check(Near(coquetel.PuddleDPS, 18f), "Coquetel Molotov: DPS da poça 18");
         Check(Near(coquetel.PuddleTickInterval, 0.4f), "Coquetel Molotov: tick da poça 0.4s");
+        Check(Near(coquetel.PuddleDuration, 3.5f), "Coquetel Molotov: duracao da poça 3.5s");
+        Check(Near(PassiveRules.PuddleResidualState.ResidualDuration, 1.0f),
+            "Coquetel Molotov: residual 1.0s");
+
+        // Struct pura: residual inicia inativo.
+        var puddleResidual = new PassiveRules.PuddleResidualState();
+        Check(!puddleResidual.IsActive, "PuddleResidual: inativo por padrao");
+
+        // Aplicar define 1.0s e saldo = dps * 1.0s (nao soma).
+        puddleResidual.Apply(18f, 0.4f);
+        Check(puddleResidual.IsActive && Near(puddleResidual.DurationRemaining, 1.0f),
+            "PuddleResidual: Apply(18,0.4) ativa com 1.0s");
+
+        // 3 ticks de 0.4s entregam 6+6+6 = 18 (exato = 18 DPS x 1.0s), depois expira.
+        Check(Near(puddleResidual.Advance(0.4f), 6f), "PuddleResidual: 1o tick 6");
+        Check(Near(puddleResidual.Advance(0.4f), 6f), "PuddleResidual: 2o tick 6");
+        Check(Near(puddleResidual.Advance(0.4f), 6f), "PuddleResidual: 3o tick 6 (expira)");
+        Check(!puddleResidual.IsActive, "PuddleResidual: inativo apos expiracao");
+
+        // Re-aplicacao nao soma: mantem o maior saldo e renova 1.0s.
+        puddleResidual.Apply(18f, 0.4f);
+        Check(Near(puddleResidual.Advance(0.4f), 6f) && Near(puddleResidual.Advance(0.4f), 6f)
+            && Near(puddleResidual.Advance(0.4f), 6f) && !puddleResidual.IsActive,
+            "PuddleResidual: reaplicacao nao soma (6+6+6)");
+
+        // Gate: so 1 fluxo de dano por intervalo (poça + residual nunca somam).
+        puddleResidual.Apply(18f, 0.4f);
+        Check(puddleResidual.TryPuddleTick(0.4f), "PuddleResidual: TryPuddleTick liberado");
+        Check(!puddleResidual.TryPuddleTick(0.4f), "PuddleResidual: TryPuddleTick bloqueado dentro do intervalo");
+
+        // Combinado: poça consome o gate; residual nao adiciona dano no mesmo frame.
+        puddleResidual.Clear();
+        puddleResidual.Apply(18f, 0.4f);
+        Check(puddleResidual.TryPuddleTick(0.4f), "PuddleResidual combinado: poça consome gate");
+        Check(Near(puddleResidual.Advance(0.2f), 0f), "PuddleResidual combinado: gate bloqueia Advance");
+        Check(Near(puddleResidual.Advance(0.2f), 6f), "PuddleResidual combinado: Advance entrega chunk apos gate");
+
+        // Sobreposicao real: 3 AllyPuddle via GameManager — B sobrepoe A (renova, nao duplica).
+        AllyPuddle puddleA = null, puddleB = null, puddleC = null;
+        try
+        {
+            puddleA = new AllyPuddle(); GameManager.Instance.AddChild(puddleA);
+            puddleA.Setup(new Godot.Vector2(0f, 0f), 2.0f, 18f, 2.0f, 0.4f);
+            puddleB = new AllyPuddle(); GameManager.Instance.AddChild(puddleB);
+            puddleB.Setup(new Godot.Vector2(90f, 0f), 2.0f, 18f, 3.5f, 0.4f); // 90px < 240px => sobrepoe A
+
+            Check(AllyPuddle.ActiveCount == 1, "sobreposicao: A+B vira 1 poça (B renovou A)");
+            Check(puddleA != null && Godot.GodotObject.IsInstanceValid(puddleA) && Near(puddleA.Duration, 3.5f),
+                "sobreposicao: poça renovada para 3.5s");
+
+            puddleC = new AllyPuddle(); GameManager.Instance.AddChild(puddleC);
+            puddleC.Setup(new Godot.Vector2(300f, 0f), 2.0f, 18f, 3.5f, 0.4f); // 300px > 240px => nao sobrepoe
+            Check(AllyPuddle.ActiveCount == 2, "sobreposicao: C e' 2a poça distinta");
+        }
+        finally
+        {
+            foreach (var p in new[] { puddleA, puddleB, puddleC })
+                if (p != null && Godot.GodotObject.IsInstanceValid(p)) p.Free();
+        }
 
         Check(SlotMachineUI.WeaponFramePath(ak47).EndsWith("ak47.png"), "moldura AK-47 mapeada");
         Check(SlotMachineUI.WeaponFramePath(m4).EndsWith("m4.png"), "moldura M4 mapeada");
