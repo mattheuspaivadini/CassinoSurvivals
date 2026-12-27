@@ -85,15 +85,15 @@ public partial class EnemySpawner : Node
     void SpawnBoss()
     {
         Spawn(BossType, RandomSpawnPosition(), 1f);
-        AnnounceBoss();
+        AnnounceBoss(BossKind.None);
     }
 
     /// <summary>Som e banner de entrada do boss (também usado pelos rounds de boss da fase).</summary>
-    public void AnnounceBoss()
+    public void AnnounceBoss(BossKind kind)
     {
         HasBossSpawned = true;
-        AudioManager.Instance?.PlayBossSpawn();
         EmitSignal(SignalName.BossSpawned);
+        GameManager.Instance?.BossIntro(kind);
     }
 
     public Enemy Spawn(EnemyData data, Vector2 pos, float hpMultiplier, bool isExtra = false, float damageMultiplier = 1f, bool precountedSplit = false)

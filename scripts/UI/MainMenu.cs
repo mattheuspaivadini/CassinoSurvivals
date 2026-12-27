@@ -26,7 +26,7 @@ public partial class MainMenu : Control
     {
         ProcessMode = ProcessModeEnum.Always;
         GameManager.Instance?.SetPaused(true); // ESC aqui não abre a pausa e o tempo da partida não conta
-        AudioManager.Instance?.PlayMainMusic();
+        AudioManager.Instance?.PlayLoungeMusic();
         SetAnchorsPreset(LayoutPreset.FullRect);
 
         AddChild(new ColorRect { Color = new Color(0.04f, 0.02f, 0.06f), AnchorRight = 1f, AnchorBottom = 1f, MouseFilter = MouseFilterEnum.Ignore });

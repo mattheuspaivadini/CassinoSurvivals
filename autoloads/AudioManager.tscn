@@ -1,4 +1,4 @@
-[gd_scene load_steps=26 format=3]
+[gd_scene load_steps=31 format=3]
 
 [ext_resource type="Script" path="res://autoloads/AudioManager.cs" id="1_am"]
 [ext_resource type="AudioStream" path="res://assets/sounds/musica_tema.mp3" id="2_music"]
@@ -25,6 +25,11 @@
 [ext_resource type="AudioStream" path="res://assets/sounds/king_stop.mp3" id="23_kstop"]
 [ext_resource type="AudioStream" path="res://assets/sounds/select.mp3" id="24_select"]
 [ext_resource type="AudioStream" path="res://assets/sounds/entrar_sala.mp3" id="25_enter"]
+[ext_resource type="AudioStream" path="res://assets/sounds/boss_appear.mp3" id="26_bspawn"]
+[ext_resource type="AudioStream" path="res://assets/sounds/gameover.mp3" id="27_gover"]
+[ext_resource type="AudioStream" path="res://assets/sounds/victory_song.mp3" id="28_victory"]
+[ext_resource type="AudioStream" path="res://assets/sounds/tigrinho_bossmusic.mp3" id="29_king"]
+[ext_resource type="AudioStream" path="res://assets/sounds/descanso.mp3" id="30_lounge"]
 
 [node name="AudioManager" type="Node"]
 script = ExtResource("1_am")
@@ -39,6 +44,11 @@ KingFoots = ExtResource("22_kfoots")
 KingStop = ExtResource("23_kstop")
 Select = ExtResource("24_select")
 EnterRoom = ExtResource("25_enter")
+BossSpawn = ExtResource("26_bspawn")
+GameOver = ExtResource("27_gover")
+Victory = ExtResource("28_victory")
+KingMusic = ExtResource("29_king")
+LoungeMusic = ExtResource("30_lounge")
 EnemyHit = ExtResource("4_enemy_hit")
 EnemyDeath = ExtResource("5_enemy_death")
 PlayerHurt = ExtResource("6_player_hurt")

@@ -204,6 +204,40 @@ public partial class GameManager : Node
         return true;
     }
 
+    int bossIntroId;
+    bool inBossIntro;
+
+    /// <summary>Trava o jogo enquanto toca a entrada do boss e só então solta a trilha dele.</summary>
+    public async void BossIntro(BossKind kind)
+    {
+        var audio = AudioManager.Instance;
+        if (audio == null) return;
+        double seconds = audio.BossIntroSeconds;
+        if (seconds <= 0 || (State != GameState.Playing && !inBossIntro))
+        {
+            audio.PlayBossMusic(kind);
+            return;
+        }
+        int id = ++bossIntroId;
+        inBossIntro = true;
+        State = GameState.Paused; // o ESC só abre o menu em Playing, então não despausa a entrada
+        GetTree().Paused = true;
+        EmitSignal(SignalName.StateChanged, (int)State);
+        audio.PlayBossIntro();
+        await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
+        if (!IsInstanceValid(this) || id != bossIntroId) return; // cancelada por troca de sala ou outro boss
+        inBossIntro = false;
+        SetPaused(false);
+        audio.PlayBossMusic(kind);
+    }
+
+    void CancelBossIntro()
+    {
+        bossIntroId++;
+        inBossIntro = false;
+        AudioManager.Instance?.StopBossIntro();
+    }
+
     public void SetPaused(bool paused)
     {
         if (State == GameState.GameOver || State == GameState.Victory) return;
@@ -570,7 +604,9 @@ public partial class GameManager : Node
         if (string.IsNullOrEmpty(path) || transitioning) return;
         PauseMenu.Instance?.ForceClose();
         AudioManager.Instance?.StopCombatLoops();
-        if (path == LoungeScenePath) AudioManager.Instance?.PlayMainMusic();
+        CancelBossIntro();
+        if (path == LoungeScenePath || path == MainMenuScenePath) AudioManager.Instance?.PlayLoungeMusic();
+        else if (path != CutsceneScenePath) AudioManager.Instance?.PlayMainMusic();
         bool pausedDestination = path == MainMenuScenePath || path == CutsceneScenePath;
         if (transitionRect == null || !IsInsideTree())
         {
@@ -647,6 +683,8 @@ public partial class GameManager : Node
             CommonKills = GoldenKills = BossKills = 0;
             Elapsed = 0f;
             RunState.Reset();
+            CancelBossIntro();
+            AudioManager.Instance?.PlayMainMusic();
             State = GameState.Playing;
             GetTree().Paused = false;
             GetTree().ReloadCurrentScene();

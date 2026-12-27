@@ -380,8 +380,8 @@ public partial class HordeDirector : Node
         roundTotal = plannedHordeTotal + (spec.Boss ? 1 : 0);
         timer = 0f;
         phase = Phase.Horde;
-        // Rainha: a trilha dela só entra quando ela aparece (SpawnBoss).
-        if (spec.Boss && stageSpec.Boss != BossKind.Rainha) AudioManager.Instance?.PlayBossMusic();
+        // Rainha e Rei Tigre: a trilha deles só entra quando aparecem (SpawnBoss).
+        if (spec.Boss && stageSpec.Boss == BossKind.MaquinaCacaNiquel) AudioManager.Instance?.PlayBossMusic(stageSpec.Boss);
         else AudioManager.Instance?.PlayMainMusic();
         EmitSignal(SignalName.RoundStarted, round, spec.Boss);
     }
@@ -483,8 +483,7 @@ public partial class HordeDirector : Node
         var boss = EnemySpawner.Instance.Spawn(data, spawnPos, 1f, damageMultiplier: spec.DamageMultiplier);
         boss.SetEntry(entryTarget);
         roundSpawned++;
-        EnemySpawner.Instance.AnnounceBoss();
-        if (stageSpec.Boss == BossKind.Rainha) AudioManager.Instance?.PlayBossMusic(queen: true);
+        EnemySpawner.Instance.AnnounceBoss(stageSpec.Boss);
     }
 
     void OnExtraEnemySpawned()
