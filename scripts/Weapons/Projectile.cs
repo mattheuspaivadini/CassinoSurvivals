@@ -233,6 +233,8 @@ public partial class Projectile : Node2D
             {
                 var slot = UnstableSlot.ActiveSlots[i];
                 if (slot == null || !IsInstanceValid(slot)) continue;
+                // #117: ignora slot já detonado para não re-danificar após o QueueFree().
+                if (slot.IsExploded) continue;
                 float reach = radius + UnstableSlot.HitRadiusPx;
                 Vector2 closest = Geometry2D.GetClosestPointToSegment(slot.GlobalPosition, from, to);
                 if ((slot.GlobalPosition - closest).LengthSquared() > reach * reach) continue;

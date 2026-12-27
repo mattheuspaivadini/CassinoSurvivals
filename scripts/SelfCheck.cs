@@ -167,6 +167,9 @@ public static class SelfCheck
             slot.TakeDamage(21f);
             Check(slot.IsExploded && !arena.IsSolid(slotPos),
                 "#117: 40 de dano detona o slot, remove o sólido e abre passagem");
+            // #117: slot já detonado não recebe novo acerto em CollectSegmentHits (usado único).
+            slot.TakeDamage(999f);
+            Check(slot.IsExploded, "#117: slot já detonado permanece detonado (não re-danifica)");
         }
         finally
         {
