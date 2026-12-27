@@ -206,6 +206,7 @@ public partial class GameManager : Node
 
     int bossIntroId;
     bool inBossIntro;
+    public bool IsBossIntro => inBossIntro;
 
     /// <summary>Trava o jogo enquanto toca a entrada do boss e só então solta a trilha dele.</summary>
     public async void BossIntro(BossKind kind)

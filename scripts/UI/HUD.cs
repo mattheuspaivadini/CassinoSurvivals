@@ -1301,6 +1301,7 @@ public partial class HUD : CanvasLayer
         codexButton.Pressed += () =>
         {
             if (LoungeModalUI.IsOpen || SlotMachineUI.IsOpen || CodexUI.IsOpen) return;
+            if (GameManager.Instance?.IsBossIntro == true) return; // fecharia a trava por cima do Almanaque
             CodexUI.Open(this, pauseWhileOpen: true);
         };
         AddChild(codexButton);
