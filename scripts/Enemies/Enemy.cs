@@ -639,6 +639,8 @@ public partial class Enemy : RigidBody2D
         else if (Data.IsGolden && killedByPlayer) GameFeel.WorldBurst(this, GlobalPosition, GameFeel.Gold, 26, 320f);
         bool hasDeathAnim = sprite?.SpriteFrames != null && sprite.SpriteFrames.HasAnimation("death");
         EnemySpawner.Instance?.Despawn(this, freeNode: !hasDeathAnim);
+        // Depois do Despawn: o fim da fase troca a música, e a trava precisa calá-la. Kill() do Sandbox não conta.
+        if (boss && killedByPlayer) GameManager.Instance?.BossDefeated();
 
         if (hasDeathAnim)
         {

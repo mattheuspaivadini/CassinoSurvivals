@@ -163,15 +163,17 @@ public partial class AudioManager : Node
         music?.Stop();
     }
 
-    /// <summary>Duração da entrada do boss; 0 sem áudio (self-check/headless), para não travar o jogo.</summary>
-    public double BossIntroSeconds =>
+    /// <summary>Duração do som que trava o jogo; 0 sem áudio (self-check/headless), para não travar.</summary>
+    public double JingleSeconds(AudioStream clip) =>
         AudioServer.GetDriverName() == "Dummy" || System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--selfcheck") >= 0
-            ? 0 : BossSpawn?.GetLength() ?? 0;
+            ? 0 : clip?.GetLength() ?? 0;
 
-    public void PlayBossIntro()
+    public void PlayBossJingle(AudioStream clip)
     {
         StopMusic();
-        bossIntro?.Play();
+        if (bossIntro == null) return;
+        bossIntro.Stream = clip;
+        bossIntro.Play();
     }
 
     public void StopBossIntro() => bossIntro?.Stop();

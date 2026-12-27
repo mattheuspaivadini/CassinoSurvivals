@@ -209,27 +209,40 @@ public partial class GameManager : Node
     public bool IsBossIntro => inBossIntro;
 
     /// <summary>Trava o jogo enquanto toca a entrada do boss e só então solta a trilha dele.</summary>
-    public async void BossIntro(BossKind kind)
+    public void BossIntro(BossKind kind)
     {
         var audio = AudioManager.Instance;
-        if (audio == null) return;
-        double seconds = audio.BossIntroSeconds;
+        if (audio != null) FreezeFor(audio.BossSpawn, () => audio.PlayBossMusic(kind));
+    }
+
+    /// <summary>Mesma trava ao derrotar um boss, com a fanfarra de vitória.</summary>
+    public void BossDefeated()
+    {
+        var audio = AudioManager.Instance;
+        if (audio != null && State == GameState.Playing) FreezeFor(audio.Victory, audio.PlayMainMusic);
+    }
+
+    async void FreezeFor(AudioStream jingle, Action then)
+    {
+        var audio = AudioManager.Instance;
+        double seconds = audio.JingleSeconds(jingle);
         if (seconds <= 0 || (State != GameState.Playing && !inBossIntro))
         {
-            audio.PlayBossMusic(kind);
+            then();
             return;
         }
         int id = ++bossIntroId;
         inBossIntro = true;
-        State = GameState.Paused; // o ESC só abre o menu em Playing, então não despausa a entrada
+        State = GameState.Paused; // o ESC só abre o menu em Playing, então não despausa a trava
         GetTree().Paused = true;
         EmitSignal(SignalName.StateChanged, (int)State);
-        audio.PlayBossIntro();
+        audio.PlayBossJingle(jingle);
         await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
         if (!IsInstanceValid(this) || id != bossIntroId) return; // cancelada por troca de sala ou outro boss
         inBossIntro = false;
+        if (State == GameState.GameOver || State == GameState.Victory) return;
         SetPaused(false);
-        audio.PlayBossMusic(kind);
+        then();
     }
 
     void CancelBossIntro()
