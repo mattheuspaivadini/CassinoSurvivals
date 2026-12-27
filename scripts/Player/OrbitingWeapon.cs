@@ -376,9 +376,9 @@ public partial class OrbitingWeapon : Node2D
 
     /// <summary>
     /// Acabamento visual na arma orbitante:
-    /// - Dourada (Nv 10): reflexo metálico dourado + faíscas douradas;
-    /// - Evoluída (Nv 5–9): brilho cristalino branco-diamante + faíscas de diamante;
-    /// - Dourada + Evoluída (Nv 10): cintilação prismática Ouro↔Diamante + gema e faíscas duplas.
+    /// - Nv 10: reflexo metálico dourado + faíscas douradas;
+    /// - Evoluída (Nv 5–9): brilho azul-diamante de pedra preciosa + faíscas azul-diamante;
+    /// - Nv 10 + Evoluída: transição suave azul-diamante ↔ dourado + gema facetada e faíscas duplas.
     /// </summary>
     void UpdateEvolutionTint(float dt)
     {
@@ -401,23 +401,17 @@ public partial class OrbitingWeapon : Node2D
 
         if (currentWeaponEvolved && currentWeaponGolden)
         {
-            float pulse = 0.5f + 0.5f * Mathf.Sin(evoShimmerTime * 4.2f);
-            Color crystal = new Color(1.12f, 1.18f, 1.24f);
-            Color gold = new Color(1.18f, 1.04f, 0.62f);
-            WeaponSprite.Modulate = crystal.Lerp(gold, pulse);
+            WeaponSprite.Modulate = WeaponEvolutionCatalog.EvaluateOrbitDiamondGoldModulate(evoShimmerTime);
         }
         else if (currentWeaponEvolved)
         {
-            float pulse = 0.5f + 0.5f * Mathf.Sin(evoShimmerTime * 3.8f);
-            Color baseCrystal = new Color(0.96f, 1.08f, 1.18f);
-            Color glintCrystal = new Color(1.18f, 1.24f, 1.28f);
-            WeaponSprite.Modulate = baseCrystal.Lerp(glintCrystal, pulse);
+            WeaponSprite.Modulate = WeaponEvolutionCatalog.EvaluateOrbitDiamondModulate(evoShimmerTime);
         }
         else
         {
             float pulse = 0.5f + 0.5f * Mathf.Sin(evoShimmerTime * 3.2f);
-            Color warmGold = new Color(1.12f, 1.00f, 0.64f);
-            Color brightGold = new Color(1.20f, 1.10f, 0.76f);
+            Color warmGold = new Color(1.14f, 0.92f, 0.36f);
+            Color brightGold = new Color(1.22f, 1.04f, 0.58f);
             WeaponSprite.Modulate = warmGold.Lerp(brightGold, pulse);
         }
     }
@@ -431,28 +425,28 @@ public partial class OrbitingWeapon : Node2D
 
         if (currentWeaponEvolved && currentWeaponGolden)
         {
-            // Diamante + Ouro: 4 faíscas alternadas + pequena gema lapidada acima da arma
-            DrawOrbitSparkle(centerX, spanX, spanY, 0, WeaponEvolutionCatalog.DiamondBright, 6.2f);
+            // Nv 10 + Evoluída: 4 faíscas alternadas + gema azul-diamante facetada com aro dourado
+            DrawOrbitSparkle(centerX, spanX, spanY, 0, WeaponEvolutionCatalog.DiamondColor, 6.2f);
             DrawOrbitSparkle(centerX, spanX, spanY, 1, WeaponEvolutionCatalog.DiamondGoldColor, 5.8f);
-            DrawOrbitSparkle(centerX, spanX, spanY, 2, WeaponEvolutionCatalog.DiamondFacet, 5.4f);
-            DrawOrbitSparkle(centerX, spanX, spanY, 3, new Color(1f, 0.94f, 0.55f), 5.6f);
+            DrawOrbitSparkle(centerX, spanX, spanY, 2, WeaponEvolutionCatalog.DiamondBright, 5.5f);
+            DrawOrbitSparkle(centerX, spanX, spanY, 3, new Color(1f, 0.92f, 0.46f), 5.6f);
 
             float bob = Mathf.Sin(evoShimmerTime * 4.5f) * 2.5f;
             Vector2 gemPos = new Vector2(centerX, -spanY - 7f + bob);
-            DrawMiniGem(gemPos, 5.2f, WeaponEvolutionCatalog.DiamondBright, WeaponEvolutionCatalog.DiamondGoldColor);
+            DrawMiniGem(gemPos, 5.4f, WeaponEvolutionCatalog.DiamondColor, WeaponEvolutionCatalog.DiamondBright, WeaponEvolutionCatalog.DiamondGoldColor);
         }
         else if (currentWeaponEvolved)
         {
-            // Diamante: 3 faíscas cristalinas branco-diamante + faceta
-            DrawOrbitSparkle(centerX, spanX, spanY, 0, WeaponEvolutionCatalog.DiamondBright, 5.8f);
-            DrawOrbitSparkle(centerX, spanX, spanY, 1, WeaponEvolutionCatalog.DiamondFacet, 5.0f);
-            DrawOrbitSparkle(centerX, spanX, spanY, 2, WeaponEvolutionCatalog.DiamondPrismatic, 4.8f);
+            // Evoluída (Nv 5–9): 3 faíscas vívidas azul-diamante de pedra preciosa
+            DrawOrbitSparkle(centerX, spanX, spanY, 0, WeaponEvolutionCatalog.DiamondColor, 6.0f);
+            DrawOrbitSparkle(centerX, spanX, spanY, 1, WeaponEvolutionCatalog.DiamondBright, 5.2f);
+            DrawOrbitSparkle(centerX, spanX, spanY, 2, WeaponEvolutionCatalog.DiamondFacet, 5.0f);
         }
         else
         {
-            // Dourada (Nv 10): 2 faíscas douradas sutis
+            // Nv 10: 2 faíscas douradas sutis
             DrawOrbitSparkle(centerX, spanX, spanY, 0, WeaponEvolutionCatalog.DiamondGoldColor, 5.2f);
-            DrawOrbitSparkle(centerX, spanX, spanY, 2, new Color(1f, 0.95f, 0.58f), 4.6f);
+            DrawOrbitSparkle(centerX, spanX, spanY, 2, new Color(1f, 0.94f, 0.52f), 4.6f);
         }
     }
 
@@ -471,20 +465,21 @@ public partial class OrbitingWeapon : Node2D
             p + new Vector2(r, 0f), p + new Vector2(t, t),
             p + new Vector2(0f, r), p + new Vector2(-t, t),
             p + new Vector2(-r, 0f), p + new Vector2(-t, -t),
-        }, new Color(col, alpha * 0.92f));
-        DrawCircle(p, r * 0.24f, new Color(Colors.White, alpha));
+        }, new Color(col, alpha * 0.95f));
+        DrawCircle(p, r * 0.22f, new Color(Colors.White, alpha));
     }
 
-    void DrawMiniGem(Vector2 c, float r, Color fill, Color rim)
+    void DrawMiniGem(Vector2 c, float r, Color body, Color facet, Color rim)
     {
         var pts = new[]
         {
             c + new Vector2(0f, -r),
-            c + new Vector2(r * 0.78f, 0f),
+            c + new Vector2(r * 0.80f, 0f),
             c + new Vector2(0f, r),
-            c + new Vector2(-r * 0.78f, 0f),
+            c + new Vector2(-r * 0.80f, 0f),
         };
-        DrawColoredPolygon(pts, fill);
+        DrawColoredPolygon(pts, body);
+        DrawColoredPolygon(new[] { pts[0], pts[1], c, pts[3] }, facet);
         DrawPolyline(new[] { pts[0], pts[1], pts[2], pts[3], pts[0] }, rim, 1.5f);
     }
 }

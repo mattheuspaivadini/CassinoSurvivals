@@ -141,15 +141,17 @@ public partial class BuildSummaryPanel : PanelContainer
         Color border = (golden && evolved)
             ? WeaponEvolutionCatalog.DiamondGoldColor
             : evolved
-                ? WeaponEvolutionCatalog.DiamondBright
+                ? WeaponEvolutionCatalog.DiamondColor
                 : golden
                     ? CasinoUiTheme.Gold
                     : CasinoUiTheme.Cyan;
         Color bg = (golden && evolved)
-            ? new Color(0.22f, 0.15f, 0.05f, 0.96f)
+            ? WeaponEvolutionCatalog.DiamondGoldBgMid
             : evolved
                 ? WeaponEvolutionCatalog.DiamondDarkBg
-                : CasinoUiTheme.CardBg;
+                : golden
+                    ? WeaponEvolutionCatalog.GoldDarkBg
+                    : CasinoUiTheme.CardBg;
         CasinoUiTheme.StyleCard(card, border, bg, padH: 12, padV: 8, radius: 10);
 
         WeaponPrestigeTier prestige = (golden && evolved)
@@ -188,7 +190,7 @@ public partial class BuildSummaryPanel : PanelContainer
         row.AddChild(col);
 
         string tag = (golden && evolved)
-            ? "  ★◆ OURO + DIAMANTE"
+            ? "  ★◆ EVOLUÍDA"
             : evolved
                 ? "  ◆ EVOLUÍDA"
                 : golden
@@ -294,9 +296,9 @@ public partial class BuildSummaryPanel : PanelContainer
                 float rate = 1f / Mathf.Max(0.01f, w.Data.FireIntervalAt(w.Level) / RunState.FireRateMultiplier);
                 float reload = w.EffectiveReloadTime();
                 string tag = (w.IsGolden && w.IsEvolved)
-                    ? " [color=#FFD133]★◆ OURO + DIAMANTE[/color]"
+                    ? " [color=#FFD133]★◆ EVOLUÍDA[/color]"
                     : w.IsEvolved
-                        ? " [color=#BEF6FF]◆ EVOLUÍDA[/color]"
+                        ? " [color=#38D6FF]◆ EVOLUÍDA[/color]"
                         : w.IsGolden
                             ? " [color=#FFD133]★ DOURADA[/color]"
                             : string.Empty;

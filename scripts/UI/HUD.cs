@@ -68,6 +68,8 @@ public partial class HUD : CanvasLayer
         public Label AmmoLabel;
         public ColorRect BarBg;
         public ColorRect BarFill;
+        public bool IsReloading;
+        public bool Selected;
     }
     sealed class BossBarView
     {
@@ -858,6 +860,7 @@ public partial class HUD : CanvasLayer
         TickCodexToast(dt);
         RefreshManualReticle(dt);
         RefreshBossBar();
+        AnimateWeaponSlotPrestige();
 
         refreshTimer -= dt;
         if (refreshTimer > 0f) return;
@@ -946,7 +949,13 @@ public partial class HUD : CanvasLayer
                 card.AmmoLabel.Text = "—";
                 card.AmmoLabel.AddThemeColorOverride("font_color", new Color(0.45f, 0.45f, 0.55f));
                 card.BarBg.Visible = false;
-                if (card.Prestige != null) card.Prestige.Tier = WeaponPrestigeTier.None;
+                card.IsReloading = false;
+                card.Selected = false;
+                if (card.Prestige != null)
+                {
+                    card.Prestige.Dimmed = false;
+                    card.Prestige.Tier = WeaponPrestigeTier.None;
+                }
                 card.Style.BgColor = new Color(0.05f, 0.03f, 0.09f, 0.62f);
                 card.Style.BorderColor = new Color(0.28f, 0.25f, 0.36f, 0.55f);
                 card.Style.BorderWidthLeft = card.Style.BorderWidthRight = card.Style.BorderWidthTop = card.Style.BorderWidthBottom = 2;
@@ -958,6 +967,8 @@ public partial class HUD : CanvasLayer
             bool selected = i == WeaponSystem.Selected;
             bool golden = w.IsGolden;
             bool evolved = w.IsEvolved;
+            card.Selected = selected;
+            card.IsReloading = w.IsReloading;
 
             WeaponPrestigeTier prestigeTier = (golden && evolved)
                 ? WeaponPrestigeTier.DiamondGold
@@ -966,17 +977,21 @@ public partial class HUD : CanvasLayer
                     : golden
                         ? WeaponPrestigeTier.Gold
                         : WeaponPrestigeTier.None;
-            if (card.Prestige != null) card.Prestige.Tier = prestigeTier;
+            if (card.Prestige != null)
+            {
+                card.Prestige.Dimmed = !selected;
+                card.Prestige.Tier = prestigeTier;
+            }
 
             var tex = LoadTexture(SlotMachineUI.WeaponFramePath(w.Data));
             card.Icon.Texture = tex;
             card.Icon.Visible = tex != null;
             card.Icon.Modulate = (golden && evolved)
-                ? new Color(1.05f, 1.04f, 0.88f)
+                ? WeaponEvolutionCatalog.EvaluateDiamondGoldColor(card.Prestige?.AnimTime ?? 0f, !selected).Lerp(Colors.White, 0.55f)
                 : golden
                     ? new Color(1f, 0.93f, 0.52f)
                     : evolved
-                        ? new Color(0.95f, 1.00f, 1.04f)
+                        ? new Color(0.76f, 0.95f, 1.04f)
                         : (selected ? Colors.White : new Color(0.75f, 0.75f, 0.8f));
 
             card.Header.Text = $"[{i + 1}] {w.DisplayName}";
@@ -988,7 +1003,7 @@ public partial class HUD : CanvasLayer
                         : (selected ? Colors.White : new Color(0.78f, 0.78f, 0.85f)));
 
             card.LevelLabel.Text = golden
-                ? (evolved ? "★◆ NV 10 · OURO + DIAMANTE" : "★ NV 10 · ARMA DOURADA")
+                ? (evolved ? "★◆ NV 10 · EVOLUÍDA" : "★ NV 10 · ARMA DOURADA")
                 : $"Nv {w.Level}/{WeaponInstance.MaxLevel}" + (evolved ? " · ◆ EVOLUÍDA" : (w.Level >= WeaponData.FireRateMilestoneLevel ? " · +15% Cad." : ""));
             card.LevelLabel.AddThemeColorOverride("font_color",
                 golden
@@ -1012,29 +1027,18 @@ public partial class HUD : CanvasLayer
                 card.AmmoLabel.Text = $"{w.Ammo} / {mag}";
                 card.AmmoLabel.AddThemeColorOverride("font_color", selected ? new Color(0.94f, 0.98f, 1f) : new Color(0.7f, 0.72f, 0.78f));
                 card.BarFill.OffsetRight = barW * Mathf.Clamp((float)w.Ammo / mag, 0f, 1f);
-                card.BarFill.Color = golden
-                    ? WeaponEvolutionCatalog.DiamondGoldColor
-                    : evolved
-                        ? WeaponEvolutionCatalog.DiamondBright
-                        : (selected ? new Color(0.35f, 0.95f, 1f) : new Color(0.5f, 0.55f, 0.65f));
+                card.BarFill.Color = (golden && evolved)
+                    ? WeaponEvolutionCatalog.EvaluateDiamondGoldColor(card.Prestige?.AnimTime ?? 0f, !selected)
+                    : golden
+                        ? WeaponEvolutionCatalog.DiamondGoldColor
+                        : evolved
+                            ? WeaponEvolutionCatalog.DiamondColor
+                            : (selected ? new Color(0.35f, 0.95f, 1f) : new Color(0.5f, 0.55f, 0.65f));
             }
 
-            if (golden && evolved)
+            if (prestigeTier != WeaponPrestigeTier.None && card.Prestige != null)
             {
-                // Ápice Ouro + Diamante: veludo ouro-profundo + borda ouro vivo + moldura interna/gemas/faíscas Diamante+Ouro
-                card.Style.BgColor = selected ? new Color(0.24f, 0.17f, 0.05f, 0.97f) : new Color(0.15f, 0.11f, 0.04f, 0.88f);
-                card.Style.BorderColor = selected ? WeaponEvolutionCatalog.DiamondGoldColor : new Color(0.92f, 0.82f, 0.42f, 0.90f);
-            }
-            else if (golden)
-            {
-                card.Style.BgColor = selected ? new Color(0.24f, 0.17f, 0.03f, 0.96f) : new Color(0.14f, 0.10f, 0.02f, 0.84f);
-                card.Style.BorderColor = selected ? new Color(1f, 0.88f, 0.22f) : new Color(0.82f, 0.65f, 0.15f, 0.85f);
-            }
-            else if (evolved)
-            {
-                // Diamante cristalino: fundo safira-índigo profundo + borda branco-diamante + facetas/faíscas
-                card.Style.BgColor = selected ? new Color(0.08f, 0.14f, 0.24f, 0.97f) : new Color(0.05f, 0.09f, 0.17f, 0.86f);
-                card.Style.BorderColor = selected ? WeaponEvolutionCatalog.DiamondBright : new Color(0.62f, 0.88f, 0.98f, 0.86f);
+                card.Prestige.SyncParentStyleNow();
             }
             else
             {
@@ -1043,6 +1047,21 @@ public partial class HUD : CanvasLayer
             }
             int bw = selected ? 3 : 2;
             card.Style.BorderWidthLeft = card.Style.BorderWidthRight = card.Style.BorderWidthTop = card.Style.BorderWidthBottom = bw;
+        }
+    }
+
+    void AnimateWeaponSlotPrestige()
+    {
+        for (int i = 0; i < weaponSlotCards.Length; i++)
+        {
+            var card = weaponSlotCards[i];
+            if (card?.Prestige == null || card.Prestige.Tier != WeaponPrestigeTier.DiamondGold) continue;
+            float t = card.Prestige.AnimTime;
+            Color live = WeaponEvolutionCatalog.EvaluateDiamondGoldColor(t, !card.Selected);
+            if (!card.IsReloading && card.BarBg.Visible)
+                card.BarFill.Color = live;
+            if (card.Icon.Visible)
+                card.Icon.Modulate = live.Lerp(Colors.White, 0.55f);
         }
     }
 
@@ -1181,7 +1200,11 @@ public partial class HUD : CanvasLayer
             bannerCardLabel.AddThemeColorOverride("font_color", color);
             bannerCardLabel.Text = text;
             CasinoUiTheme.StylePanel(bannerCard, color, marginH: 26, marginV: 14, bgAlpha: 0.92f);
-            if (bannerPrestige != null) bannerPrestige.Tier = prestige;
+            if (bannerPrestige != null)
+            {
+                bannerPrestige.Tier = prestige;
+                bannerPrestige.SyncParentStyleNow();
+            }
             bannerCard.Visible = true;
         }
         bannerTimer = seconds;

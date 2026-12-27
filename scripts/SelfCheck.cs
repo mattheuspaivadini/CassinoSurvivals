@@ -2665,6 +2665,18 @@ public static class SelfCheck
             Check(WeaponEvolutionCatalog.DescribeRecipesForPassive(Passive.SaqueRapido) == "Pistola → Pistolas Gêmeas" &&
                   WeaponEvolutionCatalog.DescribeRecipesForPassive(Passive.OpenBar) == null,
                 "Sandbox Passivas: indica qual arma cada passiva evolui");
+
+            // Estética azul-diamante (B > R, sem branco puro) e ausência de menções textuais a OURO/DIAMANTE para o jogador.
+            var orbitDiamond = WeaponEvolutionCatalog.EvaluateOrbitDiamondModulate(0f);
+            Check(WeaponEvolutionCatalog.DiamondColor.B > WeaponEvolutionCatalog.DiamondColor.R + 0.5f &&
+                  orbitDiamond.B > orbitDiamond.R + 0.4f,
+                "Paleta azul-diamante: cor e contorno orbitante claramente azul de pedra preciosa");
+            var evolvedMax = new[] { new WeaponInstance(pistola, 10, 0, WeaponEvolutionId.PistolasGemeas) };
+            string evoSummary = BuildSummaryPanel.FormatSummary(evolvedMax, hardcore: false);
+            Check(evoSummary.Contains("Pistolas Gêmeas") && evoSummary.Contains("EVOLUÍDA") &&
+                  !evoSummary.Contains("OURO", StringComparison.OrdinalIgnoreCase) &&
+                  !evoSummary.Contains("DIAMANTE", StringComparison.OrdinalIgnoreCase),
+                "UI de evolução: sem menções textuais a OURO ou DIAMANTE");
         }
         finally
         {

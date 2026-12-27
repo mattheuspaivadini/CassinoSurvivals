@@ -19,6 +19,22 @@ public partial class PrestigeCardOverlay : Control
     WeaponPrestigeTier tier = WeaponPrestigeTier.None;
     float time;
     bool compact;
+    bool dimmed;
+    bool animateParentBg = true;
+
+    public float AnimTime => time;
+
+    public bool Dimmed
+    {
+        get => dimmed;
+        set
+        {
+            if (dimmed == value) return;
+            dimmed = value;
+            SyncParentStyleNow();
+            QueueRedraw();
+        }
+    }
 
     public WeaponPrestigeTier Tier
     {
@@ -28,11 +44,16 @@ public partial class PrestigeCardOverlay : Control
             if (tier == value) return;
             tier = value;
             Visible = tier != WeaponPrestigeTier.None;
+            SyncParentStyleNow();
             QueueRedraw();
         }
     }
 
-    public static PrestigeCardOverlay Attach(Control parent, WeaponPrestigeTier initialTier = WeaponPrestigeTier.None, bool compact = false)
+    public static PrestigeCardOverlay Attach(
+        Control parent,
+        WeaponPrestigeTier initialTier = WeaponPrestigeTier.None,
+        bool compact = false,
+        bool animateParentBg = true)
     {
         var overlay = new PrestigeCardOverlay
         {
@@ -42,6 +63,7 @@ public partial class PrestigeCardOverlay : Control
             ProcessMode = ProcessModeEnum.Always,
             ZIndex = 2,
             compact = compact,
+            animateParentBg = animateParentBg,
         };
         overlay.SetAnchorsPreset(LayoutPreset.FullRect);
         parent.AddChild(overlay);
@@ -50,10 +72,52 @@ public partial class PrestigeCardOverlay : Control
         return overlay;
     }
 
+    /// <summary>Sincroniza imediatamente borda (e fundo de PanelContainer) com a animação viva de prestígio.</summary>
+    public void SyncParentStyleNow()
+    {
+        if (tier == WeaponPrestigeTier.None) return;
+        Control parent = GetParent() as Control;
+        if (parent == null || !IsInstanceValid(parent)) return;
+
+        Color border = tier switch
+        {
+            WeaponPrestigeTier.DiamondGold => WeaponEvolutionCatalog.EvaluateDiamondGoldColor(time, dimmed),
+            WeaponPrestigeTier.Diamond => WeaponEvolutionCatalog.EvaluateDiamondBorder(time, dimmed),
+            _ => WeaponEvolutionCatalog.EvaluateGoldBorder(time, dimmed),
+        };
+
+        if (parent is PanelContainer panel && panel.HasThemeStyleboxOverride("panel") &&
+            panel.GetThemeStylebox("panel") is StyleBoxFlat panelBox)
+        {
+            panelBox.BorderColor = border;
+            if (animateParentBg && !compact)
+            {
+                panelBox.BgColor = tier switch
+                {
+                    WeaponPrestigeTier.DiamondGold => WeaponEvolutionCatalog.EvaluateDiamondGoldBg(time, dimmed),
+                    WeaponPrestigeTier.Diamond => dimmed
+                        ? new Color(0.03f, 0.09f, 0.19f, 0.86f)
+                        : WeaponEvolutionCatalog.DiamondDarkBg,
+                    _ => dimmed
+                        ? new Color(0.10f, 0.07f, 0.02f, 0.86f)
+                        : WeaponEvolutionCatalog.GoldDarkBg,
+                };
+            }
+        }
+        else if (parent is Button btn)
+        {
+            if (btn.HasThemeStyleboxOverride("normal") && btn.GetThemeStylebox("normal") is StyleBoxFlat normalBox)
+                normalBox.BorderColor = border;
+            if (btn.HasThemeStyleboxOverride("hover") && btn.GetThemeStylebox("hover") is StyleBoxFlat hoverBox)
+                hoverBox.BorderColor = border.Lightened(0.20f);
+        }
+    }
+
     public override void _Process(double delta)
     {
         if (tier == WeaponPrestigeTier.None || !IsVisibleInTree()) return;
         time += (float)delta;
+        SyncParentStyleNow();
         QueueRedraw();
     }
 
@@ -66,45 +130,75 @@ public partial class PrestigeCardOverlay : Control
         bool isDiamond = tier == WeaponPrestigeTier.Diamond || tier == WeaponPrestigeTier.DiamondGold;
         bool isGold = tier == WeaponPrestigeTier.Gold || tier == WeaponPrestigeTier.DiamondGold;
         bool isBoth = tier == WeaponPrestigeTier.DiamondGold;
+        float dimMul = dimmed ? 0.65f : 1f;
+        float dgPhase = isBoth ? WeaponEvolutionCatalog.EvaluateDiamondGoldPhase(time) : 0f;
 
-        // 1. Facetas sutis de lapidação nos cantos (identidade cristalina de Diamante / Ouro+Diamante)
-        if (isDiamond)
+        // 1. Facetas sutis de lapidação nos cantos (identidade de pedra preciosa sem obstruir ícone ou texto)
+        if (isBoth)
         {
-            float fx = Mathf.Min(sz.X * 0.24f, compact ? 28f : 62f);
-            float fy = Mathf.Min(sz.Y * 0.65f, compact ? 22f : 56f);
-            Color facetTop = isBoth
-                ? new Color(WeaponEvolutionCatalog.DiamondBright, 0.13f)
-                : new Color(WeaponEvolutionCatalog.DiamondBright, 0.15f);
-            Color facetBot = isBoth
-                ? new Color(WeaponEvolutionCatalog.DiamondGoldColor, 0.14f)
-                : new Color(WeaponEvolutionCatalog.DiamondPrismatic, 0.11f);
-            DrawColoredPolygon(new[] { Vector2.Zero, new Vector2(fx, 0f), new Vector2(0f, fy) }, facetTop);
-            DrawColoredPolygon(new[] { new Vector2(fx * 0.55f, 0f), new Vector2(fx * 1.15f, 0f), new Vector2(0f, fy * 0.68f) },
-                new Color(WeaponEvolutionCatalog.DiamondFacet, 0.08f));
-            DrawColoredPolygon(new[] { new Vector2(sz.X, sz.Y), new Vector2(sz.X - fx, sz.Y), new Vector2(sz.X, sz.Y - fy) }, facetBot);
+            float fx = Mathf.Min(sz.X * 0.22f, compact ? 24f : 58f);
+            float fy = Mathf.Min(sz.Y * 0.62f, compact ? 18f : 52f);
+            float diamondWeight = Mathf.Lerp(1.0f, 0.55f, dgPhase) * dimMul;
+            float goldWeight = Mathf.Lerp(0.55f, 1.0f, dgPhase) * dimMul;
+
+            // Canto superior direito: plano facetado azul-diamante
+            DrawColoredPolygon(new[] { new Vector2(sz.X, 0f), new Vector2(sz.X - fx, 0f), new Vector2(sz.X, fy) },
+                new Color(WeaponEvolutionCatalog.DiamondColor, 0.17f * diamondWeight));
+            DrawColoredPolygon(new[] { new Vector2(sz.X - fx * 0.45f, 0f), new Vector2(sz.X - fx * 1.10f, 0f), new Vector2(sz.X, fy * 0.55f) },
+                new Color(WeaponEvolutionCatalog.DiamondFacet, 0.12f * diamondWeight));
+            DrawLine(new Vector2(sz.X - fx, 0f), new Vector2(sz.X, fy),
+                new Color(WeaponEvolutionCatalog.DiamondBright, 0.26f * diamondWeight), 1.2f, antialiased: true);
+
+            // Canto inferior direito: plano facetado dourado
+            DrawColoredPolygon(new[] { new Vector2(sz.X, sz.Y), new Vector2(sz.X - fx, sz.Y), new Vector2(sz.X, sz.Y - fy) },
+                new Color(WeaponEvolutionCatalog.DiamondGoldColor, 0.18f * goldWeight));
+            DrawLine(new Vector2(sz.X - fx, sz.Y), new Vector2(sz.X, sz.Y - fy),
+                new Color(1f, 0.92f, 0.52f, 0.24f * goldWeight), 1.2f, antialiased: true);
+
+            // Reflexo discreto no canto superior esquerdo (pequeno, fora da área do ícone)
+            float tlx = Mathf.Min(sz.X * 0.11f, compact ? 14f : 26f);
+            float tly = Mathf.Min(sz.Y * 0.30f, compact ? 12f : 24f);
+            Color tlCol = WeaponEvolutionCatalog.EvaluateDiamondGoldColor(time);
+            DrawColoredPolygon(new[] { Vector2.Zero, new Vector2(tlx, 0f), new Vector2(0f, tly) },
+                new Color(tlCol, 0.14f * dimMul));
+        }
+        else if (isDiamond)
+        {
+            float fx = Mathf.Min(sz.X * 0.22f, compact ? 24f : 56f);
+            float fy = Mathf.Min(sz.Y * 0.62f, compact ? 18f : 52f);
+            DrawColoredPolygon(new[] { new Vector2(sz.X, 0f), new Vector2(sz.X - fx, 0f), new Vector2(sz.X, fy) },
+                new Color(WeaponEvolutionCatalog.DiamondColor, 0.17f * dimMul));
+            DrawColoredPolygon(new[] { new Vector2(sz.X - fx * 0.50f, 0f), new Vector2(sz.X - fx * 1.12f, 0f), new Vector2(sz.X, fy * 0.58f) },
+                new Color(WeaponEvolutionCatalog.DiamondFacet, 0.12f * dimMul));
+            DrawLine(new Vector2(sz.X - fx, 0f), new Vector2(sz.X, fy),
+                new Color(WeaponEvolutionCatalog.DiamondBright, 0.26f * dimMul), 1.2f, antialiased: true);
+            DrawColoredPolygon(new[] { new Vector2(sz.X, sz.Y), new Vector2(sz.X - fx * 0.85f, sz.Y), new Vector2(sz.X, sz.Y - fy * 0.85f) },
+                new Color(WeaponEvolutionCatalog.DiamondPrismatic, 0.13f * dimMul));
         }
         else if (isGold)
         {
-            float fx = Mathf.Min(sz.X * 0.22f, compact ? 24f : 52f);
-            float fy = Mathf.Min(sz.Y * 0.60f, compact ? 20f : 48f);
-            DrawColoredPolygon(new[] { Vector2.Zero, new Vector2(fx, 0f), new Vector2(0f, fy) }, new Color(1f, 0.92f, 0.45f, 0.11f));
-            DrawColoredPolygon(new[] { new Vector2(sz.X, sz.Y), new Vector2(sz.X - fx, sz.Y), new Vector2(sz.X, sz.Y - fy) }, new Color(1f, 0.72f, 0.16f, 0.11f));
+            float fx = Mathf.Min(sz.X * 0.20f, compact ? 22f : 48f);
+            float fy = Mathf.Min(sz.Y * 0.55f, compact ? 18f : 44f);
+            DrawColoredPolygon(new[] { new Vector2(sz.X, 0f), new Vector2(sz.X - fx, 0f), new Vector2(sz.X, fy) },
+                new Color(1f, 0.90f, 0.42f, 0.12f * dimMul));
+            DrawColoredPolygon(new[] { new Vector2(sz.X, sz.Y), new Vector2(sz.X - fx, sz.Y), new Vector2(sz.X, sz.Y - fy) },
+                new Color(1f, 0.72f, 0.16f, 0.12f * dimMul));
         }
 
         // 2. Faixa diagonal especular (shimmer) correndo periodicamente
-        float cycle = isBoth ? 2.6f : 3.4f;
+        float cycle = isBoth ? 2.6f : 3.2f;
         float phase = (time % cycle) / cycle;
         if (phase < 0.42f)
         {
             float p = phase / 0.42f;
-            float bandW = compact ? 18f : 34f;
+            float bandW = compact ? 16f : 32f;
             float x = Mathf.Lerp(-bandW - sz.Y * 0.5f, sz.X + bandW, p);
             float slant = sz.Y * 0.45f;
             Color shineCol = isBoth
-                ? new Color(1f, 0.97f, 0.82f, 0.18f)
+                ? new Color(1f, 0.90f, 0.46f, 0.18f * dimMul)
                 : isDiamond
-                    ? new Color(0.95f, 0.99f, 1f, 0.18f)
-                    : new Color(1f, 0.94f, 0.55f, 0.14f);
+                    ? new Color(WeaponEvolutionCatalog.DiamondBright, 0.18f * dimMul)
+                    : new Color(1f, 0.92f, 0.50f, 0.14f * dimMul);
             DrawColoredPolygon(new[]
             {
                 new Vector2(x, 0f),
@@ -113,77 +207,73 @@ public partial class PrestigeCardOverlay : Control
                 new Vector2(x - slant, sz.Y),
             }, shineCol);
 
-            if (isBoth)
+            if (isBoth || isDiamond)
             {
-                // Segundo reflexo fino azul-diamante ao lado do reflexo dourado
-                float x2 = x - bandW * 0.55f;
+                float x2 = x - bandW * 0.52f;
+                Color trailCol = isBoth
+                    ? new Color(WeaponEvolutionCatalog.DiamondColor, 0.20f * dimMul)
+                    : new Color(WeaponEvolutionCatalog.DiamondColor, 0.14f * dimMul);
                 DrawColoredPolygon(new[]
                 {
                     new Vector2(x2, 0f),
-                    new Vector2(x2 + bandW * 0.35f, 0f),
-                    new Vector2(x2 + bandW * 0.35f - slant, sz.Y),
+                    new Vector2(x2 + bandW * 0.42f, 0f),
+                    new Vector2(x2 + bandW * 0.42f - slant, sz.Y),
                     new Vector2(x2 - slant, sz.Y),
-                }, new Color(WeaponEvolutionCatalog.DiamondColor, 0.16f));
+                }, trailCol);
             }
         }
 
-        // 3. Moldura interna de brilho lapidado (especialmente marcante em Diamante e Diamante+Ouro)
-        if (isBoth)
+        // 3. Filete especular superior/inferior respeitando cantos arredondados (sem retângulo quadrado interno)
+        if (!compact && sz.X > 48f && sz.Y > 40f)
         {
-            float pulse = 0.5f + 0.5f * Mathf.Sin(time * 3.6f);
-            Color innerBorder = WeaponEvolutionCatalog.DiamondBright.Lerp(WeaponEvolutionCatalog.DiamondGoldColor, pulse * 0.45f);
-            DrawRect(new Rect2(4f, 4f, sz.X - 8f, sz.Y - 8f), new Color(innerBorder, 0.65f), filled: false, width: 1.5f);
-            // Pequenos losangos de joia nas 4 quinas
-            float d = compact ? 3.5f : 5.0f;
-            DrawGemDiamond(new Vector2(8f, 8f), d, WeaponEvolutionCatalog.DiamondBright);
-            DrawGemDiamond(new Vector2(sz.X - 8f, 8f), d, WeaponEvolutionCatalog.DiamondGoldColor);
-            DrawGemDiamond(new Vector2(8f, sz.Y - 8f), d, WeaponEvolutionCatalog.DiamondGoldColor);
-            DrawGemDiamond(new Vector2(sz.X - 8f, sz.Y - 8f), d, WeaponEvolutionCatalog.DiamondBright);
-        }
-        else if (isDiamond)
-        {
-            DrawRect(new Rect2(4f, 4f, sz.X - 8f, sz.Y - 8f), new Color(WeaponEvolutionCatalog.DiamondBright, 0.45f), filled: false, width: 1.2f);
-            if (!compact)
+            const float insetTop = 14f;
+            const float insetBot = 18f;
+            if (isBoth)
             {
-                DrawGemDiamond(new Vector2(8f, 8f), 4.2f, WeaponEvolutionCatalog.DiamondBright);
-                DrawGemDiamond(new Vector2(sz.X - 8f, sz.Y - 8f), 4.2f, WeaponEvolutionCatalog.DiamondFacet);
+                Color topCol = WeaponEvolutionCatalog.EvaluateDiamondGoldColor(time);
+                Color botCol = WeaponEvolutionCatalog.EvaluateDiamondGoldColor(time + Mathf.Pi / 2.8f);
+                DrawLine(new Vector2(insetTop, 3f), new Vector2(sz.X - insetTop, 3f),
+                    new Color(topCol, 0.72f * dimMul), 1.6f, antialiased: true);
+                DrawLine(new Vector2(insetBot, sz.Y - 3.5f), new Vector2(sz.X - insetBot, sz.Y - 3.5f),
+                    new Color(botCol, 0.58f * dimMul), 1.3f, antialiased: true);
+            }
+            else if (isDiamond)
+            {
+                DrawLine(new Vector2(insetTop, 3f), new Vector2(sz.X - insetTop, 3f),
+                    new Color(WeaponEvolutionCatalog.DiamondBright, 0.60f * dimMul), 1.4f, antialiased: true);
+                DrawLine(new Vector2(insetBot, sz.Y - 3.5f), new Vector2(sz.X - insetBot, sz.Y - 3.5f),
+                    new Color(WeaponEvolutionCatalog.DiamondFacet, 0.45f * dimMul), 1.2f, antialiased: true);
+            }
+            else if (isGold)
+            {
+                DrawLine(new Vector2(insetTop, 3f), new Vector2(sz.X - insetTop, 3f),
+                    new Color(1f, 0.92f, 0.50f, 0.50f * dimMul), 1.3f, antialiased: true);
             }
         }
 
-        // 4. Micro-estrelinhas (sparkles ✦) cintilantes discretas nos cantos
+        // 4. Micro-estrelinhas (sparkles ✦) posicionadas na margem direita para nunca cobrir o ícone ou textos
         float s1 = 0.35f + 0.65f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(time * 4.2f), 2f);
         float s2 = 0.35f + 0.65f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(time * 3.7f + 2.1f), 2f);
-        float starR = compact ? 5.2f : 7.5f;
+        float starR = compact ? 4.8f : 7.0f;
 
         if (isBoth)
         {
             float s3 = 0.35f + 0.65f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(time * 4.8f + 4.0f), 2f);
-            DrawSparkle(new Vector2(sz.X - 14f, 13f), starR * s1, new Color(WeaponEvolutionCatalog.DiamondBright, 0.95f * s1));
-            DrawSparkle(new Vector2(14f, sz.Y - 13f), starR * 0.9f * s2, new Color(WeaponEvolutionCatalog.DiamondGoldColor, 0.95f * s2));
+            DrawSparkle(new Vector2(sz.X - 13f, 13f), starR * s1, new Color(WeaponEvolutionCatalog.DiamondColor, 0.96f * s1 * dimMul));
+            DrawSparkle(new Vector2(sz.X - 13f, sz.Y - 13f), starR * 0.92f * s2, new Color(WeaponEvolutionCatalog.DiamondGoldColor, 0.96f * s2 * dimMul));
             if (!compact)
-                DrawSparkle(new Vector2(sz.X - 28f, sz.Y - 12f), starR * 0.85f * s3, new Color(WeaponEvolutionCatalog.DiamondBright, 0.88f * s3));
+                DrawSparkle(new Vector2(sz.X - 30f, 11f), starR * 0.72f * s3, new Color(WeaponEvolutionCatalog.EvaluateDiamondGoldColor(time), 0.88f * s3 * dimMul));
         }
         else if (isDiamond)
         {
-            DrawSparkle(new Vector2(sz.X - 14f, 12f), starR * s1, new Color(WeaponEvolutionCatalog.DiamondBright, 0.95f * s1));
+            DrawSparkle(new Vector2(sz.X - 13f, 12f), starR * s1, new Color(WeaponEvolutionCatalog.DiamondColor, 0.96f * s1 * dimMul));
             if (!compact)
-                DrawSparkle(new Vector2(14f, sz.Y - 12f), starR * 0.8f * s2, new Color(WeaponEvolutionCatalog.DiamondFacet, 0.85f * s2));
+                DrawSparkle(new Vector2(sz.X - 13f, sz.Y - 13f), starR * 0.80f * s2, new Color(WeaponEvolutionCatalog.DiamondBright, 0.88f * s2 * dimMul));
         }
         else if (isGold)
         {
-            DrawSparkle(new Vector2(sz.X - 14f, 12f), starR * 0.85f * s1, new Color(1f, 0.95f, 0.55f, 0.88f * s1));
+            DrawSparkle(new Vector2(sz.X - 13f, 12f), starR * 0.85f * s1, new Color(1f, 0.92f, 0.44f, 0.88f * s1 * dimMul));
         }
-    }
-
-    void DrawGemDiamond(Vector2 c, float r, Color col)
-    {
-        DrawColoredPolygon(new[]
-        {
-            c + new Vector2(0f, -r),
-            c + new Vector2(r * 0.78f, 0f),
-            c + new Vector2(0f, r),
-            c + new Vector2(-r * 0.78f, 0f),
-        }, col);
     }
 
     void DrawSparkle(Vector2 c, float r, Color col)

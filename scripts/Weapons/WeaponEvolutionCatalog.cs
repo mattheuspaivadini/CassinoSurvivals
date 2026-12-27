@@ -33,13 +33,78 @@ public readonly record struct WeaponEvolutionSpec(
 /// </summary>
 public static class WeaponEvolutionCatalog
 {
-    /// <summary>Paleta cristalina de Diamante (Evolução) e Ouro+Diamante (Nv 10 evoluída).</summary>
-    public static readonly Color DiamondColor = new Color(0.74f, 0.96f, 1.00f);
-    public static readonly Color DiamondBright = new Color(0.95f, 0.99f, 1.00f);
-    public static readonly Color DiamondFacet = new Color(0.54f, 0.86f, 1.00f);
-    public static readonly Color DiamondPrismatic = new Color(0.84f, 0.80f, 1.00f);
-    public static readonly Color DiamondDarkBg = new Color(0.08f, 0.14f, 0.24f, 0.96f);
-    public static readonly Color DiamondGoldColor = new Color(1.00f, 0.86f, 0.30f);
+    /// <summary>Paleta de azul-diamante (pedra preciosa) para Evolução e transição Ouro+Diamante (Nv 10 evoluída).</summary>
+    public static readonly Color DiamondColor = new Color(0.22f, 0.84f, 1.00f);
+    public static readonly Color DiamondBright = new Color(0.56f, 0.94f, 1.00f);
+    public static readonly Color DiamondFacet = new Color(0.10f, 0.60f, 0.98f);
+    public static readonly Color DiamondPrismatic = new Color(0.38f, 0.76f, 1.00f);
+    public static readonly Color DiamondDarkBg = new Color(0.04f, 0.14f, 0.27f, 0.96f);
+    public static readonly Color DiamondGoldColor = new Color(1.00f, 0.82f, 0.20f);
+    public static readonly Color GoldDarkBg = new Color(0.15f, 0.10f, 0.03f, 0.96f);
+    public static readonly Color DiamondGoldBgDiamond = new Color(0.05f, 0.14f, 0.28f, 0.96f);
+    public static readonly Color DiamondGoldBgMid = new Color(0.09f, 0.09f, 0.17f, 0.96f);
+    public static readonly Color DiamondGoldBgGold = new Color(0.16f, 0.10f, 0.03f, 0.96f);
+
+    static readonly Color CrystalGlint = new Color(0.92f, 0.97f, 1.00f);
+
+    /// <summary>Fase contínua [0..1] da transição azul-diamante (0) ↔ dourado (1) sem ponto médio esverdeado.</summary>
+    public static float EvaluateDiamondGoldPhase(float time) =>
+        0.5f + 0.5f * Mathf.Sin(time * 2.8f);
+
+    /// <summary>Cor de destaque/borda que transita suavemente entre azul-diamante, brilho cristalino e dourado.</summary>
+    public static Color EvaluateDiamondGoldColor(float time, bool dimmed = false)
+    {
+        float s = EvaluateDiamondGoldPhase(time);
+        Color col = s < 0.5f
+            ? DiamondColor.Lerp(CrystalGlint, s * 2f)
+            : CrystalGlint.Lerp(DiamondGoldColor, (s - 0.5f) * 2f);
+        return dimmed ? new Color(col.R * 0.76f, col.G * 0.76f, col.B * 0.78f, 0.88f) : col;
+    }
+
+    /// <summary>Fundo escuro luxuoso de cards Ouro+Diamante transitando entre veludo safira-diamante e ônix-ouro.</summary>
+    public static Color EvaluateDiamondGoldBg(float time, bool dimmed = false)
+    {
+        float s = EvaluateDiamondGoldPhase(time);
+        Color col = s < 0.5f
+            ? DiamondGoldBgDiamond.Lerp(DiamondGoldBgMid, s * 2f)
+            : DiamondGoldBgMid.Lerp(DiamondGoldBgGold, (s - 0.5f) * 2f);
+        return dimmed ? new Color(col.R * 0.68f, col.G * 0.68f, col.B * 0.72f, 0.86f) : col;
+    }
+
+    /// <summary>Borda pulsante azul-diamante para cards de arma evoluída e selos de sinergia.</summary>
+    public static Color EvaluateDiamondBorder(float time, bool dimmed = false)
+    {
+        float p = 0.5f + 0.5f * Mathf.Sin(time * 2.6f);
+        Color col = DiamondColor.Lerp(DiamondBright, p);
+        return dimmed ? new Color(col.R * 0.72f, col.G * 0.74f, col.B * 0.78f, 0.86f) : col;
+    }
+
+    /// <summary>Borda pulsante dourada para cards de arma no nível máximo.</summary>
+    public static Color EvaluateGoldBorder(float time, bool dimmed = false)
+    {
+        float p = 0.5f + 0.5f * Mathf.Sin(time * 2.6f);
+        Color col = new Color(0.94f, 0.72f, 0.14f).Lerp(new Color(1.00f, 0.90f, 0.42f), p);
+        return dimmed ? new Color(col.R * 0.74f, col.G * 0.72f, col.B * 0.68f, 0.86f) : col;
+    }
+
+    /// <summary>Modulate de contorno azul-diamante de pedra preciosa na arma orbitante (Nv 5–9 evoluída).</summary>
+    public static Color EvaluateOrbitDiamondModulate(float time)
+    {
+        float p = 0.5f + 0.5f * Mathf.Sin(time * 3.6f);
+        return new Color(0.36f, 0.85f, 1.08f).Lerp(new Color(0.62f, 0.95f, 1.15f), p);
+    }
+
+    /// <summary>Modulate de transição suave azul-diamante ↔ brilho cristalino ↔ dourado na arma orbitante (Nv 10 evoluída).</summary>
+    public static Color EvaluateOrbitDiamondGoldModulate(float time)
+    {
+        float s = 0.5f + 0.5f * Mathf.Sin(time * 3.8f);
+        var diamond = new Color(0.38f, 0.86f, 1.08f);
+        var glint = new Color(1.04f, 1.06f, 1.08f);
+        var gold = new Color(1.18f, 0.92f, 0.34f);
+        return s < 0.5f
+            ? diamond.Lerp(glint, s * 2f)
+            : glint.Lerp(gold, (s - 0.5f) * 2f);
+    }
 
     /// <summary>Nível mínimo da arma equipada para ativar sua evolução ao possuir a passiva correspondente.</summary>
     public const int MinEvolutionLevel = 5;

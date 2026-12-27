@@ -787,6 +787,11 @@ public partial class SlotMachineUI : CanvasLayer
         }
         bool willBeGold = owned != null && (owned.Level >= WeaponInstance.MaxLevel || owned.Level + SlotRules.LevelsFor(SlotRules.CountMatches(reels, w)) >= WeaponInstance.MaxLevel);
         bool willBeDiamond = hasSynergy || owned?.IsEvolved == true;
+        CasinoUiTheme.StyleOptionCardButton(buttons[i],
+            (willBeGold && willBeDiamond) ? WeaponEvolutionCatalog.DiamondGoldColor
+            : willBeDiamond ? WeaponEvolutionCatalog.DiamondColor
+            : CasinoUiTheme.Gold,
+            highlighted: true);
         if (slotPrestiges[i] != null)
         {
             slotPrestiges[i].Tier = (willBeGold && willBeDiamond)
@@ -796,12 +801,8 @@ public partial class SlotMachineUI : CanvasLayer
                     : willBeGold
                         ? WeaponPrestigeTier.Gold
                         : WeaponPrestigeTier.None;
+            slotPrestiges[i].SyncParentStyleNow();
         }
-        CasinoUiTheme.StyleOptionCardButton(buttons[i],
-            (willBeGold && willBeDiamond) ? WeaponEvolutionCatalog.DiamondGoldColor
-            : hasSynergy ? WeaponEvolutionCatalog.DiamondBright
-            : CasinoUiTheme.Gold,
-            highlighted: true);
 
         int matches = SlotRules.CountMatches(reels, w);
         bool needsReplace = hasWs && WeaponSystem.NeedsSlotReplacement(w);
