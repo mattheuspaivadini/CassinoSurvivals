@@ -145,6 +145,7 @@ public partial class LoungeModalUI : CanvasLayer
 
             var badgePanel = new PanelContainer
             {
+                CustomMinimumSize = new Vector2(0f, 34f),
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
                 Visible = false,
@@ -155,7 +156,7 @@ public partial class LoungeModalUI : CanvasLayer
                 BorderColor = WeaponEvolutionCatalog.DiamondColor,
                 BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
                 CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8, CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8,
-                ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 5, ContentMarginBottom = 5,
+                ContentMarginLeft = 10, ContentMarginRight = 16, ContentMarginTop = 5, ContentMarginBottom = 5,
             });
             var badgeLbl = new Label
             {
@@ -293,14 +294,17 @@ public partial class LoungeModalUI : CanvasLayer
         optionIcons[i].Visible = tex != null;
 
         bool hasBadge = !string.IsNullOrEmpty(evolutionBadge);
-        optionIcons[i].CustomMinimumSize = hasBadge ? new Vector2(146f, 146f) : new Vector2(184f, 184f);
+        bool isRoulette = station != null && station.StationType == LoungeStationType.Roulette;
+        // Mantém os 3 cards da Mesa de Roleta perfeitamente alinhados entre si (mesmo tamanho de ícone e fonte),
+        // independentemente de quais cards exibem o selo "EVOLUI".
+        optionIcons[i].CustomMinimumSize = isRoulette ? new Vector2(162f, 162f) : new Vector2(184f, 184f);
 
         bool hasDesc = !string.IsNullOrEmpty(cardDesc);
         optionTitles[i].Text = cardTitle;
         optionTitles[i].SizeFlagsVertical = hasDesc ? Control.SizeFlags.ShrinkBegin : Control.SizeFlags.ExpandFill;
         optionTitles[i].AddThemeColorOverride("font_color", hasBadge ? WeaponEvolutionCatalog.DiamondBright : (hasDesc ? CasinoUiTheme.GoldBright : CasinoUiTheme.TextPrimary));
         optionLabels[i].Visible = hasDesc;
-        optionLabels[i].AddThemeFontSizeOverride("font_size", hasBadge ? 16 : 18);
+        optionLabels[i].AddThemeFontSizeOverride("font_size", isRoulette ? 16 : 18);
         optionLabels[i].Text = cardDesc ?? string.Empty;
 
         if (i < optionBadges.Count)

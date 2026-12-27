@@ -55,7 +55,7 @@ public partial class SlotMachineUI : CanvasLayer
         resultText.AnchorLeft = 0.5f; resultText.AnchorRight = 0.5f;
         resultText.AnchorTop = 0.5f; resultText.AnchorBottom = 0.5f;
         resultText.OffsetLeft = -490f; resultText.OffsetRight = 490f;
-        resultText.OffsetTop = 118f; resultText.OffsetBottom = 186f;
+        resultText.OffsetTop = 132f; resultText.OffsetBottom = 188f;
         resultText.HorizontalAlignment = HorizontalAlignment.Center;
         resultText.VerticalAlignment = VerticalAlignment.Center;
         resultText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -82,6 +82,7 @@ public partial class SlotMachineUI : CanvasLayer
         {
             int idx = i;
             buttons[i] = GetNode<Button>($"Panel/Slot{i}");
+            buttons[i].OffsetBottom = 126f;
             colors[i] = GetNode<ColorRect>($"Panel/Slot{i}/Color");
             labels[i] = GetNode<Label>($"Panel/Slot{i}/Label");
             buttons[i].Flat = false;
@@ -109,7 +110,7 @@ public partial class SlotMachineUI : CanvasLayer
             var badgePanel = new PanelContainer
             {
                 AnchorLeft = 0f, AnchorRight = 1f, AnchorTop = 1f, AnchorBottom = 1f,
-                OffsetLeft = 14f, OffsetRight = -14f, OffsetTop = -38f, OffsetBottom = -8f,
+                OffsetLeft = 14f, OffsetRight = -14f, OffsetTop = -44f, OffsetBottom = -10f,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
                 Visible = false,
             };
@@ -119,7 +120,7 @@ public partial class SlotMachineUI : CanvasLayer
                 BorderColor = WeaponEvolutionCatalog.DiamondColor,
                 BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
                 CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8, CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8,
-                ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 3, ContentMarginBottom = 3,
+                ContentMarginLeft = 8, ContentMarginRight = 14, ContentMarginTop = 3, ContentMarginBottom = 3,
             });
             var badgeLbl = new Label
             {
@@ -218,17 +219,17 @@ public partial class SlotMachineUI : CanvasLayer
         labels[i].AddThemeFontSizeOverride("font_size", fontSize);
     }
 
-    void ApplyWeaponLabelLayout(int i, bool withSynergyBadge = false)
+    void ApplyWeaponLabelLayout(int i, bool reserveSynergySlot = false)
     {
-        icons[i].OffsetTop = 10f;
-        icons[i].OffsetBottom = withSynergyBadge ? -100f : -72f;
+        icons[i].OffsetTop = reserveSynergySlot ? 12f : 14f;
+        icons[i].OffsetBottom = reserveSynergySlot ? -112f : -84f;
         labels[i].AnchorLeft = 0f; labels[i].AnchorRight = 1f;
         labels[i].AnchorTop = 1f; labels[i].AnchorBottom = 1f;
         labels[i].OffsetLeft = 8f; labels[i].OffsetRight = -8f;
-        labels[i].OffsetTop = withSynergyBadge ? -96f : -68f;
-        labels[i].OffsetBottom = withSynergyBadge ? -42f : -6f;
+        labels[i].OffsetTop = reserveSynergySlot ? -108f : -80f;
+        labels[i].OffsetBottom = reserveSynergySlot ? -48f : -12f;
         labels[i].VerticalAlignment = VerticalAlignment.Center;
-        labels[i].AddThemeFontSizeOverride("font_size", withSynergyBadge ? 16 : 18);
+        labels[i].AddThemeFontSizeOverride("font_size", reserveSynergySlot ? 17 : 18);
     }
 
     void BuildReplacementModal()
@@ -479,7 +480,13 @@ public partial class SlotMachineUI : CanvasLayer
 
         if (!IsInstanceValid(this) || !IsInsideTree() || panel == null || !IsInstanceValid(panel)) return;
 
-        for (int i = 0; i < 3; i++) ShowReel(i, reels[i], finalResult: true);
+        bool anySynergy = false;
+        var equippedForSynergy = WeaponSystem != null && IsInstanceValid(WeaponSystem) ? WeaponSystem.Weapons : null;
+        for (int i = 0; i < 3; i++)
+            if (WeaponEvolutionCatalog.HasActiveSynergy(reels[i], equippedForSynergy, RunState.Has))
+                anySynergy = true;
+
+        for (int i = 0; i < 3; i++) ShowReel(i, reels[i], finalResult: true, reserveSynergySlot: anySynergy);
         AudioManager.Instance?.StopSlotSpin();
 
         bool jackpot = SlotRules.IsJackpot(reels);
@@ -742,14 +749,14 @@ public partial class SlotMachineUI : CanvasLayer
         return rolledMatches > 1 ? $"Nova · Nv {floorLv} ({rolledMatches}x)" : $"Nova · Nv {floorLv}";
     }
 
-    void ShowReel(int i, WeaponData w, bool finalResult = false)
+    void ShowReel(int i, WeaponData w, bool finalResult = false, bool reserveSynergySlot = false)
     {
         var tex = LoadTexture(WeaponFramePath(w));
         icons[i].Texture = tex;
         icons[i].Visible = tex != null;
         colors[i].Visible = false;
 
-        if (tex != null) ApplyWeaponLabelLayout(i);
+        if (tex != null) ApplyWeaponLabelLayout(i, reserveSynergySlot: finalResult && reserveSynergySlot);
         else ApplyCenteredLabelLayout(i, 22);
 
         bool hasWs = WeaponSystem != null && IsInstanceValid(WeaponSystem);
@@ -758,7 +765,7 @@ public partial class SlotMachineUI : CanvasLayer
         {
             if (synergyBadgePanels[i] != null) synergyBadgePanels[i].Visible = false;
             if (slotPrestiges[i] != null) slotPrestiges[i].Tier = WeaponPrestigeTier.None;
-            if (tex != null) ApplyWeaponLabelLayout(i, withSynergyBadge: false);
+            if (tex != null) ApplyWeaponLabelLayout(i, reserveSynergySlot: false);
             CasinoUiTheme.StyleOptionCardButton(buttons[i], CasinoUiTheme.Gold, highlighted: true);
             if (owned != null && owned.Level >= WeaponInstance.MaxLevel)
             {
@@ -779,7 +786,6 @@ public partial class SlotMachineUI : CanvasLayer
         }
 
         bool hasSynergy = WeaponEvolutionCatalog.HasActiveSynergy(w, hasWs ? WeaponSystem.Weapons : null, RunState.Has);
-        if (tex != null) ApplyWeaponLabelLayout(i, withSynergyBadge: hasSynergy);
         if (synergyBadgePanels[i] != null)
         {
             synergyBadgePanels[i].Visible = hasSynergy;
