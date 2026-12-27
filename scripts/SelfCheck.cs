@@ -36,6 +36,7 @@ public static class SelfCheck
         MelhoriasEPassivas();
         CamadaDeDificuldade();
         ArsenalE2Slots();
+        NovasArmasCheckpoint7();
         PassivasDaRoleta();
         ModoSandboxDebug();
         GameFeelSelfCheck();
@@ -150,14 +151,14 @@ public static class SelfCheck
     static void AlmanaqueCassino61()
     {
         // 1. Integridade do catálogo (46 entradas em 6 categorias + 36 combos na aba COMBOS = 82 itens).
-        Check(CodexCatalog.TotalCount == 46, $"Almanaque: catálogo com 46 entradas (atual={CodexCatalog.TotalCount})");
+        Check(CodexCatalog.TotalCount == 48, $"Almanaque: catálogo com 48 entradas (atual={CodexCatalog.TotalCount})");
         Check(CodexCatalog.ByCategory(CodexCategory.EnemiesAndBosses).Count == 11, "Almanaque: 11 inimigos/bosses");
-        Check(CodexCatalog.ByCategory(CodexCategory.Weapons).Count == 11, "Almanaque: 11 armas oficiais");
+        Check(CodexCatalog.ByCategory(CodexCategory.Weapons).Count == 13, "Almanaque: 13 armas oficiais");
         Check(CodexCatalog.ByCategory(CodexCategory.Passives).Count == 12, "Almanaque: 12 passivas");
         Check(CodexCatalog.ByCategory(CodexCategory.Drinks).Count == 3, "Almanaque: 3 bebidas na aba BEBIDAS");
         Check(CodexCatalog.ByCategory(CodexCategory.ExternalShop).Count == 5, "Almanaque: 5 habilidades na aba LOJA");
         Check(CodexCatalog.ByCategory(CodexCategory.Stations).Count == 4, "Almanaque: 4 locais na aba ESTAÇÕES");
-        Check(CodexProgress.TotalAllItems == 82, "Almanaque: total unificado de 82 itens (46 + 36 combos)");
+        Check(CodexProgress.TotalAllItems == 84, "Almanaque: total unificado de 84 itens (48 + 36 combos)");
 
         // Recompensas em $ válidas apenas para monstros, armas, passivas e combos (0 para bebidas/estações/loja).
         Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get("enemy_ficha")) == 8, "Almanaque: inimigo comum dá $8");
@@ -1199,7 +1200,7 @@ public static class SelfCheck
         var coquetel = Godot.GD.Load<WeaponData>("res://resources/weapons/CoquetelMolotov.tres");
 
         var all = new[] { pistola, revolver, escopeta, m4, ak47, mg, rifle, sniper, bomba, mina, coquetel };
-        Check(WeaponSystem.OfficialWeaponPaths.Length == 11, "catálogo oficial tem 11 armas");
+        Check(WeaponSystem.OfficialWeaponPaths.Length == 13, "catálogo oficial tem 13 armas");
         for (int i = 0; i < all.Length; i++)
         {
             Check(all[i] != null, $"arma oficial #{i + 1} carrega");
@@ -1359,7 +1360,7 @@ public static class SelfCheck
         try
         {
             var slotUi = lounge.GetNode<SlotMachineUI>("Canvas_SlotMachine");
-            Check(slotUi != null && slotUi.WeaponPool.Count == 8, $"SalaDescanso WeaponPool tem 8 armas (encontradas: {slotUi?.WeaponPool.Count})");
+            Check(slotUi != null && slotUi.WeaponPool.Count >= 8, $"SalaDescanso WeaponPool tem pelo menos as 8 armas originais (encontradas: {slotUi?.WeaponPool.Count})");
         }
         finally
         {
@@ -2450,6 +2451,52 @@ public static class SelfCheck
         }
 
         RunState.Reset();
+    }
+
+    /// <summary>#111 — Validação dos novos arquétipos: Boomerang, MeleeArc, Fôlego e corta-projéteis.</summary>
+    static void NovasArmasCheckpoint7()
+    {
+        var bm = Godot.GD.Load<WeaponData>("res://resources/weapons/Boomerang.tres");
+        var mc = Godot.GD.Load<WeaponData>("res://resources/weapons/MeleeArc.tres");
+
+        Check(bm != null && mc != null, "novas armas .tres carregam");
+        Check(bm.Behavior == WeaponData.WeaponBehavior.Boomerang, "Boomerang tem Behavior correto");
+        Check(mc.Behavior == WeaponData.WeaponBehavior.MeleeArc, "MeleeArc tem Behavior correto");
+
+        // Bolso VIP: 22 de dano, alcance 9.5u, 1 em voo, timeout 1.6s, cooldown 1.05s.
+        Check(Near(bm.BaseDamage, 22f), $"Boomerang dano base 22 ({bm.BaseDamage})");
+        Check(Near(bm.Range, 9.5f), $"Boomerang alcance 9.5u ({bm.Range})");
+        Check(Near(bm.ProjectileLifetime, 1.6f), $"Boomerang timeout 1.6s ({bm.ProjectileLifetime})");
+        Check(Near(bm.FireInterval, 1.05f), $"Boomerang cooldown 1.05s ({bm.FireInterval})");
+        Check(bm.BaseMagazine == 1, "Boomerang pente 1 (1 bolsa em voo)");
+        Check(Godot.Mathf.IsEqualApprox(bm.BoomerangBonusPerMagazine, 0.10f), "Boomerang +10% vel/alcance por bala extra");
+
+        // Cassetete Tático: dano 29, arco 115°→151°, alcance 3.1u→3.82u.
+        Check(Near(mc.BaseDamage, 29f), $"MeleeArc dano base 29 ({mc.BaseDamage})");
+        Check(Near(mc.MeleeArcAngle, 115f), $"MeleeArc arco base 115° ({mc.MeleeArcAngle})");
+        Check(Near(mc.ArcAngleAt(10), 151f), $"MeleeArc arco Nv 10 = 151° ({mc.ArcAngleAt(10)})");
+        Check(Near(mc.MeleeRangeAt(1), 3.1f), $"MeleeArc alcance base 3.1u ({mc.MeleeRangeAt(1)})");
+        Check(Near(mc.MeleeRangeAt(10), 3.82f), $"MeleeArc alcance Nv 10 = 3.82u ({mc.MeleeRangeAt(10)})");
+        Check(Godot.Mathf.IsEqualApprox(mc.ProjectileCutCooldown, 0.45f), "MeleeArc corta-projéteis cooldown 0.45s");
+
+        // Fôlego: 4 golpes base, pausa 1.25s (usando pente/recarga nativa).
+        Check(mc.BaseMagazine == 4, $"MeleeArc Fôlego base 4 golpes ({mc.BaseMagazine})");
+        Check(Near(mc.BaseReloadTime, 1.25f), $"MeleeArc pausa Fôlego 1.25s ({mc.BaseReloadTime})");
+
+        // Pool: Caça-níquel expõe as 5 armas novas do Checkpoint 7 (11 do #164 + 2 do #111).
+        var novoPool = WeaponSystem.OfficialWeaponPaths;
+        Check(NovoPoolContem("Boomerang") && NovoPoolContem("MeleeArc"), "pool oficial registra Boomerang e MeleeArc");
+        Check(NovoPoolContem("Bolsa VIP") && NovoPoolContem("Cassetete Tático"), "pool oficial registra nomes completos das novas armas");
+    }
+
+    static bool NovoPoolContem(string nome)
+    {
+        foreach (var path in WeaponSystem.OfficialWeaponPaths)
+        {
+            var d = Godot.GD.Load<WeaponData>(path);
+            if (d != null && (d.WeaponName == nome || path.Contains(nome))) return true;
+        }
+        return false;
     }
 
     static void Check(bool ok, string what)

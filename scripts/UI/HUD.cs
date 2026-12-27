@@ -968,7 +968,11 @@ public partial class HUD : CanvasLayer
             float barW = card.BarBg.Size.X > 1f ? card.BarBg.Size.X : 146f;
             if (w.IsReloading)
             {
-                card.AmmoLabel.Text = $"RECARREGANDO {(int)(w.ReloadProgress * 100f)}%";
+                // #111: Cassetete Tático (MeleeArc) — a recarga é a pausa do Fôlego.
+                bool isMeleeReload = w.Data.Behavior == WeaponData.WeaponBehavior.MeleeArc;
+                card.AmmoLabel.Text = isMeleeReload
+                    ? $"FÔLEGO... {(int)(w.ReloadProgress * 100f)}%"
+                    : $"RECARREGANDO {(int)(w.ReloadProgress * 100f)}%";
                 card.AmmoLabel.AddThemeColorOverride("font_color", new Color(1f, 0.42f, 0.35f));
                 card.BarFill.OffsetRight = barW * Mathf.Clamp(w.ReloadProgress, 0f, 1f);
                 card.BarFill.Color = new Color(1f, 0.45f, 0.25f);
@@ -976,7 +980,9 @@ public partial class HUD : CanvasLayer
             else
             {
                 int mag = Mathf.Max(1, w.MagazineSize);
-                card.AmmoLabel.Text = $"{w.Ammo} / {mag}";
+                // #111: Cassetete Tático (MeleeArc) — o pente é o Fôlego (golpes do combo).
+                bool isMelee = w.Data.Behavior == WeaponData.WeaponBehavior.MeleeArc;
+                card.AmmoLabel.Text = isMelee ? $"FÔLEGO: {w.Ammo} / {mag}" : $"{w.Ammo} / {mag}";
                 card.AmmoLabel.AddThemeColorOverride("font_color", selected ? new Color(0.92f, 0.97f, 1f) : new Color(0.7f, 0.72f, 0.78f));
                 card.BarFill.OffsetRight = barW * Mathf.Clamp((float)w.Ammo / mag, 0f, 1f);
                 card.BarFill.Color = golden ? new Color(1f, 0.84f, 0.18f) : (selected ? new Color(0.35f, 0.95f, 1f) : new Color(0.5f, 0.55f, 0.65f));

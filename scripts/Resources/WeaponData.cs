@@ -98,6 +98,26 @@ public partial class WeaponData : Resource
 
     public float FireIntervalAt(int level) => FireInterval / (1f + FireRateBonus(level));
 
+    // ---- #111: crescimento exclusivo por nível do Cassetete Tático (MeleeArc) ----
+    /// <summary>Ganho de arco por nível em graus (MeleeArc; +4°/nv, 115° Nv 1 → 151° Nv 10).</summary>
+    public const float MeleeArcAnglePerLevel = 4f;
+    /// <summary>Ganho de alcance por nível em unidades (MeleeArc; +0.08u/nv, 3.1u Nv 1 → 3.82u Nv 10).</summary>
+    public const float MeleeRangePerLevel = 0.08f;
+
+    /// <summary>Abertura total do arco de golpe em graus no nível dado (MeleeArc).</summary>
+    public float ArcAngleAt(int level)
+    {
+        int lv = Mathf.Clamp(level, 1, WeaponInstance.MaxLevel);
+        return MeleeArcAngle + MeleeArcAnglePerLevel * (lv - 1);
+    }
+
+    /// <summary>Alcance do golpe em unidades no nível dado (MeleeArc; cresce além do Range base).</summary>
+    public float MeleeRangeAt(int level)
+    {
+        int lv = Mathf.Clamp(level, 1, WeaponInstance.MaxLevel);
+        return Range + MeleeRangePerLevel * (lv - 1);
+    }
+
     /// <summary>
     /// Comportamento da arma no disparo (PDF, seção 4 e Issue #110).
     /// Ballistic = projétil reto (padrão das 8 armas atuais, compatível).
@@ -118,6 +138,16 @@ public partial class WeaponData : Resource
 
     [ExportGroup("Comportamento")]
     [Export] public WeaponBehavior Behavior { get; set; } = WeaponBehavior.Ballistic;
+
+    [ExportGroup("Comportamento (retorno/melee — Issue #111)")]
+    /// <summary>Abertura total do arco de golpe em graus no Nv 1 (MeleeArc; base 115°, +4°/nv até 151° no Nv 10).</summary>
+    [Export] public float MeleeArcAngle { get; set; } = 0f;
+    /// <summary>Velocidade do empurrão firme em px/s aplicado aos inimigos atingidos pelo golpe (MeleeArc).</summary>
+    [Export] public float MeleePushSpeedPx { get; set; } = 0f;
+    /// <summary>Cooldown interno do corta-projéteis em segundos (MeleeArc; 0.45s).</summary>
+    [Export] public float ProjectileCutCooldown { get; set; } = 0f;
+    /// <summary>Bônus de velocidade/alcance por 1 bala extra no pente (Boomerang; +10%).</summary>
+    [Export] public float BoomerangBonusPerMagazine { get; set; } = 0f;
 
     [ExportGroup("Comportamento (explosivos/área — Issue #110)")]
     /// <summary>Raio da explosão em unidades de mundo (ExplosiveLob e Mine).</summary>

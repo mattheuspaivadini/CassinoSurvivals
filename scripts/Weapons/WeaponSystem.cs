@@ -23,6 +23,8 @@ public partial class WeaponSystem : Node
         "res://resources/weapons/BombaDePavio.tres",
         "res://resources/weapons/FichaMina.tres",
         "res://resources/weapons/CoquetelMolotov.tres",
+        "res://resources/weapons/Boomerang.tres",
+        "res://resources/weapons/MeleeArc.tres",
     };
 
     const string ProjectileSheetPath = "res://assets/GunsAssetPack/Gun_Sprite_Sheet/gun_sprite_sheet.png";
@@ -449,6 +451,17 @@ public partial class WeaponSystem : Node
             FireMine(w);
             return;
         }
+        // #111: retorno e melee (Boomerang, MeleeArc)
+        if (d.Behavior == WeaponData.WeaponBehavior.Boomerang)
+        {
+            FireBoomerang(w);
+            return;
+        }
+        if (d.Behavior == WeaponData.WeaponBehavior.MeleeArc)
+        {
+            FireMeleeArc(w);
+            return;
+        }
 
         if (ProjectileScene == null) return;
         var player = (Node2D)GetParent();
@@ -571,6 +584,151 @@ public partial class WeaponSystem : Node
         mine.Setup(landPos, damage, d.BlastRadius, d.MineTriggerRadius, d.MineSlowDuration);
 
         PlayFireSound(d);
+    }
+
+    #endregion
+
+    #region #111 — Bolsa VIP (Boomerang) e Cassetete Tático (MeleeArc)
+
+    /// <summary>Bolsa em voo desta arma (1 por vez; null quando livre).</summary>
+    Projectile activeBoomerang;
+    /// <summary>Cooldown interno do corta-projéteis do Cassetete Tático (0.45s).</summary>
+    float projectileCutCooldown;
+
+    /// <summary>
+    /// #111 — Bolsa VIP (Boomerang): 22 de ida + 22 de volta, alcance 9.5u, inverte imediatamente ao tocar
+    /// obstáculo sólido, 1 bolsa em voo por vez (timeout seguro 1.6s). Balas no Pente converte em +10% vel/alcance.
+    /// </summary>
+    void FireBoomerang(WeaponInstance w)
+    {
+        // Trava de 1 bolsa em voo por vez.
+        if (activeBoomerang != null && IsInstanceValid(activeBoomerang))
+        {
+            activeBoomerang.StartBoomerangReturn(); // já em voo: antecipa a volta
+            return;
+        }
+        activeBoomerang = null;
+        if (ProjectileScene == null) return;
+
+        var d = w.Data;
+        var player = (Node2D)GetParent();
+        var orbiting = GetOrbitingWeapon();
+
+        Vector2 muzzle = orbiting != null ? orbiting.GetMuzzleGlobalPosition(out bool _) : player.GlobalPosition;
+        Vector2 baseDir = orbiting != null ? orbiting.GetAimDirection() : player.GetGlobalMousePosition() - player.GlobalPosition;
+        if (baseDir.LengthSquared() < 0.0001f) baseDir = Vector2.Right;
+        baseDir = baseDir.Normalized();
+
+        // Balas no Pente (melhoria do Caça-níquel de Melhorias) converte em +10% vel/alcance por bala extra.
+        float magBonus = Mathf.Max(0f, w.MagazineSize - d.BaseMagazine) * d.BoomerangBonusPerMagazine;
+        float speed = d.ProjectileSpeed * (1f + magBonus);
+        float rangePx = d.Range * Units.Px * (1f + magBonus);
+
+        bool isCrit = RunState.Has(Passive.Critico777) && RunState.Rng.NextDouble() < PassiveRules.CritChance;
+        float extraBonus = RunState.WeaponDamageBonus(w.SlotIndex) + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
+        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f);
+        int pierce = d.PierceCount + PassiveRules.ExtraPierce(RunState.Has(Passive.CalibrePesado));
+
+        var p = ProjectileScene.Instantiate<Projectile>();
+        GetTree().CurrentScene.AddChild(p);
+        p.LaunchBoomerang(muzzle, baseDir * speed, damage, d.ProjectileLifetime, GetProjectileTexture(d),
+            d.ProjectileScale, rangePx, pierce, isCrit, player, sweepOrigin: player.GlobalPosition);
+        activeBoomerang = p;
+
+        PlayFireSound(d);
+    }
+
+    /// <summary>
+    /// #111 — Cassetete Tático (MeleeArc): dano 29, cone frontal 115°→151° (+4°/nv), alcance 3.1u→3.82u (+0.08u/nv),
+    /// checagem ShotClear (não atravessa sólidos), empurrão firme e corta-projéteis no arco (cooldown 0.45s).
+    /// O Fôlego (4 golpes + pausa 1.25s) é gerido pelo pente/recarga da arma.
+    /// </summary>
+    void FireMeleeArc(WeaponInstance w)
+    {
+        var d = w.Data;
+        var player = (Node2D)GetParent();
+        var orbiting = GetOrbitingWeapon();
+
+        Vector2 origin = player.GlobalPosition;
+        Vector2 baseDir = orbiting != null ? orbiting.GetAimDirection() : player.GetGlobalMousePosition() - origin;
+        if (baseDir.LengthSquared() < 0.0001f) baseDir = Vector2.Right;
+        baseDir = baseDir.Normalized();
+
+        float rangePx = d.MeleeRangeAt(w.Level) * Units.Px;
+        float halfAngle = Mathf.DegToRad(d.ArcAngleAt(w.Level)) * 0.5f;
+
+        bool isCrit = RunState.Has(Passive.Critico777) && RunState.Rng.NextDouble() < PassiveRules.CritChance;
+        float extraBonus = RunState.WeaponDamageBonus(w.SlotIndex) + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
+        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f);
+
+        var spawner = EnemySpawner.Instance;
+        var arena = Arena.Instance;
+        if (spawner != null)
+        {
+            for (int i = 0; i < spawner.GetChildCount(); i++)
+            {
+                if (spawner.GetChild(i) is not Enemy enemy || enemy.ActiveIndex < 0 || enemy.IsDead) continue;
+
+                Vector2 toEnemy = enemy.GlobalPosition - origin;
+                if (toEnemy.LengthSquared() > rangePx * rangePx) continue;
+
+                // Cone frontal: ângulo entre a mira e o inimigo dentro da metade do arco.
+                float angle = Mathf.Abs(baseDir.AngleTo(toEnemy));
+                if (angle > halfAngle) continue;
+
+                // ShotClear (Colisão Única): golpe não atravessa sólidos.
+                if (arena != null && !arena.ShotClear(origin, enemy.GlobalPosition)) continue;
+
+                float applied = enemy.TakeDamage(damage, isCrit: isCrit);
+                if (applied > 0f)
+                {
+                    if (isCrit)
+                    {
+                        GameFeel.CritBurst(this, enemy.GlobalPosition);
+                        GameFeel.Shake(4f, 0.1f);
+                    }
+                    // Empurrão firme (respeita Paus/Bosses via ApplyKnockback).
+                    enemy.ApplyKnockback(toEnemy.Normalized(), d.MeleePushSpeedPx, ignoreMass: true);
+                    if (IsInstanceValid(enemy) && !enemy.IsDead)
+                    {
+                        if (RunState.Has(Passive.GeloNoCopo)) enemy.ApplySlow();
+                        if (RunState.Has(Passive.MaoQuente)) enemy.ApplyBurn(applied);
+                    }
+                }
+            }
+        }
+
+        // Corta-projéteis: destrói projéteis inimigos dentro do arco com cooldown interno.
+        if (projectileCutCooldown <= 0f)
+        {
+            bool cutAny = false;
+            foreach (Node child in GetTree().CurrentScene.GetChildren())
+            {
+                if (child is not EnemyProjectile ep || !IsInstanceValid(ep)) continue;
+                Vector2 toProj = ep.GlobalPosition - origin;
+                if (toProj.LengthSquared() > rangePx * rangePx) continue;
+                if (Mathf.Abs(baseDir.AngleTo(toProj)) > halfAngle) continue;
+                ep.QueueFree();
+                cutAny = true;
+            }
+            if (cutAny) projectileCutCooldown = d.ProjectileCutCooldown;
+        }
+
+        PlayFireSound(d);
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        // Resfria o corta-projéteis e limpa a referência da bolsa quando ela é liberada.
+        if (projectileCutCooldown > 0f) projectileCutCooldown = Mathf.Max(0f, projectileCutCooldown - (float)delta);
+        if (activeBoomerang != null && !IsInstanceValid(activeBoomerang)) activeBoomerang = null;
+    }
+
+    /// <summary>#111: Fôlego atual do Cassetete Tático para o HUD (golpes restantes / total).</summary>
+    public (int current, int max) GetStamina(WeaponInstance w)
+    {
+        if (w == null || w.Data.Behavior != WeaponData.WeaponBehavior.MeleeArc) return (0, 0);
+        return (w.Ammo, w.MagazineSize);
     }
 
     #endregion

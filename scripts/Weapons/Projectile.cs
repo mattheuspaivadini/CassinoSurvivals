@@ -16,6 +16,12 @@ public partial class Projectile : Node2D
     HashSet<Enemy> hitEnemies;
     readonly List<(Enemy Enemy, float DistSq)> segmentHits = new List<(Enemy, float)>(8);
 
+    // #111 — Bolsa VIP (Boomerang): ida e volta com inversão em sólido e timeout seguro.
+    bool isBoomerang;
+    bool returning;
+    float boomerangRangeSq;
+    Node2D boomerangOwner;
+
     public static Vector2 ResolveSweepOrigin(Vector2? origin, Vector2 currentPos) => origin ?? currentPos;
 
     /// <summary>
@@ -110,6 +116,25 @@ public partial class Projectile : Node2D
         Vector2 previous = ResolveSweepOrigin(initialSweepOrigin, currentPos);
         initialSweepOrigin = null;
 
+        // #111 — Bolsa VIP: na volta, persegue o dono e não é barrada por sólidos (garante o retorno).
+        if (isBoomerang && returning)
+        {
+            if (boomerangOwner == null || !IsInstanceValid(boomerangOwner))
+            {
+                QueueFree();
+                return;
+            }
+            Vector2 toOwner = boomerangOwner.GlobalPosition - currentPos;
+            float speed = velocity.Length();
+            if (speed < 1f) speed = 200f;
+            if (toOwner.LengthSquared() < (radius + 24f) * (radius + 24f))
+            {
+                QueueFree();
+                return;
+            }
+            velocity = toOwner.Normalized() * speed;
+        }
+
         Vector2 targetPos;
         bool hitSolid;
         if (blockedAtSpawn)
@@ -185,8 +210,44 @@ public partial class Projectile : Node2D
             }
         }
 
+        // #111 — Bolsa VIP: na ida, inverte imediatamente ao tocar obstáculo sólido ou alcançar o alcance.
+        if (isBoomerang && !returning)
+        {
+            if (hitSolid || (GlobalPosition - initialBoomerangOrigin).LengthSquared() >= boomerangRangeSq)
+                StartBoomerangReturn();
+        }
+        else if (isBoomerang && returning && hitSolid)
+        {
+            // Na volta não para em sólidos: já redireciona para o dono no próximo frame.
+        }
         // Colisão única do PDF: obstáculos da arena param o tiro no ponto de impacto.
-        if (hitSolid) QueueFree();
+        else if (hitSolid) QueueFree();
+    }
+
+    Vector2 initialBoomerangOrigin;
+
+    /// <summary>#111 — Bolsa VIP: inicia a volta ao dono; limpa os alvos já atingidos na ida para permitir 22 ida + 22 volta.</summary>
+    public void StartBoomerangReturn()
+    {
+        if (returning) return;
+        returning = true;
+        velocity = -velocity;
+        remainingPierce = Mathf.Max(0, remainingPierce);
+        hitsLanded = 0;
+        damage = baseDamage; // volta com dano cheio (22 ida + 22 volta)
+        hitEnemies?.Clear();
+    }
+
+    /// <summary>#111 — Bolsa VIP: lança a bolsa em modo retorno (Boomerang).</summary>
+    public void LaunchBoomerang(Vector2 pos, Vector2 vel, float dmg, float lifetime, AtlasTexture texture, float scale,
+        float rangePx, int pierceCount, bool isCrit, Node2D owner, Vector2? sweepOrigin = null)
+    {
+        Launch(pos, vel, dmg, lifetime, texture, scale, pierceCount, isCrit, sweepOrigin, false, 0);
+        isBoomerang = true;
+        returning = false;
+        initialBoomerangOrigin = pos;
+        boomerangRangeSq = rangePx * rangePx;
+        boomerangOwner = owner;
     }
 
     void SpawnCritPopup(Vector2 worldPos)
