@@ -375,7 +375,7 @@ public static partial class EvolutionFx
         readonly Vector2 startPos;
         readonly Vector2 endPos;
         readonly bool crit;
-        const float Duration = 0.22f;
+        const float Duration = 0.17f;
         float elapsed;
 
         public LaserBeamNode() { }
@@ -385,7 +385,7 @@ public static partial class EvolutionFx
             startPos = from;
             endPos = to;
             crit = isCrit;
-            ZIndex = 12;
+            ZIndex = 4;
         }
 
         public override void _Process(double delta)
@@ -405,16 +405,16 @@ public static partial class EvolutionFx
             float alpha = 1f - t * t;
             float widthScale = 1f - t * 0.55f;
 
-            // Estilo Cassino VIP: halo rubi/diamante, feixe dourado e núcleo champanhe incandescente
+            // Estilo Cassino VIP: halo rubi/diamante translúcido, feixe dourado e núcleo champanhe (sem tampar o flash do inimigo)
             Color outerHalo = crit
-                ? new Color(WeaponEvolutionCatalog.DiamondColor, alpha * 0.48f)
-                : new Color(0.95f, 0.14f, 0.30f, alpha * 0.46f);
-            Color goldMid = new Color(1f, 0.84f, 0.24f, alpha * 0.92f);
+                ? new Color(WeaponEvolutionCatalog.DiamondColor, alpha * 0.36f)
+                : new Color(0.95f, 0.14f, 0.30f, alpha * 0.36f);
+            Color goldMid = new Color(1f, 0.84f, 0.24f, alpha * 0.88f);
             Color core = new Color(1f, 0.99f, 0.92f, alpha);
 
-            DrawLine(startPos, endPos, outerHalo, (crit ? 22f : 18f) * widthScale, antialiased: true);
-            DrawLine(startPos, endPos, goldMid, (crit ? 10.5f : 8.5f) * widthScale, antialiased: true);
-            DrawLine(startPos, endPos, core, (crit ? 4.5f : 3.4f) * widthScale, antialiased: true);
+            DrawLine(startPos, endPos, outerHalo, (crit ? 18f : 15f) * widthScale, antialiased: true);
+            DrawLine(startPos, endPos, goldMid, (crit ? 8.5f : 7.0f) * widthScale, antialiased: true);
+            DrawLine(startPos, endPos, core, (crit ? 3.8f : 2.8f) * widthScale, antialiased: true);
 
             // Detalhes de cassino ao longo do feixe: losangos de Ouros (♦) dourados/rubi cintilantes
             Vector2 delta = endPos - startPos;

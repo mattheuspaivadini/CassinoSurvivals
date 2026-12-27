@@ -24,6 +24,8 @@ public partial class Enemy : RigidBody2D
     public float MoveSpeed => Data.MoveSpeed * speedMultiplierUsed * EffectiveSlowMultiplier();
     float speedMultiplierUsed = 1f;
     public bool IsDead => dead;
+    public bool IsDamageFlashActive => flashTimer > 0f;
+    public bool IsDeathFlashActive => dead && (deathPreFlashTimer > 0f || deathFadeTimer > 0f);
     public bool IsSlowed => slowTimer > 0f || cryoBossSlowTimer > 0f;
     public bool IsBurning => burn.IsActive;
     public float BurnRemainingDamage => burn.RemainingDamage;
@@ -64,6 +66,8 @@ public partial class Enemy : RigidBody2D
     public float HpBarTopOffset { get; private set; } = 36f;
     string currentAnim, overrideAnim;
     float hp, hpMultiplierUsed = 1f, damageMultiplierUsed = 1f, contactTimer, flashTimer, flashCooldown, hitPunchTimer, flankAngle, fuseTimer, overrideAnimTimer;
+    bool flashFreshFrame, deathFlashFreshFrame, deathHasAnim;
+    float deathPreFlashTimer, deathFadeTimer;
     float slowTimer, statusVisualTimer, allInKnockbackCooldown;
     int cryoStacks;
     float freezeTimer, freezeImmunityTimer, cryoBossSlowTimer, houseMarkTimer;
@@ -105,6 +109,11 @@ public partial class Enemy : RigidBody2D
         flashTimer = 0f;
         flashCooldown = 0f;
         hitPunchTimer = 0f;
+        flashFreshFrame = false;
+        deathFlashFreshFrame = false;
+        deathHasAnim = false;
+        deathPreFlashTimer = 0f;
+        deathFadeTimer = 0f;
         currentAnim = null;
         overrideAnim = null;
         overrideAnimTimer = 0f;
@@ -582,10 +591,19 @@ public partial class Enemy : RigidBody2D
         }
     }
 
+    static readonly Color DirectHitFlashColor = new Color(1.45f, 0.18f, 0.18f);
+    static readonly Color DotHitFlashColor = new Color(1.25f, 0.42f, 0.14f);
+    const float DeathPreFlashDuration = 0.070f;
+    const float DeathFadeDuration = 0.065f;
+
     public override void _Process(double delta)
     {
-        if (dead) return;
         float dt = (float)delta;
+        if (dead)
+        {
+            TickDeathVisual(dt);
+            return;
+        }
 
         bool playing = GameManager.Instance == null || (GameManager.Instance.State == GameState.Playing && !GameManager.Instance.IsSandboxEnemiesPaused);
         if (playing)
@@ -614,7 +632,8 @@ public partial class Enemy : RigidBody2D
             sprite.Scale = baseSpriteScale * (1f + 0.20f * progress);
             if (flashTimer > 0f)
             {
-                flashTimer -= dt;
+                if (flashFreshFrame) flashFreshFrame = false;
+                else flashTimer -= dt;
                 return;
             }
             bool blink = ((int)(progress * 10f) & 1) == 0;
@@ -626,9 +645,9 @@ public partial class Enemy : RigidBody2D
 
         if (hitPunchTimer > 0f)
         {
-            hitPunchTimer = Mathf.Max(0f, hitPunchTimer - dt);
-            float p = hitPunchTimer / 0.055f;
-            sprite.Scale = baseSpriteScale * (1f + 0.07f * p);
+            if (!flashFreshFrame) hitPunchTimer = Mathf.Max(0f, hitPunchTimer - dt);
+            float p = hitPunchTimer / 0.065f;
+            sprite.Scale = baseSpriteScale * (1f + 0.08f * p);
         }
         else if (sprite.Scale != baseSpriteScale)
         {
@@ -637,12 +656,57 @@ public partial class Enemy : RigidBody2D
 
         if (flashTimer > 0f)
         {
+            if (flashFreshFrame)
+            {
+                flashFreshFrame = false;
+                return;
+            }
             flashTimer -= dt;
             if (flashTimer <= 0f) sprite.Modulate = StatusTint();
             return;
         }
         Color tint = StatusTint();
         if (sprite.Modulate != tint) sprite.Modulate = tint;
+    }
+
+    /// <summary>Exibe um flash vermelho imediato logo antes de concluir a morte (com ou sem animação "death").</summary>
+    void TickDeathVisual(float dt)
+    {
+        if (deathPreFlashTimer > 0f)
+        {
+            if (deathFlashFreshFrame)
+            {
+                deathFlashFreshFrame = false;
+                return;
+            }
+            deathPreFlashTimer -= dt;
+            if (deathPreFlashTimer > 0f) return;
+
+            if (deathHasAnim)
+            {
+                sprite.Scale = baseSpriteScale;
+                sprite.Modulate = Data != null ? Data.Color : Colors.White;
+                ZIndex = 0;
+                currentAnim = "death";
+                sprite.Play("death");
+                sprite.AnimationFinished += QueueFree;
+            }
+            else
+            {
+                ZIndex = 0;
+                if (deathFadeTimer <= 0f) QueueFree();
+            }
+            return;
+        }
+
+        if (!deathHasAnim && deathFadeTimer > 0f)
+        {
+            deathFadeTimer -= dt;
+            float frac = Mathf.Clamp(deathFadeTimer / DeathFadeDuration, 0f, 1f);
+            sprite.Scale = baseSpriteScale * Mathf.Lerp(0.68f, 1.06f, frac);
+            sprite.Modulate = new Color(DirectHitFlashColor.R, DirectHitFlashColor.G, DirectHitFlashColor.B, frac);
+            if (deathFadeTimer <= 0f) QueueFree();
+        }
     }
 
     public override void _Draw()
@@ -672,7 +736,7 @@ public partial class Enemy : RigidBody2D
     public static bool ShouldDrawGoldenHpBar(bool isDead, EnemyData data, float currentHp, float maxHp) =>
         ShouldDrawHpBar(isDead, data, currentHp, maxHp) && data.IsGolden;
 
-    public float TakeDamage(float amount, bool isCrit = false, bool fromDot = false, bool allowDomino = true)
+    public float TakeDamage(float amount, bool isCrit = false, bool fromDot = false, bool allowDomino = true, bool forceFlash = false)
     {
         if (dead || hp <= 0f) return 0f;
         if (houseMarkTimer > 0f) amount *= WeaponEvolutionCatalog.VipRifleMarkDamageMultiplier;
@@ -680,17 +744,19 @@ public partial class Enemy : RigidBody2D
         if (amount <= 0f)
         {
             sprite.Modulate = new Color(1f, 0.85f, 0.3f); // invulnerável: brilho dourado em vez do flash
-            flashTimer = 0.055f;
+            flashTimer = 0.065f;
+            flashFreshFrame = true;
             return 0f;
         }
         hp -= amount;
-        // Flash vermelho imediato e curto (~45ms) com micro-cooldown para piscar limpo mesmo sob metralhadora.
-        if (flashCooldown <= 0f)
+        // Flash vermelho imediato e curto (~65ms) com micro-cooldown para piscar limpo mesmo sob metralhadora.
+        if (forceFlash || flashCooldown <= 0f)
         {
-            sprite.Modulate = fromDot ? new Color(1f, 0.44f, 0.18f) : new Color(1f, 0.32f, 0.28f);
-            flashTimer = fromDot ? 0.032f : (isCrit ? 0.055f : 0.045f);
-            flashCooldown = fromDot ? 0.075f : 0.095f;
-            if (!fromDot) hitPunchTimer = 0.055f;
+            sprite.Modulate = fromDot ? DotHitFlashColor : DirectHitFlashColor;
+            flashTimer = fromDot ? 0.045f : ((isCrit || forceFlash) ? 0.085f : 0.065f);
+            flashCooldown = fromDot ? 0.100f : 0.130f;
+            flashFreshFrame = true;
+            if (!fromDot) hitPunchTimer = 0.065f;
         }
         hpBarOverlay?.QueueRedraw();
         if (!fromDot) AudioManager.Instance?.PlayEnemyHit();
@@ -706,6 +772,11 @@ public partial class Enemy : RigidBody2D
         flashTimer = 0f;
         flashCooldown = 0f;
         hitPunchTimer = 0f;
+        flashFreshFrame = false;
+        deathFlashFreshFrame = false;
+        deathHasAnim = false;
+        deathPreFlashTimer = 0f;
+        deathFadeTimer = 0f;
         slowTimer = 0f;
         allInKnockbackCooldown = 0f;
         cryoStacks = 0;
@@ -770,9 +841,26 @@ public partial class Enemy : RigidBody2D
         }
         else if (Data.IsGolden && killedByPlayer) GameFeel.WorldBurst(this, GlobalPosition, GameFeel.Gold, 26, 320f);
         bool hasDeathAnim = sprite?.SpriteFrames != null && sprite.SpriteFrames.HasAnimation("death");
-        EnemySpawner.Instance?.Despawn(this, freeNode: !hasDeathAnim);
+        bool showPreDeathFlash = killedByPlayer && IsInsideTree();
+        EnemySpawner.Instance?.Despawn(this, freeNode: !hasDeathAnim && !showPreDeathFlash);
 
-        if (hasDeathAnim)
+        if (showPreDeathFlash)
+        {
+            // Mantém a remoção lógica imediata, mas exibe um breve flash vermelho de impacto logo antes da morte.
+            SetPhysicsProcess(false);
+            LinearVelocity = Vector2.Zero;
+            CollisionLayer = 0;
+            CollisionMask = 0;
+            if (shape != null) shape.SetDeferred(CollisionShape2D.PropertyName.Disabled, true);
+            sprite.Stop();
+            sprite.Modulate = DirectHitFlashColor;
+            sprite.Scale = baseSpriteScale * 1.12f;
+            deathHasAnim = hasDeathAnim;
+            deathPreFlashTimer = DeathPreFlashDuration;
+            deathFadeTimer = hasDeathAnim ? 0f : DeathFadeDuration;
+            deathFlashFreshFrame = true;
+        }
+        else if (hasDeathAnim)
         {
             SetPhysicsProcess(false);
             LinearVelocity = Vector2.Zero;

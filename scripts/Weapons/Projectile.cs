@@ -337,7 +337,7 @@ public partial class Projectile : Node2D
         {
             var v = victims[i];
             if (IsInstanceValid(v) && !v.IsDead)
-                v.TakeDamage(detonateDamage, isCrit: false, fromDot: true);
+                v.TakeDamage(detonateDamage, isCrit: false, fromDot: false, forceFlash: true);
         }
     }
 

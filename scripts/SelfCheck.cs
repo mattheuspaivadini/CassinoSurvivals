@@ -2677,6 +2677,41 @@ public static class SelfCheck
                   !evoSummary.Contains("OURO", StringComparison.OrdinalIgnoreCase) &&
                   !evoSummary.Contains("DIAMANTE", StringComparison.OrdinalIgnoreCase),
                 "UI de evolução: sem menções textuais a OURO ou DIAMANTE");
+
+            // Feedback de dano antes da morte (inimigos com e sem animação "death") + Sniper Laser forceFlash.
+            var enemyScene2 = Godot.GD.Load<Godot.PackedScene>("res://scenes/Enemy.tscn");
+            var spadasData = EnemyCatalog.Load(EnemyKind.CartaEspadas);
+            var fichaData2 = EnemyCatalog.Load(EnemyKind.Ficha);
+            if (enemyScene2 != null && spadasData != null && fichaData2 != null)
+            {
+                var flashHost = new Godot.Node2D { Name = "SelfCheckFlashHost" };
+                GameManager.Instance.AddChild(flashHost);
+                try
+                {
+                    var mobAlive = enemyScene2.Instantiate<Enemy>();
+                    flashHost.AddChild(mobAlive);
+                    mobAlive.Init(spadasData, 10f);
+                    mobAlive.TakeDamage(10f, forceFlash: true);
+                    Check(!mobAlive.IsDead && mobAlive.IsDamageFlashActive,
+                        "Feedback de dano: acerto (incl. Sniper Laser) ativa flash vermelho imediato");
+
+                    mobAlive.TakeDamage(99999f, forceFlash: true);
+                    Check(mobAlive.IsDead && mobAlive.IsDeathFlashActive,
+                        "Feedback de dano na morte: inimigo sem animação 'death' exibe flash vermelho antes de sumir");
+
+                    var mobWithDeath = enemyScene2.Instantiate<Enemy>();
+                    flashHost.AddChild(mobWithDeath);
+                    mobWithDeath.Init(fichaData2, 1f);
+                    mobWithDeath.TakeDamage(99999f);
+                    Check(mobWithDeath.IsDead && mobWithDeath.IsDeathFlashActive,
+                        "Feedback de dano na morte: inimigo com animação 'death' exibe flash vermelho logo antes da animação");
+                }
+                finally
+                {
+                    GameManager.Instance.RemoveChild(flashHost);
+                    flashHost.Free();
+                }
+            }
         }
         finally
         {

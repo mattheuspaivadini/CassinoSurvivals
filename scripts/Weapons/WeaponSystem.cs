@@ -773,9 +773,10 @@ public partial class WeaponSystem : Node
 
             float dmg = baseShotDamage * WeaponEvolutionCatalog.SniperLaserDamageMultiplier(hitOrder++);
             Vector2 hitPos = enemy.GlobalPosition;
-            float applied = enemy.TakeDamage(dmg, isCrit: isCrit);
+            float applied = enemy.TakeDamage(dmg, isCrit: isCrit, forceFlash: true);
             if (applied <= 0f) continue;
 
+            GameFeel.WorldBurst(this, hitPos, new Color(1f, 0.24f, 0.22f), 8, 185f);
             if (isCrit)
             {
                 GameFeel.CritBurst(this, hitPos);
