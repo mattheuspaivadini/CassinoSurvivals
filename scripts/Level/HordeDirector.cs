@@ -530,11 +530,13 @@ public partial class HordeDirector : Node
         }
         if (phase == Phase.BossIncoming) return;
         if (roundKilled < roundTotal) return;
-        AudioManager.Instance?.PlayStageClear();
+        // Na derrota do boss só a fanfarra toca; a própria trava devolve a música.
+        bool bossFanfare = GameManager.Instance.IsBossIntro;
+        if (!bossFanfare) AudioManager.Instance?.PlayStageClear();
 
         int clearDollars = spec.RoomClearDollars > 0 ? spec.RoomClearDollars : (spec.Boss ? 0 : RoundClearDollars);
         if (clearDollars > 0) GameManager.Instance.AddDollars(clearDollars);
-        if (spec.Boss) AudioManager.Instance?.PlayMainMusic();
+        if (spec.Boss && !bossFanfare) AudioManager.Instance?.PlayMainMusic();
 
         if (Round >= EndStage)
         {
@@ -561,6 +563,7 @@ public partial class HordeDirector : Node
         plan = null;
         plannedSpawns = null;
         next = 0;
+        GameManager.Instance?.AbortBossFreeze();
         ClearPendingDoors();
         roundKilled = roundTotal;
         SetProcess(false);

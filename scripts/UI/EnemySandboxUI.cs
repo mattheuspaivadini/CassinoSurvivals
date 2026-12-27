@@ -820,6 +820,7 @@ public partial class EnemySandboxUI : CanvasLayer
 
     void ClearArena()
     {
+        GameManager.Instance?.AbortBossFreeze();
         HordeDirector.Instance?.ClearPendingDoors();
         int removed = 0;
         var spawner = EnemySpawner.Instance;

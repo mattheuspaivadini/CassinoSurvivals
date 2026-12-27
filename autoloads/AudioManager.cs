@@ -155,7 +155,7 @@ public partial class AudioManager : Node
         _ => BossMusic,
     };
 
-    void StopMusic()
+    public void StopMusic()
     {
         musicFade?.Kill();
         musicFade = null;
@@ -309,6 +309,7 @@ public partial class AudioManager : Node
     public void PlaySlotWin() => Play(SlotWin, SlotWinVolumeDb);
     public void PlayDrink() => Play(Drink, DrinkVolumeDb);
     public void PlayJackpot() => Play(Jackpot);
+    public void PlayBossSpawn() => Play(BossSpawn);
     public void PlayGameOver() { StopMusic(); Play(GameOver); }
     public void PlayVictory() { StopMusic(); Play(Victory); }
     public void PlayExplosion() => Play(Explosion);

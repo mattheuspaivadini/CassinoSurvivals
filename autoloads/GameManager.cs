@@ -219,7 +219,19 @@ public partial class GameManager : Node
     public void BossDefeated()
     {
         var audio = AudioManager.Instance;
-        if (audio != null && State == GameState.Playing) FreezeFor(audio.Victory, audio.PlayMainMusic);
+        if (audio == null || State != GameState.Playing) return;
+        bossFanfarePlayed = true;
+        FreezeFor(audio.Victory, audio.PlayMainMusic);
+    }
+
+    bool bossFanfarePlayed; // a tela de vitória da Fase 15 não repete a fanfarra que já tocou na morte do boss
+
+    /// <summary>Sandbox: limpar a arena no meio da trava solta o jogo sem tocar a trilha do boss removido.</summary>
+    public void AbortBossFreeze()
+    {
+        if (!inBossIntro) return;
+        CancelBossIntro();
+        SetPaused(false);
     }
 
     async void FreezeFor(AudioStream jingle, Action then)
@@ -267,7 +279,9 @@ public partial class GameManager : Node
 
     public void Victory()
     {
-        if (End(GameState.Victory)) AudioManager.Instance?.PlayVictory();
+        if (!End(GameState.Victory)) return;
+        if (bossFanfarePlayed) AudioManager.Instance?.StopMusic();
+        else AudioManager.Instance?.PlayVictory();
     }
 
     bool End(GameState s)
@@ -276,6 +290,7 @@ public partial class GameManager : Node
         bool isolated = TutorialActive || EnemySandboxActive;
         if (!isolated) RunCheckpoint.Delete(); // fim da run: não há o que continuar
         AudioManager.Instance?.StopCombatLoops();
+        CancelBossIntro();
         State = s;
         GetTree().Paused = true;
         // Cash Out (PDF): fichas não gastas viram $ e o total da partida entra no saldo (nunca no Tutorial nem no Sandbox).
@@ -619,6 +634,7 @@ public partial class GameManager : Node
         PauseMenu.Instance?.ForceClose();
         AudioManager.Instance?.StopCombatLoops();
         CancelBossIntro();
+        bossFanfarePlayed = false;
         if (path == LoungeScenePath || path == MainMenuScenePath) AudioManager.Instance?.PlayLoungeMusic();
         else if (path != CutsceneScenePath) AudioManager.Instance?.PlayMainMusic();
         bool pausedDestination = path == MainMenuScenePath || path == CutsceneScenePath;
@@ -698,6 +714,7 @@ public partial class GameManager : Node
             Elapsed = 0f;
             RunState.Reset();
             CancelBossIntro();
+            bossFanfarePlayed = false;
             AudioManager.Instance?.PlayMainMusic();
             State = GameState.Playing;
             GetTree().Paused = false;

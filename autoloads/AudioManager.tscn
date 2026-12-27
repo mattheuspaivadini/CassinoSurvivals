@@ -28,7 +28,7 @@
 [ext_resource type="AudioStream" path="res://assets/sounds/boss_appear.mp3" id="26_bspawn"]
 [ext_resource type="AudioStream" path="res://assets/sounds/gameover.mp3" id="27_gover"]
 [ext_resource type="AudioStream" path="res://assets/sounds/victory_song.mp3" id="28_victory"]
-[ext_resource type="AudioStream" path="res://assets/sounds/tigrinho_bossmusic.mp3" id="29_king"]
+[ext_resource type="AudioStream" path="res://assets/sounds/king_music.mp3" id="29_king"]
 [ext_resource type="AudioStream" path="res://assets/sounds/descanso.mp3" id="30_lounge"]
 
 [node name="AudioManager" type="Node"]

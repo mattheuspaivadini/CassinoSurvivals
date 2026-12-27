@@ -29,6 +29,7 @@ public static class SelfCheck
         ArenasDosAtosEBlockout2();
         NaipesEBosses();
         LojaExternaCompleta();
+        AudioCheckpoint7();
         TabelasDeSorte();
         BebidasEEstadoDaRun();
         ModoHardcore();
@@ -44,25 +45,6 @@ public static class SelfCheck
         OnboardingUx60();
         AlmanaqueCassino61();
         CorrecoesBalanceamento97();
-        AudioCheckpoint7();
-    }
-
-    /// <summary>#121: slots preenchidos e uma trilha própria por boss.</summary>
-    static void AudioCheckpoint7()
-    {
-        var a = Godot.GD.Load<Godot.PackedScene>("res://autoloads/AudioManager.tscn").Instantiate<AudioManager>();
-        try
-        {
-            Check(a.BossSpawn != null && a.GameOver != null && a.Victory != null && a.LoungeMusic != null,
-                "#121: BossSpawn/GameOver/Victory/Lounge preenchidos");
-            Check(a.QueenMusic != null && a.KingMusic != null &&
-                  a.BossTrack(BossKind.Rainha) == a.QueenMusic && a.BossTrack(BossKind.Rei) == a.KingMusic &&
-                  a.BossTrack(BossKind.MaquinaCacaNiquel) == a.BossMusic, "#121: trilha certa por boss");
-        }
-        finally
-        {
-            a.Free();
-        }
     }
 
     /// <summary>
@@ -2394,6 +2376,24 @@ public static class SelfCheck
         }
 
         RunState.Reset();
+    }
+
+    /// <summary>#121: slots preenchidos e uma trilha própria por boss.</summary>
+    static void AudioCheckpoint7()
+    {
+        var a = Godot.GD.Load<Godot.PackedScene>("res://autoloads/AudioManager.tscn").Instantiate<AudioManager>();
+        try
+        {
+            Check(a.BossSpawn != null && a.GameOver != null && a.Victory != null && a.LoungeMusic != null,
+                "#121: BossSpawn/GameOver/Victory/Lounge preenchidos");
+            Check(a.QueenMusic != null && a.KingMusic != null &&
+                  a.BossTrack(BossKind.Rainha) == a.QueenMusic && a.BossTrack(BossKind.Rei) == a.KingMusic &&
+                  a.BossTrack(BossKind.MaquinaCacaNiquel) == a.BossMusic, "#121: trilha certa por boss");
+        }
+        finally
+        {
+            a.Free();
+        }
     }
 
     static void Check(bool ok, string what)
