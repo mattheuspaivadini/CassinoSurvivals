@@ -68,10 +68,10 @@ public class WeaponInstance
         return true;
     }
 
-    /// <summary>M4 Incendiária: contabiliza acerto em alvo em chamas e retorna true exatamente a cada 4º acerto.</summary>
+    /// <summary>Rajada de Fogo: contabiliza acerto em alvo em chamas e retorna true exatamente a cada 4º acerto.</summary>
     public bool RegisterM4BurnHit()
     {
-        if (Evolution != WeaponEvolutionId.M4Incendiaria) return false;
+        if (Evolution != WeaponEvolutionId.RajadaDeFogo) return false;
         M4BurnHitCounter++;
         if (M4BurnHitCounter < WeaponEvolutionCatalog.M4IncendiaryHitsRequired) return false;
         M4BurnHitCounter = 0;

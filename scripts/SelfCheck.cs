@@ -2527,29 +2527,32 @@ public static class SelfCheck
               WeaponEvolutionCatalog.FortuneDrumMaxRicochetsPerBullet == 1,
             "Tambor da Fortuna: ricochete 5,0u, 75% dano e máx 1× por bala");
 
-        // 4.3 Canhão Royal Flush: 4,5u e 35% do dano total em 1 única onda.
+        // 4.3 Cano Duplo: 4,5u e 35% do dano total em 1 única onda.
         Check(Near(WeaponEvolutionCatalog.RoyalFlushWaveRangeUnits, 4.5f) &&
-              Near(WeaponEvolutionCatalog.RoyalFlushWaveDamageFraction, 0.35f),
-            "Canhão Royal Flush: 1 onda de 4,5u com 35% do dano total");
+              Near(WeaponEvolutionCatalog.RoyalFlushWaveDamageFraction, 0.35f) &&
+              WeaponEvolutionCatalog.GetName(WeaponEvolutionId.CanoDuplo) == "Cano Duplo",
+            "Cano Duplo: 1 onda de 4,5u com 35% do dano total");
 
-        // 4.4 M4 Incendiária: dispara exatamente a cada 4º acerto em alvo queimando e consome burn restante.
-        var evoM4 = new WeaponInstance(m4, 5, 0, WeaponEvolutionId.M4Incendiaria);
-        Check(!evoM4.RegisterM4BurnHit() && !evoM4.RegisterM4BurnHit() && !evoM4.RegisterM4BurnHit() && evoM4.RegisterM4BurnHit(),
-            "M4 Incendiária: detona exatamente no 4º acerto em alvo em chamas");
+        // 4.4 Rajada de Fogo: dispara exatamente a cada 4º acerto em alvo queimando e consome burn restante.
+        var evoM4 = new WeaponInstance(m4, 5, 0, WeaponEvolutionId.RajadaDeFogo);
+        Check(evoM4.DisplayName == "Rajada de Fogo" &&
+              !evoM4.RegisterM4BurnHit() && !evoM4.RegisterM4BurnHit() && !evoM4.RegisterM4BurnHit() && evoM4.RegisterM4BurnHit(),
+            "Rajada de Fogo: detona exatamente no 4º acerto em alvo em chamas");
         Check(evoM4.M4BurnHitCounter == 0 && Near(WeaponEvolutionCatalog.M4IncendiaryDetonationRadiusUnits, 1.6f),
-            "M4 Incendiária: zera contador após detonação em 1,6u");
+            "Rajada de Fogo: zera contador após detonação em 1,6u");
         var burnTest = new PassiveRules.BurnState();
         burnTest.Apply(100f);
         float drainedBurn = burnTest.ConsumeRemaining();
-        Check(Near(drainedBurn, 25f) && !burnTest.IsActive, "M4 Incendiária: ConsumeRemaining drena todo o burn restante");
+        Check(Near(drainedBurn, 25f) && !burnTest.IsActive, "Rajada de Fogo: ConsumeRemaining drena todo o burn restante");
 
-        // 4.5 AK Pesada: +1 perfuração nativa (100% no 2º alvo) e +40% força de empurrão.
-        Check(WeaponEvolutionCatalog.HeavyAkExtraNativePierce == 1 &&
+        // 4.5 Tiro Pesado: +1 perfuração nativa (100% no 2º alvo) e +40% força de empurrão.
+        Check(WeaponEvolutionCatalog.GetName(WeaponEvolutionId.TiroPesado) == "Tiro Pesado" &&
+              WeaponEvolutionCatalog.HeavyAkExtraNativePierce == 1 &&
               Near(PassiveRules.PierceDamageMultiplier(1, ak47.PierceCount + WeaponEvolutionCatalog.HeavyAkExtraNativePierce), 1f) &&
               Near(WeaponEvolutionCatalog.HeavyAkKnockbackMultiplier, 1.40f),
-            "AK Pesada: +1 perfuração nativa e +40% empurrão");
+            "Tiro Pesado: +1 perfuração nativa e +40% empurrão");
 
-        // 4.6 Criometralhadora e 4.7 Rifle de Precisão VIP em instâncias reais de Enemy (comum + Boss).
+        // 4.6 Criometralhadora e 4.7 Bala Marcada em instâncias reais de Enemy (comum + Boss).
         var enemyPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/Enemy.tscn");
         var mobNode = enemyPacked.Instantiate<Enemy>();
         var bossNode = enemyPacked.Instantiate<Enemy>();
@@ -2574,15 +2577,15 @@ public static class SelfCheck
             Check(!mobNode.IsFreezeImmune && !mobNode.ApplyCryoHit() && mobNode.CryoStacks == 1,
                 "Criometralhadora: após 3,0s volta a acumular cargas normalmente");
 
-            // Rifle de Precisão VIP: 1º acerto 100%, marca +20% por 4,0s sem empilhar.
+            // Bala Marcada: 1º acerto 100%, marca +20% por 4,0s sem empilhar.
             float dmgBeforeMark = mobNode.TakeDamage(100f);
-            Check(Near(dmgBeforeMark, 100f) && !mobNode.IsHouseMarked, "Rifle VIP: 1º acerto não se auto-buffa");
+            Check(Near(dmgBeforeMark, 100f) && !mobNode.IsHouseMarked, "Bala Marcada: 1º acerto não se auto-buffa");
             mobNode.ApplyHouseMark();
             mobNode.ApplyHouseMark(); // renovar não empilha
             float dmgMarked = mobNode.TakeDamage(100f);
-            Check(mobNode.IsHouseMarked && Near(dmgMarked, 120f), "Rifle VIP: marca Alvo da Casa aplica exatamente +20% sem empilhar");
+            Check(mobNode.IsHouseMarked && Near(dmgMarked, 120f), "Bala Marcada: marca Alvo da Casa aplica exatamente +20% sem empilhar");
             mobNode.TickEvolutionTimers(4.05f);
-            Check(!mobNode.IsHouseMarked && Near(mobNode.TakeDamage(100f), 100f), "Rifle VIP: marca expira após 4,0s");
+            Check(!mobNode.IsHouseMarked && Near(mobNode.TakeDamage(100f), 100f), "Bala Marcada: marca expira após 4,0s");
 
             // Boss: nunca congela (-20% lentidão) e respeita invulnerabilidade na Trava mesmo marcado.
             var rainhaData = EnemySandboxRules.BuildBossData(BossKind.Rainha, out _);
@@ -2596,7 +2599,7 @@ public static class SelfCheck
             bossNode.ApplyHouseMark();
             var brain = bossNode.Brain as BossBrain;
             Check(brain != null && brain.DebugForceNextLock() && Near(bossNode.TakeDamage(100f), 0f),
-                "Rifle VIP: alvo marcado respeita invulnerabilidade da Trava de Fase do Boss");
+                "Bala Marcada: alvo marcado respeita invulnerabilidade da Trava de Fase do Boss");
         }
         finally
         {
@@ -2604,18 +2607,19 @@ public static class SelfCheck
             bossNode.Free();
         }
 
-        // 4.8 Sniper Laser: -15% por alvo atravessado com piso exato em 40%.
-        Check(Near(WeaponEvolutionCatalog.SniperLaserDamageMultiplier(0), 1.00f) &&
-              Near(WeaponEvolutionCatalog.SniperLaserDamageMultiplier(1), 0.85f) &&
-              Near(WeaponEvolutionCatalog.SniperLaserDamageMultiplier(2), 0.70f) &&
-              Near(WeaponEvolutionCatalog.SniperLaserDamageMultiplier(3), 0.55f) &&
-              Near(WeaponEvolutionCatalog.SniperLaserDamageMultiplier(4), 0.40f) &&
-              Near(WeaponEvolutionCatalog.SniperLaserDamageMultiplier(8), 0.40f),
-            "Sniper Laser: decaimento -15%/alvo com piso fixo em 40%");
+        // 4.8 Mira Laser: -15% por alvo atravessado com piso exato em 40%.
+        Check(WeaponEvolutionCatalog.GetName(WeaponEvolutionId.MiraLaser) == "Mira Laser" &&
+              Near(WeaponEvolutionCatalog.MiraLaserDamageMultiplier(0), 1.00f) &&
+              Near(WeaponEvolutionCatalog.MiraLaserDamageMultiplier(1), 0.85f) &&
+              Near(WeaponEvolutionCatalog.MiraLaserDamageMultiplier(2), 0.70f) &&
+              Near(WeaponEvolutionCatalog.MiraLaserDamageMultiplier(3), 0.55f) &&
+              Near(WeaponEvolutionCatalog.MiraLaserDamageMultiplier(4), 0.40f) &&
+              Near(WeaponEvolutionCatalog.MiraLaserDamageMultiplier(8), 0.40f),
+            "Mira Laser: decaimento -15%/alvo com piso fixo em 40%");
 
         // 5. Sala de Descanso: selos EVOLUI / SINERGIA ATIVA e peso +25% na Roleta.
         RunState.Reset();
-        var equippedList = new[] { new WeaponInstance(pistola, 3, 0), new WeaponInstance(sniper, 5, 1, WeaponEvolutionId.SniperLaser) };
+        var equippedList = new[] { new WeaponInstance(pistola, 3, 0), new WeaponInstance(sniper, 5, 1, WeaponEvolutionId.MiraLaser) };
         Check(WeaponEvolutionCatalog.FindEvolvableWeaponLabelForPassive(Passive.SaqueRapido, equippedList) == "Pistola",
             "Roleta: selo EVOLUI identifica arma equipada não evoluída");
         Check(Near(WeaponEvolutionCatalog.RouletteWeightFor(Passive.SaqueRapido, equippedList), 1.25f),
@@ -2667,9 +2671,9 @@ public static class SelfCheck
                 "Sandbox: SandboxEvolveSelected evolui arma na mão em 1 clique");
 
             // Evoluir arma que não está em nenhum dos 2 slots (substitui slot selecionado já em Nv 5 evoluída).
-            Check(sbWs.SandboxEvolveWeapon(rifle, out var rSpec) && rSpec.Id == WeaponEvolutionId.RifleDePrecisaoVip &&
+            Check(sbWs.SandboxEvolveWeapon(rifle, out var rSpec) && rSpec.Id == WeaponEvolutionId.BalaMarcada &&
                   sbWs.Weapons[0].Data == rifle && sbWs.Weapons[0].Level == 5 &&
-                  sbWs.Weapons[0].Evolution == WeaponEvolutionId.RifleDePrecisaoVip &&
+                  sbWs.Weapons[0].Evolution == WeaponEvolutionId.BalaMarcada &&
                   sbWs.Weapons[1].Evolution == WeaponEvolutionId.Criometralhadora,
                 "Sandbox: evoluir arma fora dos 2 slots equipa já no Nv 5 evoluída preservando o outro slot");
             Check(sandboxEvents == 3, $"Sandbox: todos os 3 eventos disparados com fromSandbox=true (atual={sandboxEvents})");
@@ -2701,7 +2705,7 @@ public static class SelfCheck
                   !evoSummary.Contains("DIAMANTE", StringComparison.OrdinalIgnoreCase),
                 "UI de evolução: sem menções textuais a OURO ou DIAMANTE");
 
-            // Feedback de dano antes da morte (inimigos com e sem animação "death") + Sniper Laser forceFlash.
+            // Feedback de dano antes da morte (inimigos com e sem animação "death") + Mira Laser forceFlash.
             var enemyScene2 = Godot.GD.Load<Godot.PackedScene>("res://scenes/Enemy.tscn");
             var spadasData = EnemyCatalog.Load(EnemyKind.CartaEspadas);
             var fichaData2 = EnemyCatalog.Load(EnemyKind.Ficha);
@@ -2716,7 +2720,7 @@ public static class SelfCheck
                     mobAlive.Init(spadasData, 10f);
                     mobAlive.TakeDamage(10f, forceFlash: true);
                     Check(!mobAlive.IsDead && mobAlive.IsDamageFlashActive,
-                        "Feedback de dano: acerto (incl. Sniper Laser) ativa flash vermelho imediato");
+                        "Feedback de dano: acerto (incl. Mira Laser) ativa flash vermelho imediato");
 
                     mobAlive.TakeDamage(99999f, forceFlash: true);
                     Check(mobAlive.IsDead && mobAlive.IsDeathFlashActive,

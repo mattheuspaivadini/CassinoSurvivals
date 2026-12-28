@@ -605,10 +605,10 @@ public partial class WeaponSystem : Node
         float critChance = (hasCritSource ? PassiveRules.CritChance : 0f) + RunState.DrinkCritChance;
         float extraBonus = RunState.WeaponDamageBonus(w.SlotIndex) + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
 
-        // 8. Sniper Laser: feixe instantâneo hitscan atravessando inimigos até o primeiro sólido (-15%/alvo, piso 40%).
-        if (evo == WeaponEvolutionId.SniperLaser)
+        // 8. Mira Laser: feixe instantâneo hitscan atravessando inimigos até o primeiro sólido (-15%/alvo, piso 40%).
+        if (evo == WeaponEvolutionId.MiraLaser)
         {
-            FireSniperLaser(w, player.GlobalPosition, muzzleBlocked ? player.GlobalPosition : muzzle, baseDir, critChance, extraBonus);
+            FireMiraLaser(w, player.GlobalPosition, muzzleBlocked ? player.GlobalPosition : muzzle, baseDir, critChance, extraBonus);
             PlayFireSound(d);
             return;
         }
@@ -616,7 +616,7 @@ public partial class WeaponSystem : Node
         if (ProjectileScene == null) return;
 
         bool isTwinPistols = evo == WeaponEvolutionId.PistolasGemeas;
-        bool isHeavyAk = evo == WeaponEvolutionId.AkPesada;
+        bool isHeavyAk = evo == WeaponEvolutionId.TiroPesado;
         int n = isTwinPistols ? WeaponEvolutionCatalog.TwinPistolsProjectileCount : Mathf.Max(1, d.ProjectilesPerShot);
         int nativePierce = d.PierceCount + (isHeavyAk ? WeaponEvolutionCatalog.HeavyAkExtraNativePierce : 0);
         int pierce = nativePierce + PassiveRules.ExtraPierce(RunState.Has(Passive.CalibrePesado));
@@ -681,8 +681,8 @@ public partial class WeaponSystem : Node
                 projectileScene: ricochets > 0 ? ProjectileScene : null);
         }
 
-        // 3. Canhão Royal Flush: 1 única onda explosiva frontal em cone (4,5u, 35% do dano total do disparo).
-        if (evo == WeaponEvolutionId.CanhaoRoyalFlush)
+        // 3. Cano Duplo: 1 única onda explosiva frontal em cone (4,5u, 35% do dano total do disparo).
+        if (evo == WeaponEvolutionId.CanoDuplo)
         {
             float totalShotBaseDamage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, 1f) * n;
             FireRoyalFlushWave(player.GlobalPosition, muzzleBlocked ? player.GlobalPosition : muzzle, baseDir, totalShotBaseDamage);
@@ -735,7 +735,7 @@ public partial class WeaponSystem : Node
         }
     }
 
-    void FireSniperLaser(WeaponInstance w, Vector2 origin, Vector2 visualOrigin, Vector2 baseDir, float critChance, float extraBonus)
+    void FireMiraLaser(WeaponInstance w, Vector2 origin, Vector2 visualOrigin, Vector2 baseDir, float critChance, float extraBonus)
     {
         var d = w.Data;
         bool isCrit = critChance > 0f && RunState.Rng.NextDouble() < critChance;
@@ -757,7 +757,7 @@ public partial class WeaponSystem : Node
         {
             if (enemy == null || !IsInstanceValid(enemy) || enemy.ActiveIndex < 0 || enemy.IsDead) continue;
             Vector2 closest = Geometry2D.GetClosestPointToSegment(enemy.GlobalPosition, origin, beamEnd);
-            float reach = WeaponEvolutionCatalog.SniperLaserBeamHalfWidthPx + enemy.Radius;
+            float reach = WeaponEvolutionCatalog.MiraLaserBeamHalfWidthPx + enemy.Radius;
             if ((enemy.GlobalPosition - closest).LengthSquared() > reach * reach) continue;
             if (arena != null && arena.IsSolid(closest)) continue;
             hits.Add((enemy, (closest - origin).LengthSquared()));
@@ -771,7 +771,7 @@ public partial class WeaponSystem : Node
             var enemy = hits[i].Enemy;
             if (!IsInstanceValid(enemy) || enemy.IsDead) continue;
 
-            float dmg = baseShotDamage * WeaponEvolutionCatalog.SniperLaserDamageMultiplier(hitOrder++);
+            float dmg = baseShotDamage * WeaponEvolutionCatalog.MiraLaserDamageMultiplier(hitOrder++);
             Vector2 hitPos = enemy.GlobalPosition;
             float applied = enemy.TakeDamage(dmg, isCrit: isCrit, forceFlash: true);
             if (applied <= 0f) continue;

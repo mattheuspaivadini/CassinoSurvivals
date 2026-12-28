@@ -296,7 +296,7 @@ public partial class PrestigeCardOverlay : Control
 }
 
 /// <summary>
-/// Efeitos visuais leves em código para evoluções de armas (Canhão Royal Flush e Sniper Laser).
+/// Efeitos visuais leves em código para evoluções de armas (Cano Duplo e Mira Laser).
 /// Auto-removem via QueueFree() ao fim da animação, sem depender de assets externos.
 /// </summary>
 public static partial class EvolutionFx

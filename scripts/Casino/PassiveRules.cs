@@ -122,7 +122,7 @@ public static class PassiveRules
             tickTimer = 0f;
         }
 
-        /// <summary>Consome e devolve todo o saldo restante de queimadura (M4 Incendiária).</summary>
+        /// <summary>Consome e devolve todo o saldo restante de queimadura (Rajada de Fogo).</summary>
         public float ConsumeRemaining()
         {
             float remaining = RemainingDamage;

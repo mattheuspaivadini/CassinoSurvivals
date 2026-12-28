@@ -191,8 +191,8 @@ public partial class Projectile : Node2D
                 var enemy = segmentHits[i].Enemy;
                 if (!IsInstanceValid(enemy) || enemy.ActiveIndex < 0 || enemy.IsDead) continue;
 
-                // Captura estado de queimadura antes de TakeDamage caso o 4º tiro da M4 Incendiária mate o alvo.
-                bool wasBurningBeforeHit = sourceEvolution == WeaponEvolutionId.M4Incendiaria && enemy.IsBurning;
+                // Captura estado de queimadura antes de TakeDamage caso o 4º tiro da Rajada de Fogo mate o alvo.
+                bool wasBurningBeforeHit = sourceEvolution == WeaponEvolutionId.RajadaDeFogo && enemy.IsBurning;
                 float burnBeforeHit = wasBurningBeforeHit ? enemy.BurnRemainingDamage : 0f;
                 Vector2 hitPos = enemy.GlobalPosition;
 
@@ -218,11 +218,11 @@ public partial class Projectile : Node2D
                     if (enemyAlive)
                     {
                         if (RunState.Has(Passive.GeloNoCopo)) enemy.ApplySlow();
-                        if (RunState.Has(Passive.MaoQuente) || sourceEvolution == WeaponEvolutionId.M4Incendiaria)
+                        if (RunState.Has(Passive.MaoQuente) || sourceEvolution == WeaponEvolutionId.RajadaDeFogo)
                             enemy.ApplyBurn(applied);
 
-                        // AK Pesada: empurrão +40% respeitando cooldown de 0,25s (sem duplicar com All-In).
-                        if (sourceEvolution == WeaponEvolutionId.AkPesada)
+                        // Tiro Pesado: empurrão +40% respeitando cooldown de 0,25s (sem duplicar com All-In).
+                        if (sourceEvolution == WeaponEvolutionId.TiroPesado)
                             enemy.ApplyAllInKnockback(hitDir, PassiveRules.AllInKnockbackSpeedPx * WeaponEvolutionCatalog.HeavyAkKnockbackMultiplier);
                         else if (RunState.Has(Passive.AllIn))
                             enemy.ApplyAllInKnockback(hitDir);
@@ -231,12 +231,12 @@ public partial class Projectile : Node2D
                         if (sourceEvolution == WeaponEvolutionId.Criometralhadora)
                             enemy.ApplyCryoHit();
 
-                        // Rifle de Precisão VIP: marca Alvo da Casa (4s, +20% dano recebido, sem empilhar).
-                        if (sourceEvolution == WeaponEvolutionId.RifleDePrecisaoVip)
+                        // Bala Marcada: marca Alvo da Casa (4s, +20% dano recebido, sem empilhar).
+                        if (sourceEvolution == WeaponEvolutionId.BalaMarcada)
                             enemy.ApplyHouseMark();
                     }
 
-                    // M4 Incendiária: a cada 4º disparo que acerta um alvo em chamas, detona a queimadura restante em 1,6u.
+                    // Rajada de Fogo: a cada 4º disparo que acerta um alvo em chamas, detona a queimadura restante em 1,6u.
                     if (wasBurningBeforeHit && sourceWeapon != null && sourceWeapon.RegisterM4BurnHit())
                     {
                         float detonateDamage = enemyAlive ? enemy.ConsumeBurnRemaining() : burnBeforeHit;

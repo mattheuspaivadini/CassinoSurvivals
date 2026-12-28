@@ -8,12 +8,12 @@ public enum WeaponEvolutionId
     None = 0,
     PistolasGemeas = 1,
     TamborDaFortuna = 2,
-    CanhaoRoyalFlush = 3,
-    M4Incendiaria = 4,
-    AkPesada = 5,
+    CanoDuplo = 3,
+    RajadaDeFogo = 4,
+    TiroPesado = 5,
     Criometralhadora = 6,
-    RifleDePrecisaoVip = 7,
-    SniperLaser = 8,
+    BalaMarcada = 7,
+    MiraLaser = 8,
 }
 
 /// <summary>Especificação imutável de uma receita de evolução de arma.</summary>
@@ -123,16 +123,16 @@ public static class WeaponEvolutionCatalog
     public const float FortuneDrumRicochetDamageMultiplier = 0.75f;
     public const int FortuneDrumMaxRicochetsPerBullet = 1;
 
-    // 3. Canhão Royal Flush (Escopeta + Efeito Dominó)
+    // 3. Cano Duplo (Escopeta + Efeito Dominó)
     public const float RoyalFlushWaveRangeUnits = 4.5f;
     public const float RoyalFlushWaveDamageFraction = 0.35f; // 35% do dano total do disparo em 1 única onda
     public const float RoyalFlushWaveHalfAngleDeg = 28f;
 
-    // 4. M4 Incendiária (M4 + Mão Quente)
+    // 4. Rajada de Fogo (M4 + Mão Quente)
     public const int M4IncendiaryHitsRequired = 4;
     public const float M4IncendiaryDetonationRadiusUnits = 1.6f;
 
-    // 5. AK Pesada (AK-47 + All-In)
+    // 5. Tiro Pesado (AK-47 + All-In)
     public const int HeavyAkExtraNativePierce = 1;
     public const float HeavyAkKnockbackMultiplier = 1.40f; // +40% força de empurrão (cd 0,25s)
     public const float HeavyAkProjectileScaleMultiplier = 1.35f;
@@ -143,14 +143,14 @@ public static class WeaponEvolutionCatalog
     public const float CryoFreezeImmunityDuration = 3.0f;
     public const float CryoBossSlowMultiplier = 0.80f; // -20% lentidão reforçada em Bosses (nunca congelam)
 
-    // 7. Rifle de Precisão VIP (Rifle de Caça + Sangue Frio)
+    // 7. Bala Marcada (Rifle de Caça + Sangue Frio)
     public const float VipRifleMarkDuration = 4.0f;
     public const float VipRifleMarkDamageMultiplier = 1.20f; // +20% dano recebido (sem empilhar)
 
-    // 8. Sniper Laser (Sniper + Calibre Pesado)
-    public const float SniperLaserDecayPerTarget = 0.15f;
-    public const float SniperLaserMinDamageMultiplier = 0.40f;
-    public const float SniperLaserBeamHalfWidthPx = 10f;
+    // 8. Mira Laser (Sniper + Calibre Pesado)
+    public const float MiraLaserDecayPerTarget = 0.15f;
+    public const float MiraLaserMinDamageMultiplier = 0.40f;
+    public const float MiraLaserBeamHalfWidthPx = 10f;
 
     static readonly WeaponEvolutionSpec[] Specs =
     {
@@ -169,25 +169,25 @@ public static class WeaponEvolutionCatalog
             "Tambor da Fortuna",
             DiamondColor),
         new WeaponEvolutionSpec(
-            WeaponEvolutionId.CanhaoRoyalFlush,
+            WeaponEvolutionId.CanoDuplo,
             "res://resources/weapons/EscopetaRoyalFlush.tres",
             "Escopeta",
             Passive.EfeitoDomino,
-            "Canhão Royal Flush",
+            "Cano Duplo",
             DiamondColor),
         new WeaponEvolutionSpec(
-            WeaponEvolutionId.M4Incendiaria,
+            WeaponEvolutionId.RajadaDeFogo,
             "res://resources/weapons/M4Tatica.tres",
             "M4",
             Passive.MaoQuente,
-            "M4 Incendiária",
+            "Rajada de Fogo",
             DiamondColor),
         new WeaponEvolutionSpec(
-            WeaponEvolutionId.AkPesada,
+            WeaponEvolutionId.TiroPesado,
             "res://resources/weapons/AK47Cassino.tres",
             "AK-47",
             Passive.AllIn,
-            "AK Pesada",
+            "Tiro Pesado",
             DiamondColor),
         new WeaponEvolutionSpec(
             WeaponEvolutionId.Criometralhadora,
@@ -197,18 +197,18 @@ public static class WeaponEvolutionCatalog
             "Criometralhadora",
             DiamondColor),
         new WeaponEvolutionSpec(
-            WeaponEvolutionId.RifleDePrecisaoVip,
+            WeaponEvolutionId.BalaMarcada,
             "res://resources/weapons/LancaDados.tres",
             "Rifle de Caça",
             Passive.SangueFrio,
-            "Rifle de Precisão VIP",
+            "Bala Marcada",
             DiamondColor),
         new WeaponEvolutionSpec(
-            WeaponEvolutionId.SniperLaser,
+            WeaponEvolutionId.MiraLaser,
             "res://resources/weapons/SniperVip.tres",
             "Sniper",
             Passive.CalibrePesado,
-            "Sniper Laser",
+            "Mira Laser",
             DiamondColor),
     };
 
@@ -271,18 +271,18 @@ public static class WeaponEvolutionCatalog
 
     static WeaponEvolutionId ResolveByName(string name)
     {
-        if (name.Contains("sniper", StringComparison.OrdinalIgnoreCase)) return WeaponEvolutionId.SniperLaser;
+        if (name.Contains("sniper", StringComparison.OrdinalIgnoreCase)) return WeaponEvolutionId.MiraLaser;
         if (name.Contains("escopeta", StringComparison.OrdinalIgnoreCase) ||
-            name.Contains("shotgun", StringComparison.OrdinalIgnoreCase)) return WeaponEvolutionId.CanhaoRoyalFlush;
+            name.Contains("shotgun", StringComparison.OrdinalIgnoreCase)) return WeaponEvolutionId.CanoDuplo;
         if (name.Contains("rev", StringComparison.OrdinalIgnoreCase)) return WeaponEvolutionId.TamborDaFortuna;
-        if (name.Contains("m4", StringComparison.OrdinalIgnoreCase)) return WeaponEvolutionId.M4Incendiaria;
-        if (name.Contains("ak", StringComparison.OrdinalIgnoreCase)) return WeaponEvolutionId.AkPesada;
+        if (name.Contains("m4", StringComparison.OrdinalIgnoreCase)) return WeaponEvolutionId.RajadaDeFogo;
+        if (name.Contains("ak", StringComparison.OrdinalIgnoreCase)) return WeaponEvolutionId.TiroPesado;
         if (name.Contains("machine", StringComparison.OrdinalIgnoreCase) ||
             name.Contains("metralhadora", StringComparison.OrdinalIgnoreCase) ||
             name.Contains("smg", StringComparison.OrdinalIgnoreCase) ||
             name.Contains("vice", StringComparison.OrdinalIgnoreCase)) return WeaponEvolutionId.Criometralhadora;
         if (name.Contains("rifle", StringComparison.OrdinalIgnoreCase) ||
-            name.Contains("dados", StringComparison.OrdinalIgnoreCase)) return WeaponEvolutionId.RifleDePrecisaoVip;
+            name.Contains("dados", StringComparison.OrdinalIgnoreCase)) return WeaponEvolutionId.BalaMarcada;
         if (name.Contains("pistola", StringComparison.OrdinalIgnoreCase) ||
             name.Contains("pistol", StringComparison.OrdinalIgnoreCase)) return WeaponEvolutionId.PistolasGemeas;
         return WeaponEvolutionId.None;
@@ -307,9 +307,9 @@ public static class WeaponEvolutionCatalog
         return true;
     }
 
-    /// <summary>Decaimento da Sniper Laser: -15% por alvo atravessado, com piso fixo em 40%.</summary>
-    public static float SniperLaserDamageMultiplier(int hitIndexZeroBased) =>
-        MathF.Max(SniperLaserMinDamageMultiplier, 1f - SniperLaserDecayPerTarget * Math.Max(0, hitIndexZeroBased));
+    /// <summary>Decaimento da Mira Laser: -15% por alvo atravessado, com piso fixo em 40%.</summary>
+    public static float MiraLaserDamageMultiplier(int hitIndexZeroBased) =>
+        MathF.Max(MiraLaserMinDamageMultiplier, 1f - MiraLaserDecayPerTarget * Math.Max(0, hitIndexZeroBased));
 
     /// <summary>
     /// Retorna o(s) nome(s) da(s) arma(s) equipada(s) (ainda não evoluída(s)) que evoluem com a passiva dada,

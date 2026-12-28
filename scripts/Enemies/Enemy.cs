@@ -478,7 +478,7 @@ public partial class Enemy : RigidBody2D
         RedrawVisuals();
     }
 
-    /// <summary>M4 Incendiária: consome toda a queimadura restante do alvo para detonação em área.</summary>
+    /// <summary>Rajada de Fogo: consome toda a queimadura restante do alvo para detonação em área.</summary>
     public float ConsumeBurnRemaining()
     {
         float remaining = burn.ConsumeRemaining();
@@ -523,7 +523,7 @@ public partial class Enemy : RigidBody2D
         return true;
     }
 
-    /// <summary>Rifle de Precisão VIP: aplica/renova a marca Alvo da Casa (4,0s, +20% dano recebido, sem empilhar).</summary>
+    /// <summary>Bala Marcada: aplica/renova a marca Alvo da Casa (4,0s, +20% dano recebido, sem empilhar).</summary>
     public void ApplyHouseMark(float duration = WeaponEvolutionCatalog.VipRifleMarkDuration)
     {
         if (dead) return;
