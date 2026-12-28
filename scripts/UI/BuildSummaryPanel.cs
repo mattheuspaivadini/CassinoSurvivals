@@ -10,6 +10,8 @@ using Godot;
 public partial class BuildSummaryPanel : PanelContainer
 {
     VBoxContainer contentCol;
+    string lastStateKey;
+    readonly List<PrestigeCardOverlay> activeOverlays = new();
 
     public BuildSummaryPanel()
     {
@@ -47,8 +49,27 @@ public partial class BuildSummaryPanel : PanelContainer
         IReadOnlyList<WeaponInstance> weapons = ws != null && IsInstanceValid(ws) ? ws.Weapons : null;
         bool hardcore = gm?.IsHardcoreMode == true;
 
+        string stateKey = ComputeStateKey(weapons, hardcore);
+        if (stateKey == lastStateKey && contentCol.GetChildCount() > 0)
+        {
+            foreach (var ov in activeOverlays)
+            {
+                if (IsInstanceValid(ov))
+                {
+                    ov.SyncParentStyleNow();
+                    ov.QueueRedraw();
+                }
+            }
+            return;
+        }
+        lastStateKey = stateKey;
+        activeOverlays.Clear();
+
         foreach (Node child in contentCol.GetChildren())
+        {
+            contentCol.RemoveChild(child);
             child.QueueFree();
+        }
 
         // 1. Armas equipadas com ícone real + estatísticas
         contentCol.AddChild(CasinoUiTheme.MakeSectionHeader("ARMAS EQUIPADAS", CasinoUiTheme.Gold, 16));
@@ -133,11 +154,36 @@ public partial class BuildSummaryPanel : PanelContainer
         }
     }
 
-    static PanelContainer MakeWeaponCard(int slot, WeaponInstance w)
+    PanelContainer MakeWeaponCard(int slot, WeaponInstance w)
     {
+        bool golden = w.IsGolden;
+        bool evolved = w.IsEvolved;
         var card = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-        Color border = w.IsGolden ? CasinoUiTheme.Gold : CasinoUiTheme.Cyan;
-        CasinoUiTheme.StyleCard(card, border, CasinoUiTheme.CardBg, padH: 12, padV: 8, radius: 10);
+        Color border = (golden && evolved)
+            ? WeaponEvolutionCatalog.DiamondGoldColor
+            : evolved
+                ? WeaponEvolutionCatalog.DiamondColor
+                : golden
+                    ? CasinoUiTheme.Gold
+                    : CasinoUiTheme.Cyan;
+        Color bg = (golden && evolved)
+            ? WeaponEvolutionCatalog.DiamondGoldBgMid
+            : evolved
+                ? WeaponEvolutionCatalog.DiamondDarkBg
+                : golden
+                    ? WeaponEvolutionCatalog.GoldDarkBg
+                    : CasinoUiTheme.CardBg;
+        CasinoUiTheme.StyleCard(card, border, bg, padH: 12, padV: 8, radius: 10);
+
+        WeaponPrestigeTier prestige = (golden && evolved)
+            ? WeaponPrestigeTier.DiamondGold
+            : evolved
+                ? WeaponPrestigeTier.Diamond
+                : golden
+                    ? WeaponPrestigeTier.Gold
+                    : WeaponPrestigeTier.None;
+        if (prestige != WeaponPrestigeTier.None)
+            activeOverlays.Add(PrestigeCardOverlay.Attach(card, prestige));
 
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         row.AddThemeConstantOverride("separation", 12);
@@ -164,22 +210,29 @@ public partial class BuildSummaryPanel : PanelContainer
         col.AddThemeConstantOverride("separation", 3);
         row.AddChild(col);
 
-        string tag = w.IsGolden ? "  ★ DOURADA" : string.Empty;
+        string tag = (golden && evolved)
+            ? "  ★◆ EVOLUÍDA"
+            : evolved
+                ? "  ◆ EVOLUÍDA"
+                : golden
+                    ? "  ★ DOURADA"
+                    : string.Empty;
         var title = new Label
         {
-            Text = $"[{slot}] {w.Data.WeaponName}  ·  Nv {w.Level}/{WeaponInstance.MaxLevel}{tag}",
+            Text = $"[{slot}] {w.DisplayName}  ·  Nv {w.Level}/{WeaponInstance.MaxLevel}{tag}",
             MouseFilter = MouseFilterEnum.Ignore,
         };
         title.AddThemeFontSizeOverride("font_size", 16);
         title.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
-        title.AddThemeColorOverride("font_color", w.IsGolden ? CasinoUiTheme.GoldBright : CasinoUiTheme.TextPrimary);
+        title.AddThemeColorOverride("font_color",
+            evolved ? WeaponEvolutionCatalog.DiamondBright : (golden ? CasinoUiTheme.GoldBright : CasinoUiTheme.TextPrimary));
         CasinoUiTheme.ApplyOutline(title, 3, shadow: false);
         col.AddChild(title);
 
-        float shotDmg = w.Data.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, RunState.WeaponDamageBonus(w.SlotIndex), 1f);
+        var (projCount, shotDmg) = EffectiveDisplayDamage(w);
         float rate = 1f / Mathf.Max(0.01f, w.Data.FireIntervalAt(w.Level) / RunState.FireRateMultiplier);
-        float reload = w.Data.ReloadTime(w.Level) * RunState.WeaponReloadMultiplier(w.SlotIndex);
-        string dmgStr = w.Data.ProjectilesPerShot > 1 ? $"{w.Data.ProjectilesPerShot}×{shotDmg:0.#}" : $"{shotDmg:0.#}";
+        float reload = w.EffectiveReloadTime();
+        string dmgStr = projCount > 1 ? $"{projCount}×{shotDmg:0.#}" : $"{shotDmg:0.#}";
 
         var stats = new Label
         {
@@ -247,6 +300,79 @@ public partial class BuildSummaryPanel : PanelContainer
         return lbl;
     }
 
+    static (int Projectiles, float PerProjectileDamage) EffectiveDisplayDamage(WeaponInstance w)
+    {
+        float dmg = w.Data.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, RunState.WeaponDamageBonus(w.SlotIndex), 1f);
+        if (w.Evolution == WeaponEvolutionId.PistolasGemeas)
+            return (WeaponEvolutionCatalog.TwinPistolsProjectileCount, dmg * WeaponEvolutionCatalog.TwinPistolsDamageMultiplier);
+        return (Mathf.Max(1, w.Data.ProjectilesPerShot), dmg);
+    }
+
+    /// <summary>Chave leve do estado visível do painel para evitar reconstruir cards a cada 80ms enquanto [Tab] está pressionado.</summary>
+    static string ComputeStateKey(IReadOnlyList<WeaponInstance> weapons, bool hardcore)
+    {
+        var sb = new StringBuilder(256);
+        if (weapons != null)
+        {
+            int shown = Mathf.Min(weapons.Count, WeaponSystem.MaxSlots);
+            sb.Append('W').Append(shown);
+            for (int i = 0; i < shown; i++)
+            {
+                var w = weapons[i];
+                if (w?.Data == null) { sb.Append("|null"); continue; }
+                var (projCount, shotDmg) = EffectiveDisplayDamage(w);
+                float rate = 1f / Mathf.Max(0.01f, w.Data.FireIntervalAt(w.Level) / RunState.FireRateMultiplier);
+                float reload = w.EffectiveReloadTime();
+                sb.Append('|').Append(w.Data.ResourcePath)
+                    .Append(':').Append(w.DisplayName)
+                    .Append(':').Append(w.Level)
+                    .Append(':').Append((int)w.Evolution)
+                    .Append(':').Append(w.SlotIndex)
+                    .Append(':').Append(w.MagazineSize)
+                    .Append(':').Append(projCount)
+                    .Append(':').Append(Mathf.RoundToInt(shotDmg * 10f))
+                    .Append(':').Append(Mathf.RoundToInt(rate * 10f))
+                    .Append(':').Append(Mathf.RoundToInt(reload * 100f));
+            }
+        }
+        else
+        {
+            sb.Append("W0");
+        }
+
+        sb.Append("|S")
+            .Append(Mathf.RoundToInt(RunState.Bonus(UpgradeStat.MaxHp) * 100f)).Append(',')
+            .Append(Mathf.RoundToInt((RunState.MoveSpeedMultiplier - 1f) * 100f)).Append(',')
+            .Append(Mathf.RoundToInt(RunState.Bonus(UpgradeStat.DashCooldown) * 100f)).Append(',')
+            .Append(Mathf.RoundToInt(RunState.Bonus(UpgradeStat.Damage) * 100f)).Append(',')
+            .Append(Mathf.RoundToInt(RunState.Bonus(UpgradeStat.Magazine) * 100f)).Append(',')
+            .Append(Mathf.RoundToInt(RunState.Bonus(UpgradeStat.Reload) * 100f));
+
+        sb.Append("|D");
+        for (int i = 0; i < DrinkRules.Count; i++)
+        {
+            var d = (DrinkType)i;
+            if (!RunState.IsActive(d)) continue;
+            sb.Append(i).Append(':').Append(Mathf.CeilToInt(RunState.TimeLeft(d))).Append(',');
+        }
+
+        sb.Append(hardcore ? "|H1" : "|H0");
+        if (!hardcore)
+        {
+            sb.Append(':').Append(MetaProgress.Level(MetaProgress.Upgrade.Vigor))
+                .Append(':').Append(MetaProgress.Level(MetaProgress.Upgrade.Arsenal))
+                .Append(':').Append(MetaProgress.Level(MetaProgress.Upgrade.Sorte))
+                .Append(':').Append(MetaProgress.Level(MetaProgress.Upgrade.Barman))
+                .Append(':').Append(MetaProgress.Level(MetaProgress.Upgrade.Imortalidade));
+        }
+
+        sb.Append("|P").Append(RunState.Passives.Count);
+        foreach (var p in RunState.Passives)
+            sb.Append(',').Append((int)p);
+
+        return sb.ToString();
+    }
+
     /// <summary>Formatter puro usado pelos testes automatizados do SelfCheck (#60).</summary>
     public static string FormatSummary(IReadOnlyList<WeaponInstance> weapons, bool hardcore)
     {
@@ -260,14 +386,20 @@ public partial class BuildSummaryPanel : PanelContainer
             {
                 var w = weapons[i];
                 if (w?.Data == null) continue;
-                float shotDmg = w.Data.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, RunState.WeaponDamageBonus(w.SlotIndex), 1f);
+                var (projCount, shotDmg) = EffectiveDisplayDamage(w);
                 float rate = 1f / Mathf.Max(0.01f, w.Data.FireIntervalAt(w.Level) / RunState.FireRateMultiplier);
-                float reload = w.Data.ReloadTime(w.Level) * RunState.WeaponReloadMultiplier(w.SlotIndex);
-                string tag = w.IsGolden ? " [color=#FFD133]★ DOURADA[/color]" : string.Empty;
-                string dmgStr = w.Data.ProjectilesPerShot > 1
-                    ? $"{w.Data.ProjectilesPerShot}×{shotDmg:0.#}"
+                float reload = w.EffectiveReloadTime();
+                string tag = (w.IsGolden && w.IsEvolved)
+                    ? " [color=#FFD133]★◆ EVOLUÍDA[/color]"
+                    : w.IsEvolved
+                        ? " [color=#38D6FF]◆ EVOLUÍDA[/color]"
+                        : w.IsGolden
+                            ? " [color=#FFD133]★ DOURADA[/color]"
+                            : string.Empty;
+                string dmgStr = projCount > 1
+                    ? $"{projCount}×{shotDmg:0.#}"
                     : $"{shotDmg:0.#}";
-                sb.Append($"• [b]Slot {i + 1}: {w.Data.WeaponName}[/b] (Nv {w.Level}/{WeaponInstance.MaxLevel}){tag}\n");
+                sb.Append($"• [b]Slot {i + 1}: {w.DisplayName}[/b] (Nv {w.Level}/{WeaponInstance.MaxLevel}){tag}\n");
                 sb.Append($"   [color=#B8C6DB]Dano {dmgStr} · Pente {w.MagazineSize} · {rate:0.0}/s · Rec. {reload:0.00}s[/color]\n");
             }
         }

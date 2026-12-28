@@ -133,7 +133,7 @@ public static class CasinoUiTheme
         });
     }
 
-    public static void StyleButton(Button btn, UiTone tone, int fontSize = 24, float minHeight = 52f)
+    public static void StyleButton(Button btn, UiTone tone, int fontSize = 24, float minHeight = 52f, int padH = 18, int padV = 7)
     {
         if (btn == null) return;
         btn.Flat = false;
@@ -143,15 +143,15 @@ public static class CasinoUiTheme
 
         var (bg, hover, pressed, border, textColor) = PaletteFor(tone);
         int radius = (tone == UiTone.Tab || tone == UiTone.TabActive) ? 10 : 12;
-        int bevel = (tone == UiTone.Tab || tone == UiTone.TabActive) ? 4 : 5;
+        int bevel = (tone == UiTone.Tab || tone == UiTone.TabActive) ? 4 : (minHeight <= 30f ? 3 : 5);
 
-        btn.AddThemeStyleboxOverride("normal", MakeBevelBox(bg, border, radius, bevel, padH: 18, padV: 7));
-        btn.AddThemeStyleboxOverride("hover", MakeBevelBox(hover, border.Lightened(0.22f), radius, bevel, padH: 18, padV: 7));
-        btn.AddThemeStyleboxOverride("pressed", MakeBevelBox(pressed, border, radius, 2, padH: 18, padV: 8));
+        btn.AddThemeStyleboxOverride("normal", MakeBevelBox(bg, border, radius, bevel, padH: padH, padV: padV));
+        btn.AddThemeStyleboxOverride("hover", MakeBevelBox(hover, border.Lightened(0.22f), radius, bevel, padH: padH, padV: padV));
+        btn.AddThemeStyleboxOverride("pressed", MakeBevelBox(pressed, border, radius, 2, padH: padH, padV: padV + 1));
         btn.AddThemeStyleboxOverride("disabled", MakeBevelBox(
             new Color(0.11f, 0.08f, 0.16f, 0.78f),
             new Color(0.28f, 0.24f, 0.36f, 0.65f),
-            radius, 3, padH: 18, padV: 7));
+            radius, 3, padH: padH, padV: padV));
 
         btn.AddThemeFontSizeOverride("font_size", fontSize);
         btn.AddThemeFontOverride("font", HeavyFont);

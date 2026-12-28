@@ -11,6 +11,8 @@ public partial class Enemy : RigidBody2D
     public EnemyData Data { get; private set; }
     /// <summary>Raio em pixels.</summary>
     public float Radius { get; private set; }
+    /// <summary>Raio visual real (cobrindo sprites altos como Carta de Paus e Bosses) para arcos sempre visíveis.</summary>
+    public float VisualRadius { get; private set; } = 32f;
 
     /// <summary>Naipes e bosses: decide movimento e ataques. Null = perseguição padrão.</summary>
     public EnemyBrain Brain { get; private set; }
@@ -18,13 +20,30 @@ public partial class Enemy : RigidBody2D
     public float MaxHp { get; private set; }
     public float DamageMultiplier => damageMultiplierUsed;
     public float HpMultiplier => hpMultiplierUsed;
-    /// <summary>Velocidade de movimento (u/s) já com escala da fase e lentidão do Gelo no Copo.</summary>
-    public float MoveSpeed => Data.MoveSpeed * speedMultiplierUsed * (slowTimer > 0f ? PassiveRules.SlowSpeedMultiplierFor(Data.IsBoss) : 1f);
+    /// <summary>Velocidade de movimento (u/s) já com escala da fase e lentidão do Gelo no Copo / Criometralhadora.</summary>
+    public float MoveSpeed => Data.MoveSpeed * speedMultiplierUsed * EffectiveSlowMultiplier();
     float speedMultiplierUsed = 1f;
     public bool IsDead => dead;
-    public bool IsSlowed => slowTimer > 0f;
+    public bool IsDamageFlashActive => flashTimer > 0f;
+    public bool IsDeathFlashActive => dead && (deathPreFlashTimer > 0f || deathFadeTimer > 0f);
+    public bool IsSlowed => slowTimer > 0f || cryoBossSlowTimer > 0f;
     public bool IsBurning => burn.IsActive;
+    public float BurnRemainingDamage => burn.RemainingDamage;
+    public bool IsFrozen => freezeTimer > 0f;
+    public bool IsFreezeImmune => freezeImmunityTimer > 0f;
+    public int CryoStacks => cryoStacks;
+    public bool IsHouseMarked => houseMarkTimer > 0f;
+    public float StatusVisualTime => statusVisualTimer;
+    public bool ContactWarnActive => contactWarnActive;
+    public float ContactWarnAngle => contactWarnAngle;
     public AnimatedSprite2D Sprite => sprite;
+
+    float EffectiveSlowMultiplier()
+    {
+        if (Data != null && Data.IsBoss && cryoBossSlowTimer > 0f)
+            return WeaponEvolutionCatalog.CryoBossSlowMultiplier;
+        return slowTimer > 0f ? PassiveRules.SlowSpeedMultiplierFor(Data != null && Data.IsBoss) : 1f;
+    }
 
     /// <summary>Índice na lista ativa do EnemySpawner (remoção O(1) por swap).</summary>
     public int ActiveIndex = -1;
@@ -46,8 +65,12 @@ public partial class Enemy : RigidBody2D
     Vector2 baseSpriteScale = Vector2.One;
     public float HpBarTopOffset { get; private set; } = 36f;
     string currentAnim, overrideAnim;
-    float hp, hpMultiplierUsed = 1f, damageMultiplierUsed = 1f, contactTimer, flashTimer, flankAngle, fuseTimer, overrideAnimTimer;
+    float hp, hpMultiplierUsed = 1f, damageMultiplierUsed = 1f, contactTimer, flashTimer, flashCooldown, hitPunchTimer, flankAngle, fuseTimer, overrideAnimTimer;
+    bool flashFreshFrame, deathFlashFreshFrame, deathHasAnim;
+    float deathPreFlashTimer, deathFadeTimer;
     float slowTimer, statusVisualTimer, allInKnockbackCooldown;
+    int cryoStacks;
+    float freezeTimer, freezeImmunityTimer, cryoBossSlowTimer, houseMarkTimer;
     float stuckTimer, unstuckTimer, unstuckSign = 1f;
     Vector2 stuckOrigin;
     bool contactWarnActive;
@@ -84,12 +107,24 @@ public partial class Enemy : RigidBody2D
         fuseTimer = 0f;
         contactTimer = 0f;
         flashTimer = 0f;
+        flashCooldown = 0f;
+        hitPunchTimer = 0f;
+        flashFreshFrame = false;
+        deathFlashFreshFrame = false;
+        deathHasAnim = false;
+        deathPreFlashTimer = 0f;
+        deathFadeTimer = 0f;
         currentAnim = null;
         overrideAnim = null;
         overrideAnimTimer = 0f;
         slowTimer = 0f;
         allInKnockbackCooldown = 0f;
         statusVisualTimer = 0f;
+        cryoStacks = 0;
+        freezeTimer = 0f;
+        freezeImmunityTimer = 0f;
+        cryoBossSlowTimer = 0f;
+        houseMarkTimer = 0f;
         stuckTimer = 0f;
         unstuckTimer = 0f;
         unstuckSign = GD.Randf() < 0.5f ? -1f : 1f;
@@ -126,7 +161,9 @@ public partial class Enemy : RigidBody2D
         ZIndex = data.IsBoss ? 2 : 1;
         Radius = data.Scale * 0.5f * Units.Px;
         float frameH = data.FrameHeight > 0 ? data.FrameHeight : frameW;
+        float visualHalfW = frameW * s * 0.5f;
         float visualHalfH = frameH * s * 0.5f;
+        VisualRadius = Mathf.Max(Radius, Mathf.Max(visualHalfW, visualHalfH) + 6f);
         HpBarTopOffset = Mathf.Max(Radius, visualHalfH) + (data.IsGolden ? 14f : 11f);
         shape.Shape = new CircleShape2D { Radius = Radius }; // um shape por inimigo: o raio varia com o tipo
         flankAngle = GD.Randf() * Mathf.Tau;
@@ -134,6 +171,11 @@ public partial class Enemy : RigidBody2D
         sprite.Offset = Vector2.Zero;
         Brain = EnemyBrain.Create(data.Behavior);
         Brain?.Attach(this);
+        RedrawVisuals();
+    }
+
+    void RedrawVisuals()
+    {
         QueueRedraw();
         hpBarOverlay?.QueueRedraw();
     }
@@ -156,6 +198,14 @@ public partial class Enemy : RigidBody2D
             return;
         }
         float dt = (float)delta;
+
+        if (freezeTimer > 0f)
+        {
+            LinearVelocity = Vector2.Zero;
+            knockbackVelocity = Vector2.Zero;
+            contactWarnActive = false;
+            return;
+        }
 
         Vector2 pos = GlobalPosition;
         Vector2 toPlayer = player.GlobalPosition - pos;
@@ -227,7 +277,7 @@ public partial class Enemy : RigidBody2D
 
         if ((Brain == null || Brain.AllowFlipH) && Mathf.Abs(look.X) > 12f) sprite.FlipH = look.X < 0f;
 
-        if (Brain != null && Brain.NeedsRedraw) QueueRedraw();
+        if (Brain != null && Brain.NeedsRedraw) RedrawVisuals();
 
         bool warnNow = false;
         if (!Data.Explodes && (Brain == null || Brain.ContactDamage))
@@ -250,7 +300,7 @@ public partial class Enemy : RigidBody2D
         if (warnNow || contactWarnActive)
         {
             contactWarnActive = warnNow;
-            QueueRedraw();
+            RedrawVisuals();
         }
     }
 
@@ -417,22 +467,76 @@ public partial class Enemy : RigidBody2D
     {
         if (dead) return;
         slowTimer = Mathf.Max(slowTimer, duration);
-        QueueRedraw();
+        RedrawVisuals();
     }
 
-    /// <summary>Mão Quente (passiva #4): acumula +30% do dano do disparo em queimadura por 1,5s.</summary>
+    /// <summary>Mão Quente (passiva #4): acumula +25% do dano do disparo em queimadura por 1,5s.</summary>
     public void ApplyBurn(float shotDamage)
     {
         if (dead || shotDamage <= 0f) return;
         burn.Apply(shotDamage);
-        QueueRedraw();
+        RedrawVisuals();
     }
 
-    public void ApplyAllInKnockback(Vector2 dir)
+    /// <summary>Rajada de Fogo: consome toda a queimadura restante do alvo para detonação em área.</summary>
+    public float ConsumeBurnRemaining()
+    {
+        float remaining = burn.ConsumeRemaining();
+        if (remaining > 0f) RedrawVisuals();
+        return remaining;
+    }
+
+    /// <summary>
+    /// Criometralhadora: acumula Carga Glacial; no 7º acerto congela inimigos comuns por 1,0s
+    /// (com imunidade pós-congelamento de 3,0s). Bosses nunca congelam e recebem lentidão reforçada (-20%).
+    /// </summary>
+    public bool ApplyCryoHit()
+    {
+        if (dead) return false;
+        if (Data != null && Data.IsBoss)
+        {
+            cryoBossSlowTimer = Mathf.Max(cryoBossSlowTimer, PassiveRules.SlowDuration);
+            slowTimer = Mathf.Max(slowTimer, PassiveRules.SlowDuration);
+            RedrawVisuals();
+            return false;
+        }
+
+        if (freezeTimer > 0f || freezeImmunityTimer > 0f) return false;
+
+        cryoStacks++;
+        if (cryoStacks < WeaponEvolutionCatalog.CryoHitsToFreeze)
+        {
+            RedrawVisuals();
+            return false;
+        }
+
+        cryoStacks = 0;
+        freezeTimer = WeaponEvolutionCatalog.CryoFreezeDuration;
+        LinearVelocity = Vector2.Zero;
+        knockbackVelocity = Vector2.Zero;
+        if (IsInsideTree())
+        {
+            GameFeel.PulseRing(this, GlobalPosition, VisualRadius * 1.25f, WeaponEvolutionCatalog.DiamondColor, 0.24f);
+            GameFeel.WorldBurst(this, GlobalPosition, WeaponEvolutionCatalog.DiamondBright, 14, 180f);
+        }
+        RedrawVisuals();
+        return true;
+    }
+
+    /// <summary>Bala Marcada: aplica/renova a marca Alvo da Casa (4,0s, +20% dano recebido, sem empilhar).</summary>
+    public void ApplyHouseMark(float duration = WeaponEvolutionCatalog.VipRifleMarkDuration)
+    {
+        if (dead) return;
+        houseMarkTimer = Mathf.Max(houseMarkTimer, duration);
+        RedrawVisuals();
+    }
+
+    public void ApplyAllInKnockback(Vector2 dir, float speedOverride = -1f)
     {
         if (allInKnockbackCooldown > 0f) return;
         allInKnockbackCooldown = PassiveRules.AllInCooldownPerEnemy;
-        ApplyKnockback(dir, PassiveRules.AllInKnockbackSpeedPx);
+        float speed = speedOverride > 0f ? speedOverride : PassiveRules.AllInKnockbackSpeedPx;
+        ApplyKnockback(dir, speed);
     }
 
     /// <summary>All-In / Virar a Mesa (passivas #5 e #7): empurrão respeitando Paus e Bosses.</summary>
@@ -450,26 +554,66 @@ public partial class Enemy : RigidBody2D
     Color StatusTint()
     {
         Color c = Brain?.TelegraphTint ?? (Data != null ? Data.Color : Colors.White);
+        if (IsFrozen) return c * new Color(0.52f, 0.92f, 1f);
         if (IsSlowed && IsBurning) return c * new Color(0.92f, 0.78f, 0.85f);
         if (IsBurning) return c * new Color(1f, 0.60f, 0.32f);
         if (IsSlowed) return c * new Color(0.55f, 0.88f, 1f);
         return c;
     }
 
+    /// <summary>Avança timers de cooldown e status das evoluções (congelamento, imunidade, lentidão reforçada e marca).</summary>
+    public void TickEvolutionTimers(float dt)
+    {
+        if (dt <= 0f) return;
+        if (allInKnockbackCooldown > 0f) allInKnockbackCooldown = Mathf.Max(0f, allInKnockbackCooldown - dt);
+        if (freezeTimer > 0f)
+        {
+            freezeTimer = Mathf.Max(0f, freezeTimer - dt);
+            if (freezeTimer <= 0f)
+            {
+                freezeImmunityTimer = WeaponEvolutionCatalog.CryoFreezeImmunityDuration;
+                RedrawVisuals();
+            }
+        }
+        else if (freezeImmunityTimer > 0f)
+        {
+            freezeImmunityTimer = Mathf.Max(0f, freezeImmunityTimer - dt);
+        }
+        if (cryoBossSlowTimer > 0f)
+        {
+            cryoBossSlowTimer = Mathf.Max(0f, cryoBossSlowTimer - dt);
+            if (cryoBossSlowTimer <= 0f) RedrawVisuals();
+        }
+        if (houseMarkTimer > 0f)
+        {
+            houseMarkTimer = Mathf.Max(0f, houseMarkTimer - dt);
+            if (houseMarkTimer <= 0f) RedrawVisuals();
+        }
+    }
+
+    static readonly Color DirectHitFlashColor = new Color(1.45f, 0.18f, 0.18f);
+    static readonly Color DotHitFlashColor = new Color(1.25f, 0.42f, 0.14f);
+    const float DeathPreFlashDuration = 0.070f;
+    const float DeathFadeDuration = 0.065f;
+
     public override void _Process(double delta)
     {
-        if (dead) return;
         float dt = (float)delta;
+        if (dead)
+        {
+            TickDeathVisual(dt);
+            return;
+        }
 
         bool playing = GameManager.Instance == null || (GameManager.Instance.State == GameState.Playing && !GameManager.Instance.IsSandboxEnemiesPaused);
         if (playing)
         {
-            if (allInKnockbackCooldown > 0f) allInKnockbackCooldown = Mathf.Max(0f, allInKnockbackCooldown - dt);
+            TickEvolutionTimers(dt);
             bool hadSlow = slowTimer > 0f;
             if (slowTimer > 0f)
             {
                 slowTimer = Mathf.Max(0f, slowTimer - dt);
-                if (hadSlow && slowTimer <= 0f) QueueRedraw();
+                if (hadSlow && slowTimer <= 0f) RedrawVisuals();
             }
             if (burn.IsActive)
             {
@@ -477,7 +621,7 @@ public partial class Enemy : RigidBody2D
                 float burnDmg = burn.Tick(dt);
                 if (burnDmg > 0f) TakeDamage(burnDmg, fromDot: true);
                 if (dead) return;
-                QueueRedraw();
+                RedrawVisuals();
             }
         }
 
@@ -488,7 +632,8 @@ public partial class Enemy : RigidBody2D
             sprite.Scale = baseSpriteScale * (1f + 0.20f * progress);
             if (flashTimer > 0f)
             {
-                flashTimer -= dt;
+                if (flashFreshFrame) flashFreshFrame = false;
+                else flashTimer -= dt;
                 return;
             }
             bool blink = ((int)(progress * 10f) & 1) == 0;
@@ -496,8 +641,26 @@ public partial class Enemy : RigidBody2D
             return;
         }
 
+        if (flashCooldown > 0f) flashCooldown = Mathf.Max(0f, flashCooldown - dt);
+
+        if (hitPunchTimer > 0f)
+        {
+            if (!flashFreshFrame) hitPunchTimer = Mathf.Max(0f, hitPunchTimer - dt);
+            float p = hitPunchTimer / 0.065f;
+            sprite.Scale = baseSpriteScale * (1f + 0.08f * p);
+        }
+        else if (sprite.Scale != baseSpriteScale)
+        {
+            sprite.Scale = baseSpriteScale;
+        }
+
         if (flashTimer > 0f)
         {
+            if (flashFreshFrame)
+            {
+                flashFreshFrame = false;
+                return;
+            }
             flashTimer -= dt;
             if (flashTimer <= 0f) sprite.Modulate = StatusTint();
             return;
@@ -506,36 +669,54 @@ public partial class Enemy : RigidBody2D
         if (sprite.Modulate != tint) sprite.Modulate = tint;
     }
 
+    /// <summary>Exibe um flash vermelho imediato logo antes de concluir a morte (com ou sem animação "death").</summary>
+    void TickDeathVisual(float dt)
+    {
+        if (deathPreFlashTimer > 0f)
+        {
+            if (deathFlashFreshFrame)
+            {
+                deathFlashFreshFrame = false;
+                return;
+            }
+            deathPreFlashTimer -= dt;
+            if (deathPreFlashTimer > 0f) return;
+
+            if (deathHasAnim)
+            {
+                sprite.Scale = baseSpriteScale;
+                sprite.Modulate = Data != null ? Data.Color : Colors.White;
+                ZIndex = 0;
+                currentAnim = "death";
+                sprite.Play("death");
+                sprite.AnimationFinished += QueueFree;
+            }
+            else
+            {
+                ZIndex = 0;
+                if (deathFadeTimer <= 0f) QueueFree();
+            }
+            return;
+        }
+
+        if (!deathHasAnim && deathFadeTimer > 0f)
+        {
+            deathFadeTimer -= dt;
+            float frac = Mathf.Clamp(deathFadeTimer / DeathFadeDuration, 0f, 1f);
+            sprite.Scale = baseSpriteScale * Mathf.Lerp(0.68f, 1.06f, frac);
+            sprite.Modulate = new Color(DirectHitFlashColor.R, DirectHitFlashColor.G, DirectHitFlashColor.B, frac);
+            if (deathFadeTimer <= 0f) QueueFree();
+        }
+    }
+
     public override void _Draw()
     {
-        if (!dead && Data != null && Data.IsGolden)
-        {
-            float auraR = Radius * 1.25f;
-            DrawCircle(Vector2.Zero, auraR, new Color(1f, 0.84f, 0.18f, 0.16f));
-            DrawArc(Vector2.Zero, auraR, 0f, Mathf.Tau, 28, new Color(1f, 0.88f, 0.28f, 0.85f), 2.5f);
-        }
-        if (!dead && IsSlowed)
-        {
-            float iceR = Radius * 1.08f;
-            DrawArc(Vector2.Zero, iceR, 0f, Mathf.Tau, 24, new Color(0.45f, 0.88f, 1f, 0.75f), 2.2f);
-        }
-        if (!dead && IsBurning)
-        {
-            for (int i = 0; i < 4; i++)
-            {
-                float phase = (statusVisualTimer * 3.2f + i * 0.25f) % 1f;
-                float angle = i * Mathf.Pi * 0.5f + statusVisualTimer * 1.8f;
-                Vector2 ember = new Vector2(Mathf.Cos(angle) * Radius * 0.55f, Mathf.Sin(angle) * Radius * 0.3f - phase * Radius * 1.1f);
-                float r = Mathf.Lerp(5.5f, 1.8f, phase);
-                DrawCircle(ember, r, new Color(1f, Mathf.Lerp(0.75f, 0.22f, phase), 0.1f, (1f - phase) * 0.9f));
-            }
-        }
+        // Aviso de contato e telégrafo de chão ficam atrás dos sprites (nunca cortam o rosto do jogador).
         if (!dead && contactWarnActive)
         {
             float warnR = Radius * 1.18f;
-            DrawArc(Vector2.Zero, warnR, contactWarnAngle - 0.65f, contactWarnAngle + 0.65f, 12, new Color(1f, 0.22f, 0.18f, 0.92f), 3.2f);
+            DrawArc(Vector2.Zero, warnR, contactWarnAngle - 0.65f, contactWarnAngle + 0.65f, 12, new Color(1f, 0.22f, 0.18f, 0.85f), 3.0f);
         }
-        if (!dead) Brain?.Draw(this);
         if (!fusing || dead) return;
         float total = Mathf.Max(0.05f, Data.ExplosionFuse);
         float progress = Mathf.Clamp(1f - fuseTimer / total, 0f, 1f);
@@ -555,20 +736,29 @@ public partial class Enemy : RigidBody2D
     public static bool ShouldDrawGoldenHpBar(bool isDead, EnemyData data, float currentHp, float maxHp) =>
         ShouldDrawHpBar(isDead, data, currentHp, maxHp) && data.IsGolden;
 
-    public float TakeDamage(float amount, bool isCrit = false, bool fromDot = false, bool allowDomino = true)
+    public float TakeDamage(float amount, bool isCrit = false, bool fromDot = false, bool allowDomino = true, bool forceFlash = false)
     {
         if (dead || hp <= 0f) return 0f;
+        if (houseMarkTimer > 0f) amount *= WeaponEvolutionCatalog.VipRifleMarkDamageMultiplier;
         if (Brain != null) amount = Brain.FilterDamage(amount);
         if (amount <= 0f)
         {
             sprite.Modulate = new Color(1f, 0.85f, 0.3f); // invulnerável: brilho dourado em vez do flash
-            flashTimer = 0.06f;
+            flashTimer = 0.065f;
+            flashFreshFrame = true;
             return 0f;
         }
         hp -= amount;
-        sprite.Modulate = isCrit ? GameFeel.Gold : fromDot ? new Color(1f, 0.52f, 0.14f) : Colors.White;
-        flashTimer = fromDot ? 0.04f : 0.06f;
-        if (Data != null && !Data.IsBoss) hpBarOverlay?.QueueRedraw();
+        // Flash vermelho imediato e curto (~65ms) com micro-cooldown para piscar limpo mesmo sob metralhadora.
+        if (forceFlash || flashCooldown <= 0f)
+        {
+            sprite.Modulate = fromDot ? DotHitFlashColor : DirectHitFlashColor;
+            flashTimer = fromDot ? 0.045f : ((isCrit || forceFlash) ? 0.085f : 0.065f);
+            flashCooldown = fromDot ? 0.100f : 0.130f;
+            flashFreshFrame = true;
+            if (!fromDot) hitPunchTimer = 0.065f;
+        }
+        hpBarOverlay?.QueueRedraw();
         if (!fromDot) AudioManager.Instance?.PlayEnemyHit();
         if (hp <= 0f) ResolveDeath(killedByPlayer: true, allowDomino: allowDomino);
         return amount;
@@ -579,8 +769,21 @@ public partial class Enemy : RigidBody2D
         if (dead) return;
         dead = true;
         fusing = false;
+        flashTimer = 0f;
+        flashCooldown = 0f;
+        hitPunchTimer = 0f;
+        flashFreshFrame = false;
+        deathFlashFreshFrame = false;
+        deathHasAnim = false;
+        deathPreFlashTimer = 0f;
+        deathFadeTimer = 0f;
         slowTimer = 0f;
         allInKnockbackCooldown = 0f;
+        cryoStacks = 0;
+        freezeTimer = 0f;
+        freezeImmunityTimer = 0f;
+        cryoBossSlowTimer = 0f;
+        houseMarkTimer = 0f;
         burn.Clear();
         knockbackVelocity = Vector2.Zero;
         QueueRedraw();
@@ -638,14 +841,31 @@ public partial class Enemy : RigidBody2D
         }
         else if (Data.IsGolden && killedByPlayer) GameFeel.WorldBurst(this, GlobalPosition, GameFeel.Gold, 26, 320f);
         bool hasDeathAnim = sprite?.SpriteFrames != null && sprite.SpriteFrames.HasAnimation("death");
+        bool showPreDeathFlash = killedByPlayer && IsInsideTree();
         // Na fase com rounds quem encerra é a saída; no modo antigo o boss vence a partida (exceto no Sandbox).
         bool sandbox = GameManager.Instance != null && GameManager.Instance.EnemySandboxActive;
         bool endsRun = boss && HordeDirector.Instance == null && !sandbox;
         // Antes do Despawn: o fim da fase vê a trava e não toca por cima da fanfarra. Kill() do Sandbox não conta.
         if (boss && killedByPlayer && !endsRun) GameManager.Instance?.BossDefeated();
-        EnemySpawner.Instance?.Despawn(this, freeNode: !hasDeathAnim);
+        EnemySpawner.Instance?.Despawn(this, freeNode: !hasDeathAnim && !showPreDeathFlash);
 
-        if (hasDeathAnim)
+        if (showPreDeathFlash)
+        {
+            // Mantém a remoção lógica imediata, mas exibe um breve flash vermelho de impacto logo antes da morte.
+            SetPhysicsProcess(false);
+            LinearVelocity = Vector2.Zero;
+            CollisionLayer = 0;
+            CollisionMask = 0;
+            if (shape != null) shape.SetDeferred(CollisionShape2D.PropertyName.Disabled, true);
+            sprite.Stop();
+            sprite.Modulate = DirectHitFlashColor;
+            sprite.Scale = baseSpriteScale * 1.12f;
+            deathHasAnim = hasDeathAnim;
+            deathPreFlashTimer = DeathPreFlashDuration;
+            deathFadeTimer = hasDeathAnim ? 0f : DeathFadeDuration;
+            deathFlashFreshFrame = true;
+        }
+        else if (hasDeathAnim)
         {
             SetPhysicsProcess(false);
             LinearVelocity = Vector2.Zero;
@@ -742,46 +962,240 @@ public partial class Enemy : RigidBody2D
 }
 
 /// <summary>
-/// Overlay de barra de HP desenhado acima dos sprites dos inimigos não-boss feridos (#59),
-/// garantindo visibilidade total mesmo em inimigos altos (Fichona, Paus, Garrafa) sobre o carpete vermelho.
+/// Overlay desenhado acima dos sprites de inimigos comuns e Bosses (ZIndex = 20):
+/// anéis concêntricos de efeitos/status (sempre fora do sprite e sem sobreposição),
+/// escudo de Trava de Fase, mini-barra de HP e micro-badges vetoriais de status simultâneos.
 /// </summary>
 public partial class EnemyHpBarOverlay : Node2D
 {
     readonly Enemy owner;
+
+    enum StatusBadgeKind { Frozen, CryoStacks, Slow, Burn, HouseMark }
 
     public EnemyHpBarOverlay() { }
     public EnemyHpBarOverlay(Enemy enemy) => owner = enemy;
 
     public override void _Draw()
     {
-        if (owner == null || !IsInstanceValid(owner)) return;
-        if (!Enemy.ShouldDrawHpBar(owner.IsDead, owner.Data, owner.Hp, owner.MaxHp)) return;
+        if (owner == null || !IsInstanceValid(owner) || owner.IsDead || owner.Data == null) return;
 
-        bool golden = owner.Data.IsGolden;
-        float barW = golden ? Mathf.Clamp(owner.Radius * 2.15f, 52f, 84f) : Mathf.Clamp(owner.Radius * 1.85f, 42f, 72f);
-        float barH = golden ? 8.5f : 6.5f;
-        float y = -owner.HpBarTopOffset - barH;
-        var bg = new Rect2(-barW * 0.5f, y, barW, barH);
+        DrawStatusRingsAndEffects();
+        owner.Brain?.Draw(this);
 
-        // Sombra escura externa para contraste sobre o carpete vermelho do cassino
-        DrawRect(bg.Grow(1.5f), new Color(0.02f, 0.01f, 0.04f, 0.92f));
-        DrawRect(bg, new Color(0.10f, 0.04f, 0.16f, 0.95f));
+        bool drawHpBar = Enemy.ShouldDrawHpBar(owner.IsDead, owner.Data, owner.Hp, owner.MaxHp);
+        float barW = 0f;
+        float barH = 0f;
+        float barY = -owner.HpBarTopOffset - 16f;
 
-        float frac = Mathf.Clamp(owner.Hp / owner.MaxHp, 0f, 1f);
-        Color fillCol = golden
-            ? (frac <= 0.30f ? new Color(1f, 0.42f, 0.16f) : GameFeel.Gold)
-            : (frac <= 0.30f ? new Color(1f, 0.34f, 0.18f) : new Color(0.28f, 0.95f, 0.48f));
-        float pad = 1.0f;
-        float fillW = frac * (barW - pad * 2f);
-        if (fillW > 0.5f)
+        if (drawHpBar)
         {
-            DrawRect(new Rect2(-barW * 0.5f + pad, y + pad, fillW, barH - pad * 2f), fillCol);
-            DrawRect(new Rect2(-barW * 0.5f + pad, y + pad, fillW, 1.6f), new Color(1f, 1f, 1f, 0.35f));
+            bool golden = owner.Data.IsGolden;
+            barW = golden ? Mathf.Clamp(owner.Radius * 2.15f, 52f, 84f) : Mathf.Clamp(owner.Radius * 1.85f, 42f, 72f);
+            barH = golden ? 8.5f : 6.5f;
+            barY = -owner.HpBarTopOffset - barH;
+            var bg = new Rect2(-barW * 0.5f, barY, barW, barH);
+
+            DrawRect(bg.Grow(1.5f), new Color(0.02f, 0.01f, 0.04f, 0.92f));
+            DrawRect(bg, new Color(0.10f, 0.04f, 0.16f, 0.95f));
+
+            float frac = Mathf.Clamp(owner.Hp / owner.MaxHp, 0f, 1f);
+            Color fillCol = golden
+                ? (frac <= 0.30f ? new Color(1f, 0.42f, 0.16f) : GameFeel.Gold)
+                : (frac <= 0.30f ? new Color(1f, 0.34f, 0.18f) : new Color(0.28f, 0.95f, 0.48f));
+            float pad = 1.0f;
+            float fillW = frac * (barW - pad * 2f);
+            if (fillW > 0.5f)
+            {
+                DrawRect(new Rect2(-barW * 0.5f + pad, barY + pad, fillW, barH - pad * 2f), fillCol);
+                DrawRect(new Rect2(-barW * 0.5f + pad, barY + pad, fillW, 1.6f), new Color(1f, 1f, 1f, 0.35f));
+            }
+
+            Color borderCol = golden
+                ? new Color(1f, 0.90f, 0.32f, 0.98f)
+                : new Color(0.92f, 0.90f, 0.98f, 0.80f);
+            DrawRect(bg, borderCol, filled: false, width: golden ? 1.5f : 1.1f);
         }
 
-        Color borderCol = golden
-            ? new Color(1f, 0.90f, 0.32f, 0.98f)
-            : new Color(0.92f, 0.90f, 0.98f, 0.80f);
-        DrawRect(bg, borderCol, filled: false, width: golden ? 1.5f : 1.1f);
+        DrawStatusBadges(drawHpBar, barW, barH, barY);
+    }
+
+    void DrawStatusRingsAndEffects()
+    {
+        float ringR = owner.VisualRadius + 4f;
+        const float ringStep = 6.5f;
+
+        if (owner.Data.IsGolden)
+        {
+            DrawArc(Vector2.Zero, ringR, 0f, Mathf.Tau, 32, new Color(0f, 0f, 0f, 0.45f), 4.6f);
+            DrawArc(Vector2.Zero, ringR, 0f, Mathf.Tau, 32, new Color(1f, 0.88f, 0.28f, 0.92f), 2.6f);
+            ringR += ringStep;
+        }
+
+        if (owner.IsSlowed && !owner.IsFrozen)
+        {
+            DrawArc(Vector2.Zero, ringR, 0f, Mathf.Tau, 30, new Color(0f, 0f, 0f, 0.48f), 4.8f);
+            DrawArc(Vector2.Zero, ringR, 0f, Mathf.Tau, 30, new Color(0.45f, 0.90f, 1f, 0.92f), 2.8f);
+            ringR += ringStep;
+        }
+
+        if (owner.IsFrozen)
+        {
+            DrawCircle(Vector2.Zero, owner.VisualRadius, new Color(0.46f, 0.92f, 1f, 0.22f));
+            DrawArc(Vector2.Zero, ringR, 0f, Mathf.Tau, 6, new Color(0f, 0f, 0f, 0.55f), 5.8f);
+            DrawArc(Vector2.Zero, ringR, 0f, Mathf.Tau, 6, WeaponEvolutionCatalog.DiamondBright, 3.4f);
+            ringR += ringStep;
+        }
+        else if (owner.CryoStacks > 0)
+        {
+            // 7 segmentos discretos (gominhos) deixando claro o medidor de 7 cargas até congelar.
+            int totalSegs = WeaponEvolutionCatalog.CryoHitsToFreeze;
+            float stepAngle = Mathf.Tau / totalSegs;
+            const float gapRad = 0.14f;
+            for (int seg = 0; seg < totalSegs; seg++)
+            {
+                float a0 = -Mathf.Pi * 0.5f + seg * stepAngle + gapRad * 0.5f;
+                float a1 = -Mathf.Pi * 0.5f + (seg + 1) * stepAngle - gapRad * 0.5f;
+                bool filled = seg < owner.CryoStacks;
+                DrawArc(Vector2.Zero, ringR, a0, a1, 8, new Color(0.02f, 0.04f, 0.08f, 0.65f), 5.2f);
+                DrawArc(Vector2.Zero, ringR, a0, a1, 8,
+                    filled ? WeaponEvolutionCatalog.DiamondBright : new Color(0.28f, 0.44f, 0.56f, 0.45f),
+                    filled ? 3.2f : 2.0f);
+            }
+            ringR += ringStep;
+        }
+
+        if (owner.IsHouseMarked)
+        {
+            Color markCol = new Color(1f, 0.26f, 0.46f, 0.95f);
+            Color tipCol = new Color(1f, 0.88f, 0.35f, 0.98f);
+            DrawArc(Vector2.Zero, ringR, 0f, Mathf.Tau, 32, new Color(0f, 0f, 0f, 0.55f), 5.0f);
+            DrawArc(Vector2.Zero, ringR, 0f, Mathf.Tau, 32, markCol, 2.6f);
+            float tick = 7f;
+            DrawLine(new Vector2(-ringR - tick, 0f), new Vector2(-ringR + tick, 0f), tipCol, 2.8f);
+            DrawLine(new Vector2(ringR - tick, 0f), new Vector2(ringR + tick, 0f), tipCol, 2.8f);
+            DrawLine(new Vector2(0f, -ringR - tick), new Vector2(0f, -ringR + tick), tipCol, 2.8f);
+            DrawLine(new Vector2(0f, ringR - tick), new Vector2(0f, ringR + tick), tipCol, 2.8f);
+            ringR += ringStep;
+        }
+
+        if (owner.IsBurning)
+        {
+            float t = owner.StatusVisualTime;
+            float spread = owner.VisualRadius * 0.65f;
+            for (int i = 0; i < 4; i++)
+            {
+                float phase = (t * 3.2f + i * 0.25f) % 1f;
+                float angle = i * Mathf.Pi * 0.5f + t * 1.8f;
+                Vector2 ember = new Vector2(Mathf.Cos(angle) * spread, Mathf.Sin(angle) * spread * 0.45f - phase * owner.VisualRadius * 1.05f);
+                float r = Mathf.Lerp(5.8f, 2.0f, phase);
+                DrawCircle(ember, r, new Color(1f, Mathf.Lerp(0.75f, 0.20f, phase), 0.1f, (1f - phase) * 0.95f));
+            }
+        }
+    }
+
+    void DrawStatusBadges(bool drawHpBar, float barW, float barH, float barY)
+    {
+        var badges = new List<StatusBadgeKind>(4);
+        if (owner.IsFrozen) badges.Add(StatusBadgeKind.Frozen);
+        else
+        {
+            if (owner.CryoStacks > 0) badges.Add(StatusBadgeKind.CryoStacks);
+            if (owner.IsSlowed) badges.Add(StatusBadgeKind.Slow);
+        }
+        if (owner.IsBurning) badges.Add(StatusBadgeKind.Burn);
+        if (owner.IsHouseMarked) badges.Add(StatusBadgeKind.HouseMark);
+        if (badges.Count == 0) return;
+
+        bool isBoss = owner.Data.IsBoss;
+        float size = isBoss ? 20f : 15f;
+        float gap = 4f;
+        float totalW = badges.Count * size + (badges.Count - 1) * gap;
+
+        float startX;
+        float centerY;
+        if (drawHpBar)
+        {
+            // Ao lado direito da barra de vida do inimigo comum
+            startX = barW * 0.5f + 6f;
+            centerY = barY + barH * 0.5f;
+        }
+        else
+        {
+            // Centralizado acima da cabeça (Bosses ou comuns com efeito e HP cheio)
+            startX = -totalW * 0.5f;
+            centerY = -owner.HpBarTopOffset - size * 0.5f - (isBoss ? 8f : 4f);
+        }
+
+        for (int i = 0; i < badges.Count; i++)
+        {
+            Vector2 center = new Vector2(startX + i * (size + gap) + size * 0.5f, centerY);
+            DrawSingleBadge(badges[i], center, size);
+        }
+    }
+
+    void DrawSingleBadge(StatusBadgeKind kind, Vector2 c, float size)
+    {
+        float half = size * 0.5f;
+        var rect = new Rect2(c.X - half, c.Y - half, size, size);
+        Color border = kind switch
+        {
+            StatusBadgeKind.Frozen => WeaponEvolutionCatalog.DiamondBright,
+            StatusBadgeKind.CryoStacks => WeaponEvolutionCatalog.DiamondColor,
+            StatusBadgeKind.Slow => new Color(0.45f, 0.88f, 1f),
+            StatusBadgeKind.Burn => new Color(1f, 0.48f, 0.14f),
+            _ => new Color(1f, 0.28f, 0.48f),
+        };
+
+        DrawRect(rect.Grow(1f), new Color(0.02f, 0.01f, 0.04f, 0.94f));
+        DrawRect(rect, new Color(0.08f, 0.06f, 0.14f, 0.96f));
+        DrawRect(rect, border, filled: false, width: 1.4f);
+
+        float r = half * 0.56f;
+        switch (kind)
+        {
+            case StatusBadgeKind.Frozen:
+                DrawCircle(c, r * 0.95f, new Color(WeaponEvolutionCatalog.DiamondColor, 0.45f));
+                DrawArc(c, r * 0.95f, 0f, Mathf.Tau, 6, WeaponEvolutionCatalog.DiamondBright, 1.8f);
+                break;
+
+            case StatusBadgeKind.CryoStacks:
+                DrawSnowflake(c + new Vector2(0f, -1.5f), r * 0.72f, WeaponEvolutionCatalog.DiamondBright);
+                float frac = Mathf.Clamp((float)owner.CryoStacks / WeaponEvolutionCatalog.CryoHitsToFreeze, 0f, 1f);
+                var barBg = new Rect2(rect.Position.X + 2f, rect.End.Y - 3.5f, size - 4f, 2.2f);
+                DrawRect(barBg, new Color(0.16f, 0.20f, 0.28f, 0.95f));
+                DrawRect(new Rect2(barBg.Position, new Vector2(barBg.Size.X * frac, barBg.Size.Y)), WeaponEvolutionCatalog.DiamondColor);
+                break;
+
+            case StatusBadgeKind.Slow:
+                DrawSnowflake(c, r * 0.85f, new Color(0.62f, 0.94f, 1f));
+                break;
+
+            case StatusBadgeKind.Burn:
+                var flame = new[]
+                {
+                    c + new Vector2(0f, -r),
+                    c + new Vector2(r * 0.75f, r * 0.25f),
+                    c + new Vector2(0f, r * 0.9f),
+                    c + new Vector2(-r * 0.75f, r * 0.25f),
+                };
+                DrawColoredPolygon(flame, new Color(1f, 0.42f, 0.10f));
+                DrawCircle(c + new Vector2(0f, r * 0.22f), r * 0.36f, new Color(1f, 0.90f, 0.30f));
+                break;
+
+            case StatusBadgeKind.HouseMark:
+                DrawArc(c, r * 0.78f, 0f, Mathf.Tau, 16, new Color(1f, 0.28f, 0.48f), 1.6f);
+                DrawLine(c + new Vector2(-r, 0f), c + new Vector2(r, 0f), new Color(1f, 0.88f, 0.35f), 1.3f);
+                DrawLine(c + new Vector2(0f, -r), c + new Vector2(0f, r), new Color(1f, 0.88f, 0.35f), 1.3f);
+                break;
+        }
+    }
+
+    void DrawSnowflake(Vector2 c, float r, Color col)
+    {
+        DrawLine(c + new Vector2(-r, 0f), c + new Vector2(r, 0f), col, 1.4f);
+        DrawLine(c + new Vector2(0f, -r), c + new Vector2(0f, r), col, 1.4f);
+        float d = r * 0.7f;
+        DrawLine(c + new Vector2(-d, -d), c + new Vector2(d, d), col, 1.2f);
+        DrawLine(c + new Vector2(-d, d), c + new Vector2(d, -d), col, 1.2f);
     }
 }

@@ -55,6 +55,10 @@ public partial class OrbitingWeapon : Node2D
     float fireTimer;
     float kickTimer;
     int fireFrame;
+    bool currentWeaponEvolved;
+    bool currentWeaponGolden;
+    bool currentUsesCustomEvolvedSprite;
+    float evoShimmerTime;
 
     public override void _Ready()
     {
@@ -228,8 +232,13 @@ public partial class OrbitingWeapon : Node2D
         if (weaponSystem.Weapons.Count == 0) return;
 
         int selected = Mathf.Clamp(weaponSystem.Selected, 0, weaponSystem.Weapons.Count - 1);
-        WeaponData data = weaponSystem.Weapons[selected].Data;
-        Texture2D texture = data?.WeaponSprite;
+        WeaponInstance inst = weaponSystem.Weapons[selected];
+        WeaponData data = inst.Data;
+        Texture2D texture = null;
+        string evolvedSpritePath = WeaponEvolutionCatalog.GetEvolvedSpritePath(inst.Evolution);
+        if (!string.IsNullOrEmpty(evolvedSpritePath) && ResourceLoader.Exists(evolvedSpritePath))
+            texture = GD.Load<Texture2D>(evolvedSpritePath);
+        texture ??= data?.WeaponSprite;
         if (texture == null)
         {
             data = GD.Load<WeaponData>(ResolveFallbackPath(data?.WeaponName ?? string.Empty));
@@ -250,9 +259,14 @@ public partial class OrbitingWeapon : Node2D
         fireTimer = 0f;
         kickTimer = 0f;
         fireFrame = 0;
+        currentWeaponEvolved = inst.IsEvolved;
+        currentWeaponGolden = inst.IsGolden;
+        currentUsesCustomEvolvedSprite = !string.IsNullOrEmpty(evolvedSpritePath) && ResourceLoader.Exists(evolvedSpritePath);
         WeaponSprite.Texture = texture;
         WeaponSprite.Scale = Vector2.One * weaponScale;
         WeaponSprite.Position = new Vector2(GripAdvance, 0f);
+        UpdateEvolutionTint(0f);
+        QueueRedraw();
 
         if (FlashSprite != null) FlashSprite.Visible = false;
         if (ShellSprite != null) ShellSprite.Visible = false;
@@ -338,6 +352,7 @@ public partial class OrbitingWeapon : Node2D
             kickX = -KickPx * (1f - p * p);
         }
         WeaponSprite.Position = new Vector2(GripAdvance + kickX, 0f);
+        UpdateEvolutionTint(dt);
 
         if (fireTimer > 0f && firingAtlas != null && staticWeaponTexture != null)
         {
@@ -357,5 +372,114 @@ public partial class OrbitingWeapon : Node2D
         {
             WeaponSprite.Texture = staticWeaponTexture;
         }
+    }
+
+    /// <summary>
+    /// Acabamento visual na arma orbitante:
+    /// - Nv 10: reflexo metálico dourado + faíscas douradas;
+    /// - Evoluída (Nv 5–9): brilho azul-diamante de pedra preciosa + faíscas azul-diamante;
+    /// - Nv 10 + Evoluída: transição suave azul-diamante ↔ dourado + gema facetada e faíscas duplas.
+    /// </summary>
+    void UpdateEvolutionTint(float dt)
+    {
+        if (WeaponSprite == null) return;
+        bool hasPrestige = currentWeaponEvolved || currentWeaponGolden;
+        if (!hasPrestige)
+        {
+            if (WeaponSprite.Modulate != Colors.White) WeaponSprite.Modulate = Colors.White;
+            return;
+        }
+
+        evoShimmerTime += dt;
+        QueueRedraw();
+
+        if (currentWeaponEvolved && currentUsesCustomEvolvedSprite)
+        {
+            if (WeaponSprite.Modulate != Colors.White) WeaponSprite.Modulate = Colors.White;
+            return;
+        }
+
+        if (currentWeaponEvolved && currentWeaponGolden)
+        {
+            WeaponSprite.Modulate = WeaponEvolutionCatalog.EvaluateOrbitDiamondGoldModulate(evoShimmerTime);
+        }
+        else if (currentWeaponEvolved)
+        {
+            WeaponSprite.Modulate = WeaponEvolutionCatalog.EvaluateOrbitDiamondModulate(evoShimmerTime);
+        }
+        else
+        {
+            float pulse = 0.5f + 0.5f * Mathf.Sin(evoShimmerTime * 3.2f);
+            Color warmGold = new Color(1.14f, 0.92f, 0.36f);
+            Color brightGold = new Color(1.22f, 1.04f, 0.58f);
+            WeaponSprite.Modulate = warmGold.Lerp(brightGold, pulse);
+        }
+    }
+
+    public override void _Draw()
+    {
+        if (!currentWeaponEvolved && !currentWeaponGolden) return;
+        float centerX = GripAdvance + muzzleTipX * weaponScale * 0.5f;
+        float spanX = Mathf.Max(14f, muzzleTipX * weaponScale * 0.55f);
+        float spanY = 14f;
+
+        if (currentWeaponEvolved && currentWeaponGolden)
+        {
+            // Nv 10 + Evoluída: 4 faíscas alternadas + gema azul-diamante facetada com aro dourado
+            DrawOrbitSparkle(centerX, spanX, spanY, 0, WeaponEvolutionCatalog.DiamondColor, 6.2f);
+            DrawOrbitSparkle(centerX, spanX, spanY, 1, WeaponEvolutionCatalog.DiamondGoldColor, 5.8f);
+            DrawOrbitSparkle(centerX, spanX, spanY, 2, WeaponEvolutionCatalog.DiamondBright, 5.5f);
+            DrawOrbitSparkle(centerX, spanX, spanY, 3, new Color(1f, 0.92f, 0.46f), 5.6f);
+
+            float bob = Mathf.Sin(evoShimmerTime * 4.5f) * 2.5f;
+            Vector2 gemPos = new Vector2(centerX, -spanY - 7f + bob);
+            DrawMiniGem(gemPos, 5.4f, WeaponEvolutionCatalog.DiamondColor, WeaponEvolutionCatalog.DiamondBright, WeaponEvolutionCatalog.DiamondGoldColor);
+        }
+        else if (currentWeaponEvolved)
+        {
+            // Evoluída (Nv 5–9): 3 faíscas vívidas azul-diamante de pedra preciosa
+            DrawOrbitSparkle(centerX, spanX, spanY, 0, WeaponEvolutionCatalog.DiamondColor, 6.0f);
+            DrawOrbitSparkle(centerX, spanX, spanY, 1, WeaponEvolutionCatalog.DiamondBright, 5.2f);
+            DrawOrbitSparkle(centerX, spanX, spanY, 2, WeaponEvolutionCatalog.DiamondFacet, 5.0f);
+        }
+        else
+        {
+            // Nv 10: 2 faíscas douradas sutis
+            DrawOrbitSparkle(centerX, spanX, spanY, 0, WeaponEvolutionCatalog.DiamondGoldColor, 5.2f);
+            DrawOrbitSparkle(centerX, spanX, spanY, 2, new Color(1f, 0.94f, 0.52f), 4.6f);
+        }
+    }
+
+    void DrawOrbitSparkle(float centerX, float spanX, float spanY, int idx, Color col, float maxR)
+    {
+        float phase = (evoShimmerTime * 0.95f + idx * 0.25f) % 1f;
+        float alpha = Mathf.Sin(phase * Mathf.Pi);
+        if (alpha < 0.08f) return;
+        float angle = idx * 1.57f + evoShimmerTime * 1.4f;
+        Vector2 p = new Vector2(centerX + Mathf.Cos(angle) * spanX, Mathf.Sin(angle) * spanY);
+        float r = maxR * (0.45f + 0.55f * alpha);
+        float t = r * 0.25f;
+        DrawColoredPolygon(new[]
+        {
+            p + new Vector2(0f, -r), p + new Vector2(t, -t),
+            p + new Vector2(r, 0f), p + new Vector2(t, t),
+            p + new Vector2(0f, r), p + new Vector2(-t, t),
+            p + new Vector2(-r, 0f), p + new Vector2(-t, -t),
+        }, new Color(col, alpha * 0.95f));
+        DrawCircle(p, r * 0.22f, new Color(Colors.White, alpha));
+    }
+
+    void DrawMiniGem(Vector2 c, float r, Color body, Color facet, Color rim)
+    {
+        var pts = new[]
+        {
+            c + new Vector2(0f, -r),
+            c + new Vector2(r * 0.80f, 0f),
+            c + new Vector2(0f, r),
+            c + new Vector2(-r * 0.80f, 0f),
+        };
+        DrawColoredPolygon(pts, body);
+        DrawColoredPolygon(new[] { pts[0], pts[1], c, pts[3] }, facet);
+        DrawPolyline(new[] { pts[0], pts[1], pts[2], pts[3], pts[0] }, rim, 1.5f);
     }
 }
