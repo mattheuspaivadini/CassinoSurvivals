@@ -26,7 +26,11 @@ public sealed class RunCheckpointData
     /// <summary>HP no momento do checkpoint; negativo = sem HP salvo (entra com o HP cheio).</summary>
     public float SavedHp = -1f;
     public readonly List<(string Path, int Level)> Weapons = new List<(string, int)>(2);
+    public readonly List<WeaponEvolutionId> WeaponEvolutions = new List<WeaponEvolutionId>(2);
     public int SelectedWeapon;
+
+    public WeaponEvolutionId GetWeaponEvolution(int index) =>
+        index >= 0 && index < WeaponEvolutions.Count ? WeaponEvolutions[index] : WeaponEvolutionId.None;
 
     public readonly float[] Bonuses = new float[Enum.GetValues(typeof(UpgradeStat)).Length];
     public readonly float[] SlotBonuses = new float[2 * UpgradeRoll.StatsPerTarget];
@@ -98,13 +102,18 @@ public static class RunCheckpoint
 
             string[] weaponPaths = Split((string)cfg.GetValue("weapons", "paths", string.Empty), ';');
             string[] weaponLevels = Split((string)cfg.GetValue("weapons", "levels", string.Empty), ';');
+            string[] weaponEvolutions = Split((string)cfg.GetValue("weapons", "evolutions", string.Empty), ';');
             var seenWeapons = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < weaponPaths.Length && i < weaponLevels.Length && data.Weapons.Count < WeaponSystem.MaxSlots; i++)
             {
                 string weaponPath = weaponPaths[i].Trim();
                 if (!int.TryParse(weaponLevels[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out int level)) continue;
                 if (weaponPath.Length == 0 || !ResourceLoader.Exists(weaponPath) || !seenWeapons.Add(weaponPath)) continue;
+                WeaponEvolutionId evo = WeaponEvolutionId.None;
+                if (i < weaponEvolutions.Length && int.TryParse(weaponEvolutions[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out int rawEvo))
+                    evo = WeaponEvolutionCatalog.Sanitize(rawEvo);
                 data.Weapons.Add((weaponPath, Mathf.Clamp(level, 1, WeaponInstance.MaxLevel)));
+                data.WeaponEvolutions.Add(evo);
             }
             data.SelectedWeapon = data.Weapons.Count > 0
                 ? Mathf.Clamp(data.SelectedWeapon, 0, data.Weapons.Count - 1)
@@ -167,14 +176,18 @@ public static class RunCheckpoint
 
             var paths = new List<string>(data.Weapons.Count);
             var levels = new List<string>(data.Weapons.Count);
-            foreach (var (weaponPath, level) in data.Weapons)
+            var evolutions = new List<string>(data.Weapons.Count);
+            for (int i = 0; i < data.Weapons.Count; i++)
             {
+                var (weaponPath, level) = data.Weapons[i];
                 if (string.IsNullOrEmpty(weaponPath)) continue;
                 paths.Add(weaponPath.Replace(";", string.Empty).Replace("|", string.Empty));
                 levels.Add(Mathf.Clamp(level, 1, WeaponInstance.MaxLevel).ToString(CultureInfo.InvariantCulture));
+                evolutions.Add(((int)data.GetWeaponEvolution(i)).ToString(CultureInfo.InvariantCulture));
             }
             cfg.SetValue("weapons", "paths", string.Join(";", paths));
             cfg.SetValue("weapons", "levels", string.Join(";", levels));
+            cfg.SetValue("weapons", "evolutions", string.Join(";", evolutions));
 
             var bonuses = new string[data.Bonuses.Length];
             for (int i = 0; i < data.Bonuses.Length; i++)

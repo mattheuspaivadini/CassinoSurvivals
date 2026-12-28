@@ -45,7 +45,7 @@ public abstract class EnemyBrain
     public virtual void OnDeath() => TelegraphTint = null;
 
     /// <summary>Desenho extra no canvas do inimigo (escudo etc.).</summary>
-    public virtual void Draw(Enemy canvas) { }
+    public virtual void Draw(CanvasItem canvas) { }
 
     protected static PlayerController Player => PlayerController.Instance;
 

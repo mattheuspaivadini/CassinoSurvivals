@@ -33,6 +33,7 @@ public partial class HUD : CanvasLayer
     BuildSummaryPanel tabBuildPanel;
     PanelContainer bannerCard;
     Label bannerCardLabel;
+    PrestigeCardOverlay bannerPrestige;
     PanelContainer passiveTooltipCard;
     TextureRect passiveTooltipIcon;
     Label passiveTooltipTitle, passiveTooltipDesc;
@@ -60,12 +61,15 @@ public partial class HUD : CanvasLayer
     {
         public PanelContainer Panel;
         public StyleBoxFlat Style;
+        public PrestigeCardOverlay Prestige;
         public TextureRect Icon;
         public Label Header;
         public Label LevelLabel;
         public Label AmmoLabel;
         public ColorRect BarBg;
         public ColorRect BarFill;
+        public bool IsReloading;
+        public bool Selected;
     }
     sealed class BossBarView
     {
@@ -486,15 +490,15 @@ public partial class HUD : CanvasLayer
         passivesScroll.AddChild(passivesRow);
     }
 
-    /// <summary>PDF, seção 2: exibição dos 2 Slots de Arma no rodapé com nível, munição, barra de recarga e destaque dourado no Nv 10.</summary>
+    /// <summary>PDF, seção 2: exibição dos 2 Slots de Arma no rodapé com nível, munição, barra de recarga e destaque Dourado/Diamante.</summary>
     void BuildWeaponSlotsBar()
     {
         weaponSlotsRow = new HBoxContainer
         {
             AnchorLeft = 1f, AnchorRight = 1f,
             AnchorTop = 1f, AnchorBottom = 1f,
-            OffsetLeft = -556f, OffsetRight = -28f,
-            OffsetTop = -126f, OffsetBottom = -20f,
+            OffsetLeft = -696f, OffsetRight = -24f,
+            OffsetTop = -128f, OffsetBottom = -20f,
             Alignment = BoxContainer.AlignmentMode.End,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
@@ -513,7 +517,7 @@ public partial class HUD : CanvasLayer
             };
             var panel = new PanelContainer
             {
-                CustomMinimumSize = new Vector2(256f, 106f),
+                CustomMinimumSize = new Vector2(328f, 108f),
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
             panel.AddThemeStyleboxOverride("panel", style);
@@ -542,41 +546,43 @@ public partial class HUD : CanvasLayer
             info.AddThemeConstantOverride("separation", 3);
             row.AddChild(info);
 
-            var header = new Label { ClipText = true, MouseFilter = Control.MouseFilterEnum.Ignore };
-            header.AddThemeFontSizeOverride("font_size", 18);
+            var header = new Label { ClipText = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+            header.AddThemeFontSizeOverride("font_size", 16);
             header.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
             info.AddChild(header);
 
-            var levelLabel = new Label { MouseFilter = Control.MouseFilterEnum.Ignore };
-            levelLabel.AddThemeFontSizeOverride("font_size", 15);
+            var levelLabel = new Label { ClipText = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+            levelLabel.AddThemeFontSizeOverride("font_size", 14);
             levelLabel.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
             info.AddChild(levelLabel);
 
-            var ammoLabel = new Label { MouseFilter = Control.MouseFilterEnum.Ignore };
-            ammoLabel.AddThemeFontSizeOverride("font_size", 15);
+            var ammoLabel = new Label { ClipText = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+            ammoLabel.AddThemeFontSizeOverride("font_size", 14);
             ammoLabel.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
             info.AddChild(ammoLabel);
 
             var barBg = new ColorRect
             {
-                CustomMinimumSize = new Vector2(146f, 10f),
+                CustomMinimumSize = new Vector2(180f, 10f),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
                 Color = new Color(0.14f, 0.12f, 0.20f, 0.95f),
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
             var barFill = new ColorRect
             {
                 AnchorLeft = 0f, AnchorRight = 0f, AnchorTop = 0f, AnchorBottom = 1f,
-                OffsetLeft = 0f, OffsetRight = 146f, OffsetTop = 0f, OffsetBottom = 0f,
+                OffsetLeft = 0f, OffsetRight = 220f, OffsetTop = 0f, OffsetBottom = 0f,
                 Color = new Color(0.35f, 0.95f, 1f),
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
             barBg.AddChild(barFill);
             info.AddChild(barBg);
 
+            var prestige = PrestigeCardOverlay.Attach(panel);
             weaponSlotsRow.AddChild(panel);
             weaponSlotCards[i] = new WeaponSlotCard
             {
-                Panel = panel, Style = style, Icon = icon,
+                Panel = panel, Style = style, Prestige = prestige, Icon = icon,
                 Header = header, LevelLabel = levelLabel, AmmoLabel = ammoLabel,
                 BarBg = barBg, BarFill = barFill,
             };
@@ -854,6 +860,7 @@ public partial class HUD : CanvasLayer
         TickCodexToast(dt);
         RefreshManualReticle(dt);
         RefreshBossBar();
+        AnimateWeaponSlotPrestige();
 
         refreshTimer -= dt;
         if (refreshTimer > 0f) return;
@@ -907,7 +914,7 @@ public partial class HUD : CanvasLayer
             {
                 var w = list[i];
                 if (w == null || w.Data == null) continue;
-                sb.Append(i == WeaponSystem.Selected ? "> " : "   ").Append("[color=#").Append(w.ColorHex).Append(']').Append(w.Data.WeaponName).Append("[/color]  Nv ")
+                sb.Append(i == WeaponSystem.Selected ? "> " : "   ").Append("[color=#").Append(w.ColorHex).Append(']').Append(w.DisplayName).Append("[/color]  Nv ")
                   .Append(w.Level).Append("  ");
                 if (w.IsReloading) sb.Append("[color=#FF5555]RECARREGANDO ").Append((int)(w.ReloadProgress * 100f)).Append("%[/color]");
                 else sb.Append(w.Ammo).Append('/').Append(w.MagazineSize);
@@ -942,6 +949,13 @@ public partial class HUD : CanvasLayer
                 card.AmmoLabel.Text = "—";
                 card.AmmoLabel.AddThemeColorOverride("font_color", new Color(0.45f, 0.45f, 0.55f));
                 card.BarBg.Visible = false;
+                card.IsReloading = false;
+                card.Selected = false;
+                if (card.Prestige != null)
+                {
+                    card.Prestige.Dimmed = false;
+                    card.Prestige.Tier = WeaponPrestigeTier.None;
+                }
                 card.Style.BgColor = new Color(0.05f, 0.03f, 0.09f, 0.62f);
                 card.Style.BorderColor = new Color(0.28f, 0.25f, 0.36f, 0.55f);
                 card.Style.BorderWidthLeft = card.Style.BorderWidthRight = card.Style.BorderWidthTop = card.Style.BorderWidthBottom = 2;
@@ -952,20 +966,54 @@ public partial class HUD : CanvasLayer
             if (w == null || w.Data == null) continue;
             bool selected = i == WeaponSystem.Selected;
             bool golden = w.IsGolden;
+            bool evolved = w.IsEvolved;
+            card.Selected = selected;
+            card.IsReloading = w.IsReloading;
+
+            WeaponPrestigeTier prestigeTier = (golden && evolved)
+                ? WeaponPrestigeTier.DiamondGold
+                : evolved
+                    ? WeaponPrestigeTier.Diamond
+                    : golden
+                        ? WeaponPrestigeTier.Gold
+                        : WeaponPrestigeTier.None;
+            if (card.Prestige != null)
+            {
+                card.Prestige.Dimmed = !selected;
+                card.Prestige.Tier = prestigeTier;
+            }
 
             var tex = LoadTexture(SlotMachineUI.WeaponFramePath(w.Data));
             card.Icon.Texture = tex;
             card.Icon.Visible = tex != null;
-            card.Icon.Modulate = golden ? new Color(1f, 0.92f, 0.45f) : (selected ? Colors.White : new Color(0.75f, 0.75f, 0.8f));
+            card.Icon.Modulate = (golden && evolved)
+                ? WeaponEvolutionCatalog.EvaluateDiamondGoldColor(card.Prestige?.AnimTime ?? 0f, !selected).Lerp(Colors.White, 0.55f)
+                : golden
+                    ? new Color(1f, 0.93f, 0.52f)
+                    : evolved
+                        ? new Color(0.76f, 0.95f, 1.04f)
+                        : (selected ? Colors.White : new Color(0.75f, 0.75f, 0.8f));
 
-            card.Header.Text = $"[{i + 1}] {w.Data.WeaponName}";
-            card.Header.AddThemeColorOverride("font_color", golden ? new Color(1f, 0.88f, 0.25f) : (selected ? Colors.White : new Color(0.78f, 0.78f, 0.85f)));
+            card.Header.Text = $"[{i + 1}] {w.DisplayName}";
+            card.Header.AddThemeColorOverride("font_color",
+                evolved
+                    ? WeaponEvolutionCatalog.DiamondBright
+                    : golden
+                        ? new Color(1f, 0.90f, 0.30f)
+                        : (selected ? Colors.White : new Color(0.78f, 0.78f, 0.85f)));
 
-            card.LevelLabel.Text = golden ? "★ NV 10 · ARMA DOURADA" : $"Nv {w.Level}/{WeaponInstance.MaxLevel}" + (w.Level >= WeaponData.FireRateMilestoneLevel ? " · +15% Cad." : "");
-            card.LevelLabel.AddThemeColorOverride("font_color", golden ? new Color(1f, 0.84f, 0.18f) : new Color(0.75f, 0.85f, 1f));
+            card.LevelLabel.Text = golden
+                ? (evolved ? "★◆ NV 10 · EVOLUÍDA" : "★ NV 10 · ARMA DOURADA")
+                : $"Nv {w.Level}/{WeaponInstance.MaxLevel}" + (evolved ? " · ◆ EVOLUÍDA" : (w.Level >= WeaponData.FireRateMilestoneLevel ? " · +15% Cad." : ""));
+            card.LevelLabel.AddThemeColorOverride("font_color",
+                golden
+                    ? WeaponEvolutionCatalog.DiamondGoldColor
+                    : evolved
+                        ? WeaponEvolutionCatalog.DiamondColor
+                        : new Color(0.75f, 0.85f, 1f));
 
             card.BarBg.Visible = true;
-            float barW = card.BarBg.Size.X > 1f ? card.BarBg.Size.X : 146f;
+            float barW = card.BarBg.Size.X > 1f ? card.BarBg.Size.X : 220f;
             if (w.IsReloading)
             {
                 card.AmmoLabel.Text = $"RECARREGANDO {(int)(w.ReloadProgress * 100f)}%";
@@ -977,15 +1025,20 @@ public partial class HUD : CanvasLayer
             {
                 int mag = Mathf.Max(1, w.MagazineSize);
                 card.AmmoLabel.Text = $"{w.Ammo} / {mag}";
-                card.AmmoLabel.AddThemeColorOverride("font_color", selected ? new Color(0.92f, 0.97f, 1f) : new Color(0.7f, 0.72f, 0.78f));
+                card.AmmoLabel.AddThemeColorOverride("font_color", selected ? new Color(0.94f, 0.98f, 1f) : new Color(0.7f, 0.72f, 0.78f));
                 card.BarFill.OffsetRight = barW * Mathf.Clamp((float)w.Ammo / mag, 0f, 1f);
-                card.BarFill.Color = golden ? new Color(1f, 0.84f, 0.18f) : (selected ? new Color(0.35f, 0.95f, 1f) : new Color(0.5f, 0.55f, 0.65f));
+                card.BarFill.Color = (golden && evolved)
+                    ? WeaponEvolutionCatalog.EvaluateDiamondGoldColor(card.Prestige?.AnimTime ?? 0f, !selected)
+                    : golden
+                        ? WeaponEvolutionCatalog.DiamondGoldColor
+                        : evolved
+                            ? WeaponEvolutionCatalog.DiamondColor
+                            : (selected ? new Color(0.35f, 0.95f, 1f) : new Color(0.5f, 0.55f, 0.65f));
             }
 
-            if (golden)
+            if (prestigeTier != WeaponPrestigeTier.None && card.Prestige != null)
             {
-                card.Style.BgColor = selected ? new Color(0.24f, 0.17f, 0.03f, 0.95f) : new Color(0.14f, 0.10f, 0.02f, 0.82f);
-                card.Style.BorderColor = selected ? new Color(1f, 0.88f, 0.20f) : new Color(0.82f, 0.65f, 0.15f, 0.85f);
+                card.Prestige.SyncParentStyleNow();
             }
             else
             {
@@ -994,6 +1047,21 @@ public partial class HUD : CanvasLayer
             }
             int bw = selected ? 3 : 2;
             card.Style.BorderWidthLeft = card.Style.BorderWidthRight = card.Style.BorderWidthTop = card.Style.BorderWidthBottom = bw;
+        }
+    }
+
+    void AnimateWeaponSlotPrestige()
+    {
+        for (int i = 0; i < weaponSlotCards.Length; i++)
+        {
+            var card = weaponSlotCards[i];
+            if (card?.Prestige == null || card.Prestige.Tier != WeaponPrestigeTier.DiamondGold) continue;
+            float t = card.Prestige.AnimTime;
+            Color live = WeaponEvolutionCatalog.EvaluateDiamondGoldColor(t, !card.Selected);
+            if (!card.IsReloading && card.BarBg.Visible)
+                card.BarFill.Color = live;
+            if (card.Icon.Visible)
+                card.Icon.Modulate = live.Lerp(Colors.White, 0.55f);
         }
     }
 
@@ -1114,13 +1182,14 @@ public partial class HUD : CanvasLayer
         bannerCardLabel.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
         CasinoUiTheme.ApplyOutline(bannerCardLabel, 5);
         bannerCard.AddChild(bannerCardLabel);
+        bannerPrestige = PrestigeCardOverlay.Attach(bannerCard);
         AddChild(bannerCard);
     }
 
     public void ShowWarningBanner(string text, float seconds = 4.5f) =>
         ShowBanner(text, CasinoUiTheme.GoldBright, seconds);
 
-    public void ShowBanner(string text, Color color, float seconds = 4f)
+    public void ShowBanner(string text, Color color, float seconds = 4f, WeaponPrestigeTier prestige = WeaponPrestigeTier.None)
     {
         bannerText.Text = text;
         bannerText.Visible = false;
@@ -1131,6 +1200,11 @@ public partial class HUD : CanvasLayer
             bannerCardLabel.AddThemeColorOverride("font_color", color);
             bannerCardLabel.Text = text;
             CasinoUiTheme.StylePanel(bannerCard, color, marginH: 26, marginV: 14, bgAlpha: 0.92f);
+            if (bannerPrestige != null)
+            {
+                bannerPrestige.Tier = prestige;
+                bannerPrestige.SyncParentStyleNow();
+            }
             bannerCard.Visible = true;
         }
         bannerTimer = seconds;
@@ -1301,6 +1375,7 @@ public partial class HUD : CanvasLayer
         codexButton.Pressed += () =>
         {
             if (LoungeModalUI.IsOpen || SlotMachineUI.IsOpen || CodexUI.IsOpen) return;
+            if (GameManager.Instance?.IsBossIntro == true) return; // fecharia a trava por cima do Almanaque
             CodexUI.Open(this, pauseWhileOpen: true);
         };
         AddChild(codexButton);
