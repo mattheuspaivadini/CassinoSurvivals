@@ -10,6 +10,8 @@ using Godot;
 public partial class BuildSummaryPanel : PanelContainer
 {
     VBoxContainer contentCol;
+    string lastStateKey;
+    readonly List<PrestigeCardOverlay> activeOverlays = new();
 
     public BuildSummaryPanel()
     {
@@ -47,8 +49,27 @@ public partial class BuildSummaryPanel : PanelContainer
         IReadOnlyList<WeaponInstance> weapons = ws != null && IsInstanceValid(ws) ? ws.Weapons : null;
         bool hardcore = gm?.IsHardcoreMode == true;
 
+        string stateKey = ComputeStateKey(weapons, hardcore);
+        if (stateKey == lastStateKey && contentCol.GetChildCount() > 0)
+        {
+            foreach (var ov in activeOverlays)
+            {
+                if (IsInstanceValid(ov))
+                {
+                    ov.SyncParentStyleNow();
+                    ov.QueueRedraw();
+                }
+            }
+            return;
+        }
+        lastStateKey = stateKey;
+        activeOverlays.Clear();
+
         foreach (Node child in contentCol.GetChildren())
+        {
+            contentCol.RemoveChild(child);
             child.QueueFree();
+        }
 
         // 1. Armas equipadas com ícone real + estatísticas
         contentCol.AddChild(CasinoUiTheme.MakeSectionHeader("ARMAS EQUIPADAS", CasinoUiTheme.Gold, 16));
@@ -133,7 +154,7 @@ public partial class BuildSummaryPanel : PanelContainer
         }
     }
 
-    static PanelContainer MakeWeaponCard(int slot, WeaponInstance w)
+    PanelContainer MakeWeaponCard(int slot, WeaponInstance w)
     {
         bool golden = w.IsGolden;
         bool evolved = w.IsEvolved;
@@ -162,7 +183,7 @@ public partial class BuildSummaryPanel : PanelContainer
                     ? WeaponPrestigeTier.Gold
                     : WeaponPrestigeTier.None;
         if (prestige != WeaponPrestigeTier.None)
-            PrestigeCardOverlay.Attach(card, prestige);
+            activeOverlays.Add(PrestigeCardOverlay.Attach(card, prestige));
 
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         row.AddThemeConstantOverride("separation", 12);
@@ -277,6 +298,70 @@ public partial class BuildSummaryPanel : PanelContainer
         lbl.AddThemeFontSizeOverride("font_size", 14);
         lbl.AddThemeColorOverride("font_color", CasinoUiTheme.TextMuted);
         return lbl;
+    }
+
+    /// <summary>Chave leve do estado visível do painel para evitar reconstruir cards a cada 80ms enquanto [Tab] está pressionado.</summary>
+    static string ComputeStateKey(IReadOnlyList<WeaponInstance> weapons, bool hardcore)
+    {
+        var sb = new StringBuilder(256);
+        if (weapons != null)
+        {
+            int shown = Mathf.Min(weapons.Count, WeaponSystem.MaxSlots);
+            sb.Append('W').Append(shown);
+            for (int i = 0; i < shown; i++)
+            {
+                var w = weapons[i];
+                if (w?.Data == null) { sb.Append("|null"); continue; }
+                float shotDmg = w.Data.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, RunState.WeaponDamageBonus(w.SlotIndex), 1f);
+                float rate = 1f / Mathf.Max(0.01f, w.Data.FireIntervalAt(w.Level) / RunState.FireRateMultiplier);
+                float reload = w.EffectiveReloadTime();
+                sb.Append('|').Append(w.Data.ResourcePath)
+                    .Append(':').Append(w.DisplayName)
+                    .Append(':').Append(w.Level)
+                    .Append(':').Append((int)w.Evolution)
+                    .Append(':').Append(w.SlotIndex)
+                    .Append(':').Append(w.MagazineSize)
+                    .Append(':').Append(Mathf.RoundToInt(shotDmg * 10f))
+                    .Append(':').Append(Mathf.RoundToInt(rate * 10f))
+                    .Append(':').Append(Mathf.RoundToInt(reload * 100f));
+            }
+        }
+        else
+        {
+            sb.Append("W0");
+        }
+
+        sb.Append("|S")
+            .Append(Mathf.RoundToInt(RunState.Bonus(UpgradeStat.MaxHp) * 100f)).Append(',')
+            .Append(Mathf.RoundToInt((RunState.MoveSpeedMultiplier - 1f) * 100f)).Append(',')
+            .Append(Mathf.RoundToInt(RunState.Bonus(UpgradeStat.DashCooldown) * 100f)).Append(',')
+            .Append(Mathf.RoundToInt(RunState.Bonus(UpgradeStat.Damage) * 100f)).Append(',')
+            .Append(Mathf.RoundToInt(RunState.Bonus(UpgradeStat.Magazine) * 100f)).Append(',')
+            .Append(Mathf.RoundToInt(RunState.Bonus(UpgradeStat.Reload) * 100f));
+
+        sb.Append("|D");
+        for (int i = 0; i < DrinkRules.Count; i++)
+        {
+            var d = (DrinkType)i;
+            if (!RunState.IsActive(d)) continue;
+            sb.Append(i).Append(':').Append(Mathf.CeilToInt(RunState.TimeLeft(d))).Append(',');
+        }
+
+        sb.Append(hardcore ? "|H1" : "|H0");
+        if (!hardcore)
+        {
+            sb.Append(':').Append(MetaProgress.Level(MetaProgress.Upgrade.Vigor))
+                .Append(':').Append(MetaProgress.Level(MetaProgress.Upgrade.Arsenal))
+                .Append(':').Append(MetaProgress.Level(MetaProgress.Upgrade.Sorte))
+                .Append(':').Append(MetaProgress.Level(MetaProgress.Upgrade.Barman))
+                .Append(':').Append(MetaProgress.Level(MetaProgress.Upgrade.Imortalidade));
+        }
+
+        sb.Append("|P").Append(RunState.Passives.Count);
+        foreach (var p in RunState.Passives)
+            sb.Append(',').Append((int)p);
+
+        return sb.ToString();
     }
 
     /// <summary>Formatter puro usado pelos testes automatizados do SelfCheck (#60).</summary>

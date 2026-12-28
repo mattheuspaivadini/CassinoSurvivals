@@ -16,13 +16,30 @@ public enum WeaponPrestigeTier
 /// </summary>
 public partial class PrestigeCardOverlay : Control
 {
+    static ulong clockOriginMsec;
+    static bool clockInitialized;
+
+    /// <summary>Relógio monotônico compartilhado entre todos os overlays de prestígio (sem reset ao reconstruir UI).</summary>
+    public static float GlobalAnimTime
+    {
+        get
+        {
+            ulong now = Time.GetTicksMsec();
+            if (!clockInitialized)
+            {
+                clockOriginMsec = now;
+                clockInitialized = true;
+            }
+            return (float)((now - clockOriginMsec) * 0.001);
+        }
+    }
+
     WeaponPrestigeTier tier = WeaponPrestigeTier.None;
-    float time;
     bool compact;
     bool dimmed;
     bool animateParentBg = true;
 
-    public float AnimTime => time;
+    public float AnimTime => GlobalAnimTime;
 
     public bool Dimmed
     {
@@ -79,6 +96,7 @@ public partial class PrestigeCardOverlay : Control
         Control parent = GetParent() as Control;
         if (parent == null || !IsInstanceValid(parent)) return;
 
+        float time = GlobalAnimTime;
         Color border = tier switch
         {
             WeaponPrestigeTier.DiamondGold => WeaponEvolutionCatalog.EvaluateDiamondGoldColor(time, dimmed),
@@ -116,7 +134,6 @@ public partial class PrestigeCardOverlay : Control
     public override void _Process(double delta)
     {
         if (tier == WeaponPrestigeTier.None || !IsVisibleInTree()) return;
-        time += (float)delta;
         SyncParentStyleNow();
         QueueRedraw();
     }
@@ -126,6 +143,8 @@ public partial class PrestigeCardOverlay : Control
         if (tier == WeaponPrestigeTier.None) return;
         Vector2 sz = Size;
         if (sz.X < 16f || sz.Y < 14f) return;
+
+        float time = GlobalAnimTime;
 
         bool isDiamond = tier == WeaponPrestigeTier.Diamond || tier == WeaponPrestigeTier.DiamondGold;
         bool isGold = tier == WeaponPrestigeTier.Gold || tier == WeaponPrestigeTier.DiamondGold;
