@@ -638,6 +638,11 @@ public partial class Enemy : RigidBody2D
         }
         else if (Data.IsGolden && killedByPlayer) GameFeel.WorldBurst(this, GlobalPosition, GameFeel.Gold, 26, 320f);
         bool hasDeathAnim = sprite?.SpriteFrames != null && sprite.SpriteFrames.HasAnimation("death");
+        // Na fase com rounds quem encerra é a saída; no modo antigo o boss vence a partida (exceto no Sandbox).
+        bool sandbox = GameManager.Instance != null && GameManager.Instance.EnemySandboxActive;
+        bool endsRun = boss && HordeDirector.Instance == null && !sandbox;
+        // Antes do Despawn: o fim da fase vê a trava e não toca por cima da fanfarra. Kill() do Sandbox não conta.
+        if (boss && killedByPlayer && !endsRun) GameManager.Instance?.BossDefeated();
         EnemySpawner.Instance?.Despawn(this, freeNode: !hasDeathAnim);
 
         if (hasDeathAnim)
@@ -655,9 +660,7 @@ public partial class Enemy : RigidBody2D
             sprite.AnimationFinished += QueueFree;
         }
 
-        // Na fase com rounds quem encerra é a saída; no modo antigo o boss vence a partida (exceto no Sandbox).
-        bool sandbox = GameManager.Instance != null && GameManager.Instance.EnemySandboxActive;
-        if (boss && HordeDirector.Instance == null && !sandbox) GameManager.Instance?.Victory();
+        if (endsRun) GameManager.Instance?.Victory();
     }
 
     void TriggerDominoExplosion()
