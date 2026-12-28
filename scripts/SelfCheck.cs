@@ -29,6 +29,7 @@ public static class SelfCheck
         ArenasDosAtosEBlockout2();
         NaipesEBosses();
         LojaExternaCompleta();
+        AudioCheckpoint7();
         TabelasDeSorte();
         BebidasEEstadoDaRun();
         ModoHardcore();
@@ -2091,6 +2092,10 @@ public static class SelfCheck
             {
                 var pillar = bossRoot.GetNodeOrNull<Godot.Node2D>($"Obstacles/P{p}");
                 Check(pillar != null, $"ArenaBoss possui pilar P{p}");
+                // #118: textura do pilar carrega sem aviso de UID invalido (marble_column.png)
+                var pillarSprite = pillar.GetNodeOrNull<Godot.Sprite2D>("Sprite");
+                Check(pillarSprite != null && pillarSprite.Texture != null,
+                    $"ArenaBoss pilar P{p} tem textura marble_column nao-nula (sem UID invalido)");
                 pillarsUnits.Add(pillar.Position / Units.Px);
             }
             Check(solids.Count == 8, $"ArenaBoss possui 8 obstáculos sólidos (4 pilares + 2 balcões + 2 fileiras de caça-níqueis, encontrados: {solids.Count})");
@@ -2376,6 +2381,24 @@ public static class SelfCheck
         }
 
         RunState.Reset();
+    }
+
+    /// <summary>#121: slots preenchidos e uma trilha própria por boss.</summary>
+    static void AudioCheckpoint7()
+    {
+        var a = Godot.GD.Load<Godot.PackedScene>("res://autoloads/AudioManager.tscn").Instantiate<AudioManager>();
+        try
+        {
+            Check(a.BossSpawn != null && a.GameOver != null && a.Victory != null && a.LoungeMusic != null,
+                "#121: BossSpawn/GameOver/Victory/Lounge preenchidos");
+            Check(a.QueenMusic != null && a.KingMusic != null &&
+                  a.BossTrack(BossKind.Rainha) == a.QueenMusic && a.BossTrack(BossKind.Rei) == a.KingMusic &&
+                  a.BossTrack(BossKind.MaquinaCacaNiquel) == a.BossMusic, "#121: trilha certa por boss");
+        }
+        finally
+        {
+            a.Free();
+        }
     }
 
     /// <summary>
