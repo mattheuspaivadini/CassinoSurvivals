@@ -735,15 +735,25 @@ public partial class WeaponSystem : Node
         }
     }
 
+    /// <summary>Alcance máximo do feixe da Mira Laser: cobre toda a diagonal da arena para sempre ir até o 1º sólido.</summary>
+    public static float ComputeMiraLaserMaxRangePx(WeaponData d, Arena arena)
+    {
+        float weaponSpan = d != null
+            ? Mathf.Max(d.Range * Units.Px, d.ProjectileSpeed * d.ProjectileLifetime)
+            : 40f * Units.Px;
+        float arenaDiag = arena != null ? arena.Bounds.Size.Length() + 4f * Units.Px : 45f * Units.Px;
+        return Mathf.Max(weaponSpan, arenaDiag);
+    }
+
     void FireMiraLaser(WeaponInstance w, Vector2 origin, Vector2 visualOrigin, Vector2 baseDir, float critChance, float extraBonus)
     {
         var d = w.Data;
         bool isCrit = critChance > 0f && RunState.Rng.NextDouble() < critChance;
         float baseShotDamage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f);
 
-        float maxRangePx = d.Range * Units.Px;
-        Vector2 maxEnd = origin + baseDir * maxRangePx;
         var arena = Arena.Instance;
+        float maxRangePx = ComputeMiraLaserMaxRangePx(d, arena);
+        Vector2 maxEnd = origin + baseDir * maxRangePx;
         Projectile.TrySweepSolid(arena, origin, maxEnd, out Vector2 beamEnd);
 
         EvolutionFx.SpawnLaserBeam(this, visualOrigin, beamEnd, isCrit);

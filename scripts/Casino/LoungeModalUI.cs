@@ -580,15 +580,35 @@ public partial class LoungeModalUI : CanvasLayer
         if (i >= offered.Count) return;
         busy = true;
         var p = offered[i];
+        var ws = PlayerController.Instance?.GetNodeOrNull<WeaponSystem>("WeaponSystem");
+        var wasEvolved = new bool[ws != null && IsInstanceValid(ws) ? ws.Weapons.Count : 0];
+        for (int wIdx = 0; wIdx < wasEvolved.Length; wIdx++)
+            wasEvolved[wIdx] = ws.Weapons[wIdx].IsEvolved;
+
         RunState.AddPassive(p);
         GameManager.Instance?.SaveLoungeCheckpoint();
+
+        List<string> evolvedNames = null;
+        if (ws != null && IsInstanceValid(ws))
+        {
+            for (int wIdx = 0; wIdx < ws.Weapons.Count && wIdx < wasEvolved.Length; wIdx++)
+            {
+                if (!wasEvolved[wIdx] && ws.Weapons[wIdx].IsEvolved)
+                {
+                    evolvedNames ??= new List<string>(2);
+                    evolvedNames.Add(ws.Weapons[wIdx].DisplayName.ToUpper());
+                }
+            }
+        }
+
         SetOptions(offered.Count, false);
         AudioManager.Instance?.PlayJackpot();
         GameFeel.Flash(this, GameFeel.Neon);
         GameFeel.Shake(10f, 0.4f);
         GameFeel.Burst(this, options[i].GetGlobalRect().GetCenter(), GameFeel.Neon, 56, 560f, 1.2f, 16f);
         GameFeel.Burst(this, options[i].GetGlobalRect().GetCenter(), GameFeel.Cyan, 22, 620f, 1.0f, 14f);
-        result.Text = $"{PassiveCatalog.Name(p)} equipada!";
+        string evoSuffix = evolvedNames != null ? $" ★ EVOLUIU PARA {string.Join(" / ", evolvedNames)}!" : string.Empty;
+        result.Text = $"{PassiveCatalog.Name(p)} equipada!{evoSuffix}";
 
         var tree = GetTree();
         if (tree == null) return;

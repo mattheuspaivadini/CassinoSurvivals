@@ -229,10 +229,10 @@ public partial class BuildSummaryPanel : PanelContainer
         CasinoUiTheme.ApplyOutline(title, 3, shadow: false);
         col.AddChild(title);
 
-        float shotDmg = w.Data.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, RunState.WeaponDamageBonus(w.SlotIndex), 1f);
+        var (projCount, shotDmg) = EffectiveDisplayDamage(w);
         float rate = 1f / Mathf.Max(0.01f, w.Data.FireIntervalAt(w.Level) / RunState.FireRateMultiplier);
         float reload = w.EffectiveReloadTime();
-        string dmgStr = w.Data.ProjectilesPerShot > 1 ? $"{w.Data.ProjectilesPerShot}×{shotDmg:0.#}" : $"{shotDmg:0.#}";
+        string dmgStr = projCount > 1 ? $"{projCount}×{shotDmg:0.#}" : $"{shotDmg:0.#}";
 
         var stats = new Label
         {
@@ -300,6 +300,14 @@ public partial class BuildSummaryPanel : PanelContainer
         return lbl;
     }
 
+    static (int Projectiles, float PerProjectileDamage) EffectiveDisplayDamage(WeaponInstance w)
+    {
+        float dmg = w.Data.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, RunState.WeaponDamageBonus(w.SlotIndex), 1f);
+        if (w.Evolution == WeaponEvolutionId.PistolasGemeas)
+            return (WeaponEvolutionCatalog.TwinPistolsProjectileCount, dmg * WeaponEvolutionCatalog.TwinPistolsDamageMultiplier);
+        return (Mathf.Max(1, w.Data.ProjectilesPerShot), dmg);
+    }
+
     /// <summary>Chave leve do estado visível do painel para evitar reconstruir cards a cada 80ms enquanto [Tab] está pressionado.</summary>
     static string ComputeStateKey(IReadOnlyList<WeaponInstance> weapons, bool hardcore)
     {
@@ -312,7 +320,7 @@ public partial class BuildSummaryPanel : PanelContainer
             {
                 var w = weapons[i];
                 if (w?.Data == null) { sb.Append("|null"); continue; }
-                float shotDmg = w.Data.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, RunState.WeaponDamageBonus(w.SlotIndex), 1f);
+                var (projCount, shotDmg) = EffectiveDisplayDamage(w);
                 float rate = 1f / Mathf.Max(0.01f, w.Data.FireIntervalAt(w.Level) / RunState.FireRateMultiplier);
                 float reload = w.EffectiveReloadTime();
                 sb.Append('|').Append(w.Data.ResourcePath)
@@ -321,6 +329,7 @@ public partial class BuildSummaryPanel : PanelContainer
                     .Append(':').Append((int)w.Evolution)
                     .Append(':').Append(w.SlotIndex)
                     .Append(':').Append(w.MagazineSize)
+                    .Append(':').Append(projCount)
                     .Append(':').Append(Mathf.RoundToInt(shotDmg * 10f))
                     .Append(':').Append(Mathf.RoundToInt(rate * 10f))
                     .Append(':').Append(Mathf.RoundToInt(reload * 100f));
@@ -377,7 +386,7 @@ public partial class BuildSummaryPanel : PanelContainer
             {
                 var w = weapons[i];
                 if (w?.Data == null) continue;
-                float shotDmg = w.Data.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, RunState.WeaponDamageBonus(w.SlotIndex), 1f);
+                var (projCount, shotDmg) = EffectiveDisplayDamage(w);
                 float rate = 1f / Mathf.Max(0.01f, w.Data.FireIntervalAt(w.Level) / RunState.FireRateMultiplier);
                 float reload = w.EffectiveReloadTime();
                 string tag = (w.IsGolden && w.IsEvolved)
@@ -387,8 +396,8 @@ public partial class BuildSummaryPanel : PanelContainer
                         : w.IsGolden
                             ? " [color=#FFD133]★ DOURADA[/color]"
                             : string.Empty;
-                string dmgStr = w.Data.ProjectilesPerShot > 1
-                    ? $"{w.Data.ProjectilesPerShot}×{shotDmg:0.#}"
+                string dmgStr = projCount > 1
+                    ? $"{projCount}×{shotDmg:0.#}"
                     : $"{shotDmg:0.#}";
                 sb.Append($"• [b]Slot {i + 1}: {w.DisplayName}[/b] (Nv {w.Level}/{WeaponInstance.MaxLevel}){tag}\n");
                 sb.Append($"   [color=#B8C6DB]Dano {dmgStr} · Pente {w.MagazineSize} · {rate:0.0}/s · Rec. {reload:0.00}s[/color]\n");

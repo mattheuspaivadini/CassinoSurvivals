@@ -480,13 +480,16 @@ public partial class SlotMachineUI : CanvasLayer
 
         if (!IsInstanceValid(this) || !IsInsideTree() || panel == null || !IsInstanceValid(panel)) return;
 
-        bool anySynergy = false;
+        bool anyBottomBadge = false;
         var equippedForSynergy = WeaponSystem != null && IsInstanceValid(WeaponSystem) ? WeaponSystem.Weapons : null;
         for (int i = 0; i < 3; i++)
-            if (WeaponEvolutionCatalog.HasActiveSynergy(reels[i], equippedForSynergy, RunState.Has))
-                anySynergy = true;
+        {
+            bool evolvedOwned = WeaponSystem != null && IsInstanceValid(WeaponSystem) && WeaponSystem.Find(reels[i])?.IsEvolved == true;
+            if (evolvedOwned || WeaponEvolutionCatalog.HasActiveSynergy(reels[i], equippedForSynergy, RunState.Has))
+                anyBottomBadge = true;
+        }
 
-        for (int i = 0; i < 3; i++) ShowReel(i, reels[i], finalResult: true, reserveSynergySlot: anySynergy);
+        for (int i = 0; i < 3; i++) ShowReel(i, reels[i], finalResult: true, reserveSynergySlot: anyBottomBadge);
         AudioManager.Instance?.StopSlotSpin();
 
         bool jackpot = SlotRules.IsJackpot(reels);
@@ -528,20 +531,21 @@ public partial class SlotMachineUI : CanvasLayer
         var after = WeaponSystem.Find(chosen);
         int now = after != null ? after.Level : before;
         int gained = now - before;
+        string shownName = wasEvolved && after != null ? after.DisplayName : chosen.WeaponName;
         string golden = now >= WeaponInstance.MaxLevel ? " (ARMA DOURADA!)" : "";
         string evolvedSuffix = after != null && after.IsEvolved && !wasEvolved ? $" ★ EVOLUIU PARA {after.DisplayName.ToUpper()}!" : "";
         if (!owned)
         {
-            resultText.Text = $"{chosen.WeaponName} x{matches}: EQUIPADA no Slot {WeaponSystem.Weapons.Count} (Nv {now})!{evolvedSuffix}";
+            resultText.Text = $"{shownName} x{matches}: EQUIPADA no Slot {WeaponSystem.Weapons.Count} (Nv {now})!{evolvedSuffix}";
         }
         else if (gained <= 0)
         {
-            resultText.Text = $"{chosen.WeaponName} já está no nível máximo (Nv {now})!{evolvedSuffix}";
+            resultText.Text = $"{shownName} já está no nível máximo (Nv {now})!{evolvedSuffix}";
         }
         else
         {
             string lvlWord = gained == 1 ? "nível" : "níveis";
-            resultText.Text = $"{chosen.WeaponName} x{matches}: +{gained} {lvlWord}! Agora Nv {now}{golden}{evolvedSuffix}";
+            resultText.Text = $"{shownName} x{matches}: +{gained} {lvlWord}! Agora Nv {now}{golden}{evolvedSuffix}";
         }
         CloseLater();
     }
@@ -581,8 +585,8 @@ public partial class SlotMachineUI : CanvasLayer
         var s1 = WeaponSystem.Weapons[eligible[0]];
         var s2 = WeaponSystem.Weapons[eligible[1]];
         replacePrompt.Text = "RECICLAR GIRO (+1 NÍVEL)\nEscolha qual arma equipada recebe +1 nível:";
-        replaceSlot1Button.Text = $"SLOT {eligible[0] + 1}\n{s1.Data.WeaponName} (Nv {s1.Level} → Nv {s1.Level + 1})";
-        replaceSlot2Button.Text = $"SLOT {eligible[1] + 1}\n{s2.Data.WeaponName} (Nv {s2.Level} → Nv {s2.Level + 1})";
+        replaceSlot1Button.Text = $"SLOT {eligible[0] + 1}\n{s1.DisplayName} (Nv {s1.Level} → Nv {s1.Level + 1})";
+        replaceSlot2Button.Text = $"SLOT {eligible[1] + 1}\n{s2.DisplayName} (Nv {s2.Level} → Nv {s2.Level + 1})";
         discardWeaponButton.Visible = false;
         replaceBox.Visible = true;
     }
@@ -606,8 +610,9 @@ public partial class SlotMachineUI : CanvasLayer
         GameManager.Instance?.SaveLoungeCheckpoint();
         AudioManager.Instance?.PlaySlotWin();
         string golden = target.Level >= WeaponInstance.MaxLevel ? " (ARMA DOURADA!)" : "";
+        string shownName = wasEvolved ? target.DisplayName : target.Data.WeaponName;
         string evolvedSuffix = target.IsEvolved && !wasEvolved ? $" ★ EVOLUIU PARA {target.DisplayName.ToUpper()}!" : "";
-        resultText.Text = $"Giro reciclado! {target.Data.WeaponName} +1 nível (agora Nv {target.Level}){golden}{evolvedSuffix}";
+        resultText.Text = $"Giro reciclado! {shownName} +1 nível (agora Nv {target.Level}){golden}{evolvedSuffix}";
         CloseLater();
     }
 
@@ -623,8 +628,8 @@ public partial class SlotMachineUI : CanvasLayer
         int newLv1 = WeaponSystem.InheritedSwapLevel(s1.Level, levels, stage);
         int newLv2 = WeaponSystem.InheritedSwapLevel(s2.Level, levels, stage);
         replacePrompt.Text = $"2 SLOTS OCUPADOS! {chosen.WeaponName} x{matches} (tier {matches}x)\nHerança de 70% (ou Piso do Ato): a nova arma mantém o maior valor!";
-        replaceSlot1Button.Text = $"SUBSTITUIR SLOT 1\n{s1.Data.WeaponName} (Nv {s1.Level}) → Nv {newLv1}";
-        replaceSlot2Button.Text = $"SUBSTITUIR SLOT 2\n{s2.Data.WeaponName} (Nv {s2.Level}) → Nv {newLv2}";
+        replaceSlot1Button.Text = $"SUBSTITUIR SLOT 1\n{s1.DisplayName} (Nv {s1.Level}) → Nv {newLv1}";
+        replaceSlot2Button.Text = $"SUBSTITUIR SLOT 2\n{s2.DisplayName} (Nv {s2.Level}) → Nv {newLv2}";
         discardWeaponButton.Visible = true;
         replaceBox.Visible = true;
     }
@@ -643,7 +648,7 @@ public partial class SlotMachineUI : CanvasLayer
     void ConfirmReplace(int slotIndex)
     {
         if (phase != ModalPhase.Replacing || pendingWeapon == null || WeaponSystem == null || !IsInstanceValid(WeaponSystem)) return;
-        string oldName = slotIndex < WeaponSystem.Weapons.Count ? WeaponSystem.Weapons[slotIndex].Data.WeaponName : $"Slot {slotIndex + 1}";
+        string oldName = slotIndex < WeaponSystem.Weapons.Count ? WeaponSystem.Weapons[slotIndex].DisplayName : $"Slot {slotIndex + 1}";
         var w = pendingWeapon;
         int matches = pendingMatches;
         int levels = pendingLevels;
@@ -761,6 +766,7 @@ public partial class SlotMachineUI : CanvasLayer
 
         bool hasWs = WeaponSystem != null && IsInstanceValid(WeaponSystem);
         var owned = hasWs ? WeaponSystem.Find(w) : null;
+        string weaponTitle = owned != null && owned.IsEvolved ? owned.DisplayName : w.WeaponName;
         if (!finalResult)
         {
             if (synergyBadgePanels[i] != null) synergyBadgePanels[i].Visible = false;
@@ -770,12 +776,12 @@ public partial class SlotMachineUI : CanvasLayer
             if (owned != null && owned.Level >= WeaponInstance.MaxLevel)
             {
                 labels[i].AddThemeColorOverride("font_color", CasinoUiTheme.GoldBright);
-                labels[i].Text = $"{w.WeaponName}\nNv {owned.Level} (MÁX)";
+                labels[i].Text = $"{weaponTitle}\nNv {owned.Level} (MÁX)";
             }
             else if (owned != null)
             {
                 labels[i].AddThemeColorOverride("font_color", CasinoUiTheme.Cyan);
-                labels[i].Text = $"{w.WeaponName}\nNv {owned.Level}";
+                labels[i].Text = $"{weaponTitle}\nNv {owned.Level}";
             }
             else
             {
@@ -785,14 +791,15 @@ public partial class SlotMachineUI : CanvasLayer
             return;
         }
 
+        bool isAlreadyEvolved = owned?.IsEvolved == true;
         bool hasSynergy = WeaponEvolutionCatalog.HasActiveSynergy(w, hasWs ? WeaponSystem.Weapons : null, RunState.Has);
         if (synergyBadgePanels[i] != null)
         {
-            synergyBadgePanels[i].Visible = hasSynergy;
-            synergyBadges[i].Text = "◆ SINERGIA ATIVA";
+            synergyBadgePanels[i].Visible = hasSynergy || isAlreadyEvolved;
+            synergyBadges[i].Text = hasSynergy ? "◆ SINERGIA ATIVA" : "◆ EVOLUÍDA";
         }
         bool willBeGold = owned != null && (owned.Level >= WeaponInstance.MaxLevel || owned.Level + SlotRules.LevelsFor(SlotRules.CountMatches(reels, w)) >= WeaponInstance.MaxLevel);
-        bool willBeDiamond = hasSynergy || owned?.IsEvolved == true;
+        bool willBeDiamond = hasSynergy || isAlreadyEvolved;
         CasinoUiTheme.StyleOptionCardButton(buttons[i],
             (willBeGold && willBeDiamond) ? WeaponEvolutionCatalog.DiamondGoldColor
             : willBeDiamond ? WeaponEvolutionCatalog.DiamondColor
@@ -824,7 +831,7 @@ public partial class SlotMachineUI : CanvasLayer
         else
             labels[i].AddThemeColorOverride("font_color", Colors.White);
 
-        labels[i].Text = $"{w.WeaponName}\n{levelLine}";
+        labels[i].Text = $"{weaponTitle}\n{levelLine}";
     }
 
     public static string WeaponFramePath(WeaponData w)

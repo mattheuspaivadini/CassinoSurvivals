@@ -443,7 +443,7 @@ public static partial class EvolutionFx
                 Vector2 dir = delta / length;
                 Vector2 perp = dir.Orthogonal();
                 const float spacing = 54f;
-                int count = Mathf.Clamp((int)(length / spacing), 1, 24);
+                int count = Mathf.Clamp((int)(length / spacing), 1, 48);
                 for (int i = 1; i <= count; i++)
                 {
                     float frac = (float)i / (count + 1);

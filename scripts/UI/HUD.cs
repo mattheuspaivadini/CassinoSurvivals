@@ -914,7 +914,7 @@ public partial class HUD : CanvasLayer
             {
                 var w = list[i];
                 if (w == null || w.Data == null) continue;
-                sb.Append(i == WeaponSystem.Selected ? "> " : "   ").Append("[color=#").Append(w.ColorHex).Append(']').Append(w.Data.WeaponName).Append("[/color]  Nv ")
+                sb.Append(i == WeaponSystem.Selected ? "> " : "   ").Append("[color=#").Append(w.ColorHex).Append(']').Append(w.DisplayName).Append("[/color]  Nv ")
                   .Append(w.Level).Append("  ");
                 if (w.IsReloading) sb.Append("[color=#FF5555]RECARREGANDO ").Append((int)(w.ReloadProgress * 100f)).Append("%[/color]");
                 else sb.Append(w.Ammo).Append('/').Append(w.MagazineSize);

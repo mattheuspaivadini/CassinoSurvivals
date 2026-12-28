@@ -781,13 +781,14 @@ public partial class EnemySandboxUI : CanvasLayer
         if (owned != null)
         {
             if (extraLevels > 0) ws.AddOrUpgrade(data, extraLevels);
-            SetStatus($"{data.WeaponName} Nv {owned.Level}");
+            SetStatus($"{owned.DisplayName} Nv {owned.Level}");
             return;
         }
         int level = Mathf.Max(1, extraLevels);
         if (ws.NeedsSlotReplacement(data)) ws.ReplaceSlot(ws.Selected, data, level, inheritLevel: false);
         else ws.AddOrUpgrade(data, level);
-        SetStatus($"Pegou {data.WeaponName} (Nv {level})");
+        var equipped = ws.Find(data);
+        SetStatus($"Pegou {equipped?.DisplayName ?? data.WeaponName} (Nv {equipped?.Level ?? level})");
     }
 
     void SetSelectedWeaponLevel(int level)

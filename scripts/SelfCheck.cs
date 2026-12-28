@@ -2607,7 +2607,7 @@ public static class SelfCheck
             bossNode.Free();
         }
 
-        // 4.8 Mira Laser: -15% por alvo atravessado com piso exato em 40%.
+        // 4.8 Mira Laser: -15% por alvo atravessado com piso exato em 40% e alcance cobrindo toda a arena até o 1º sólido.
         Check(WeaponEvolutionCatalog.GetName(WeaponEvolutionId.MiraLaser) == "Mira Laser" &&
               Near(WeaponEvolutionCatalog.MiraLaserDamageMultiplier(0), 1.00f) &&
               Near(WeaponEvolutionCatalog.MiraLaserDamageMultiplier(1), 0.85f) &&
@@ -2616,6 +2616,9 @@ public static class SelfCheck
               Near(WeaponEvolutionCatalog.MiraLaserDamageMultiplier(4), 0.40f) &&
               Near(WeaponEvolutionCatalog.MiraLaserDamageMultiplier(8), 0.40f),
             "Mira Laser: decaimento -15%/alvo com piso fixo em 40%");
+        float laserSpan = WeaponSystem.ComputeMiraLaserMaxRangePx(sniper, null);
+        Check(laserSpan > sniper.Range * Units.Px && laserSpan >= sniper.ProjectileSpeed * sniper.ProjectileLifetime,
+            "Mira Laser: alcance máximo vai além do range da mira automática para sempre alcançar o 1º sólido");
 
         // 5. Sala de Descanso: selos EVOLUI / SINERGIA ATIVA e peso +25% na Roleta.
         RunState.Reset();
@@ -2701,9 +2704,10 @@ public static class SelfCheck
             var evolvedMax = new[] { new WeaponInstance(pistola, 10, 0, WeaponEvolutionId.PistolasGemeas) };
             string evoSummary = BuildSummaryPanel.FormatSummary(evolvedMax, hardcore: false);
             Check(evoSummary.Contains("Pistolas Gêmeas") && evoSummary.Contains("EVOLUÍDA") &&
+                  evoSummary.Contains("2×") &&
                   !evoSummary.Contains("OURO", StringComparison.OrdinalIgnoreCase) &&
                   !evoSummary.Contains("DIAMANTE", StringComparison.OrdinalIgnoreCase),
-                "UI de evolução: sem menções textuais a OURO ou DIAMANTE");
+                "UI de evolução: exibe 2×65% nas Pistolas Gêmeas e sem menções textuais a OURO ou DIAMANTE");
 
             // Feedback de dano antes da morte (inimigos com e sem animação "death") + Mira Laser forceFlash.
             var enemyScene2 = Godot.GD.Load<Godot.PackedScene>("res://scenes/Enemy.tscn");
