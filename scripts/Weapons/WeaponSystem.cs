@@ -526,15 +526,17 @@ public partial class WeaponSystem : Node
             target = muzzle + baseDir * d.Range * Units.Px;
         }
 
-        // Parábola: position(t) = start + v*t + 0.5*g*t², g para baixo (Y+).
-        // Para chegar em target no tempo t: v = (target - start - 0.5*g*t²) / t
-        const float Gravity = 900f; // px/s²
-        float flightTime = 0.75f;
-        Vector2 g = new Vector2(0f, Gravity);
-        Vector2 displacement = target - muzzle;
-        Vector2 velocity = (displacement - 0.5f * g * flightTime * flightTime) / flightTime;
+        // Arremesso em linha reta (~11 u/s) na direção da mira (Spec, Seção 4).
+        // A hitbox lógica segue o projétil; arco/sombra, se usados, são apenas offset visual.
+        const float LobSpeedUnits = 11f; // u/s
+        float flightTime = d.Range / LobSpeedUnits;
+        Vector2 velocity = baseDir * LobSpeedUnits * Units.Px; // px/s
 
-        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, 0f);
+        // Bônus de dano, 777 Crítico e passivas: mesmo cálculo do disparo balístico.
+        float critChance = (RunState.Has(Passive.Critico777) ? PassiveRules.CritChance : 0f) + RunState.DrinkCritChance;
+        bool isCrit = critChance > 0f && RunState.Rng.NextDouble() < critChance;
+        float extraBonus = RunState.WeaponDamageBonus(w.SlotIndex) + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
+        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f);
 
         var lob = new LobProjectile();
         GetTree().CurrentScene.AddChild(lob);
@@ -565,7 +567,11 @@ public partial class WeaponSystem : Node
         if (arena != null && Projectile.TrySweepSolid(arena, muzzle, end, out Vector2 freePoint))
             landPos = freePoint;
 
-        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, 0f);
+        // Bônus de dano, 777 Crítico e passivas: mesmo cálculo do disparo balístico.
+        float critChance = (RunState.Has(Passive.Critico777) ? PassiveRules.CritChance : 0f) + RunState.DrinkCritChance;
+        bool isMineCrit = critChance > 0f && RunState.Rng.NextDouble() < critChance;
+        float extraMineBonus = RunState.WeaponDamageBonus(w.SlotIndex) + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
+        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraMineBonus, isMineCrit ? PassiveRules.CritMultiplier : 1f);
         var mine = new Mine();
         GetTree().CurrentScene.AddChild(mine);
         mine.Setup(landPos, damage, d.BlastRadius, d.MineTriggerRadius, d.MineSlowDuration);

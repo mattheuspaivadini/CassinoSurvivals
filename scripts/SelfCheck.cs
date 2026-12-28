@@ -37,6 +37,7 @@ public static class SelfCheck
         CamadaDeDificuldade();
         ArsenalE2Slots();
         PassivasDaRoleta();
+        ArmasExplosivas110();
         ModoSandboxDebug();
         GameFeelSelfCheck();
         TelegraphSelfCheck();
@@ -1379,6 +1380,150 @@ public static class SelfCheck
         finally
         {
             player?.Free();
+        }
+    }
+
+    /// <summary>
+    /// Revisao #110 / PR #164: comportamento das armas explosivas e de area
+    /// (Bomba de Pavio ExplosiveLob e Ficha-Mina Mine): snapshot, sem friendly fire,
+    /// Colisao Unica nas explosoes, trajetoria reta e bonus de dano/critico/passivas.
+    /// </summary>
+    static void ArmasExplosivas110()
+    {
+        RunState.Reset();
+
+        var bomba = Godot.GD.Load<WeaponData>("res://resources/weapons/BombaDePavio.tres");
+        var mina = Godot.GD.Load<WeaponData>("res://resources/weapons/FichaMina.tres");
+        var enemyPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/Enemy.tscn");
+        var playerPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/Player.tscn");
+        var fichaData = EnemyCatalog.Load(EnemyKind.Ficha);
+        var fichonaData = EnemyCatalog.Load(EnemyKind.Fichona);
+
+        // 2.4: valores de FichaMina.tres conforme spec (Secao 4).
+        Check(mina.BaseMagazine == 3, "FichaMina.tres: BaseMagazine = 3 cargas");
+        Check(Near(mina.FireInterval, 0.90f), "FichaMina.tres: FireInterval = 0,90s");
+        Check(Near(mina.BaseReloadTime, 2.50f), "FichaMina.tres: BaseReloadTime = 2,50s");
+
+        // 2.6: Bomba de Pavio ganha +1 carga a cada +25% acumulados de Balas no Pente, teto 3.
+        var ws = new WeaponSystem();
+        try
+        {
+            Check(ws.AddOrUpgrade(bomba, 1), "Bomba de Pavio adicionada ao Slot 1");
+            var w = ws.Weapons[0];
+            Check(w.MagazineSize == 1, "ExplosiveLob: +0% Balas no Pente = 1 carga");
+            RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Magazine, 25));
+            Check(w.MagazineSize == 2, "ExplosiveLob: +25% Balas no Pente = 2 cargas");
+            RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Magazine, 25));
+            Check(w.MagazineSize == 3, "ExplosiveLob: +50% Balas no Pente = 3 cargas");
+            RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Magazine, 25));
+            Check(w.MagazineSize == 3, "ExplosiveLob: +100% Balas no Pente = 3 cargas (teto)");
+        }
+        finally
+        {
+            ws.Free();
+        }
+
+        // Spawner de teste: registra inimigos ativos para LobProjectile/Mine enxergarem.
+        var prevSpawner = EnemySpawner.Instance;
+        var testSpawner = new EnemySpawner { Name = "SelfCheckSpawner", AutoSpawn = false, EnemyScene = enemyPacked };
+        GameManager.Instance.AddChild(testSpawner);
+        testSpawner._Ready();
+
+        // Arena de teste com uma parede solida para ShotClear (Colisao Unica).
+        var arena = new Arena { HalfExtents = new Godot.Vector2(100f, 100f) };
+        var wall = new Godot.Node2D { Position = new Godot.Vector2(100f, 0f) };
+        wall.AddToGroup("solid");
+        var wallShape = new Godot.CollisionShape2D
+        {
+            Shape = new Godot.RectangleShape2D { Size = new Godot.Vector2(40f, 400f) },
+        };
+        wall.AddChild(wallShape);
+        arena.AddChild(wall);
+        GameManager.Instance.AddChild(arena);
+        arena._Ready();
+
+        try
+        {
+            // 2.1 + 2.3: LobProjectile detona varios inimigos (incluindo Fichona -> Troco) sem excecao
+            // (snapshot protege a lista ativa durante TakeDamage), respeita ShotClear e usa
+            // raio do projetil + e.Radius na colisao de voo (nao blastRadius).
+            var comum1 = testSpawner.Spawn(fichaData, new Godot.Vector2(0f, 0f), 1f);
+            var comum2 = testSpawner.Spawn(fichaData, new Godot.Vector2(60f, 0f), 1f);
+            var fichona = testSpawner.Spawn(fichonaData, new Godot.Vector2(0f, 0f), 1f);
+            Check(testSpawner.Active.Count == 3, "Lob: 3 inimigos registrados no spawner");
+
+            var lob = new LobProjectile();
+            GameManager.Instance.AddChild(lob);
+            lob.Launch(new Godot.Vector2(0f, 0f), Godot.Vector2.Right * (11f * Units.Px), 9999f, 2.4f, 999f, false);
+            lob._Process(0.016f); // contato imediato com comum1 + fichona em (0,0) => Detonate
+
+            Check(comum1.IsDead && comum2.IsDead && fichona.IsDead, "Lob: detonecricao em area mata todos ao alcance");
+            Check(testSpawner.Active.Count >= fichonaData.SplitMinCount && testSpawner.Active.Count <= fichonaData.SplitMaxCount,
+                "Lob: Fichona gera Troco (minions) na detonecricao sem excecao");
+
+            // 2.3: ShotClear na explosao: alvo na linha livre toma dano; alvo atras de parede nao.
+            var alvoLivre = testSpawner.Spawn(fichaData, new Godot.Vector2(0f, 0f), 1f);
+            var alvoParede = testSpawner.Spawn(fichaData, new Godot.Vector2(100f, 0f), 1f);
+            Check(arena.ShotClear(new Godot.Vector2(0f, 0f), alvoLivre.GlobalPosition), "Lob: linha livre ate alvo sem parede");
+            Check(!arena.ShotClear(new Godot.Vector2(0f, 0f), alvoParede.GlobalPosition), "Lob: parede bloqueia ShotClear");
+
+            var lob2 = new LobProjectile();
+            GameManager.Instance.AddChild(lob2);
+            lob2.Launch(new Godot.Vector2(0f, 0f), Godot.Vector2.Right * (11f * Units.Px), 9999f, 2.4f, 999f, false);
+            lob2._Process(0.016f); // Detonate em (0,0) por contato com alvoLivre
+
+            Check(alvoLivre.IsDead, "Lob: alvo na linha da explosao toma dano");
+            Check(!alvoParede.IsDead, "Lob: alvo atras de parede (sem ShotClear) nao toma dano");
+
+            // 2.5: nao explode prematuramente a 60px de distancia em voo (raio do projetil + e.Radius,
+            // nao os 144px do raio de explosao de 2.4u).
+            var distante = testSpawner.Spawn(fichaData, new Godot.Vector2(60f, 0f), 1f);
+            var lob3 = new LobProjectile();
+            GameManager.Instance.AddChild(lob3);
+            lob3.Launch(new Godot.Vector2(0f, 0f), Godot.Vector2.Up * (11f * Units.Px), 9999f, 2.4f, 999f, false);
+            for (int i = 0; i < 10; i++) lob3._Process(0.1f); // voa para longe sem colidir
+            Check(!distante.IsDead && lob3.GetParent() != null, "Lob: nao explode a 60px de distancia em voo");
+
+            // 2.2: Mine nao causa friendly fire ao jogador (mesmo ao lado da explosao).
+            var player = playerPacked.Instantiate<PlayerController>();
+            GameManager.Instance.AddChild(player);
+            player._Ready();
+            player.GlobalPosition = Godot.Vector2.Zero;
+            float hpAntes = player.CurrentHp;
+
+            // Spawn o inimigo ANTES de armar a mina, para que o primeiro _Process
+            // (armamento) ja encontre o alvo no gatilho e detone.
+            var alvoMina = testSpawner.Spawn(fichaData, Godot.Vector2.Zero, 1f);
+
+            var mine = new Mine();
+            GameManager.Instance.AddChild(mine);
+            mine.Setup(Godot.Vector2.Zero, 52f, 2.2f, 1.1f, 1.0f);
+            mine._Process(0.4f); // arma em 0.35s e detecta inimigo ja presente => Detonate
+
+            Check(alvoMina.IsDead, "Mina: inimigo dentro do gatilho morre na detonacao");
+            Check(Near(player.CurrentHp, hpAntes), "Mina: nao causa dano ao jogador (sem friendly fire)");
+            player.QueueFree();
+
+            // 2.5: respeita pausa (nao avanca nem detona enquanto GameState != Playing).
+            GameManager.Instance.SetPaused(true);
+            var lobP = new LobProjectile();
+            GameManager.Instance.AddChild(lobP);
+            var comumP = testSpawner.Spawn(fichaData, new Godot.Vector2(0f, 0f), 1f);
+            lobP.Launch(new Godot.Vector2(0f, 0f), Godot.Vector2.Right * (11f * Units.Px), 9999f, 2.4f, 0.05f, false);
+            lobP._Process(0.1f); // pausado: nao avanca nem detona
+            Check(!comumP.IsDead && lobP.GetParent() != null, "Lob: pausado nao avanca nem detona");
+
+            GameManager.Instance.SetPaused(false);
+            lobP._Process(0.1f); // retomou: voa e detona por contato com comumP
+            Check(comumP.IsDead, "Lob: apos retomar a pausa, detona e danifica");
+        }
+        finally
+        {
+            GameManager.Instance.SetPaused(false);
+            GameManager.Instance.RemoveChild(testSpawner);
+            testSpawner.Free();
+            if (Godot.GodotObject.IsInstanceValid(prevSpawner)) prevSpawner._Ready();
+            arena.QueueFree();
         }
     }
 
