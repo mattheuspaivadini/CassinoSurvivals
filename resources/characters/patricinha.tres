@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3 uid="uid://c5e7g9i1k3m5o"]
+
+[ext_resource type="Script" uid="uid://k8m2n4p6q8r0t" path="res://scripts/Resources/CharacterData.cs" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+Id = "patricinha"
+DisplayName = "Patricinha (Valentina)"
+Title = "A Herdeira do Andar VIP"
+StarterWeaponPath = "res://resources/weapons/Boomerang.tres"
+PassiveName = "Cartão Black"
+PassiveSummary = "Ganho de $ aumentado; descontos na loja externa."
+UnlockCostDollars = 1200
+UnlockAchievementId = "unlock_patricinha_cartao_sem_limite"
+IsStarter = false

@@ -92,6 +92,28 @@ public partial class PlayerController : RigidBody2D
 		MaxHp = ComputeMaxHp(); // Vigor (Loja Externa) + HP Máximo do Caça-níquel de Melhorias
 		CurrentHp = RunState.SavedHp.HasValue ? Mathf.Clamp(RunState.SavedHp.Value, 1f, MaxHp) : MaxHp;
 		RunState.Changed += RefreshMaxHp;
+		AplicarPersonagemSelecionado();
+	}
+
+	/// <summary>Aplica as spritesheets do <see cref="CharacterData"/> selecionado (issue #126),
+	/// com fallback seguro para os sprites do Dicehead caso algum campo esteja vazio.</summary>
+	public void AplicarPersonagemSelecionado()
+	{
+		string characterId = GameManager.Instance?.SelectedCharacterId ?? "dicehead";
+		var charData = GD.Load<CharacterData>($"res://resources/characters/{characterId}.tres");
+		if (charData == null)
+		{
+			GD.PushWarning($"[PlayerController] CharacterData não encontrado para '{characterId}'; usando fallbacks do Dicehead.");
+			return;
+		}
+
+		if (charData.IdleSheet != null) IdleSheet = charData.IdleSheet;
+		if (charData.WalkSheet != null) WalkSheet = charData.WalkSheet;
+		if (charData.RollSheet != null) RollSheet = charData.RollSheet;
+		BuildFrames();
+		if (!sprite.SpriteFrames.HasAnimation("idle") || sprite.SpriteFrames.GetFrameCount("idle") <= 0)
+			GD.PushWarning("[PlayerController] Nenhum frame de idle após aplicar CharacterData.");
+		PlayAnim("idle");
 	}
 
 	public override void _ExitTree()

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3 uid="uid://b2d4f6h8j0l2n"]
+
+[ext_resource type="Script" uid="uid://k8m2n4p6q8r0t" path="res://scripts/Resources/CharacterData.cs" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+Id = "barman"
+DisplayName = "Barman"
+Title = "O Dono do Balcão"
+StarterWeaponPath = "res://resources/weapons/CoquetelMolotov.tres"
+PassiveName = "Mixologia"
+PassiveSummary = "Bebidas duram mais; efeitos de cura e dano são potencializados."
+UnlockCostDollars = 1200
+UnlockAchievementId = "unlock_barman_cliente_recorrente"
+IsStarter = false

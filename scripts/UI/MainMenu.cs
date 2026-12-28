@@ -4,12 +4,13 @@ using Godot;
 /// <summary>
 /// Menu Principal (issue #24 / #60): JOGAR, CONTINUAR, COMO JOGAR, TUTORIAL (FASE 0),
 /// LOJA, SANDBOX, MODO HARDCORE, CONFIGURAÇÕES e SAIR com estética Cassino Neon 3D.
+/// Issue #126: JOGAR abre a tela de seleção de personagem antes de iniciar a run.
 /// </summary>
 public partial class MainMenu : Control
 {
     [Export] public Texture2D Background { get; set; }
 
-    Control mainPage, howToPlayPage, shopPage, settingsPage, hardcoreModal;
+    Control mainPage, howToPlayPage, shopPage, settingsPage, hardcoreModal, characterSelectionPage;
     ShopPanel shop;
     Label dollars;
     readonly List<PauseMenu.VolumeControlBinding> volumeControls = new List<PauseMenu.VolumeControlBinding>();
@@ -21,6 +22,10 @@ public partial class MainMenu : Control
     Button sandboxButton;
     Button codexButton;
     NotificationBadge codexBadge;
+
+    readonly List<CharacterData> allCharacters = new List<CharacterData>();
+    CharacterData selectedCharacter;
+    Button characterConfirmBtn;
 
     public override void _Ready()
     {
@@ -47,6 +52,17 @@ public partial class MainMenu : Control
         shopPage = BuildShopPage();
         settingsPage = BuildSettingsPage();
         hardcoreModal = BuildHardcoreModal();
+
+        // Issue #126: carrega os 4 CharacterData oficiais ANTES de montar a página de seleção,
+        // pois o grid 2x2 itera sobre allCharacters (Rodada 1: o grid nascia vazio).
+        foreach (string id in new[] { "dicehead", "barman", "patricinha", "seguranca" })
+        {
+            var data = GD.Load<CharacterData>($"res://resources/characters/{id}.tres");
+            if (data != null)
+                allCharacters.Add(data);
+        }
+        selectedCharacter = allCharacters.Find(c => c.IsStarter) ?? (allCharacters.Count > 0 ? allCharacters[0] : null);
+        characterSelectionPage = BuildCharacterSelectionPage();
         DeveloperSettings.Changed += OnDeveloperModeChanged;
         ShowPage(mainPage);
     }
@@ -63,6 +79,12 @@ public partial class MainMenu : Control
         if (hardcoreModal != null && hardcoreModal.Visible)
         {
             hardcoreModal.Visible = false;
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (characterSelectionPage != null && characterSelectionPage.IsVisibleInTree())
+        {
+            ShowPage(mainPage);
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -99,7 +121,7 @@ public partial class MainMenu : Control
         continueButton.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         col.AddChild(continueButton);
 
-        playButton = MakeButton("▶  JOGAR", () => GameManager.Instance.StartNewRun(showCutscene: true, hardcore: false), UiTone.Gold, fontSize: 32, height: 74f);
+        playButton = MakeButton("▶  JOGAR", ShowCharacterSelection, UiTone.Gold, fontSize: 32, height: 74f);
         col.AddChild(playButton);
 
         // Nível 2 (Desafio): Modo Hardcore separado com destaque carmesim
@@ -138,6 +160,174 @@ public partial class MainMenu : Control
         utilRow.AddChild(quitBtn);
         col.AddChild(utilRow);
         return col;
+    }
+
+    /// <summary>Tela de seleção de personagem (issue #126): exibe os 4 personagens com estado de
+    /// desbloqueio, arma inicial e resumo da passiva. Navegação por teclado/mouse preservada.</summary>
+    Control BuildCharacterSelectionPage()
+    {
+        var col = Page(-650f, 650f, -370f, 370f, CasinoUiTheme.Gold);
+        col.AddThemeConstantOverride("separation", 12);
+        col.AddChild(CasinoUiTheme.MakeTitle("PERSONAGEM", 44, CasinoUiTheme.Gold));
+
+        var hint = new Label
+        {
+            Text = "Escolha o personagem para a próxima run. Cada um começa com sua arma inicial.",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        hint.AddThemeFontSizeOverride("font_size", 16);
+        hint.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
+        hint.AddThemeColorOverride("font_color", CasinoUiTheme.TextSecondary);
+        CasinoUiTheme.ApplyOutline(hint, 2);
+        col.AddChild(hint);
+
+        // Grid de personagens (2 colunas × 2 linhas)
+        var grid = new GridContainer { Columns = 2 };
+        grid.AddThemeConstantOverride("h_separation", 16);
+        grid.AddThemeConstantOverride("v_separation", 16);
+        col.AddChild(grid);
+
+        foreach (var data in allCharacters)
+        {
+            var card = BuildCharacterCard(data);
+            grid.AddChild(card);
+        }
+
+        var btnRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        btnRow.AddThemeConstantOverride("separation", 20);
+        col.AddChild(btnRow);
+
+        var backBtn = MakeButton("VOLTAR  (ESC)", () => ShowPage(mainPage), UiTone.Slate, fontSize: 20, height: 52f);
+        backBtn.CustomMinimumSize = new Vector2(220f, 52f);
+        btnRow.AddChild(backBtn);
+
+        var confirmBtn = MakeButton("CONFIRMAR — INICIAR RUN", ConfirmCharacterSelection, UiTone.Gold, fontSize: 22, height: 56f);
+        confirmBtn.CustomMinimumSize = new Vector2(320f, 56f);
+        confirmBtn.Name = "CharacterConfirmBtn";
+        characterConfirmBtn = confirmBtn;
+        btnRow.AddChild(confirmBtn);
+        UpdateConfirmButton(confirmBtn);
+
+        return col;
+    }
+
+    Button BuildCharacterCard(CharacterData data)
+    {
+        var card = new Button { FocusMode = FocusModeEnum.None, Name = $"CharacterBtn_{data.Id}" };
+        CasinoUiTheme.StyleButton(card, UiTone.Slate, fontSize: 14, minHeight: 230f);
+        card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        card.SizeFlagsVertical = SizeFlags.ExpandFill;
+
+        var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        box.AddThemeConstantOverride("separation", 8);
+        card.AddChild(box);
+
+        // Retrato (placeholder com cor se não houver textura)
+        var portraitFrame = new PanelContainer { CustomMinimumSize = new Vector2(100f, 100f), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        CasinoUiTheme.StyleCard(portraitFrame, new Color(0.35f, 0.30f, 0.42f), new Color(0.15f, 0.12f, 0.18f, 0.9f), padH: 6, padV: 6, radius: 10);
+        var portrait = new TextureRect
+        {
+            Texture = data.Portrait,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+        };
+        if (data.Portrait == null)
+            portrait.Modulate = new Color(0.5f, 0.5f, 0.5f, 0.5f);
+        portraitFrame.AddChild(portrait);
+        box.AddChild(portraitFrame);
+
+        // Nome
+        var nameLbl = new Label { Text = data.DisplayName, HorizontalAlignment = HorizontalAlignment.Center };
+        nameLbl.AddThemeFontSizeOverride("font_size", 18);
+        nameLbl.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+        nameLbl.AddThemeColorOverride("font_color", CasinoUiTheme.Gold);
+        CasinoUiTheme.ApplyOutline(nameLbl, 2, shadow: false);
+        box.AddChild(nameLbl);
+
+        // Título
+        var titleLbl = new Label { Text = data.Title, HorizontalAlignment = HorizontalAlignment.Center };
+        titleLbl.AddThemeFontSizeOverride("font_size", 13);
+        titleLbl.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
+        titleLbl.AddThemeColorOverride("font_color", CasinoUiTheme.TextSecondary);
+        CasinoUiTheme.ApplyOutline(titleLbl, 1, shadow: false);
+        box.AddChild(titleLbl);
+
+        // Arma inicial
+        var weaponLbl = new Label { Text = $"ARMA: {WeaponNameFromPath(data.StarterWeaponPath)}", HorizontalAlignment = HorizontalAlignment.Center };
+        weaponLbl.AddThemeFontSizeOverride("font_size", 12);
+        weaponLbl.AddThemeColorOverride("font_color", CasinoUiTheme.Cyan);
+        box.AddChild(weaponLbl);
+
+        // Passiva
+        var passiveLbl = new Label { Text = $"{data.PassiveName} — {data.PassiveSummary}", HorizontalAlignment = HorizontalAlignment.Center };
+        passiveLbl.AddThemeFontSizeOverride("font_size", 11);
+        passiveLbl.AddThemeColorOverride("font_color", CasinoUiTheme.TextMuted);
+        passiveLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        box.AddChild(passiveLbl);
+
+        // Status de desbloqueio
+        var unlockLbl = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        unlockLbl.AddThemeFontSizeOverride("font_size", 11);
+        if (data.IsStarter || data.IsUnlocked)
+        {
+            unlockLbl.Text = "DISPONÍVEL";
+            unlockLbl.AddThemeColorOverride("font_color", CasinoUiTheme.Emerald);
+        }
+        else
+        {
+            unlockLbl.Text = $"BLOQUEADO — {data.UnlockCostDollars} $";
+            unlockLbl.AddThemeColorOverride("font_color", CasinoUiTheme.Crimson);
+        }
+        box.AddChild(unlockLbl);
+
+        card.Pressed += () => SelectCharacter(data, card);
+        return card;
+    }
+
+    static string WeaponNameFromPath(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return "—";
+        var last = path.Replace("\\", "/");
+        var slash = last.LastIndexOf('/');
+        var name = slash >= 0 ? last.Substring(slash + 1) : last;
+        var dot = name.LastIndexOf('.');
+        if (dot >= 0) name = name.Substring(0, dot);
+        return name;
+    }
+
+    void SelectCharacter(CharacterData data, Button card)
+    {
+        selectedCharacter = data;
+        GameManager.Instance.SelectedCharacterId = data.Id;
+        UpdateConfirmButton(characterConfirmBtn);
+        card.GrabFocus();
+    }
+
+    void UpdateConfirmButton(Button btn)
+    {
+        if (btn == null) return;
+        btn.Disabled = selectedCharacter == null || !selectedCharacter.IsUnlocked;
+        btn.Text = selectedCharacter != null
+            ? $"CONFIRMAR — INICIAR COM {selectedCharacter.DisplayName.ToUpper()}"
+            : "CONFIRMAR — INICIAR RUN";
+    }
+
+    void ShowCharacterSelection()
+    {
+        if (allCharacters.Count == 0) return;
+        if (selectedCharacter == null)
+            selectedCharacter = allCharacters.Find(c => c.IsStarter) ?? allCharacters[0];
+        GameManager.Instance.SelectedCharacterId = selectedCharacter.Id;
+        ShowPage(characterSelectionPage);
+    }
+
+    void ConfirmCharacterSelection()
+    {
+        if (selectedCharacter == null || !selectedCharacter.IsUnlocked) return;
+        GameManager.Instance.SelectedCharacterId = selectedCharacter.Id;
+        GameManager.Instance.StartNewRun(showCutscene: true, hardcore: false);
     }
 
     static Control MakeSectionDivider()
@@ -372,6 +562,10 @@ public partial class MainMenu : Control
         howToPlayPage.GetParent<Control>().Visible = page == howToPlayPage;
         shopPage.GetParent<Control>().Visible = page == shopPage;
         settingsPage.GetParent<Control>().Visible = page == settingsPage;
+        // Issue #126/Rodada 1: esconde o wrapper PanelContainer criado por Page() — mesmo padrão
+        // das demais páginas. Sem isso, o painel vazio ficava visível por cima do menu e bloqueava os cliques.
+        if (characterSelectionPage != null)
+            characterSelectionPage.GetParent<Control>().Visible = page == characterSelectionPage;
         if (page == settingsPage) SyncSettingsControls();
         if (page == mainPage)
         {

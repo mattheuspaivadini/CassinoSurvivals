@@ -1625,6 +1625,37 @@ public static class SelfCheck
                 "Checkpoint: regrava após descartar o corrompido");
             RunCheckpoint.Delete(path);
             Check(!RunCheckpoint.Exists(path) && !Godot.FileAccess.FileExists(path), "Checkpoint: apagado no fim da run");
+
+            // Issue #126: os 4 CharacterData carregam e a arma inicial está no pool oficial.
+            foreach (string id in new[] { "dicehead", "barman", "patricinha", "seguranca" })
+            {
+                var cd = Godot.GD.Load<CharacterData>($"res://resources/characters/{id}.tres");
+                Check(cd != null, $"Personagem: {id}.tres carrega sem erro");
+                if (cd != null)
+                {
+                    Check(!string.IsNullOrEmpty(cd.Id) && cd.Id == id, $"Personagem: {id} tem Id consistente");
+                    Check(!string.IsNullOrEmpty(cd.StarterWeaponPath), $"Personagem: {id} tem caminho de arma inicial");
+                    Check(System.Array.IndexOf(WeaponSystem.OfficialWeaponPaths, cd.StarterWeaponPath) >= 0,
+                        $"Personagem: {id} arma inicial está em OfficialWeaponPaths ({cd.StarterWeaponPath})");
+                    Check(!string.IsNullOrEmpty(cd.DisplayName) && !string.IsNullOrEmpty(cd.PassiveName),
+                        $"Personagem: {id} tem nome e passiva preenchidos");
+                }
+            }
+
+            // Issue #126: fallback "dicehead" para save legado sem character_id.
+            var legacyCfg = new Godot.ConfigFile();
+            legacyCfg.SetValue("checkpoint", "version", RunCheckpointData.CurrentVersion);
+            legacyCfg.SetValue("checkpoint", "stage", 1);
+            legacyCfg.Save(path);
+            var legacyLoaded = RunCheckpoint.Load(path);
+            Check(legacyLoaded != null && legacyLoaded.CharacterId == "dicehead",
+                "Checkpoint: save legado sem character_id cai em fallback dicehead");
+
+            // Issue #126: character_id é persistido e restaurado no checkpoint.
+            var charData = new RunCheckpointData { CurrentStage = 2, CharacterId = "barman" };
+            Check(RunCheckpoint.Save(charData, path) && RunCheckpoint.Load(path) is { } persisted &&
+                  persisted.CharacterId == "barman",
+                "Checkpoint: character_id é gravado e restaurado");
         }
         finally
         {

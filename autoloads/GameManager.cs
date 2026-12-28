@@ -93,6 +93,8 @@ public partial class GameManager : Node
     }
     /// <summary>Modo Hardcore (issue #30): desativa a Loja Externa, trava a Sorte em Nv 0 e remove a Imortalidade.</summary>
     public bool IsHardcoreMode => MetaProgress.HardcoreRun;
+    /// <summary>ID do personagem selecionado para a próxima run (issue #126). Default: Dicehead.</summary>
+    public string SelectedCharacterId { get; set; } = "dicehead";
     /// <summary>Indica se a cutscene deve levar à Fase 0 (Tutorial) antes da Fase 1 na 1ª run normal.</summary>
     public bool ShouldLaunchTutorialAfterCutscene => OnboardingGuide.ShouldStartTutorialPhase(OnboardingGuide.Completed, IsHardcoreMode);
 
@@ -272,6 +274,13 @@ public partial class GameManager : Node
         LoungeStation.RouletteUsesInRun = 0;
         LoungeStation.RouletteUsesInCurrentLounge = 0;
         RunState.Reset();
+        // Issue #126: equipa a arma inicial do personagem selecionado antes de carregar a cena.
+        var charData = GD.Load<CharacterData>($"res://resources/characters/{SelectedCharacterId}.tres");
+        if (charData != null && !string.IsNullOrEmpty(charData.StarterWeaponPath))
+        {
+            RunState.SavedWeapons.Clear();
+            RunState.SavedWeapons.Add((charData.StarterWeaponPath, 1));
+        }
         string target = showCutscene
             ? CutsceneScenePath
             : CampaignRules.ForStage(1).ScenePath;
@@ -392,6 +401,7 @@ public partial class GameManager : Node
         LoungeStation.RouletteUsesInRun = 0;
         LoungeStation.RouletteUsesInCurrentLounge = 0;
         RunState.Reset();
+        SelectedCharacterId = "dicehead";
         TransitionTo(MainMenuScenePath);
     }
 
@@ -503,6 +513,7 @@ public partial class GameManager : Node
             data.StoredDrinks[(int)drink] = RunState.HasStoredDrink(drink);
         }
         foreach (var (path, level) in RunState.SavedWeapons) data.Weapons.Add((path, level));
+        data.CharacterId = SelectedCharacterId;
         return data;
     }
 
@@ -539,6 +550,7 @@ public partial class GameManager : Node
         LoungeStation.RouletteUsesInRun = data.RouletteUsesInRun;
         LoungeStation.RouletteUsesInCurrentLounge = InLounge ? data.RouletteUsesInRoom : 0;
         RunState.Restore(data);
+        SelectedCharacterId = data.CharacterId;
 
         EmitSignal(SignalName.ScoreChanged, Score);
         EmitSignal(SignalName.ChipsChanged, Chips);
