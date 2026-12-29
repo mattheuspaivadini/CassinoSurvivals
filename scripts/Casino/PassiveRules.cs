@@ -168,4 +168,83 @@ public static class PassiveRules
             return drained;
         }
     }
+
+    /// <summary>
+    /// Dano residual da Poça Aliada do Coquetel Molotov (#110, spec Trilha 3 seção 4): quem sai da
+    /// poça continua sofrendo o DPS por 1,0s. Trava Anti-Quebra: poças sobrepostas não somam DPS —
+    /// reaplicações apenas renovam a duração (mantendo o maior saldo) e um teto de tick compartilhado
+    /// garante no máx. 1 fluxo de dano de poça/residual por intervalo no mesmo inimigo.
+    /// </summary>
+    public struct PuddleResidualState
+    {
+        /// <summary>Spec (seção 4): 1,0s de dano residual após sair da poça.</summary>
+        public const float ResidualDuration = 1.0f;
+
+        public float RemainingDamage { get; private set; }
+        public float DurationRemaining { get; private set; }
+        float tickInterval;
+        float tickTimer;
+        float tickGate;
+
+        public bool IsActive => RemainingDamage > 0.0001f;
+
+        public void Clear()
+        {
+            RemainingDamage = 0f;
+            DurationRemaining = 0f;
+            tickInterval = 0f;
+            tickTimer = 0f;
+            tickGate = 0f;
+        }
+
+        /// <summary>Aplica/renova o residual sem somar DPS: mantém o maior saldo e reinicia os 1,0s.</summary>
+        public void Apply(float dps, float tickInterval)
+        {
+            if (dps <= 0f) return;
+            bool wasActive = IsActive;
+            this.tickInterval = Math.Max(0.05f, tickInterval);
+            RemainingDamage = Math.Max(RemainingDamage, dps * ResidualDuration);
+            DurationRemaining = ResidualDuration;
+            if (!wasActive) tickTimer = this.tickInterval;
+        }
+
+        /// <summary>
+        /// Avança o teto compartilhado de ticks e o relógio do residual (chamar todo frame de jogo).
+        /// Retorna o dano residual devido neste frame (0 se nenhum); ao expirar entrega o saldo restante.
+        /// </summary>
+        public float Advance(float dt)
+        {
+            if (tickGate > 0f) tickGate = Math.Max(0f, tickGate - dt);
+            if (!IsActive || dt <= 0f) return 0f;
+
+            DurationRemaining = Math.Max(0f, DurationRemaining - dt);
+            if (DurationRemaining <= 0f)
+            {
+                float finalDamage = RemainingDamage;
+                Clear();
+                return finalDamage;
+            }
+
+            tickTimer -= dt;
+            if (tickTimer > 0f || tickGate > 0f) return 0f;
+
+            tickTimer += tickInterval;
+            int ticksLeft = Math.Max(1, (int)Math.Ceiling((DurationRemaining - 0.0001f) / tickInterval) + 1);
+            float chunk = RemainingDamage / ticksLeft;
+            RemainingDamage = Math.Max(0f, RemainingDamage - chunk);
+            tickGate = tickInterval;
+            return chunk;
+        }
+
+        /// <summary>
+        /// Tenta consumir um tick de poça ativa sob o teto compartilhado: retorna true apenas quando
+        /// este é o único fluxo de dano de poça/residual do inimigo no intervalo (nunca soma DPS).
+        /// </summary>
+        public bool TryPuddleTick(float tickInterval)
+        {
+            if (tickGate > 0f) return false;
+            tickGate = Math.Max(0.05f, tickInterval);
+            return true;
+        }
+    }
 }

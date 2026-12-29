@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3 uid="uid://v3n8r6t2yb9"]
+
+[ext_resource type="Script" uid="uid://obuihq4yvepn" path="res://scripts/Resources/WeaponData.cs" id="1_s"]
+[ext_resource type="Texture2D" uid="uid://d0kmmed1vj6uy" path="res://assets/GunsAssetPack/Individual_Gun_Sprites/Black_and_White_Outline/Pistol.png" id="2_tex"]
+[ext_resource type="Texture2D" uid="uid://cnnfcu1yg1a3c" path="res://assets/GunsAssetPack/Gun_Sprite_Sheet/gun_sprite_sheet.png" id="3_tex"]
+[ext_resource type="AudioStream" uid="uid://c6qbhq1wa0tn4" path="res://assets/GunsAssetPack/sounds/tiro_metralhadora.wav" id="4_snd"]
+
+[resource]
+script = ExtResource("1_s")
+WeaponName = "Ficha-Mina"
+ProjectileColor = Color(0.9, 0.5, 0.1, 1)
+WeaponSprite = ExtResource("2_tex")
+WeaponSpriteScale = 2.7
+MuzzleOffsetPx = 13.0
+MuzzleOffsetY = 2.5
+FiringRowIndex = 11
+BaseDamage = 52.0
+BaseMagazine = 3
+BaseReloadTime = 2.50
+FireInterval = 0.90
+ProjectilesPerShot = 1
+SpreadAngle = 0.0
+Range = 3.5
+ProjectileSpeed = 600.0
+ProjectileLifetime = 0.6
+PierceCount = 0
+ProjectileSheet = ExtResource("3_tex")
+ProjectileRegion = Rect2(0, 14, 9, 5)
+ProjectileScale = 2.4
+FireSound = ExtResource("4_snd")
+FirePitchScale = 1.0
+Behavior = 2
+BlastRadius = 2.2
+MineTriggerRadius = 1.1
+MineSlowDuration = 1.0
+MineSlowMultiplier = 0.75

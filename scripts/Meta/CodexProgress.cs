@@ -260,7 +260,7 @@ public static class CodexProgress
         }
     }
 
-    /// <summary>Total unificado de itens completos no Almanaque (43 entradas + 36 combos de melhoria = 79).</summary>
+    /// <summary>Total unificado de itens completos no Almanaque (46 entradas + 36 combos de melhoria = 82).</summary>
     public static int TotalCompletedAll => CompletedCount + UnlockedUpgradeComboCount;
 
     public static bool RecordEnemyEncounter(EnemyData data, string path = null)
