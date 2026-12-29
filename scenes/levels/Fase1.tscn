@@ -21,6 +21,7 @@
 [ext_resource type="Script" uid="uid://b0c4qruthj5rg" path="res://scripts/Level/ExitDoor.cs" id="s_exit"]
 [ext_resource type="Script" uid="uid://bjxm45f1ydfq4" path="res://scripts/Level/HordeDirector.cs" id="s_horde"]
 [ext_resource type="Script" uid="uid://ctmmgmjq0nfgq" path="res://scripts/UI/OffscreenPointers.cs" id="s_pointers"]
+[ext_resource type="Script" uid="uid://ck8w6qrd2mztp" path="res://scripts/Level/ArenaHazards/ArenaHazardSpawner.cs" id="s_hazards"]
 [ext_resource type="Texture2D" uid="uid://cnox0p5arse6j" path="res://assets/levels/fase1/exit_arch.png" id="t_arch"]
 [ext_resource type="Texture2D" uid="uid://dt5ao7gocaf6y" path="res://assets/levels/fase1/carpet_blue.png" id="t_blue"]
 [ext_resource type="Texture2D" uid="uid://mmrj4tmxj35r" path="res://assets/2D Top Down Pixel Art Tileset Casino/Casino_Tileset_1024x512_Vibrante.png" id="t_jephed"]
@@ -2084,6 +2085,7 @@ region_enabled = true
 region_rect = Rect2(615, 322, 36, 65)
 
 [node name="Hazards" type="Node2D" parent="."]
+script = ExtResource("s_hazards")
 
 [node name="UnstableSlot_NW" type="Marker2D" parent="Hazards"]
 position = Vector2(-820, -320)
