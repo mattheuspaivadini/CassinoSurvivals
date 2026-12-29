@@ -206,6 +206,66 @@ public partial class GameManager : Node
         return true;
     }
 
+    int bossIntroId;
+    bool inBossIntro;
+    public bool IsBossIntro => inBossIntro;
+
+    /// <summary>Trava o jogo enquanto toca a entrada do boss e só então solta a trilha dele.</summary>
+    public void BossIntro(BossKind kind)
+    {
+        var audio = AudioManager.Instance;
+        if (audio != null) FreezeFor(audio.BossSpawn, () => audio.PlayBossMusic(kind));
+    }
+
+    /// <summary>Mesma trava ao derrotar um boss, com a fanfarra de vitória.</summary>
+    public void BossDefeated()
+    {
+        var audio = AudioManager.Instance;
+        if (audio == null || State != GameState.Playing) return;
+        bossFanfarePlayed = true;
+        FreezeFor(audio.Victory, audio.PlayMainMusic);
+    }
+
+    bool bossFanfarePlayed; // a tela de vitória da Fase 15 não repete a fanfarra que já tocou na morte do boss
+
+    /// <summary>Sandbox: limpar a arena no meio da trava solta o jogo sem tocar a trilha do boss removido.</summary>
+    public void AbortBossFreeze()
+    {
+        if (!inBossIntro) return;
+        CancelBossIntro();
+        SetPaused(false);
+    }
+
+    async void FreezeFor(AudioStream jingle, Action then)
+    {
+        var audio = AudioManager.Instance;
+        double seconds = audio.JingleSeconds(jingle);
+        if (seconds <= 0 || (State != GameState.Playing && !inBossIntro))
+        {
+            then();
+            return;
+        }
+        int id = ++bossIntroId;
+        inBossIntro = true;
+        State = GameState.Paused; // o ESC só abre o menu em Playing, então não despausa a trava
+        GetTree().Paused = true;
+        EmitSignal(SignalName.StateChanged, (int)State);
+        audio.PlayBossJingle(jingle);
+        await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
+        if (!IsInstanceValid(this) || id != bossIntroId) return; // cancelada por troca de sala ou outro boss
+        inBossIntro = false;
+        if (State == GameState.GameOver || State == GameState.Victory) return;
+        SetPaused(false);
+        then();
+    }
+
+    void CancelBossIntro()
+    {
+        bossIntroId++;
+        inBossIntro = false;
+        AudioManager.Instance?.StopBossIntro();
+    }
+
     public void SetPaused(bool paused)
     {
         if (State == GameState.GameOver || State == GameState.Victory) return;
@@ -221,7 +281,9 @@ public partial class GameManager : Node
 
     public void Victory()
     {
-        if (End(GameState.Victory)) AudioManager.Instance?.PlayVictory();
+        if (!End(GameState.Victory)) return;
+        if (bossFanfarePlayed) AudioManager.Instance?.StopMusic();
+        else AudioManager.Instance?.PlayVictory();
     }
 
     bool End(GameState s)
@@ -230,6 +292,7 @@ public partial class GameManager : Node
         bool isolated = TutorialActive || EnemySandboxActive;
         if (!isolated) RunCheckpoint.Delete(); // fim da run: não há o que continuar
         AudioManager.Instance?.StopCombatLoops();
+        CancelBossIntro();
         State = s;
         GetTree().Paused = true;
         // Cash Out (PDF): fichas não gastas viram $ e o total da partida entra no saldo (nunca no Tutorial nem no Sandbox).
@@ -513,6 +576,8 @@ public partial class GameManager : Node
             data.StoredDrinks[(int)drink] = RunState.HasStoredDrink(drink);
         }
         foreach (var (path, level) in RunState.SavedWeapons) data.Weapons.Add((path, level));
+        for (int i = 0; i < RunState.SavedWeapons.Count; i++)
+            data.WeaponEvolutions.Add(RunState.SavedWeaponEvolutionAt(i));
         data.CharacterId = SelectedCharacterId;
         return data;
     }
@@ -582,7 +647,10 @@ public partial class GameManager : Node
         if (string.IsNullOrEmpty(path) || transitioning) return;
         PauseMenu.Instance?.ForceClose();
         AudioManager.Instance?.StopCombatLoops();
-        if (path == LoungeScenePath) AudioManager.Instance?.PlayMainMusic();
+        CancelBossIntro();
+        bossFanfarePlayed = false;
+        if (path == LoungeScenePath || path == MainMenuScenePath) AudioManager.Instance?.PlayLoungeMusic();
+        else if (path != CutsceneScenePath) AudioManager.Instance?.PlayMainMusic();
         bool pausedDestination = path == MainMenuScenePath || path == CutsceneScenePath;
         if (transitionRect == null || !IsInsideTree())
         {
@@ -659,6 +727,9 @@ public partial class GameManager : Node
             CommonKills = GoldenKills = BossKills = 0;
             Elapsed = 0f;
             RunState.Reset();
+            CancelBossIntro();
+            bossFanfarePlayed = false;
+            AudioManager.Instance?.PlayMainMusic();
             State = GameState.Playing;
             GetTree().Paused = false;
             GetTree().ReloadCurrentScene();

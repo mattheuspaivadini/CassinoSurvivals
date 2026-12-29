@@ -34,6 +34,9 @@ public partial class Mine : Node2D
     public override void _Process(double delta)
     {
         if (exploded) return;
+        if (GameManager.Instance != null &&
+            (GameManager.Instance.State != GameState.Playing || GameManager.Instance.IsSandboxEnemiesPaused))
+            return;
         float dt = (float)delta;
         elapsed += dt;
 
@@ -70,28 +73,35 @@ public partial class Mine : Node2D
         exploded = true;
         ActiveMines.Remove(this);
 
-        // ShotClear na explosão (Colisão Única): só danifica o jogador se houver linha de visão.
-        var arena = Arena.Instance;
-        var player = PlayerController.Instance;
-        if (arena != null && player != null && arena.ShotClear(GlobalPosition, player.GlobalPosition))
-        {
-            float reachPx = blastRadius * Units.Px + player.RadiusPx;
-            if ((player.GlobalPosition - GlobalPosition).LengthSquared() <= reachPx * reachPx)
-                player.TakeDamage(damage);
-        }
-
-        // Dano em área + lentidão a inimigos.
+        // Dano em área + lentidão a inimigos (Colisão Única: ShotClear contra sólidos;
+        // não existe friendly fire — o jogador nunca é atingido).
         var spawner = EnemySpawner.Instance;
         if (spawner != null)
         {
+            var arena = Arena.Instance;
             float blastPx = blastRadius * Units.Px;
+            // Snapshot evita InvalidOperationException quando TakeDamage remove da lista ativa
+            // (morte, divisão de Fichona/Troco etc.).
+            var victims = new List<Enemy>(spawner.Active.Count);
             foreach (var e in spawner.Active)
             {
                 if (e == null || !IsInstanceValid(e) || e.IsDead) continue;
-                if ((e.GlobalPosition - GlobalPosition).LengthSquared() <= blastPx * blastPx)
+                float reachPx = blastPx + e.Radius;
+                if ((e.GlobalPosition - GlobalPosition).LengthSquared() <= reachPx * reachPx
+                    && (arena == null || arena.ShotClear(GlobalPosition, e.GlobalPosition)))
+                    victims.Add(e);
+            }
+            foreach (var v in victims)
+            {
+                if (!IsInstanceValid(v) || v.IsDead) continue;
+                float applied = v.TakeDamage(damage);
+                if (applied > 0f)
                 {
-                    e.TakeDamage(damage);
-                    e.ApplySlow(slowDuration); // −25% velocidade (mapeia para o sistema de slow existente)
+                    v.ApplySlow(slowDuration); // −25% velocidade (efeito próprio da mina, 1.0s)
+                    if (RunState.Has(Passive.GeloNoCopo)) v.ApplySlow();
+                    if (RunState.Has(Passive.MaoQuente)) v.ApplyBurn(applied);
+                    if (RunState.Has(Passive.AllIn))
+                        v.ApplyAllInKnockback((v.GlobalPosition - GlobalPosition).Normalized());
                 }
             }
         }

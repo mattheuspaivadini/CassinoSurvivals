@@ -31,7 +31,7 @@ public partial class MainMenu : Control
     {
         ProcessMode = ProcessModeEnum.Always;
         GameManager.Instance?.SetPaused(true); // ESC aqui não abre a pausa e o tempo da partida não conta
-        AudioManager.Instance?.PlayMainMusic();
+        AudioManager.Instance?.PlayLoungeMusic();
         SetAnchorsPreset(LayoutPreset.FullRect);
 
         AddChild(new ColorRect { Color = new Color(0.04f, 0.02f, 0.06f), AnchorRight = 1f, AnchorBottom = 1f, MouseFilter = MouseFilterEnum.Ignore });
@@ -79,6 +79,7 @@ public partial class MainMenu : Control
         if (hardcoreModal != null && hardcoreModal.Visible)
         {
             hardcoreModal.Visible = false;
+            SetCodexBadgeVisible(true);
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -126,7 +127,7 @@ public partial class MainMenu : Control
 
         // Nível 2 (Desafio): Modo Hardcore separado com destaque carmesim
         col.AddChild(new Control { CustomMinimumSize = new Vector2(0f, 4f) });
-        col.AddChild(MakeButton("★  MODO HARDCORE", () => { if (hardcoreModal != null) hardcoreModal.Visible = true; }, UiTone.Crimson, fontSize: 21, height: 48f));
+        col.AddChild(MakeButton("★  MODO HARDCORE", () => { if (hardcoreModal != null) { hardcoreModal.Visible = true; SetCodexBadgeVisible(false); } }, UiTone.Crimson, fontSize: 21, height: 48f));
 
         // Divisor sutil separando modos de jogo das telas de progressão/consulta
         col.AddChild(MakeSectionDivider());
@@ -421,7 +422,7 @@ public partial class MainMenu : Control
         row.AddThemeConstantOverride("separation", 24);
         col.AddChild(row);
 
-        var backBtn = MakeButton("VOLTAR", () => { if (hardcoreModal != null) hardcoreModal.Visible = false; }, UiTone.Slate, fontSize: 22, height: 56f);
+        var backBtn = MakeButton("VOLTAR", () => { if (hardcoreModal != null) { hardcoreModal.Visible = false; SetCodexBadgeVisible(true); } }, UiTone.Slate, fontSize: 22, height: 56f);
         backBtn.CustomMinimumSize = new Vector2(240f, 56f);
         row.AddChild(backBtn);
 
@@ -579,6 +580,21 @@ public partial class MainMenu : Control
     {
         if (codexBadge != null) codexBadge.SetCount(CodexProgress.UnreadCount);
         if (dollars != null) dollars.Text = $"SALDO: ${MetaProgress.Dollars}";
+    }
+
+    /// <summary>
+    /// Esconde/restaura o badge do ALMANAQUE enquanto um modal (MODO HARDCORE) cobre o menu principal.
+    /// O badge vive dentro de mainPage; ao navegar para outra página via ShowPage, mainPage é desativada
+    /// e o badge some com ela. Apenas o modal hardcore mantém mainPage visível por baixo, então o badge
+    /// (ZIndex 12) precisa ser escondido explicitamente enquanto o modal está aberto.
+    /// </summary>
+    void SetCodexBadgeVisible(bool visible)
+    {
+        if (codexBadge == null || !GodotObject.IsInstanceValid(codexBadge.Root)) return;
+        if (visible)
+            codexBadge.SetCount(CodexProgress.UnreadCount); // exibe se houver não-lidos
+        else
+            codexBadge.Root.Visible = false;
     }
 
     /// <summary>

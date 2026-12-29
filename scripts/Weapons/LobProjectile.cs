@@ -1,20 +1,26 @@
+using System.Collections.Generic;
 using Godot;
 
-/// <summary>Projétil em parábola (lob) que detona em área ao atingir inimigo, sólido ou alcance máximo.</summary>
+/// <summary>
+/// Projétil de arremesso em linha reta (~11 u/s) que detona em área ao atingir inimigo, sólido ou alcance máximo.
+/// A hitbox lógica de colisão em voo usa o raio do projétil (não o raio da explosão).
+/// </summary>
 public partial class LobProjectile : Node2D
 {
     float elapsed, flightTime, damage, blastRadius;
     bool leavePuddle, detonated;
     float puddleRadius, puddleDuration, puddleDPS, puddleTickInterval;
-    Vector2 velocity;
-    readonly Vector2 gravity = new Vector2(0f, 900f); // px/s²
+    Vector2 direction;   // direção de voo (reta), já normalizada
+    float speedPx;       // velocidade em px/s
+    const float ProjectileRadiusPx = 8f; // hitbox lógica do projétil em voo
 
     public void Launch(Vector2 pos, Vector2 vel, float dmg, float blastRadius, float time,
         bool leavePuddle, float puddleRadius = 0f, float puddleDuration = 0f,
         float puddleDPS = 0f, float puddleTickInterval = 0f)
     {
         GlobalPosition = pos;
-        velocity = vel;
+        direction = vel.LengthSquared() > 0f ? vel.Normalized() : Vector2.Right;
+        speedPx = vel.Length();
         damage = dmg;
         this.blastRadius = blastRadius;
         flightTime = time;
@@ -29,19 +35,26 @@ public partial class LobProjectile : Node2D
     public override void _Process(double delta)
     {
         if (detonated) return;
+        if (GameManager.Instance != null &&
+            (GameManager.Instance.State != GameState.Playing || GameManager.Instance.IsSandboxEnemiesPaused))
+            return;
+
         float dt = (float)delta;
         elapsed += dt;
 
-        // Movimento balístico com gravidade.
-        velocity += gravity * dt;
-        GlobalPosition += velocity * dt;
+        // Movimento em linha reta (~11 u/s) na direção da mira.
+        var previous = GlobalPosition;
+        GlobalPosition += direction * speedPx * dt;
 
-        // Detona ao colidir com sólido (Colisão Única).
         var arena = Arena.Instance;
-        if (arena != null && arena.IsSolid(GlobalPosition))
+        if (arena != null)
         {
-            Detonate();
-            return;
+            // Colisão Única no segmento percorrido: detona ao bater em sólido/parede.
+            if (Projectile.TrySweepSolid(arena, previous, GlobalPosition, out _) || arena.IsSolid(GlobalPosition))
+            {
+                Detonate();
+                return;
+            }
         }
 
         // Detona ao fim do voo (alcance máximo).
@@ -51,14 +64,14 @@ public partial class LobProjectile : Node2D
             return;
         }
 
-        // Detona ao tocar o primeiro inimigo dentro do raio de explosão.
+        // Detona ao tocar o primeiro inimigo (raio do projétil + raio do inimigo).
         var spawner = EnemySpawner.Instance;
         if (spawner != null)
         {
-            float hitR = blastRadius * Units.Px;
             foreach (var e in spawner.Active)
             {
                 if (e == null || !IsInstanceValid(e) || e.IsDead) continue;
+                float hitR = ProjectileRadiusPx + e.Radius;
                 if ((e.GlobalPosition - GlobalPosition).LengthSquared() <= hitR * hitR)
                 {
                     Detonate();
@@ -75,17 +88,34 @@ public partial class LobProjectile : Node2D
         if (detonated) return;
         detonated = true;
 
-        // Dano em área a inimigos.
+        // Dano em área a inimigos. Snapshot da lista ativa ANTES de aplicar TakeDamage:
+        // matar inimigos (ou dividir a Fichona/Troco) modifica spawner.Active durante a iteração,
+        // o que lançaria InvalidOperationException sem a cópia (mesmo padrão de Enemy.TriggerDominoExplosion).
         var spawner = EnemySpawner.Instance;
         if (spawner != null)
         {
+            var arena = Arena.Instance;
             float blastPx = blastRadius * Units.Px;
+            var victims = new List<Enemy>(spawner.Active.Count);
             foreach (var e in spawner.Active)
             {
                 if (e == null || !IsInstanceValid(e) || e.IsDead) continue;
-                if ((e.GlobalPosition - GlobalPosition).LengthSquared() <= blastPx * blastPx)
+                float reachPx = blastPx + e.Radius; // não erra bosses maiores na borda da explosão
+                if ((e.GlobalPosition - GlobalPosition).LengthSquared() <= reachPx * reachPx
+                    && (arena == null || arena.ShotClear(GlobalPosition, e.GlobalPosition)))
+                    victims.Add(e);
+            }
+            foreach (var v in victims)
+            {
+                if (!IsInstanceValid(v) || v.IsDead) continue;
+                float applied = v.TakeDamage(damage);
+                if (applied > 0f)
                 {
-                    e.TakeDamage(damage);
+                    // Passivas da roleta sobre explosões de área (mesmo caminho do disparo balístico).
+                    if (RunState.Has(Passive.GeloNoCopo)) v.ApplySlow();
+                    if (RunState.Has(Passive.MaoQuente)) v.ApplyBurn(applied);
+                    if (RunState.Has(Passive.AllIn))
+                        v.ApplyAllInKnockback((v.GlobalPosition - GlobalPosition).Normalized());
                 }
             }
         }

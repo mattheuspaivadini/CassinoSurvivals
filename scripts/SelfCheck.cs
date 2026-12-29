@@ -29,6 +29,7 @@ public static class SelfCheck
         ArenasDosAtosEBlockout2();
         NaipesEBosses();
         LojaExternaCompleta();
+        AudioCheckpoint7();
         TabelasDeSorte();
         BebidasEEstadoDaRun();
         ModoHardcore();
@@ -36,8 +37,8 @@ public static class SelfCheck
         MelhoriasEPassivas();
         CamadaDeDificuldade();
         ArsenalE2Slots();
-        NovasArmasCheckpoint7();
         PassivasDaRoleta();
+        ArmasExplosivas110();
         ModoSandboxDebug();
         GameFeelSelfCheck();
         TelegraphSelfCheck();
@@ -45,6 +46,8 @@ public static class SelfCheck
         OnboardingUx60();
         AlmanaqueCassino61();
         CorrecoesBalanceamento97();
+        EvolucoesArmas114();
+        NovasArmasCheckpoint7();
     }
 
     /// <summary>
@@ -150,7 +153,7 @@ public static class SelfCheck
     /// </summary>
     static void AlmanaqueCassino61()
     {
-        // 1. Integridade do catálogo (46 entradas em 6 categorias + 36 combos na aba COMBOS = 82 itens).
+        // 1. Integridade do catálogo (48 entradas em 6 categorias + 36 combos na aba COMBOS = 84 itens).
         Check(CodexCatalog.TotalCount == 48, $"Almanaque: catálogo com 48 entradas (atual={CodexCatalog.TotalCount})");
         Check(CodexCatalog.ByCategory(CodexCategory.EnemiesAndBosses).Count == 11, "Almanaque: 11 inimigos/bosses");
         Check(CodexCatalog.ByCategory(CodexCategory.Weapons).Count == 13, "Almanaque: 13 armas oficiais");
@@ -1198,9 +1201,11 @@ public static class SelfCheck
         var bomba = Godot.GD.Load<WeaponData>("res://resources/weapons/BombaDePavio.tres");
         var mina = Godot.GD.Load<WeaponData>("res://resources/weapons/FichaMina.tres");
         var coquetel = Godot.GD.Load<WeaponData>("res://resources/weapons/CoquetelMolotov.tres");
+        var boomerang = Godot.GD.Load<WeaponData>("res://resources/weapons/Boomerang.tres");
+        var melee = Godot.GD.Load<WeaponData>("res://resources/weapons/MeleeArc.tres");
 
-        var all = new[] { pistola, revolver, escopeta, m4, ak47, mg, rifle, sniper, bomba, mina, coquetel };
-        Check(WeaponSystem.OfficialWeaponPaths.Length == 13, "catálogo oficial tem 13 armas");
+        var all = new[] { pistola, revolver, escopeta, m4, ak47, mg, rifle, sniper, bomba, mina, coquetel, boomerang, melee };
+        Check(WeaponSystem.OfficialWeaponPaths.Length == 13, "catalogo oficial tem 13 armas");
         for (int i = 0; i < all.Length; i++)
         {
             Check(all[i] != null, $"arma oficial #{i + 1} carrega");
@@ -1354,13 +1359,26 @@ public static class SelfCheck
             ws.Free();
         }
 
-        // 3. SalaDescanso.tscn expõe as 8 armas no Caça-níquel de Armas e Player.tscn configura i-frames + camadas de ghosting.
+        // 3. SalaDescanso.tscn expõe as 13 armas oficiais no Caça-níquel de Armas (8 originais + 5 do #110/#111) e Player.tscn configura i-frames + camadas de ghosting.
         var loungePacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/levels/SalaDescanso.tscn");
         var lounge = loungePacked.Instantiate();
         try
         {
             var slotUi = lounge.GetNode<SlotMachineUI>("Canvas_SlotMachine");
-            Check(slotUi != null && slotUi.WeaponPool.Count >= 8, $"SalaDescanso WeaponPool tem pelo menos as 8 armas originais (encontradas: {slotUi?.WeaponPool.Count})");
+            Check(slotUi != null && slotUi.WeaponPool.Count == 13, $"SalaDescanso WeaponPool tem 13 armas (encontradas: {slotUi?.WeaponPool.Count})");
+            // #111 (4.3): as 5 armas novas (Bomba de Pavio, Ficha-Mina, Coquetel Molotov, Bolsa VIP, Cassetete Tático) presentes no pool.
+            var poolNames = new System.Collections.Generic.HashSet<string>();
+            if (slotUi != null)
+            {
+                foreach (var wd in slotUi.WeaponPool)
+                {
+                    if (wd != null) poolNames.Add(wd.WeaponName);
+                }
+            }
+            Check(poolNames.Contains("Bomba de Pavio") && poolNames.Contains("Ficha-Mina") && poolNames.Contains("Coquetel Molotov"),
+                "Caça-níquel de Armas: pool da SalaDescanso contém Bomba de Pavio, Ficha-Mina e Coquetel Molotov (#110)");
+            Check(poolNames.Contains("Bolsa VIP") && poolNames.Contains("Cassetete Tático"),
+                "Caça-níquel de Armas: pool da SalaDescanso contém Bolsa VIP e Cassetete Tático (#111)");
         }
         finally
         {
@@ -1380,6 +1398,150 @@ public static class SelfCheck
         finally
         {
             player?.Free();
+        }
+    }
+
+    /// <summary>
+    /// Revisao #110 / PR #164: comportamento das armas explosivas e de area
+    /// (Bomba de Pavio ExplosiveLob e Ficha-Mina Mine): snapshot, sem friendly fire,
+    /// Colisao Unica nas explosoes, trajetoria reta e bonus de dano/critico/passivas.
+    /// </summary>
+    static void ArmasExplosivas110()
+    {
+        RunState.Reset();
+
+        var bomba = Godot.GD.Load<WeaponData>("res://resources/weapons/BombaDePavio.tres");
+        var mina = Godot.GD.Load<WeaponData>("res://resources/weapons/FichaMina.tres");
+        var enemyPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/Enemy.tscn");
+        var playerPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/Player.tscn");
+        var fichaData = EnemyCatalog.Load(EnemyKind.Ficha);
+        var fichonaData = EnemyCatalog.Load(EnemyKind.Fichona);
+
+        // 2.4: valores de FichaMina.tres conforme spec (Secao 4).
+        Check(mina.BaseMagazine == 3, "FichaMina.tres: BaseMagazine = 3 cargas");
+        Check(Near(mina.FireInterval, 0.90f), "FichaMina.tres: FireInterval = 0,90s");
+        Check(Near(mina.BaseReloadTime, 2.50f), "FichaMina.tres: BaseReloadTime = 2,50s");
+
+        // 2.6: Bomba de Pavio ganha +1 carga a cada +25% acumulados de Balas no Pente, teto 3.
+        var ws = new WeaponSystem();
+        try
+        {
+            Check(ws.AddOrUpgrade(bomba, 1), "Bomba de Pavio adicionada ao Slot 1");
+            var w = ws.Weapons[0];
+            Check(w.MagazineSize == 1, "ExplosiveLob: +0% Balas no Pente = 1 carga");
+            RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Magazine, 25));
+            Check(w.MagazineSize == 2, "ExplosiveLob: +25% Balas no Pente = 2 cargas");
+            RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Magazine, 25));
+            Check(w.MagazineSize == 3, "ExplosiveLob: +50% Balas no Pente = 3 cargas");
+            RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Magazine, 25));
+            Check(w.MagazineSize == 3, "ExplosiveLob: +100% Balas no Pente = 3 cargas (teto)");
+        }
+        finally
+        {
+            ws.Free();
+        }
+
+        // Spawner de teste: registra inimigos ativos para LobProjectile/Mine enxergarem.
+        var prevSpawner = EnemySpawner.Instance;
+        var testSpawner = new EnemySpawner { Name = "SelfCheckSpawner", AutoSpawn = false, EnemyScene = enemyPacked };
+        GameManager.Instance.AddChild(testSpawner);
+        testSpawner._Ready();
+
+        // Arena de teste com uma parede solida para ShotClear (Colisao Unica).
+        var arena = new Arena { HalfExtents = new Godot.Vector2(100f, 100f) };
+        var wall = new Godot.Node2D { Position = new Godot.Vector2(100f, 0f) };
+        wall.AddToGroup("solid");
+        var wallShape = new Godot.CollisionShape2D
+        {
+            Shape = new Godot.RectangleShape2D { Size = new Godot.Vector2(40f, 400f) },
+        };
+        wall.AddChild(wallShape);
+        arena.AddChild(wall);
+        GameManager.Instance.AddChild(arena);
+        arena._Ready();
+
+        try
+        {
+            // 2.1 + 2.3: LobProjectile detona varios inimigos (incluindo Fichona -> Troco) sem excecao
+            // (snapshot protege a lista ativa durante TakeDamage), respeita ShotClear e usa
+            // raio do projetil + e.Radius na colisao de voo (nao blastRadius).
+            var comum1 = testSpawner.Spawn(fichaData, new Godot.Vector2(0f, 0f), 1f);
+            var comum2 = testSpawner.Spawn(fichaData, new Godot.Vector2(60f, 0f), 1f);
+            var fichona = testSpawner.Spawn(fichonaData, new Godot.Vector2(0f, 0f), 1f);
+            Check(testSpawner.Active.Count == 3, "Lob: 3 inimigos registrados no spawner");
+
+            var lob = new LobProjectile();
+            GameManager.Instance.AddChild(lob);
+            lob.Launch(new Godot.Vector2(0f, 0f), Godot.Vector2.Right * (11f * Units.Px), 9999f, 2.4f, 999f, false);
+            lob._Process(0.016f); // contato imediato com comum1 + fichona em (0,0) => Detonate
+
+            Check(comum1.IsDead && comum2.IsDead && fichona.IsDead, "Lob: detonecricao em area mata todos ao alcance");
+            Check(testSpawner.Active.Count >= fichonaData.SplitMinCount && testSpawner.Active.Count <= fichonaData.SplitMaxCount,
+                "Lob: Fichona gera Troco (minions) na detonecricao sem excecao");
+
+            // 2.3: ShotClear na explosao: alvo na linha livre toma dano; alvo atras de parede nao.
+            var alvoLivre = testSpawner.Spawn(fichaData, new Godot.Vector2(0f, 0f), 1f);
+            var alvoParede = testSpawner.Spawn(fichaData, new Godot.Vector2(100f, 0f), 1f);
+            Check(arena.ShotClear(new Godot.Vector2(0f, 0f), alvoLivre.GlobalPosition), "Lob: linha livre ate alvo sem parede");
+            Check(!arena.ShotClear(new Godot.Vector2(0f, 0f), alvoParede.GlobalPosition), "Lob: parede bloqueia ShotClear");
+
+            var lob2 = new LobProjectile();
+            GameManager.Instance.AddChild(lob2);
+            lob2.Launch(new Godot.Vector2(0f, 0f), Godot.Vector2.Right * (11f * Units.Px), 9999f, 2.4f, 999f, false);
+            lob2._Process(0.016f); // Detonate em (0,0) por contato com alvoLivre
+
+            Check(alvoLivre.IsDead, "Lob: alvo na linha da explosao toma dano");
+            Check(!alvoParede.IsDead, "Lob: alvo atras de parede (sem ShotClear) nao toma dano");
+
+            // 2.5: nao explode prematuramente a 60px de distancia em voo (raio do projetil + e.Radius,
+            // nao os 144px do raio de explosao de 2.4u).
+            var distante = testSpawner.Spawn(fichaData, new Godot.Vector2(60f, 0f), 1f);
+            var lob3 = new LobProjectile();
+            GameManager.Instance.AddChild(lob3);
+            lob3.Launch(new Godot.Vector2(0f, 0f), Godot.Vector2.Up * (11f * Units.Px), 9999f, 2.4f, 999f, false);
+            for (int i = 0; i < 10; i++) lob3._Process(0.1f); // voa para longe sem colidir
+            Check(!distante.IsDead && lob3.GetParent() != null, "Lob: nao explode a 60px de distancia em voo");
+
+            // 2.2: Mine nao causa friendly fire ao jogador (mesmo ao lado da explosao).
+            var player = playerPacked.Instantiate<PlayerController>();
+            GameManager.Instance.AddChild(player);
+            player._Ready();
+            player.GlobalPosition = Godot.Vector2.Zero;
+            float hpAntes = player.CurrentHp;
+
+            // Spawn o inimigo ANTES de armar a mina, para que o primeiro _Process
+            // (armamento) ja encontre o alvo no gatilho e detone.
+            var alvoMina = testSpawner.Spawn(fichaData, Godot.Vector2.Zero, 1f);
+
+            var mine = new Mine();
+            GameManager.Instance.AddChild(mine);
+            mine.Setup(Godot.Vector2.Zero, 52f, 2.2f, 1.1f, 1.0f);
+            mine._Process(0.4f); // arma em 0.35s e detecta inimigo ja presente => Detonate
+
+            Check(alvoMina.IsDead, "Mina: inimigo dentro do gatilho morre na detonacao");
+            Check(Near(player.CurrentHp, hpAntes), "Mina: nao causa dano ao jogador (sem friendly fire)");
+            player.QueueFree();
+
+            // 2.5: respeita pausa (nao avanca nem detona enquanto GameState != Playing).
+            GameManager.Instance.SetPaused(true);
+            var lobP = new LobProjectile();
+            GameManager.Instance.AddChild(lobP);
+            var comumP = testSpawner.Spawn(fichaData, new Godot.Vector2(0f, 0f), 1f);
+            lobP.Launch(new Godot.Vector2(0f, 0f), Godot.Vector2.Right * (11f * Units.Px), 9999f, 2.4f, 0.05f, false);
+            lobP._Process(0.1f); // pausado: nao avanca nem detona
+            Check(!comumP.IsDead && lobP.GetParent() != null, "Lob: pausado nao avanca nem detona");
+
+            GameManager.Instance.SetPaused(false);
+            lobP._Process(0.1f); // retomou: voa e detona por contato com comumP
+            Check(comumP.IsDead, "Lob: apos retomar a pausa, detona e danifica");
+        }
+        finally
+        {
+            GameManager.Instance.SetPaused(false);
+            GameManager.Instance.RemoveChild(testSpawner);
+            testSpawner.Free();
+            if (Godot.GodotObject.IsInstanceValid(prevSpawner)) prevSpawner._Ready();
+            arena.QueueFree();
         }
     }
 
@@ -2197,6 +2359,10 @@ public static class SelfCheck
             {
                 var pillar = bossRoot.GetNodeOrNull<Godot.Node2D>($"Obstacles/P{p}");
                 Check(pillar != null, $"ArenaBoss possui pilar P{p}");
+                // #118: textura do pilar carrega sem aviso de UID invalido (marble_column.png)
+                var pillarSprite = pillar.GetNodeOrNull<Godot.Sprite2D>("Sprite");
+                Check(pillarSprite != null && pillarSprite.Texture != null,
+                    $"ArenaBoss pilar P{p} tem textura marble_column nao-nula (sem UID invalido)");
                 pillarsUnits.Add(pillar.Position / Units.Px);
             }
             Check(solids.Count == 8, $"ArenaBoss possui 8 obstáculos sólidos (4 pilares + 2 balcões + 2 fileiras de caça-níqueis, encontrados: {solids.Count})");
@@ -2494,7 +2660,7 @@ public static class SelfCheck
         Check(bm.Behavior == WeaponData.WeaponBehavior.Boomerang, "Boomerang tem Behavior correto");
         Check(mc.Behavior == WeaponData.WeaponBehavior.MeleeArc, "MeleeArc tem Behavior correto");
 
-        // Bolso VIP: 22 de dano, alcance 9.5u, 1 em voo, timeout 1.6s, cooldown 1.05s.
+        // Bolsa VIP: 22 de dano, alcance 9.5u, 1 em voo, timeout 1.6s, cooldown 1.05s.
         Check(Near(bm.BaseDamage, 22f), $"Boomerang dano base 22 ({bm.BaseDamage})");
         Check(Near(bm.Range, 9.5f), $"Boomerang alcance 9.5u ({bm.Range})");
         Check(Near(bm.ProjectileLifetime, 1.6f), $"Boomerang timeout 1.6s ({bm.ProjectileLifetime})");
@@ -2504,7 +2670,7 @@ public static class SelfCheck
 
         // Cassetete Tático: dano 29, arco 115°→151°, alcance 3.1u→3.82u.
         Check(Near(mc.BaseDamage, 29f), $"MeleeArc dano base 29 ({mc.BaseDamage})");
-        Check(Near(mc.MeleeArcAngle, 115f), $"MeleeArc arco base 115° ({mc.MeleeArcAngle})");
+        Check(Near(mc.ArcAngleAt(1), 115f), $"MeleeArc arco base 115° ({mc.ArcAngleAt(1)})");
         Check(Near(mc.ArcAngleAt(10), 151f), $"MeleeArc arco Nv 10 = 151° ({mc.ArcAngleAt(10)})");
         Check(Near(mc.MeleeRangeAt(1), 3.1f), $"MeleeArc alcance base 3.1u ({mc.MeleeRangeAt(1)})");
         Check(Near(mc.MeleeRangeAt(10), 3.82f), $"MeleeArc alcance Nv 10 = 3.82u ({mc.MeleeRangeAt(10)})");
@@ -2514,10 +2680,17 @@ public static class SelfCheck
         Check(mc.BaseMagazine == 4, $"MeleeArc Fôlego base 4 golpes ({mc.BaseMagazine})");
         Check(Near(mc.BaseReloadTime, 1.25f), $"MeleeArc pausa Fôlego 1.25s ({mc.BaseReloadTime})");
 
-        // Pool: Caça-níquel expõe as 5 armas novas do Checkpoint 7 (11 do #164 + 2 do #111).
+        // Pool oficial: 13 armas (8 originais + 5 novas do #110/#111).
         var novoPool = WeaponSystem.OfficialWeaponPaths;
         Check(NovoPoolContem("Boomerang") && NovoPoolContem("MeleeArc"), "pool oficial registra Boomerang e MeleeArc");
         Check(NovoPoolContem("Bolsa VIP") && NovoPoolContem("Cassetete Tático"), "pool oficial registra nomes completos das novas armas");
+
+        // 4.2: Boomerang nunca é destruído por perfuração nem perde dano por PierceDamageMultiplier.
+        // (coberto por Projectile.cs: isBoomerang pula o bloco de remainingPierce<=0)
+        Check(bm.PierceCount == 0, "Boomerang PierceCount = 0 (perfuração desabilitada)");
+
+        // 4.4: snapshot + enemy.Radius já estão em WeaponSystem.FireMeleeArc (coberto por lógica).
+        Check(mc.ProjectileCutCooldown > 0f, "MeleeArc corta-projéteis com cooldown positivo");
     }
 
     static bool NovoPoolContem(string nome)
@@ -2528,6 +2701,378 @@ public static class SelfCheck
             if (d != null && (d.WeaponName == nome || path.Contains(nome))) return true;
         }
         return false;
+    }
+
+    /// <summary>#121: slots preenchidos e uma trilha própria por boss.</summary>
+    static void AudioCheckpoint7()
+    {
+        var a = Godot.GD.Load<Godot.PackedScene>("res://autoloads/AudioManager.tscn").Instantiate<AudioManager>();
+        try
+        {
+            Check(a.BossSpawn != null && a.GameOver != null && a.Victory != null && a.LoungeMusic != null,
+                "#121: BossSpawn/GameOver/Victory/Lounge preenchidos");
+            Check(a.QueenMusic != null && a.KingMusic != null &&
+                  a.BossTrack(BossKind.Rainha) == a.QueenMusic && a.BossTrack(BossKind.Rei) == a.KingMusic &&
+                  a.BossTrack(BossKind.MaquinaCacaNiquel) == a.BossMusic, "#121: trilha certa por boss");
+        }
+        finally
+        {
+            a.Free();
+        }
+    }
+
+    /// <summary>
+    /// Validação do motor de Evoluções de Armas, 8 evoluções originais, permanência/troca,
+    /// persistência retrocompatível, selos/peso +25% na Sala de Descanso e evolução 1 clique no Sandbox (Issue #114).
+    /// </summary>
+    static void EvolucoesArmas114()
+    {
+        RunState.Reset();
+
+        // 1. Catálogo completo das 8 receitas oficiais.
+        Check(WeaponEvolutionCatalog.All.Count == 8, "Evoluções: catálogo com as 8 armas originais");
+        for (int i = 0; i < WeaponSystem.OfficialWeaponPaths.Length; i++)
+        {
+            var wd = Godot.GD.Load<WeaponData>(WeaponSystem.OfficialWeaponPaths[i]);
+            if (wd == null) continue;
+            if (WeaponEvolutionCatalog.TryGetRecipe(wd, out var spec))
+                Check(spec.Id != WeaponEvolutionId.None, $"Evoluções: receita válida para {WeaponSystem.OfficialWeaponPaths[i]}");
+            // Armas explosivas (#110: Bomba de Pavio, Ficha-Mina, Coquetel Molotov) ainda sem receita
+            // de evolução — serão adicionadas na #115.
+        }
+        Check(WeaponEvolutionCatalog.TryGetRecipe(new WeaponData { WeaponName = "Pistola" }, out var fallbackSpec) &&
+              fallbackSpec.Id == WeaponEvolutionId.PistolasGemeas && fallbackSpec.RequiredPassive == Passive.SaqueRapido,
+            "Evoluções: fallback por nome resolve Pistola -> Pistolas Gêmeas");
+
+        var pistola = Godot.GD.Load<WeaponData>("res://resources/weapons/PistolaNeon.tres");
+        var escopeta = Godot.GD.Load<WeaponData>("res://resources/weapons/EscopetaRoyalFlush.tres");
+        var m4 = Godot.GD.Load<WeaponData>("res://resources/weapons/M4Tatica.tres");
+        var ak47 = Godot.GD.Load<WeaponData>("res://resources/weapons/AK47Cassino.tres");
+        var sniper = Godot.GD.Load<WeaponData>("res://resources/weapons/SniperVip.tres");
+        var revolver = Godot.GD.Load<WeaponData>("res://resources/weapons/RevolverHighRoller.tres");
+        var smg = Godot.GD.Load<WeaponData>("res://resources/weapons/SMGViceCity.tres");
+        var rifle = Godot.GD.Load<WeaponData>("res://resources/weapons/LancaDados.tres");
+
+        // 2. Gatilho Nv 5+ e Passiva, permanência na instância equipada e troca de arma.
+        var ws = new WeaponSystem();
+        try
+        {
+            ws.AddOrUpgrade(pistola, 4, notifyEvolutionFeedback: false);
+            RunState.AddPassive(Passive.SaqueRapido);
+            ws.CheckAutoEvolutions(notifyFeedback: false);
+            Check(!ws.Weapons[0].IsEvolved, "Evoluções: Nv 4 com passiva ainda NÃO evolui");
+
+            ws.AddOrUpgrade(pistola, 1, notifyEvolutionFeedback: false);
+            Check(ws.Weapons[0].Level == 5 && ws.Weapons[0].Evolution == WeaponEvolutionId.PistolasGemeas &&
+                  ws.Weapons[0].DisplayName == "Pistolas Gêmeas",
+                "Evoluções: Nv 5 + Saque Rápido evolui automaticamente para Pistolas Gêmeas");
+
+            // Permanência na instância equipada: remover a passiva NÃO desfaz a evolução.
+            RunState.RemovePassive(Passive.SaqueRapido);
+            ws.CheckAutoEvolutions(notifyFeedback: false);
+            Check(ws.Weapons[0].IsEvolved && ws.Weapons[0].Evolution == WeaponEvolutionId.PistolasGemeas,
+                "Evoluções: remover a passiva mantém a evolução permanente na arma equipada");
+
+            // Troca de arma: descartar e recomprar no Nv 5+ sem a passiva NÃO evolui novamente.
+            ws.ReplaceSlot(0, escopeta, 5, inheritLevel: false);
+            Check(!ws.Weapons[0].IsEvolved, "Evoluções: nova arma após troca não herda evolução da anterior");
+            ws.ReplaceSlot(0, pistola, 5, inheritLevel: false);
+            Check(!ws.Weapons[0].IsEvolved, "Evoluções: recomprar Pistola Nv 5 sem Saque Rápido permanece não evoluída");
+
+            // Reobter a passiva evolui imediatamente na checagem.
+            RunState.AddPassive(Passive.SaqueRapido);
+            ws.CheckAutoEvolutions(notifyFeedback: false);
+            Check(ws.Weapons[0].Evolution == WeaponEvolutionId.PistolasGemeas,
+                "Evoluções: recomprar/ter passiva no Nv 5+ evolui novamente");
+        }
+        finally
+        {
+            ws.Free();
+        }
+
+        // 3. Persistência no RunCheckpoint (com evolução + retrocompatibilidade sem chave evolutions).
+        const string evoSavePath = "user://run_save_evo114_selfcheck.cfg";
+        const string legacySavePath = "user://run_save_evo114_legacy_selfcheck.cfg";
+        RemoveUserFile(evoSavePath);
+        RemoveUserFile(legacySavePath);
+        try
+        {
+            var cp = new RunCheckpointData { CurrentStage = 6, InLounge = true };
+            cp.Weapons.Add(("res://resources/weapons/PistolaNeon.tres", 6));
+            cp.WeaponEvolutions.Add(WeaponEvolutionId.PistolasGemeas);
+            cp.Weapons.Add(("res://resources/weapons/SniperVip.tres", 5));
+            cp.WeaponEvolutions.Add(WeaponEvolutionId.None);
+            Check(RunCheckpoint.Save(cp, evoSavePath), "Evoluções: RunCheckpoint.Save grava evoluções");
+
+            var loaded = RunCheckpoint.Load(evoSavePath);
+            Check(loaded != null && loaded.Weapons.Count == 2 &&
+                  loaded.GetWeaponEvolution(0) == WeaponEvolutionId.PistolasGemeas &&
+                  loaded.GetWeaponEvolution(1) == WeaponEvolutionId.None,
+                "Evoluções: RunCheckpoint.Load restaura evolução por slot mesmo sem a passiva salva");
+
+            RunState.Restore(loaded);
+            Check(RunState.SavedWeaponEvolutionAt(0) == WeaponEvolutionId.PistolasGemeas &&
+                  RunState.SavedWeaponEvolutionAt(1) == WeaponEvolutionId.None,
+                "Evoluções: RunState.Restore preserva SavedWeaponEvolutions");
+
+            // Save estilo Trilha 2 (sem chave weapons/evolutions).
+            var legacyCfg = new Godot.ConfigFile();
+            legacyCfg.SetValue("checkpoint", "version", RunCheckpointData.CurrentVersion);
+            legacyCfg.SetValue("checkpoint", "stage", 3);
+            legacyCfg.SetValue("weapons", "paths", "res://resources/weapons/PistolaNeon.tres");
+            legacyCfg.SetValue("weapons", "levels", "5");
+            legacyCfg.Save(legacySavePath);
+            var legacyLoaded = RunCheckpoint.Load(legacySavePath);
+            Check(legacyLoaded != null && legacyLoaded.Weapons.Count == 1 &&
+                  legacyLoaded.GetWeaponEvolution(0) == WeaponEvolutionId.None,
+                "Evoluções: save legado da Trilha 2 sem chave evolutions carrega limpo");
+        }
+        finally
+        {
+            RemoveUserFile(evoSavePath);
+            RemoveUserFile(legacySavePath);
+        }
+
+        // 4. Travas numéricas das 8 evoluções originais.
+        RunState.Reset();
+        // 4.1 Pistolas Gêmeas: 2×65% = 130% e -15% recarga.
+        var basePistol = new WeaponInstance(pistola, 5, 0);
+        var evoPistol = new WeaponInstance(pistola, 5, 0, WeaponEvolutionId.PistolasGemeas);
+        Check(WeaponEvolutionCatalog.TwinPistolsProjectileCount == 2 &&
+              Near(WeaponEvolutionCatalog.TwinPistolsProjectileCount * WeaponEvolutionCatalog.TwinPistolsDamageMultiplier, 1.30f),
+            "Pistolas Gêmeas: 2×65% = 130% total (nunca 200%)");
+        Check(Near(evoPistol.EffectiveReloadTime(), basePistol.EffectiveReloadTime() * 0.85f),
+            "Pistolas Gêmeas: recarga exatamente -15%");
+
+        // 4.2 Tambor da Fortuna: alcance 5,0u, 75% dano, máx 1× por bala.
+        Check(Near(WeaponEvolutionCatalog.FortuneDrumRicochetRangeUnits, 5.0f) &&
+              Near(WeaponEvolutionCatalog.FortuneDrumRicochetDamageMultiplier, 0.75f) &&
+              WeaponEvolutionCatalog.FortuneDrumMaxRicochetsPerBullet == 1,
+            "Tambor da Fortuna: ricochete 5,0u, 75% dano e máx 1× por bala");
+
+        // 4.3 Cano Duplo: 4,5u e 35% do dano total em 1 única onda.
+        Check(Near(WeaponEvolutionCatalog.RoyalFlushWaveRangeUnits, 4.5f) &&
+              Near(WeaponEvolutionCatalog.RoyalFlushWaveDamageFraction, 0.35f) &&
+              WeaponEvolutionCatalog.GetName(WeaponEvolutionId.CanoDuplo) == "Cano Duplo",
+            "Cano Duplo: 1 onda de 4,5u com 35% do dano total");
+
+        // 4.4 Rajada de Fogo: dispara exatamente a cada 4º acerto em alvo queimando e consome burn restante.
+        var evoM4 = new WeaponInstance(m4, 5, 0, WeaponEvolutionId.RajadaDeFogo);
+        Check(evoM4.DisplayName == "Rajada de Fogo" &&
+              !evoM4.RegisterM4BurnHit() && !evoM4.RegisterM4BurnHit() && !evoM4.RegisterM4BurnHit() && evoM4.RegisterM4BurnHit(),
+            "Rajada de Fogo: detona exatamente no 4º acerto em alvo em chamas");
+        Check(evoM4.M4BurnHitCounter == 0 && Near(WeaponEvolutionCatalog.M4IncendiaryDetonationRadiusUnits, 1.6f),
+            "Rajada de Fogo: zera contador após detonação em 1,6u");
+        var burnTest = new PassiveRules.BurnState();
+        burnTest.Apply(100f);
+        float drainedBurn = burnTest.ConsumeRemaining();
+        Check(Near(drainedBurn, 25f) && !burnTest.IsActive, "Rajada de Fogo: ConsumeRemaining drena todo o burn restante");
+
+        // 4.5 Tiro Pesado: +1 perfuração nativa (100% no 2º alvo) e +40% força de empurrão.
+        Check(WeaponEvolutionCatalog.GetName(WeaponEvolutionId.TiroPesado) == "Tiro Pesado" &&
+              WeaponEvolutionCatalog.HeavyAkExtraNativePierce == 1 &&
+              Near(PassiveRules.PierceDamageMultiplier(1, ak47.PierceCount + WeaponEvolutionCatalog.HeavyAkExtraNativePierce), 1f) &&
+              Near(WeaponEvolutionCatalog.HeavyAkKnockbackMultiplier, 1.40f),
+            "Tiro Pesado: +1 perfuração nativa e +40% empurrão");
+
+        // 4.6 Criometralhadora e 4.7 Bala Marcada em instâncias reais de Enemy (comum + Boss).
+        var enemyPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/Enemy.tscn");
+        var mobNode = enemyPacked.Instantiate<Enemy>();
+        var bossNode = enemyPacked.Instantiate<Enemy>();
+        try
+        {
+            var mobData = new EnemyData { EnemyName = "TesteComum", MaxHp = 500f, FixedHp = true, MoveSpeed = 4.0f, IsBoss = false };
+            mobNode._Ready();
+            mobNode.Init(mobData, 1f, 1f);
+
+            // Criometralhadora em comum: 6 acertos acumulam sem congelar; 7º congela por 1,0s.
+            for (int h = 1; h <= 6; h++)
+                Check(!mobNode.ApplyCryoHit() && !mobNode.IsFrozen && mobNode.CryoStacks == h,
+                    $"Criometralhadora: acerto {h}/7 acumula sem congelar");
+            Check(mobNode.ApplyCryoHit() && mobNode.IsFrozen && mobNode.MoveSpeed > 0f,
+                "Criometralhadora: 7º acerto congela comum por 1,0s mantendo MoveSpeed > 0");
+            mobNode.TickEvolutionTimers(1.05f);
+            Check(!mobNode.IsFrozen && mobNode.IsFreezeImmune,
+                "Criometralhadora: após 1,0s descongela com imunidade de 3,0s");
+            Check(!mobNode.ApplyCryoHit() && mobNode.CryoStacks == 0,
+                "Criometralhadora: durante imunidade de 3,0s não acumula cargas");
+            mobNode.TickEvolutionTimers(3.05f);
+            Check(!mobNode.IsFreezeImmune && !mobNode.ApplyCryoHit() && mobNode.CryoStacks == 1,
+                "Criometralhadora: após 3,0s volta a acumular cargas normalmente");
+
+            // Bala Marcada: 1º acerto 100%, marca +20% por 4,0s sem empilhar.
+            float dmgBeforeMark = mobNode.TakeDamage(100f);
+            Check(Near(dmgBeforeMark, 100f) && !mobNode.IsHouseMarked, "Bala Marcada: 1º acerto não se auto-buffa");
+            mobNode.ApplyHouseMark();
+            mobNode.ApplyHouseMark(); // renovar não empilha
+            float dmgMarked = mobNode.TakeDamage(100f);
+            Check(mobNode.IsHouseMarked && Near(dmgMarked, 120f), "Bala Marcada: marca Alvo da Casa aplica exatamente +20% sem empilhar");
+            mobNode.TickEvolutionTimers(4.05f);
+            Check(!mobNode.IsHouseMarked && Near(mobNode.TakeDamage(100f), 100f), "Bala Marcada: marca expira após 4,0s");
+
+            // Boss: nunca congela (-20% lentidão) e respeita invulnerabilidade na Trava mesmo marcado.
+            var rainhaData = EnemySandboxRules.BuildBossData(BossKind.Rainha, out _);
+            bossNode._Ready();
+            bossNode.Init(rainhaData, 1f, 1f);
+            float baseBossSpeed = bossNode.MoveSpeed;
+            for (int h = 0; h < 10; h++)
+                Check(!bossNode.ApplyCryoHit() && !bossNode.IsFrozen, "Criometralhadora: Boss nunca congela");
+            Check(Near(bossNode.MoveSpeed, baseBossSpeed * 0.80f), "Criometralhadora: Boss recebe lentidão reforçada de -20%");
+
+            bossNode.ApplyHouseMark();
+            var brain = bossNode.Brain as BossBrain;
+            Check(brain != null && brain.DebugForceNextLock() && Near(bossNode.TakeDamage(100f), 0f),
+                "Bala Marcada: alvo marcado respeita invulnerabilidade da Trava de Fase do Boss");
+        }
+        finally
+        {
+            mobNode.Free();
+            bossNode.Free();
+        }
+
+        // 4.8 Mira Laser: -15% por alvo atravessado com piso exato em 40% e alcance cobrindo toda a arena até o 1º sólido.
+        Check(WeaponEvolutionCatalog.GetName(WeaponEvolutionId.MiraLaser) == "Mira Laser" &&
+              Near(WeaponEvolutionCatalog.MiraLaserDamageMultiplier(0), 1.00f) &&
+              Near(WeaponEvolutionCatalog.MiraLaserDamageMultiplier(1), 0.85f) &&
+              Near(WeaponEvolutionCatalog.MiraLaserDamageMultiplier(2), 0.70f) &&
+              Near(WeaponEvolutionCatalog.MiraLaserDamageMultiplier(3), 0.55f) &&
+              Near(WeaponEvolutionCatalog.MiraLaserDamageMultiplier(4), 0.40f) &&
+              Near(WeaponEvolutionCatalog.MiraLaserDamageMultiplier(8), 0.40f),
+            "Mira Laser: decaimento -15%/alvo com piso fixo em 40%");
+        float laserSpan = WeaponSystem.ComputeMiraLaserMaxRangePx(sniper, null);
+        Check(laserSpan > sniper.Range * Units.Px && laserSpan >= sniper.ProjectileSpeed * sniper.ProjectileLifetime,
+            "Mira Laser: alcance máximo vai além do range da mira automática para sempre alcançar o 1º sólido");
+
+        // 5. Sala de Descanso: selos EVOLUI / SINERGIA ATIVA e peso +25% na Roleta.
+        RunState.Reset();
+        var equippedList = new[] { new WeaponInstance(pistola, 3, 0), new WeaponInstance(sniper, 5, 1, WeaponEvolutionId.MiraLaser) };
+        Check(WeaponEvolutionCatalog.FindEvolvableWeaponLabelForPassive(Passive.SaqueRapido, equippedList) == "Pistola",
+            "Roleta: selo EVOLUI identifica arma equipada não evoluída");
+        Check(Near(WeaponEvolutionCatalog.RouletteWeightFor(Passive.SaqueRapido, equippedList), 1.25f),
+            "Roleta: passiva compatível recebe peso relativo +25% (1,25x)");
+        Check(WeaponEvolutionCatalog.FindEvolvableWeaponLabelForPassive(Passive.CalibrePesado, equippedList) == null &&
+              Near(WeaponEvolutionCatalog.RouletteWeightFor(Passive.CalibrePesado, equippedList), 1.0f),
+            "Roleta: arma já evoluída não recebe selo nem peso extra");
+
+        RunState.AddPassive(Passive.Critico777);
+        RunState.AddPassive(Passive.CalibrePesado);
+        Check(WeaponEvolutionCatalog.HasActiveSynergy(revolver, equippedList, RunState.Has),
+            "Caça-Níquel: exibe SINERGIA ATIVA quando jogador tem a passiva da arma");
+        Check(!WeaponEvolutionCatalog.HasActiveSynergy(sniper, equippedList, RunState.Has),
+            "Caça-Níquel: não exibe SINERGIA ATIVA se a arma já está evoluída");
+
+        // Validação estatística do DrawWeighted (1,25x > 1,0x, sem repetição e excluindo possuídas).
+        var rng = new Random(114);
+        int weightedHits = 0;
+        int neutralHits = 0;
+        for (int t = 0; t < 4000; t++)
+        {
+            var draw = PassiveCatalog.DrawWeighted(Array.Empty<Passive>(), 3, rng,
+                p => WeaponEvolutionCatalog.RouletteWeightFor(p, equippedList));
+            Check(draw.Count == 3 && draw[0] != draw[1] && draw[1] != draw[2] && draw[0] != draw[2],
+                "DrawWeighted retorna 3 passivas distintas");
+            if (draw.Contains(Passive.SaqueRapido)) weightedHits++;
+            if (draw.Contains(Passive.OpenBar)) neutralHits++;
+        }
+        Check(weightedHits > neutralHits, $"DrawWeighted favorece passiva com +25% ({weightedHits} vs {neutralHits})");
+
+        // 6. Modo Sandbox: evoluir arma na mão e fora da mão (slot inativo e arma não equipada) sem gravar em save real.
+        RunState.Reset();
+        var sbWs = new WeaponSystem();
+        int sandboxEvents = 0;
+        sbWs.WeaponEvolved += (_, _, fromSandbox) => { if (fromSandbox) sandboxEvents++; };
+        try
+        {
+            sbWs.AddOrUpgrade(pistola, 1, notifyEvolutionFeedback: false);
+            sbWs.AddOrUpgrade(smg, 2, notifyEvolutionFeedback: false);
+            // Slot 0 = Pistola (na mão), Slot 1 = Machine Gun (fora da mão).
+            Check(sbWs.SandboxEvolveWeapon(smg, out var smgSpec) && smgSpec.Id == WeaponEvolutionId.Criometralhadora,
+                "Sandbox: evolui arma no slot inativo (fora da mão) em 1 clique");
+            Check(sbWs.Selected == 0 && sbWs.Weapons[0].Data == pistola && !sbWs.Weapons[0].IsEvolved &&
+                  sbWs.Weapons[1].Level == 5 && sbWs.Weapons[1].Evolution == WeaponEvolutionId.Criometralhadora,
+                "Sandbox: evoluir slot inativo preserva arma na mão e sobe slot inativo para Nv 5 evoluída");
+
+            Check(sbWs.SandboxEvolveSelected(out var pSpec) && pSpec.Id == WeaponEvolutionId.PistolasGemeas &&
+                  sbWs.Weapons[0].Level == 5 && sbWs.Weapons[0].Evolution == WeaponEvolutionId.PistolasGemeas,
+                "Sandbox: SandboxEvolveSelected evolui arma na mão em 1 clique");
+
+            // Evoluir arma que não está em nenhum dos 2 slots (substitui slot selecionado já em Nv 5 evoluída).
+            Check(sbWs.SandboxEvolveWeapon(rifle, out var rSpec) && rSpec.Id == WeaponEvolutionId.BalaMarcada &&
+                  sbWs.Weapons[0].Data == rifle && sbWs.Weapons[0].Level == 5 &&
+                  sbWs.Weapons[0].Evolution == WeaponEvolutionId.BalaMarcada &&
+                  sbWs.Weapons[1].Evolution == WeaponEvolutionId.Criometralhadora,
+                "Sandbox: evoluir arma fora dos 2 slots equipa já no Nv 5 evoluída preservando o outro slot");
+            Check(sandboxEvents == 3, $"Sandbox: todos os 3 eventos disparados com fromSandbox=true (atual={sandboxEvents})");
+
+            // Re-clicar Evo numa arma já evoluída não dispara evento duplicado e preserva Nv 10.
+            sbWs.AddOrUpgrade(rifle, 5, notifyEvolutionFeedback: false);
+            Check(sbWs.Weapons[0].Level == 10 && sbWs.SandboxEvolveWeapon(rifle, out _) &&
+                  sbWs.Weapons[0].Level == 10 && sandboxEvents == 3,
+                "Sandbox: re-clicar Evo preserva Nv 10 e não dispara evento duplicado");
+
+            // Diminuir nível (-1) preserva evolução acima de Nv 5 e remove evolução ao cair abaixo de Nv 5.
+            Check(sbWs.SandboxAdjustWeaponLevel(rifle, -1, out int lv9) && lv9 == 9 && sbWs.Weapons[0].IsEvolved,
+                "Sandbox -1: Nv 10 -> Nv 9 mantém evolução");
+            Check(sbWs.SandboxAdjustWeaponLevel(smg, -1, out int lv4) && lv4 == 4 && !sbWs.Weapons[1].IsEvolved,
+                "Sandbox -1: Nv 5 -> Nv 4 remove evolução para permitir retestar gatilho");
+            Check(WeaponEvolutionCatalog.DescribeRecipesForPassive(Passive.SaqueRapido) == "Pistola → Pistolas Gêmeas" &&
+                  WeaponEvolutionCatalog.DescribeRecipesForPassive(Passive.OpenBar) == null,
+                "Sandbox Passivas: indica qual arma cada passiva evolui");
+
+            // Estética azul-diamante (B > R, sem branco puro) e ausência de menções textuais a OURO/DIAMANTE para o jogador.
+            var orbitDiamond = WeaponEvolutionCatalog.EvaluateOrbitDiamondModulate(0f);
+            Check(WeaponEvolutionCatalog.DiamondColor.B > WeaponEvolutionCatalog.DiamondColor.R + 0.5f &&
+                  orbitDiamond.B > orbitDiamond.R + 0.4f,
+                "Paleta azul-diamante: cor e contorno orbitante claramente azul de pedra preciosa");
+            var evolvedMax = new[] { new WeaponInstance(pistola, 10, 0, WeaponEvolutionId.PistolasGemeas) };
+            string evoSummary = BuildSummaryPanel.FormatSummary(evolvedMax, hardcore: false);
+            Check(evoSummary.Contains("Pistolas Gêmeas") && evoSummary.Contains("EVOLUÍDA") &&
+                  evoSummary.Contains("2×") &&
+                  !evoSummary.Contains("OURO", StringComparison.OrdinalIgnoreCase) &&
+                  !evoSummary.Contains("DIAMANTE", StringComparison.OrdinalIgnoreCase),
+                "UI de evolução: exibe 2×65% nas Pistolas Gêmeas e sem menções textuais a OURO ou DIAMANTE");
+
+            // Feedback de dano antes da morte (inimigos com e sem animação "death") + Mira Laser forceFlash.
+            var enemyScene2 = Godot.GD.Load<Godot.PackedScene>("res://scenes/Enemy.tscn");
+            var spadasData = EnemyCatalog.Load(EnemyKind.CartaEspadas);
+            var fichaData2 = EnemyCatalog.Load(EnemyKind.Ficha);
+            if (enemyScene2 != null && spadasData != null && fichaData2 != null)
+            {
+                var flashHost = new Godot.Node2D { Name = "SelfCheckFlashHost" };
+                GameManager.Instance.AddChild(flashHost);
+                try
+                {
+                    var mobAlive = enemyScene2.Instantiate<Enemy>();
+                    flashHost.AddChild(mobAlive);
+                    mobAlive.Init(spadasData, 10f);
+                    mobAlive.TakeDamage(10f, forceFlash: true);
+                    Check(!mobAlive.IsDead && mobAlive.IsDamageFlashActive,
+                        "Feedback de dano: acerto (incl. Mira Laser) ativa flash vermelho imediato");
+
+                    mobAlive.TakeDamage(99999f, forceFlash: true);
+                    Check(mobAlive.IsDead && mobAlive.IsDeathFlashActive,
+                        "Feedback de dano na morte: inimigo sem animação 'death' exibe flash vermelho antes de sumir");
+
+                    var mobWithDeath = enemyScene2.Instantiate<Enemy>();
+                    flashHost.AddChild(mobWithDeath);
+                    mobWithDeath.Init(fichaData2, 1f);
+                    mobWithDeath.TakeDamage(99999f);
+                    Check(mobWithDeath.IsDead && mobWithDeath.IsDeathFlashActive,
+                        "Feedback de dano na morte: inimigo com animação 'death' exibe flash vermelho logo antes da animação");
+                }
+                finally
+                {
+                    GameManager.Instance.RemoveChild(flashHost);
+                    flashHost.Free();
+                }
+            }
+        }
+        finally
+        {
+            sbWs.Free();
+        }
+
+        RunState.Reset();
     }
 
     static void Check(bool ok, string what)

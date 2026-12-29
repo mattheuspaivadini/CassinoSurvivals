@@ -51,7 +51,14 @@ public static class PassiveCatalog
     public static int Remaining(IReadOnlyCollection<Passive> owned) => Count - owned.Count;
 
     /// <summary>Até <paramref name="count"/> passivas distintas, todas fora de <paramref name="owned"/>, com peso igual.</summary>
-    public static List<Passive> Draw(IEnumerable<Passive> owned, int count, Random rng)
+    public static List<Passive> Draw(IEnumerable<Passive> owned, int count, Random rng) =>
+        DrawWeighted(owned, count, rng, weightResolver: null);
+
+    /// <summary>
+    /// Sorteia até <paramref name="count"/> passivas distintas fora de <paramref name="owned"/> sem reposição,
+    /// aplicando <paramref name="weightResolver"/> (ex.: +25% para passivas que evoluem uma arma equipada).
+    /// </summary>
+    public static List<Passive> DrawWeighted(IEnumerable<Passive> owned, int count, Random rng, Func<Passive, float> weightResolver)
     {
         var have = new HashSet<Passive>(owned);
         var pool = new List<Passive>(Count);
@@ -61,9 +68,33 @@ public static class PassiveCatalog
         var result = new List<Passive>(count);
         while (result.Count < count && pool.Count > 0)
         {
-            int k = rng.Next(pool.Count);
-            result.Add(pool[k]);
-            pool.RemoveAt(k);
+            int chosenIndex;
+            if (weightResolver == null)
+            {
+                chosenIndex = rng.Next(pool.Count);
+            }
+            else
+            {
+                double totalWeight = 0.0;
+                for (int i = 0; i < pool.Count; i++)
+                    totalWeight += Math.Max(0.001f, weightResolver(pool[i]));
+
+                double roll = rng.NextDouble() * totalWeight;
+                chosenIndex = pool.Count - 1;
+                double acc = 0.0;
+                for (int i = 0; i < pool.Count; i++)
+                {
+                    acc += Math.Max(0.001f, weightResolver(pool[i]));
+                    if (roll < acc)
+                    {
+                        chosenIndex = i;
+                        break;
+                    }
+                }
+            }
+
+            result.Add(pool[chosenIndex]);
+            pool.RemoveAt(chosenIndex);
         }
         return result;
     }

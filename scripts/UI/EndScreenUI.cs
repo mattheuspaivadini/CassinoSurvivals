@@ -116,8 +116,8 @@ public partial class EndScreenUI : CanvasLayer
         {
             var w = weapons[i];
             if (w?.Data == null) continue;
-            string star = w.IsGolden ? "★" : string.Empty;
-            parts.Add($"{w.Data.WeaponName} Nv {w.Level}{star}");
+            string badge = (w.IsGolden && w.IsEvolved) ? "★◆" : w.IsEvolved ? "◆" : w.IsGolden ? "★" : string.Empty;
+            parts.Add($"{w.DisplayName} Nv {w.Level}{badge}");
         }
         return parts.Count > 0 ? string.Join(" + ", parts) : "—";
     }

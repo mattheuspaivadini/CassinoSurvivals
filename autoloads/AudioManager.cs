@@ -47,6 +47,10 @@ public partial class AudioManager : Node
     [Export] public AudioStream BossMusic { get; set; }
     /// <summary>Trilha da Rainha: substitui a principal desde que ela aparece até morrer.</summary>
     [Export] public AudioStream QueenMusic { get; set; }
+    /// <summary>Trilha do Rei Tigre, da aparição até morrer.</summary>
+    [Export] public AudioStream KingMusic { get; set; }
+    /// <summary>Trilha calma do Menu e da Sala de Descanso.</summary>
+    [Export] public AudioStream LoungeMusic { get; set; }
     /// <summary>Volume da trilha de boss.</summary>
     [Export] public float MusicVolumeDb { get; set; } = -4f;
     /// <summary>Volume da trilha principal (a gravação é mais baixa que a do boss).</summary>
@@ -57,7 +61,7 @@ public partial class AudioManager : Node
     /// <summary>Tempo de troca entre as trilhas (s).</summary>
     [Export] public float MusicFade { get; set; } = 0.8f;
 
-    AudioStreamPlayer source, music, slotSpin, queenCharge, kingFoots;
+    AudioStreamPlayer source, music, slotSpin, queenCharge, kingFoots, bossIntro;
 
     public const string MusicBus = "Music";
     public const string SfxBus = "SFX";
@@ -85,6 +89,8 @@ public partial class AudioManager : Node
         if (footsClip is AudioStreamMP3 footsMp3) footsMp3.Loop = true;
         kingFoots = new AudioStreamPlayer { Bus = SfxBus, Stream = footsClip, ProcessMode = ProcessModeEnum.Pausable };
         AddChild(kingFoots);
+        bossIntro = new AudioStreamPlayer { Bus = SfxBus, Stream = BossSpawn };
+        AddChild(bossIntro);
         StartMusic();
     }
 
@@ -97,7 +103,7 @@ public partial class AudioManager : Node
         AddChild(music);
         // Loop garantido mesmo se a flag do MP3 não pegar: ao terminar, recomeça a mesma faixa.
         music.Finished += OnMusicFinished;
-        SwitchMusic(Music, fade: false);
+        SwitchMusic(LoungeMusic ?? Music, fade: false);
     }
 
     void OnMusicFinished()
@@ -121,6 +127,7 @@ public partial class AudioManager : Node
         StopAndClear(slotSpin);
         StopAndClear(queenCharge);
         StopAndClear(kingFoots);
+        StopAndClear(bossIntro);
 
         if (Instance == this) Instance = null;
     }
@@ -135,8 +142,41 @@ public partial class AudioManager : Node
     /// <summary>Trilha normal da fase.</summary>
     public void PlayMainMusic() => SwitchMusic(Music, true);
 
-    /// <summary>Trilha de boss (cai na normal se não houver).</summary>
-    public void PlayBossMusic(bool queen = false) => SwitchMusic((queen ? QueenMusic : null) ?? BossMusic ?? Music, true);
+    /// <summary>Trilha calma (cai na normal se não houver).</summary>
+    public void PlayLoungeMusic() => SwitchMusic(LoungeMusic ?? Music, true);
+
+    /// <summary>Trilha do boss (cai na normal se não houver).</summary>
+    public void PlayBossMusic(BossKind kind) => SwitchMusic(BossTrack(kind) ?? Music, true);
+
+    public AudioStream BossTrack(BossKind kind) => kind switch
+    {
+        BossKind.Rainha => QueenMusic ?? BossMusic,
+        BossKind.Rei => KingMusic ?? BossMusic,
+        _ => BossMusic,
+    };
+
+    public void StopMusic()
+    {
+        musicFade?.Kill();
+        musicFade = null;
+        targetStream = null;
+        music?.Stop();
+    }
+
+    /// <summary>Duração do som que trava o jogo; 0 sem áudio (self-check/headless), para não travar.</summary>
+    public double JingleSeconds(AudioStream clip) =>
+        AudioServer.GetDriverName() == "Dummy" || System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--selfcheck") >= 0
+            ? 0 : clip?.GetLength() ?? 0;
+
+    public void PlayBossJingle(AudioStream clip)
+    {
+        StopMusic();
+        if (bossIntro == null) return;
+        bossIntro.Stream = clip;
+        bossIntro.Play();
+    }
+
+    public void StopBossIntro() => bossIntro?.Stop();
 
     void SwitchMusic(AudioStream stream, bool fade)
     {
@@ -270,8 +310,8 @@ public partial class AudioManager : Node
     public void PlayDrink() => Play(Drink, DrinkVolumeDb);
     public void PlayJackpot() => Play(Jackpot);
     public void PlayBossSpawn() => Play(BossSpawn);
-    public void PlayGameOver() => Play(GameOver);
-    public void PlayVictory() => Play(Victory);
+    public void PlayGameOver() { StopMusic(); Play(GameOver); }
+    public void PlayVictory() { StopMusic(); Play(Victory); }
     public void PlayExplosion() => Play(Explosion);
     public void PlayWeaponReload() => Play(WeaponReload);
     public void PlayDodgeRoll() => Play(DodgeRoll);

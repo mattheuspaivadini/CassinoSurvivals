@@ -28,6 +28,11 @@
 [ext_resource type="Resource" path="res://resources/weapons/M4Tatica.tres" id="27_res"]
 [ext_resource type="Resource" path="res://resources/weapons/AK47Cassino.tres" id="28_res"]
 [ext_resource type="Resource" path="res://resources/weapons/SniperVip.tres" id="29_res"]
+[ext_resource type="Resource" path="res://resources/weapons/BombaDePavio.tres" id="30_res"]
+[ext_resource type="Resource" path="res://resources/weapons/FichaMina.tres" id="31_res"]
+[ext_resource type="Resource" path="res://resources/weapons/CoquetelMolotov.tres" id="32_res"]
+[ext_resource type="Resource" path="res://resources/weapons/Boomerang.tres" id="33_res"]
+[ext_resource type="Resource" path="res://resources/weapons/MeleeArc.tres" id="34_res"]
 [ext_resource type="Script" path="res://scripts/UI/EndScreenUI.cs" id="25_scr"]
 [ext_resource type="Script" path="res://scripts/MainController.cs" id="26_scr"]
 
@@ -290,7 +295,7 @@ theme_override_font_sizes/font_size = 64
 [node name="Canvas_SlotMachine" type="CanvasLayer" parent="." node_paths=PackedStringArray("WeaponSystem")]
 layer = 10
 script = ExtResource("19_scr")
-WeaponPool = Array[ExtResource("18_scr")]([ExtResource("20_res"), ExtResource("23_res"), ExtResource("21_res"), ExtResource("27_res"), ExtResource("28_res"), ExtResource("22_res"), ExtResource("24_res"), ExtResource("29_res")])
+WeaponPool = Array[ExtResource("18_scr")]([ExtResource("20_res"), ExtResource("23_res"), ExtResource("21_res"), ExtResource("27_res"), ExtResource("28_res"), ExtResource("22_res"), ExtResource("24_res"), ExtResource("29_res"), ExtResource("30_res"), ExtResource("31_res"), ExtResource("32_res"), ExtResource("33_res"), ExtResource("34_res")])
 WeaponSystem = NodePath("../Player/WeaponSystem")
 
 [node name="Panel" type="ColorRect" parent="Canvas_SlotMachine"]

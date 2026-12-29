@@ -15,6 +15,13 @@ public partial class Projectile : Node2D
     Vector2? initialSweepOrigin;
     HashSet<Enemy> hitEnemies;
     readonly List<(Enemy Enemy, float DistSq)> segmentHits = new List<(Enemy, float)>(8);
+    WeaponEvolutionId sourceEvolution;
+    WeaponInstance sourceWeapon;
+    int ricochetRemaining;
+    PackedScene ricochetScene;
+    AtlasTexture launchTexture;
+    float launchScale;
+    float launchLifetime;
 
     // #111 — Bolsa VIP (Boomerang): ida e volta com inversão em sólido e timeout seguro.
     bool isBoomerang;
@@ -75,14 +82,38 @@ public partial class Projectile : Node2D
 
     public override void _Ready() => sprite = GetNode<Sprite2D>("Sprite");
 
-    /// <summary>Usa o recorte de bala da folha, sem tingir o sprite (exceto 777 Crítico dourado) e com escala em pixels.</summary>
-    public void Launch(Vector2 pos, Vector2 vel, float dmg, float lifetime, AtlasTexture texture, float scale, int pierceCount = 0, bool isCrit = false, Vector2? sweepOrigin = null, bool blockedBySolid = false, int nativePierce = 0)
+    /// <summary>Usa o recorte de bala da folha, sem tingir o sprite (exceto 777 Crítico dourado ou override) e com escala em pixels.</summary>
+    public void Launch(
+        Vector2 pos,
+        Vector2 vel,
+        float dmg,
+        float lifetime,
+        AtlasTexture texture,
+        float scale,
+        int pierceCount = 0,
+        bool isCrit = false,
+        Vector2? sweepOrigin = null,
+        bool blockedBySolid = false,
+        int nativePierce = 0,
+        WeaponEvolutionId evolution = WeaponEvolutionId.None,
+        WeaponInstance weaponInstance = null,
+        int ricochets = 0,
+        PackedScene projectileScene = null,
+        Enemy ignoreInitialEnemy = null,
+        Color? tintOverride = null)
     {
         Position = pos;
         Rotation = vel.Angle(); // a bala aponta para +X, mesma convenção das armas
         isCritical = isCrit;
         blockedAtSpawn = blockedBySolid;
         initialSweepOrigin = sweepOrigin;
+        sourceEvolution = evolution;
+        sourceWeapon = weaponInstance;
+        ricochetRemaining = Mathf.Max(0, ricochets);
+        ricochetScene = projectileScene;
+        launchTexture = texture;
+        launchScale = scale;
+        launchLifetime = lifetime;
 
         if (sprite != null && texture != null)
         {
@@ -90,7 +121,7 @@ public partial class Projectile : Node2D
             // Única escala aplicada: a cena não define Scale e o código não usa Units.Fit.
             float finalScale = Mathf.Max(0.01f, scale) * (isCrit ? 1.25f : 1f);
             sprite.Scale = Vector2.One * finalScale;
-            sprite.Modulate = isCrit ? new Color(1f, 0.90f, 0.25f) : Colors.White;
+            sprite.Modulate = tintOverride ?? (isCrit ? new Color(1f, 0.90f, 0.25f) : Colors.White);
             // Colisão por distância (não há CollisionShape2D): proporcional ao sprite renderizado.
             radius = Mathf.Max(4f, texture.Region.Size.X * sprite.Scale.X * 0.35f);
         }
@@ -103,6 +134,11 @@ public partial class Projectile : Node2D
         nativePierceCount = Mathf.Max(0, nativePierce);
         hitsLanded = 0;
         hitEnemies?.Clear();
+        if (ignoreInitialEnemy != null)
+        {
+            hitEnemies ??= new HashSet<Enemy>();
+            hitEnemies.Add(ignoreInitialEnemy);
+        }
     }
 
     public override void _Process(double delta)
@@ -137,7 +173,14 @@ public partial class Projectile : Node2D
 
         Vector2 targetPos;
         bool hitSolid;
-        if (blockedAtSpawn)
+        if (isBoomerang && returning)
+        {
+            // #111 (4.2): na volta a Bolsa VIP atravessa sólidos — persegue o dono sem
+            // travar presa na parede até o timeout de 1.6s.
+            targetPos = currentPos + velocity * dt;
+            hitSolid = false;
+        }
+        else if (blockedAtSpawn)
         {
             targetPos = currentPos;
             hitSolid = true;
@@ -180,31 +223,74 @@ public partial class Projectile : Node2D
                 var enemy = segmentHits[i].Enemy;
                 if (!IsInstanceValid(enemy) || enemy.ActiveIndex < 0 || enemy.IsDead) continue;
 
+                // Captura estado de queimadura antes de TakeDamage caso o 4º tiro da Rajada de Fogo mate o alvo.
+                bool wasBurningBeforeHit = sourceEvolution == WeaponEvolutionId.RajadaDeFogo && enemy.IsBurning;
+                float burnBeforeHit = wasBurningBeforeHit ? enemy.BurnRemainingDamage : 0f;
+                Vector2 hitPos = enemy.GlobalPosition;
+
                 float applied = enemy.TakeDamage(damage, isCrit: isCritical);
                 if (applied > 0f)
                 {
                     if (isCritical)
                     {
-                        GameFeel.CritBurst(this, enemy.GlobalPosition);
+                        GameFeel.CritBurst(this, hitPos);
                         GameFeel.Shake(4f, 0.1f);
-                        SpawnCritPopup(enemy.GlobalPosition);
+                        SpawnCritPopup(this, hitPos);
                     }
-                    if (IsInstanceValid(enemy) && !enemy.IsDead)
+
+                    bool enemyAlive = IsInstanceValid(enemy) && !enemy.IsDead;
+
+                    // Tambor da Fortuna: acertos críticos ricocheteiam 1x (75% dano) em até 5,0u com ShotClear livre.
+                    if (sourceEvolution == WeaponEvolutionId.TamborDaFortuna && isCritical && ricochetRemaining > 0)
+                    {
+                        ricochetRemaining--;
+                        TrySpawnFortuneRicochet(enemy, hitPos);
+                    }
+
+                    if (enemyAlive)
                     {
                         if (RunState.Has(Passive.GeloNoCopo)) enemy.ApplySlow();
-                        if (RunState.Has(Passive.MaoQuente)) enemy.ApplyBurn(applied);
-                        if (RunState.Has(Passive.AllIn)) enemy.ApplyAllInKnockback(hitDir);
+                        if (RunState.Has(Passive.MaoQuente) || sourceEvolution == WeaponEvolutionId.RajadaDeFogo)
+                            enemy.ApplyBurn(applied);
+
+                        // Tiro Pesado: empurrão +40% respeitando cooldown de 0,25s (sem duplicar com All-In).
+                        if (sourceEvolution == WeaponEvolutionId.TiroPesado)
+                            enemy.ApplyAllInKnockback(hitDir, PassiveRules.AllInKnockbackSpeedPx * WeaponEvolutionCatalog.HeavyAkKnockbackMultiplier);
+                        else if (RunState.Has(Passive.AllIn))
+                            enemy.ApplyAllInKnockback(hitDir);
+
+                        // Criometralhadora: Carga Glacial (7 acertos -> 1s gelo, 3s imune; Boss -> -20% lentidão).
+                        if (sourceEvolution == WeaponEvolutionId.Criometralhadora)
+                            enemy.ApplyCryoHit();
+
+                        // Bala Marcada: marca Alvo da Casa (4s, +20% dano recebido, sem empilhar).
+                        if (sourceEvolution == WeaponEvolutionId.BalaMarcada)
+                            enemy.ApplyHouseMark();
+                    }
+
+                    // Rajada de Fogo: a cada 4º disparo que acerta um alvo em chamas, detona a queimadura restante em 1,6u.
+                    if (wasBurningBeforeHit && sourceWeapon != null && sourceWeapon.RegisterM4BurnHit())
+                    {
+                        float detonateDamage = enemyAlive ? enemy.ConsumeBurnRemaining() : burnBeforeHit;
+                        if (detonateDamage > 0f)
+                            TriggerM4IncendiaryDetonation(hitPos, detonateDamage);
                     }
                 }
 
-                if (remainingPierce <= 0)
+                // #111 (4.2): a Bolsa VIP nunca é destruída por perfuração (PierceCount = 0) e não
+                // perde dano por PierceDamageMultiplier — apenas registra o alvo em hitEnemies
+                // (limpo em StartBoomerangReturn para permitir 22 na ida + 22 na volta).
+                if (!isBoomerang)
                 {
-                    QueueFree();
-                    return;
+                    if (remainingPierce <= 0)
+                    {
+                        QueueFree();
+                        return;
+                    }
+                    remainingPierce--;
+                    hitsLanded++;
+                    damage = baseDamage * PassiveRules.PierceDamageMultiplier(hitsLanded, nativePierceCount);
                 }
-                remainingPierce--;
-                hitsLanded++;
-                damage = baseDamage * PassiveRules.PierceDamageMultiplier(hitsLanded, nativePierceCount);
                 hitEnemies ??= new HashSet<Enemy>();
                 hitEnemies.Add(enemy);
             }
@@ -250,9 +336,88 @@ public partial class Projectile : Node2D
         boomerangOwner = owner;
     }
 
-    void SpawnCritPopup(Vector2 worldPos)
+    void TrySpawnFortuneRicochet(Enemy sourceEnemy, Vector2 origin)
     {
+        if (ricochetScene == null) return;
+        var spawner = EnemySpawner.Instance;
         var root = GetTree()?.CurrentScene;
+        if (spawner == null || root == null) return;
+
+        float maxRangePx = WeaponEvolutionCatalog.FortuneDrumRicochetRangeUnits * Units.Px;
+        float bestSq = maxRangePx * maxRangePx;
+        Enemy bestTarget = null;
+        var arena = Arena.Instance;
+
+        foreach (var candidate in spawner.Active)
+        {
+            if (candidate == null || candidate == sourceEnemy || !IsInstanceValid(candidate) || candidate.IsDead)
+                continue;
+            float distSq = (candidate.GlobalPosition - origin).LengthSquared();
+            if (distSq > bestSq) continue;
+            if (arena != null && !arena.ShotClear(origin, candidate.GlobalPosition)) continue;
+            bestSq = distSq;
+            bestTarget = candidate;
+        }
+        if (bestTarget == null) return;
+
+        Vector2 dir = bestTarget.GlobalPosition - origin;
+        if (dir.LengthSquared() < 0.0001f) return;
+        dir = dir.Normalized();
+
+        float speed = Mathf.Max(900f, velocity.Length());
+        float ricochetDamage = baseDamage * WeaponEvolutionCatalog.FortuneDrumRicochetDamageMultiplier;
+        var child = ricochetScene.Instantiate<Projectile>();
+        root.AddChild(child);
+        child.Launch(
+            origin,
+            dir * speed,
+            ricochetDamage,
+            Mathf.Max(0.4f, launchLifetime * 0.6f),
+            launchTexture,
+            launchScale * 1.15f,
+            pierceCount: 0,
+            isCrit: false,
+            sweepOrigin: origin,
+            blockedBySolid: false,
+            nativePierce: 0,
+            evolution: WeaponEvolutionId.None,
+            weaponInstance: null,
+            ricochets: 0,
+            projectileScene: null,
+            ignoreInitialEnemy: sourceEnemy,
+            tintOverride: GameFeel.Gold);
+    }
+
+    void TriggerM4IncendiaryDetonation(Vector2 origin, float detonateDamage)
+    {
+        float radiusPx = WeaponEvolutionCatalog.M4IncendiaryDetonationRadiusUnits * Units.Px;
+        GameFeel.PulseRing(this, origin, radiusPx, new Color(1f, 0.36f, 0.14f), 0.24f);
+        GameFeel.WorldBurst(this, origin, new Color(1f, 0.48f, 0.16f), 18, 240f);
+
+        var spawner = EnemySpawner.Instance;
+        if (spawner == null) return;
+        var arena = Arena.Instance;
+
+        var victims = new List<Enemy>(8);
+        foreach (var other in spawner.Active)
+        {
+            if (other == null || !IsInstanceValid(other) || other.IsDead) continue;
+            float reach = radiusPx + other.Radius;
+            if ((other.GlobalPosition - origin).LengthSquared() > reach * reach) continue;
+            if (arena != null && !arena.ShotClear(origin, other.GlobalPosition)) continue;
+            victims.Add(other);
+        }
+        for (int i = 0; i < victims.Count; i++)
+        {
+            var v = victims[i];
+            if (IsInstanceValid(v) && !v.IsDead)
+                v.TakeDamage(detonateDamage, isCrit: false, fromDot: false, forceFlash: true);
+        }
+    }
+
+    public static void SpawnCritPopup(Node context, Vector2 worldPos)
+    {
+        var root = context?.GetTree()?.CurrentScene;
         if (root is not Node2D) return;
         var label = new Label
         {
