@@ -21,6 +21,7 @@ public class WeaponInstance
     public bool IsReloading => reloadTimer > 0f;
     public float ReloadDuration => reloadDuration;
     public float ReloadProgress => IsReloading ? 1f - reloadTimer / reloadDuration : 1f;
+    public float FireCooldownRemaining => Mathf.Max(0f, fireTimer);
     /// <summary>True quando a arma não está recarregando e tem espaço no pente para recarga manual (#59).</summary>
     public bool CanManualReload => !IsReloading && Ammo < MagazineSize;
     public bool HasQuickDrawBuff => quickDrawBuffTimer > 0f;

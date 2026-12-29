@@ -519,6 +519,7 @@ public partial class WeaponSystem : Node
         {
             activeBoomerang = null;
             boomerangReturnDelay = BoomerangPostReturnDelay;
+            EmitSignal(SignalName.WeaponsChanged);
         }
         boomerangWasInFlight = boomerangInFlight;
 
@@ -575,8 +576,9 @@ public partial class WeaponSystem : Node
     {
         var spawner = EnemySpawner.Instance;
         if (spawner == null || Weapons.Count == 0) return null;
-        var d = Weapons[Mathf.Clamp(Selected, 0, Weapons.Count - 1)].Data;
-        float range = Mathf.Min(d.Range * Units.Px, d.ProjectileSpeed * d.ProjectileLifetime);
+        var w = Weapons[Mathf.Clamp(Selected, 0, Weapons.Count - 1)];
+        var d = w.Data;
+        float range = ComputeAutoAimRangePx(w);
         Vector2 from = ((Node2D)GetParent()).GlobalPosition;
         var arena = Arena.Instance;
 
@@ -595,6 +597,29 @@ public partial class WeaponSystem : Node
             best = e;
         }
         return best;
+    }
+
+    /// <summary>Alcance efetivo de mira automática por comportamento/evolução (cobre MeleeArc 3,1u–3,82u, Bastão de Choque 4,5u, Boomerang, Lob e Mine).</summary>
+    public static float ComputeAutoAimRangePx(WeaponInstance w)
+    {
+        if (w?.Data == null) return 0f;
+        var d = w.Data;
+        if (d.Behavior == WeaponData.WeaponBehavior.MeleeArc)
+        {
+            float meleeUnits = d.MeleeRangeAt(w.Level);
+            if (w.Evolution == WeaponEvolutionId.BastaoDeChoque)
+                meleeUnits = Mathf.Max(meleeUnits, WeaponEvolutionCatalog.ShockBatonWaveRangeUnits);
+            return meleeUnits * Units.Px;
+        }
+        if (d.Behavior == WeaponData.WeaponBehavior.Boomerang)
+            return d.Range * Units.Px * w.BoomerangSpeedRangeMultiplier();
+        if (d.Behavior == WeaponData.WeaponBehavior.ExplosiveLob ||
+            d.Behavior == WeaponData.WeaponBehavior.HazardLob ||
+            d.Behavior == WeaponData.WeaponBehavior.Mine ||
+            w.Evolution == WeaponEvolutionId.MiraLaser)
+            return d.Range * Units.Px;
+        float projSpan = d.ProjectileSpeed * d.ProjectileLifetime;
+        return projSpan > 0f ? Mathf.Min(d.Range * Units.Px, projSpan) : d.Range * Units.Px;
     }
 
     void Fire(WeaponInstance w)
@@ -770,12 +795,13 @@ public partial class WeaponSystem : Node
         var lob = new LobProjectile();
         GetTree().CurrentScene.AddChild(lob);
         lob.Launch(spawnPos, velocity, damage, d.BlastRadius, flightTime, leavePuddle,
-            d.PuddleRadius, d.PuddleDuration, d.PuddleDPS, d.PuddleTickInterval, isCrit: isCrit);
+            d.PuddleRadius, d.PuddleDuration, d.PuddleDPS, d.PuddleTickInterval,
+            isCrit: isCrit, evolution: w.Evolution, sweepOrigin: player.GlobalPosition);
 
         PlayFireSound(d);
     }
 
-    /// <summary>Arremesso de ficha-mina (Mine): viaja até o alcance parando em sólidos, vira mina armada no solo.</summary>
+    /// <summary>Arremesso de ficha-mina (Mine): viaja até o alvo/cursor (máx. 3,5u, parando em sólidos) e arma no solo.</summary>
     void FireMine(WeaponInstance w)
     {
         var d = w.Data;
@@ -789,13 +815,26 @@ public partial class WeaponSystem : Node
         if (baseDir.LengthSquared() < 0.0001f) baseDir = Vector2.Right;
         baseDir = baseDir.Normalized();
 
-        float throwRange = d.Range * Units.Px;
-        Vector2 end = spawnPos + baseDir * throwRange;
+        float maxThrowRange = d.Range * Units.Px;
+        float desiredDist = maxThrowRange;
+        if (AimSettings.Auto)
+        {
+            // Em mira automática, planta a ficha na distância do alvo (nunca arremessa 3,5u atrás de inimigos colados).
+            if (TryGetAutoAim(out Vector2 autoTarget))
+                desiredDist = Mathf.Clamp(player.GlobalPosition.DistanceTo(autoTarget), 0.45f * Units.Px, maxThrowRange);
+        }
+        else
+        {
+            // Em mira manual, permite plantar exatamente onde o cursor aponta (até 3,5u).
+            desiredDist = Mathf.Clamp(player.GlobalPosition.DistanceTo(player.GetGlobalMousePosition()), 0.45f * Units.Px, maxThrowRange);
+        }
 
-        // Para em sólidos (Colisão Única).
+        Vector2 end = player.GlobalPosition + baseDir * desiredDist;
+
+        // Para em sólidos (Colisão Única a partir do jogador).
         var arena = Arena.Instance;
         Vector2 landPos = end;
-        if (arena != null && Projectile.TrySweepSolid(arena, spawnPos, end, out Vector2 freePoint))
+        if (arena != null && Projectile.TrySweepSolid(arena, player.GlobalPosition, end, out Vector2 freePoint))
             landPos = freePoint;
 
         // Bônus de dano, 777 Crítico, Bebida de Dano e Zona de Roleta: mesmo cálculo do disparo balístico.
@@ -806,7 +845,9 @@ public partial class WeaponSystem : Node
             * RouletteZone.PlayerDamageMultiplier(player.GlobalPosition);
         var mine = new Mine();
         GetTree().CurrentScene.AddChild(mine);
-        mine.Setup(landPos, damage, d.BlastRadius, d.MineTriggerRadius, d.MineSlowDuration, isCrit: isMineCrit);
+        mine.Setup(landPos, damage, d.BlastRadius, d.MineTriggerRadius, d.MineSlowDuration,
+            isCrit: isMineCrit, isMagnetic: w.Evolution == WeaponEvolutionId.MinaMagnetica,
+            throwOrigin: spawnPos, slowMultiplier: d.MineSlowMultiplier > 0f ? d.MineSlowMultiplier : 0.75f);
 
         PlayFireSound(d);
     }
@@ -935,6 +976,11 @@ public partial class WeaponSystem : Node
     Projectile activeBoomerang;
     bool boomerangWasInFlight;
     float boomerangReturnDelay;
+
+    /// <summary>True enquanto a Bolsa VIP / Bolsa Giratória estiver fora da mão do jogador (em voo ou girando).</summary>
+    public bool IsBoomerangInFlight => activeBoomerang != null && IsInstanceValid(activeBoomerang);
+    public bool IsBoomerangSpinningNow => IsBoomerangInFlight && activeBoomerang.IsBoomerangSpinning;
+    public float BoomerangCooldownRemaining => Mathf.Max(0f, boomerangReturnDelay);
     /// <summary>Cooldown interno do corta-projéteis do Cassetete Tático (0.45s).</summary>
     float projectileCutCooldown;
 
@@ -979,9 +1025,10 @@ public partial class WeaponSystem : Node
         var p = ProjectileScene.Instantiate<Projectile>();
         GetTree().CurrentScene.AddChild(p);
         p.LaunchBoomerang(spawnPos, baseDir * speed, damage, d.ProjectileLifetime, GetProjectileTexture(d),
-            d.ProjectileScale, rangePx, pierce, isCrit, player, sweepOrigin: player.GlobalPosition);
+            d.ProjectileScale, rangePx, pierce, isCrit, player, sweepOrigin: player.GlobalPosition, evolution: w.Evolution);
         activeBoomerang = p;
         boomerangWasInFlight = true;
+        EmitSignal(SignalName.WeaponsChanged);
 
         PlayFireSound(d);
     }
@@ -1011,8 +1058,11 @@ public partial class WeaponSystem : Node
         float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f)
             * RouletteZone.PlayerDamageMultiplier(origin);
 
-        // #111 (4.4): nó visual do arco — leque translúcido que desaparece rápido, legível sem poluir.
-        var visual = new MeleeArcVisual(rangePx, halfAngle)
+        bool isShockBaton = w.Evolution == WeaponEvolutionId.BastaoDeChoque;
+        int killWeight = isShockBaton ? WeaponEvolutionCatalog.ShockBatonBloodChangeKillWeight : 1;
+
+        // #111 (4.4) / #115: nó visual do arco — leque translúcido (azul-diamante elétrico no Bastão de Choque).
+        var visual = new MeleeArcVisual(rangePx, halfAngle, isShockBaton)
         {
             GlobalPosition = origin,
             Rotation = baseDir.Angle(),
@@ -1023,6 +1073,7 @@ public partial class WeaponSystem : Node
 
         var spawner = EnemySpawner.Instance;
         var arena = Arena.Instance;
+        HashSet<Enemy> meleeCritPopped = isShockBaton && isCrit ? new HashSet<Enemy>(8) : null;
         if (spawner != null)
         {
             // #111 (4.4): snapshot de spawner.Active — divisão de Fichona durante o golpe não quebra a iteração.
@@ -1032,18 +1083,23 @@ public partial class WeaponSystem : Node
                 if (enemy == null || !IsInstanceValid(enemy) || enemy.ActiveIndex < 0 || enemy.IsDead) continue;
 
                 Vector2 toEnemy = enemy.GlobalPosition - origin;
+                float dist = toEnemy.Length();
                 // #111 (4.4): inclui enemy.Radius — não erra Bosses grandes parados na borda do alcance.
                 float reach = rangePx + enemy.Radius;
-                if (toEnemy.LengthSquared() > reach * reach) continue;
+                if (dist > reach) continue;
 
-                // Cone frontal: ângulo entre a mira e o inimigo dentro da metade do arco.
-                float angle = Mathf.Abs(baseDir.AngleTo(toEnemy));
-                if (angle > halfAngle) continue;
+                // Cone frontal com tolerância pelo raio do inimigo (nunca erra inimigo colado ou na borda do arco).
+                if (dist > enemy.Radius)
+                {
+                    float angle = Mathf.Abs(baseDir.AngleTo(toEnemy));
+                    float angularTol = Mathf.Asin(Mathf.Clamp(enemy.Radius / dist, 0f, 1f));
+                    if (angle > halfAngle + angularTol) continue;
+                }
 
                 // ShotClear (Colisão Única): golpe não atravessa sólidos.
                 if (arena != null && !arena.ShotClear(origin, enemy.GlobalPosition)) continue;
 
-                float applied = enemy.TakeDamage(damage, isCrit: isCrit);
+                float applied = enemy.TakeDamage(damage, isCrit: isCrit, bloodChangeKillWeight: killWeight);
                 if (applied > 0f)
                 {
                     if (isCrit)
@@ -1051,6 +1107,7 @@ public partial class WeaponSystem : Node
                         GameFeel.CritBurst(this, enemy.GlobalPosition);
                         Projectile.SpawnCritPopup(this, enemy.GlobalPosition);
                         GameFeel.Shake(4f, 0.1f);
+                        meleeCritPopped?.Add(enemy);
                     }
                     // Empurrão firme (respeita Paus/Bosses via ApplyKnockback).
                     enemy.ApplyKnockback(toEnemy.Normalized(), d.MeleePushSpeedPx, ignoreMass: true);
@@ -1063,7 +1120,7 @@ public partial class WeaponSystem : Node
             }
         }
 
-        // Corta-projéteis: destrói projéteis inimigos dentro do arco com cooldown interno (respeita Colisão Única).
+        // Corta-projéteis: ESTRITAMENTE restrito ao arco corpo a corpo (3,1u–3,82u) — nunca atua na onda frontal do Bastão de Choque.
         if (projectileCutCooldown <= 0f)
         {
             bool cutAny = false;
@@ -1080,11 +1137,63 @@ public partial class WeaponSystem : Node
             if (cutAny) projectileCutCooldown = d.ProjectileCutCooldown;
         }
 
+        // 13. Bastão de Choque (#115): lança onda de choque frontal em linha reta até 4,5u (parando no 1º sólido)
+        // causando 55% do dano do Cassetete Tático e contando 2x para Troco em Sangue (sem cortar projéteis).
+        if (isShockBaton)
+            FireShockBatonWave(origin, baseDir, damage * WeaponEvolutionCatalog.ShockBatonWaveDamageMultiplier, isCrit, meleeCritPopped);
+
         PlayFireSound(d);
+    }
+
+    void FireShockBatonWave(Vector2 origin, Vector2 baseDir, float waveDamage, bool isCrit, HashSet<Enemy> alreadyCritPopped = null)
+    {
+        float waveRangePx = WeaponEvolutionCatalog.ShockBatonWaveRangeUnits * Units.Px;
+        float halfWidthPx = WeaponEvolutionCatalog.ShockBatonWaveHalfWidthPx;
+        var arena = Arena.Instance;
+        Vector2 maxEnd = origin + baseDir * waveRangePx;
+        Projectile.TrySweepSolid(arena, origin, maxEnd, out Vector2 waveEnd);
+
+        EvolutionFx.SpawnShockBatonWave(this, origin, waveEnd, halfWidthPx, isCrit);
+        UnstableSlot.DamageOnSegment(origin, waveEnd, halfWidthPx, waveDamage);
+
+        var spawner = EnemySpawner.Instance;
+        if (spawner == null) return;
+
+        var enemies = new List<Enemy>(spawner.Active);
+        foreach (var enemy in enemies)
+        {
+            if (enemy == null || !IsInstanceValid(enemy) || enemy.ActiveIndex < 0 || enemy.IsDead) continue;
+            Vector2 closest = Geometry2D.GetClosestPointToSegment(enemy.GlobalPosition, origin, waveEnd);
+            float reach = halfWidthPx + enemy.Radius;
+            if ((enemy.GlobalPosition - closest).LengthSquared() > reach * reach) continue;
+            if (arena != null && (arena.IsSolid(closest) || !arena.ShotClear(origin, enemy.GlobalPosition))) continue;
+
+            float applied = enemy.TakeDamage(
+                waveDamage,
+                isCrit: isCrit,
+                forceFlash: true,
+                bloodChangeKillWeight: WeaponEvolutionCatalog.ShockBatonBloodChangeKillWeight);
+            if (applied <= 0f) continue;
+
+            if (isCrit && (alreadyCritPopped == null || !alreadyCritPopped.Contains(enemy)))
+            {
+                GameFeel.CritBurst(this, enemy.GlobalPosition);
+                Projectile.SpawnCritPopup(this, enemy.GlobalPosition);
+                GameFeel.Shake(3.5f, 0.08f);
+            }
+            if (IsInstanceValid(enemy) && !enemy.IsDead)
+            {
+                if (RunState.Has(Passive.GeloNoCopo)) enemy.ApplySlow();
+                if (RunState.Has(Passive.MaoQuente)) enemy.ApplyBurn(applied);
+                if (RunState.Has(Passive.AllIn)) enemy.ApplyAllInKnockback(baseDir);
+            }
+        }
     }
 
     public override void _PhysicsProcess(double delta)
     {
+        if (GameManager.Instance != null && (GameManager.Instance.State != GameState.Playing || GameManager.Instance.IsSandboxWeaponsPaused))
+            return;
         // Resfria o corta-projéteis e limpa a referência da bolsa quando ela é liberada.
         if (projectileCutCooldown > 0f) projectileCutCooldown = Mathf.Max(0f, projectileCutCooldown - (float)delta);
         if (activeBoomerang != null && !IsInstanceValid(activeBoomerang)) activeBoomerang = null;
@@ -1111,33 +1220,85 @@ public partial class MeleeArcVisual : Node2D
 {
     readonly float rangePx;
     readonly float halfAngle;
+    readonly bool isShockBaton;
+    const float Duration = 0.17f;
+    float elapsed;
 
-    public MeleeArcVisual(float rangePx, float halfAngle)
+    public MeleeArcVisual(float rangePx, float halfAngle, bool isShockBaton = false)
     {
         this.rangePx = rangePx;
         this.halfAngle = halfAngle;
+        this.isShockBaton = isShockBaton;
     }
 
-    public override void _Ready()
+    public override void _Process(double delta)
     {
-        var tween = CreateTween();
-        tween.TweenInterval(0.15);
-        tween.TweenCallback(Callable.From(QueueFree));
+        elapsed += (float)delta;
+        if (elapsed >= Duration)
+        {
+            QueueFree();
+            return;
+        }
+        QueueRedraw();
     }
 
     public override void _Draw()
     {
-        var fill = new Color(1f, 0.82f, 0.35f, 0.26f);
-        int steps = 24;
-        var points = new Vector2[steps + 2];
-        points[0] = Vector2.Zero;
+        float t = Mathf.Clamp(elapsed / Duration, 0f, 1f);
+        float alpha = 1f - t * t;
+        // Varredura rápida da lâmina de impacto nos primeiros ~40% da animação (slash smear dinâmico, vazado no centro)
+        float sweepEnd = Mathf.Lerp(-halfAngle * 0.25f, halfAngle, Mathf.Clamp(t / 0.36f, 0f, 1f));
+        float sweepStart = Mathf.Lerp(-halfAngle, halfAngle * 0.25f, Mathf.Clamp((t - 0.18f) / 0.82f, 0f, 1f));
+        if (sweepEnd <= sweepStart + 0.02f) return;
+
+        const int steps = 22;
+        var crescent = new Vector2[(steps + 1) * 2];
+        var coreStrip = new Vector2[(steps + 1) * 2];
+        float innerFrac = isShockBaton ? 0.56f : 0.58f;
+
         for (int i = 0; i <= steps; i++)
         {
-            float t = (float)i / steps;
-            float ang = -halfAngle + t * halfAngle * 2f;
-            points[i + 1] = Vector2.FromAngle(ang) * rangePx;
+            float frac = (float)i / steps;
+            float ang = Mathf.Lerp(sweepStart, sweepEnd, frac);
+            // Afila suavemente nas pontas da meia-lua (silhueta de golpe melee de verdade, sem "fatia de pizza")
+            float taper = Mathf.Sin(Mathf.Pow(frac, 0.72f) * Mathf.Pi);
+            float outerR = rangePx * (0.94f + 0.06f * taper);
+            float innerR = rangePx * Mathf.Lerp(outerR / rangePx, innerFrac, taper);
+            float coreInnerR = rangePx * Mathf.Lerp(outerR / rangePx, 0.84f, taper);
+
+            Vector2 dir = Vector2.FromAngle(ang);
+            crescent[i] = dir * outerR;
+            crescent[(steps + 1) * 2 - 1 - i] = dir * innerR;
+            coreStrip[i] = dir * outerR;
+            coreStrip[(steps + 1) * 2 - 1 - i] = dir * coreInnerR;
         }
-        DrawColoredPolygon(points, fill);
-        DrawArc(Vector2.Zero, rangePx, -halfAngle, halfAngle, 20, new Color(1f, 0.9f, 0.6f, 0.5f), 2f);
+
+        // Paleta VIP Segurança de Cassino: ouro-âmbar metálico + champanhe (com carga de alta tensão dourado-violeta no Bastão de Choque)
+        Color outerGlow = isShockBaton
+            ? new Color(0.82f, 0.30f, 1.00f, alpha * 0.30f)
+            : new Color(0.95f, 0.58f, 0.12f, alpha * 0.24f);
+        Color bodyFill = isShockBaton
+            ? new Color(1.00f, 0.76f, 0.22f, alpha * 0.46f)
+            : new Color(1.00f, 0.78f, 0.28f, alpha * 0.36f);
+        Color hotEdge = new Color(1.00f, 0.97f, 0.84f, alpha * (isShockBaton ? 0.92f : 0.78f));
+
+        DrawColoredPolygon(crescent, bodyFill);
+        DrawColoredPolygon(coreStrip, hotEdge);
+        DrawArc(Vector2.Zero, rangePx + 2.5f, sweepStart, sweepEnd, steps, outerGlow, 7.0f * (1f - t * 0.4f), antialiased: true);
+        DrawArc(Vector2.Zero, rangePx, sweepStart, sweepEnd, steps, hotEdge, (isShockBaton ? 3.2f : 2.4f) * (1f - t * 0.4f), antialiased: true);
+
+        if (isShockBaton)
+        {
+            // Micro-faíscas de alta tensão percorrendo a borda externa da crescente
+            int sparks = 4;
+            for (int s = 0; s < sparks; s++)
+            {
+                float sf = (s + 0.5f) / sparks;
+                float a = Mathf.Lerp(sweepStart, sweepEnd, sf);
+                Vector2 p0 = Vector2.FromAngle(a) * (rangePx * 0.86f);
+                Vector2 p1 = Vector2.FromAngle(a + 0.08f) * (rangePx * 1.03f);
+                DrawLine(p0, p1, new Color(1f, 0.96f, 0.78f, alpha * 0.90f), 1.8f, antialiased: true);
+            }
+        }
     }
 }
