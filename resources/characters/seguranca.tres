@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3 uid="uid://d8f0h2j4l6n8q"]
+
+[ext_resource type="Script" uid="uid://k8m2n4p6q8r0t" path="res://scripts/Resources/CharacterData.cs" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+Id = "seguranca"
+DisplayName = "Segurança"
+Title = "O Último Turno"
+StarterWeaponPath = "res://resources/weapons/MeleeArc.tres"
+PassiveName = "Ronda Blindada"
+PassiveSummary = "Escudo de Bloqueio (absorve 1 golpe por fase, regenera com o tempo, bônus de empurrão melee e pulso no Nv 5)."
+UnlockCostDollars = 1200
+UnlockAchievementId = "unlock_seguranca_hora_extra"
+IsStarter = false

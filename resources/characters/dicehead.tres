@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3 uid="uid://a7c3e5g9i1k3m"]
+
+[ext_resource type="Script" uid="uid://k8m2n4p6q8r0t" path="res://scripts/Resources/CharacterData.cs" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+Id = "dicehead"
+DisplayName = "Dicehead"
+Title = "O Profissional"
+StarterWeaponPath = "res://resources/weapons/PistolaNeon.tres"
+PassiveName = "Mão da Casa"
+PassiveSummary = "Reroll gratis por Ato/Sala; chance de giro gratis no Caça-Níquel de Melhorias no Nv 5."
+UnlockCostDollars = 0
+UnlockAchievementId = ""
+IsStarter = true

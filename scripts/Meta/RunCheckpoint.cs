@@ -15,6 +15,8 @@ public sealed class RunCheckpointData
     public int CurrentStage = 1;
     public bool InLounge;
     public bool Hardcore;
+    /// <summary>ID do personagem selecionado na run; fallback "dicehead" para saves antigos sem o campo.</summary>
+    public string CharacterId = "dicehead";
     public int Score;
     public int Chips;
     public int RunDollars;
@@ -98,6 +100,7 @@ public static class RunCheckpoint
                 CommonKills = Math.Max(0, (int)cfg.GetValue("checkpoint", "common_kills", 0)),
                 GoldenKills = Math.Max(0, (int)cfg.GetValue("checkpoint", "golden_kills", 0)),
                 BossKills = Math.Max(0, (int)cfg.GetValue("checkpoint", "boss_kills", 0)),
+                CharacterId = (string)cfg.GetValue("checkpoint", "character_id", "dicehead"),
             };
 
             string[] weaponPaths = Split((string)cfg.GetValue("weapons", "paths", string.Empty), ';');
@@ -173,6 +176,7 @@ public static class RunCheckpoint
             cfg.SetValue("checkpoint", "common_kills", Math.Max(0, data.CommonKills));
             cfg.SetValue("checkpoint", "golden_kills", Math.Max(0, data.GoldenKills));
             cfg.SetValue("checkpoint", "boss_kills", Math.Max(0, data.BossKills));
+            cfg.SetValue("checkpoint", "character_id", string.IsNullOrEmpty(data.CharacterId) ? "dicehead" : data.CharacterId);
 
             var paths = new List<string>(data.Weapons.Count);
             var levels = new List<string>(data.Weapons.Count);
