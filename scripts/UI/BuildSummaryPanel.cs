@@ -229,14 +229,9 @@ public partial class BuildSummaryPanel : PanelContainer
         CasinoUiTheme.ApplyOutline(title, 3, shadow: false);
         col.AddChild(title);
 
-        var (projCount, shotDmg) = EffectiveDisplayDamage(w);
-        float rate = 1f / Mathf.Max(0.01f, w.Data.FireIntervalAt(w.Level) / RunState.FireRateMultiplier);
-        float reload = w.EffectiveReloadTime();
-        string dmgStr = projCount > 1 ? $"{projCount}×{shotDmg:0.#}" : $"{shotDmg:0.#}";
-
         var stats = new Label
         {
-            Text = $"Dano {dmgStr}   ·   Pente {w.MagazineSize}   ·   {rate:0.0}/s   ·   Rec. {reload:0.00}s",
+            Text = FormatWeaponStatsLine(w, wideSpacing: true),
             MouseFilter = MouseFilterEnum.Ignore,
         };
         stats.AddThemeFontSizeOverride("font_size", 13);
@@ -245,6 +240,21 @@ public partial class BuildSummaryPanel : PanelContainer
         col.AddChild(stats);
 
         return card;
+    }
+
+    static string FormatWeaponStatsLine(WeaponInstance w, bool wideSpacing)
+    {
+        var (projCount, shotDmg) = EffectiveDisplayDamage(w);
+        float rate = 1f / Mathf.Max(0.01f, w.Data.FireIntervalAt(w.Level) / RunState.FireRateMultiplier);
+        float reload = w.EffectiveReloadTime();
+        string dmgStr = projCount > 1 ? $"{projCount}×{shotDmg:0.#}" : $"{shotDmg:0.#}";
+        string sep = wideSpacing ? "   ·   " : " · ";
+
+        if (w.Data.Behavior == WeaponData.WeaponBehavior.Boomerang)
+            return $"Dano {dmgStr} (ida+volta){sep}1 em voo{sep}Cd {w.Data.FireInterval:0.00}s";
+        if (w.Data.Behavior == WeaponData.WeaponBehavior.MeleeArc)
+            return $"Dano {dmgStr}{sep}Fôlego {w.MagazineSize}{sep}{rate:0.0}/s{sep}Pausa {reload:0.00}s";
+        return $"Dano {dmgStr}{sep}Pente {w.MagazineSize}{sep}{rate:0.0}/s{sep}Rec. {reload:0.00}s";
     }
 
     static PanelContainer MakePassiveRow(Passive p)
@@ -386,9 +396,6 @@ public partial class BuildSummaryPanel : PanelContainer
             {
                 var w = weapons[i];
                 if (w?.Data == null) continue;
-                var (projCount, shotDmg) = EffectiveDisplayDamage(w);
-                float rate = 1f / Mathf.Max(0.01f, w.Data.FireIntervalAt(w.Level) / RunState.FireRateMultiplier);
-                float reload = w.EffectiveReloadTime();
                 string tag = (w.IsGolden && w.IsEvolved)
                     ? " [color=#FFD133]★◆ EVOLUÍDA[/color]"
                     : w.IsEvolved
@@ -396,11 +403,8 @@ public partial class BuildSummaryPanel : PanelContainer
                         : w.IsGolden
                             ? " [color=#FFD133]★ DOURADA[/color]"
                             : string.Empty;
-                string dmgStr = projCount > 1
-                    ? $"{projCount}×{shotDmg:0.#}"
-                    : $"{shotDmg:0.#}";
                 sb.Append($"• [b]Slot {i + 1}: {w.DisplayName}[/b] (Nv {w.Level}/{WeaponInstance.MaxLevel}){tag}\n");
-                sb.Append($"   [color=#B8C6DB]Dano {dmgStr} · Pente {w.MagazineSize} · {rate:0.0}/s · Rec. {reload:0.00}s[/color]\n");
+                sb.Append($"   [color=#B8C6DB]{FormatWeaponStatsLine(w, wideSpacing: false)}[/color]\n");
             }
         }
         else

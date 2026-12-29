@@ -14,6 +14,11 @@ public enum WeaponEvolutionId
     Criometralhadora = 6,
     BalaMarcada = 7,
     MiraLaser = 8,
+    Granada = 9,
+    MinaMagnetica = 10,
+    DrinkDaCasa = 11,
+    BolsaGiratoria = 12,
+    BastaoDeChoque = 13,
 }
 
 /// <summary>Especificação imutável de uma receita de evolução de arma.</summary>
@@ -152,6 +157,41 @@ public static class WeaponEvolutionCatalog
     public const float MiraLaserMinDamageMultiplier = 0.40f;
     public const float MiraLaserBeamHalfWidthPx = 10f;
 
+    // 9. Granada (Bomba de Pavio + Efeito Dominó)
+    public const int GranadaMiniBombCount = 3;
+    public const float GranadaMiniBombScatterRadiusUnits = 1.8f;
+    public const float GranadaMiniBombFuseSeconds = 0.45f;
+    public const float GranadaMiniBombDamageMultiplier = 0.30f;
+    public const float GranadaMiniBombBlastRadiusUnits = 1.35f;
+
+    // 10. Mina Magnética (Ficha-Mina + Virar a Mesa)
+    public const float MagneticMinePullRadiusUnits = 3.0f;
+    public const float MagneticMineBasePullSpeedPx = 260f;
+    public const float MagneticMineMaxPullVelocityPx = 380f;
+
+    // 11. Drink da Casa (Coquetel Molotov + Open Bar)
+    public const float HouseDrinkPuddleRadiusUnits = 2.8f;
+    public const float HouseDrinkPuddleDuration = 5.0f;
+    public const float HouseDrinkDpsMultiplier = 1.25f; // +25% DPS (18 -> 22,5 DPS)
+    public const float HouseDrinkEnemySlowMultiplier = 0.80f; // -20% lentidão nos inimigos
+    public const float HouseDrinkEnemySlowLingerSeconds = 0.25f;
+    public const float HouseDrinkPlayerSpeedBonus = 0.15f; // +15% velocidade ao jogador
+    public const float HouseDrinkPlayerSpeedLingerSeconds = 1.0f; // 1,0s após sair da poça
+    public const float HouseDrinkBonusDropChance = 0.05f; // +5% chance de dropar bebida
+    public const float HouseDrinkBonusDropCooldownSeconds = 8.0f; // teto: 1 drop extra a cada 8s
+
+    // 12. Bolsa Giratória (Bolsa VIP + Blefe Perfeito)
+    public const float SpinningBagDurationSeconds = 0.7f;
+    public const float SpinningBagRadiusUnits = 1.8f;
+    public const float SpinningBagTickIntervalSeconds = 0.25f;
+    public const float SpinningBagDamageMultiplier = 0.55f;
+
+    // 13. Bastão de Choque (Cassetete Tático + Troco em Sangue)
+    public const float ShockBatonWaveRangeUnits = 4.5f;
+    public const float ShockBatonWaveDamageMultiplier = 0.55f;
+    public const float ShockBatonWaveHalfWidthPx = 38f;
+    public const int ShockBatonBloodChangeKillWeight = 2;
+
     static readonly WeaponEvolutionSpec[] Specs =
     {
         new WeaponEvolutionSpec(
@@ -209,6 +249,41 @@ public static class WeaponEvolutionCatalog
             "Sniper",
             Passive.CalibrePesado,
             "Mira Laser",
+            DiamondColor),
+        new WeaponEvolutionSpec(
+            WeaponEvolutionId.Granada,
+            "res://resources/weapons/BombaDePavio.tres",
+            "Bomba de Pavio",
+            Passive.EfeitoDomino,
+            "Granada",
+            DiamondColor),
+        new WeaponEvolutionSpec(
+            WeaponEvolutionId.MinaMagnetica,
+            "res://resources/weapons/FichaMina.tres",
+            "Ficha-Mina",
+            Passive.VirarAMesa,
+            "Mina Magnética",
+            DiamondColor),
+        new WeaponEvolutionSpec(
+            WeaponEvolutionId.DrinkDaCasa,
+            "res://resources/weapons/CoquetelMolotov.tres",
+            "Coquetel Molotov",
+            Passive.OpenBar,
+            "Drink da Casa",
+            DiamondColor),
+        new WeaponEvolutionSpec(
+            WeaponEvolutionId.BolsaGiratoria,
+            "res://resources/weapons/Boomerang.tres",
+            "Bolsa VIP",
+            Passive.BlefePerfeito,
+            "Bolsa Giratória",
+            DiamondColor),
+        new WeaponEvolutionSpec(
+            WeaponEvolutionId.BastaoDeChoque,
+            "res://resources/weapons/MeleeArc.tres",
+            "Cassetete Tático",
+            Passive.TrocoEmSangue,
+            "Bastão de Choque",
             DiamondColor),
     };
 
@@ -285,8 +360,24 @@ public static class WeaponEvolutionCatalog
             name.Contains("dados", StringComparison.OrdinalIgnoreCase)) return WeaponEvolutionId.BalaMarcada;
         if (name.Contains("pistola", StringComparison.OrdinalIgnoreCase) ||
             name.Contains("pistol", StringComparison.OrdinalIgnoreCase)) return WeaponEvolutionId.PistolasGemeas;
+        if (name.Contains("bomba", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("pavio", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("granada", StringComparison.OrdinalIgnoreCase)) return WeaponEvolutionId.Granada;
+        if (name.Contains("mina", StringComparison.OrdinalIgnoreCase)) return WeaponEvolutionId.MinaMagnetica;
+        if (name.Contains("molotov", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("coquetel", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("drink", StringComparison.OrdinalIgnoreCase)) return WeaponEvolutionId.DrinkDaCasa;
+        if (name.Contains("bolsa", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("boomerang", StringComparison.OrdinalIgnoreCase)) return WeaponEvolutionId.BolsaGiratoria;
+        if (name.Contains("cassetete", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("melee", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("bast", StringComparison.OrdinalIgnoreCase)) return WeaponEvolutionId.BastaoDeChoque;
         return WeaponEvolutionId.None;
     }
+
+    /// <summary>Mina Magnética (#115): Bosses e Cartas de Paus são 100% imunes ao puxão magnético.</summary>
+    public static bool IsImmuneToMagneticPull(EnemyData data) =>
+        data == null || data.IsBoss || data.Behavior == EnemyBehavior.Paus;
 
     /// <summary>True quando a arma ainda não evoluiu, atingiu Nv 5+ e possui a passiva da receita.</summary>
     public static bool CanEvolve(
@@ -360,17 +451,23 @@ public static class WeaponEvolutionCatalog
         return true;
     }
 
-    /// <summary>Descrição curta de qual(is) arma(s) uma passiva evolui (usada na aba PASSIVAS do Sandbox).</summary>
+    /// <summary>Descrição curta (1 evolução por linha) de qual(is) arma(s) uma passiva evolui (aba PASSIVAS do Sandbox).</summary>
     public static string DescribeRecipesForPassive(Passive passive)
     {
-        List<string> items = null;
+        var lines = DescribeRecipeLinesForPassive(passive);
+        return lines.Count == 0 ? null : string.Join("\n", lines);
+    }
+
+    /// <summary>Lista de receitas individuais (uma por linha) evoluídas pela passiva dada.</summary>
+    public static IReadOnlyList<string> DescribeRecipeLinesForPassive(Passive passive)
+    {
+        var items = new List<string>(2);
         for (int i = 0; i < Specs.Length; i++)
         {
             if (Specs[i].RequiredPassive != passive) continue;
-            items ??= new List<string>(2);
             items.Add($"{Specs[i].BaseWeaponDisplayName} → {Specs[i].EvolvedName}");
         }
-        return items == null ? null : string.Join(" · ", items);
+        return items;
     }
 
     /// <summary>Verifica se o identificador numérico carregado de save corresponde a uma evolução válida.</summary>

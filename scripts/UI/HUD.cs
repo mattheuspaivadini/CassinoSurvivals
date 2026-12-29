@@ -916,7 +916,9 @@ public partial class HUD : CanvasLayer
                 if (w == null || w.Data == null) continue;
                 sb.Append(i == WeaponSystem.Selected ? "> " : "   ").Append("[color=#").Append(w.ColorHex).Append(']').Append(w.DisplayName).Append("[/color]  Nv ")
                   .Append(w.Level).Append("  ");
-                if (w.IsReloading) sb.Append("[color=#FF5555]RECARREGANDO ").Append((int)(w.ReloadProgress * 100f)).Append("%[/color]");
+                if (w.Data.Behavior == WeaponData.WeaponBehavior.Boomerang)
+                    sb.Append(WeaponSystem.IsBoomerangInFlight ? "[color=#38D6FF]0/1 EM VOO[/color]" : "1/1");
+                else if (w.IsReloading) sb.Append("[color=#FF5555]RECARREGANDO ").Append((int)(w.ReloadProgress * 100f)).Append("%[/color]");
                 else sb.Append(w.Ammo).Append('/').Append(w.MagazineSize);
                 sb.Append('\n');
             }
@@ -967,8 +969,10 @@ public partial class HUD : CanvasLayer
             bool selected = i == WeaponSystem.Selected;
             bool golden = w.IsGolden;
             bool evolved = w.IsEvolved;
+            bool boomBusy = w.Data.Behavior == WeaponData.WeaponBehavior.Boomerang &&
+                (WeaponSystem.IsBoomerangInFlight || WeaponSystem.BoomerangCooldownRemaining > 0.02f || w.FireCooldownRemaining > 0.02f);
             card.Selected = selected;
-            card.IsReloading = w.IsReloading;
+            card.IsReloading = w.IsReloading || boomBusy;
 
             WeaponPrestigeTier prestigeTier = (golden && evolved)
                 ? WeaponPrestigeTier.DiamondGold
@@ -1014,7 +1018,51 @@ public partial class HUD : CanvasLayer
 
             card.BarBg.Visible = true;
             float barW = card.BarBg.Size.X > 1f ? card.BarBg.Size.X : 220f;
-            if (w.IsReloading)
+            if (w.Data.Behavior == WeaponData.WeaponBehavior.Boomerang)
+            {
+                bool inFlight = WeaponSystem.IsBoomerangInFlight;
+                bool spinning = WeaponSystem.IsBoomerangSpinningNow;
+                float cdLeft = Mathf.Max(WeaponSystem.BoomerangCooldownRemaining, w.FireCooldownRemaining);
+                if (spinning)
+                {
+                    card.AmmoLabel.Text = "0 / 1 · GIRANDO";
+                    card.AmmoLabel.AddThemeColorOverride("font_color", WeaponEvolutionCatalog.DiamondBright);
+                    card.BarFill.OffsetRight = 0f;
+                    card.BarFill.Color = WeaponEvolutionCatalog.DiamondColor;
+                }
+                else if (inFlight)
+                {
+                    card.AmmoLabel.Text = "0 / 1 · EM VOO";
+                    card.AmmoLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.90f));
+                    card.BarFill.OffsetRight = 0f;
+                    card.BarFill.Color = new Color(0.42f, 0.50f, 0.65f);
+                }
+                else if (cdLeft > 0.02f)
+                {
+                    float totalCd = w.FireCooldownRemaining > WeaponSystem.BoomerangCooldownRemaining
+                        ? Mathf.Max(0.05f, w.Data.FireInterval)
+                        : WeaponSystem.BoomerangPostReturnDelay;
+                    float prog = Mathf.Clamp(1f - cdLeft / totalCd, 0f, 1f);
+                    card.AmmoLabel.Text = $"0 / 1 · PRONTA {(int)(prog * 100f)}%";
+                    card.AmmoLabel.AddThemeColorOverride("font_color", new Color(1f, 0.80f, 0.36f));
+                    card.BarFill.OffsetRight = barW * prog;
+                    card.BarFill.Color = new Color(1f, 0.76f, 0.28f);
+                }
+                else
+                {
+                    card.AmmoLabel.Text = "1 / 1";
+                    card.AmmoLabel.AddThemeColorOverride("font_color", selected ? new Color(0.92f, 0.97f, 1f) : new Color(0.7f, 0.72f, 0.78f));
+                    card.BarFill.OffsetRight = barW;
+                    card.BarFill.Color = (golden && evolved)
+                        ? WeaponEvolutionCatalog.EvaluateDiamondGoldColor(card.Prestige?.AnimTime ?? 0f, !selected)
+                        : golden
+                            ? WeaponEvolutionCatalog.DiamondGoldColor
+                            : evolved
+                                ? WeaponEvolutionCatalog.DiamondColor
+                                : (selected ? new Color(0.35f, 0.95f, 1f) : new Color(0.5f, 0.55f, 0.65f));
+                }
+            }
+            else if (w.IsReloading)
             {
                 // #111: Cassetete Tático (MeleeArc) — a recarga é a pausa do Fôlego.
                 bool isMeleeReload = w.Data.Behavior == WeaponData.WeaponBehavior.MeleeArc;
@@ -1028,9 +1076,7 @@ public partial class HUD : CanvasLayer
             else
             {
                 int mag = Mathf.Max(1, w.MagazineSize);
-                // #111: Cassetete Tático (MeleeArc) — o pente é o Fôlego (golpes do combo).
-                bool isMelee = w.Data.Behavior == WeaponData.WeaponBehavior.MeleeArc;
-                card.AmmoLabel.Text = isMelee ? $"FÔLEGO: {w.Ammo} / {mag}" : $"{w.Ammo} / {mag}";
+                card.AmmoLabel.Text = $"{w.Ammo} / {mag}";
                 card.AmmoLabel.AddThemeColorOverride("font_color", selected ? new Color(0.92f, 0.97f, 1f) : new Color(0.7f, 0.72f, 0.78f));
                 card.BarFill.OffsetRight = barW * Mathf.Clamp((float)w.Ammo / mag, 0f, 1f);
                 card.BarFill.Color = (golden && evolved)

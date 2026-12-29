@@ -23,12 +23,26 @@ public partial class Projectile : Node2D
     float launchScale;
     float launchLifetime;
 
-    // #111 — Bolsa VIP (Boomerang): ida e volta com inversão em sólido e timeout seguro.
+    // #111 — Bolsa VIP (Boomerang): ida e volta com inversão em sólido e retorno acelerado garantido.
+    // #115 — Bolsa Giratória: giro estacionário de 0,7s (1,8u, tick 0,25s, 55% dano) antes da volta.
     bool isBoomerang;
     bool returning;
+    bool boomerangSpinning;
+    bool boomerangUsesProceduralBag;
+    float boomerangSpinTimer;
+    float boomerangSpinTickTimer;
+    float boomerangSpinVisualAngle;
+    float boomerangSpinPulse;
+    float boomerangReturnElapsed;
+    float boomerangBaseSpeed;
     float boomerangRangeSq;
     Node2D boomerangOwner;
     Vector2 initialBoomerangOrigin;
+
+    public bool IsBoomerang => isBoomerang;
+    public bool IsBoomerangSpinning => isBoomerang && boomerangSpinning;
+    public bool IsBoomerangReturning => isBoomerang && returning;
+    public float RemainingLife => life;
 
     public static Vector2 ResolveSweepOrigin(Vector2? origin, Vector2 currentPos) => origin ?? currentPos;
 
@@ -144,16 +158,47 @@ public partial class Projectile : Node2D
 
     public override void _Process(double delta)
     {
+        if (isBoomerang && GameManager.Instance != null &&
+            (GameManager.Instance.State != GameState.Playing || GameManager.Instance.IsSandboxEnemiesPaused))
+            return;
+
         float dt = (float)delta;
         life -= dt;
         if (life <= 0f) { QueueFree(); return; }
+
+        // 12. Bolsa Giratória (#115): gira estacionária por 0,7s acertando em 1,8u a cada 0,25s (55% dano) antes da volta.
+        if (isBoomerang && boomerangSpinning)
+        {
+            boomerangSpinTimer -= dt;
+            boomerangSpinTickTimer -= dt;
+            boomerangSpinVisualAngle += dt * 16f;
+            if (boomerangSpinPulse > 0f) boomerangSpinPulse = Mathf.Max(0f, boomerangSpinPulse - dt * 4.5f);
+            Rotation = boomerangSpinVisualAngle;
+
+            if (boomerangSpinTickTimer <= 0f)
+            {
+                ApplyBoomerangSpinTick();
+                boomerangSpinTickTimer += WeaponEvolutionCatalog.SpinningBagTickIntervalSeconds;
+            }
+
+            QueueRedraw();
+            if (boomerangSpinTimer <= 0f)
+            {
+                boomerangSpinning = false;
+                QueueRedraw();
+                StartBoomerangReturn();
+            }
+            return;
+        }
 
         Vector2 currentPos = GlobalPosition;
         bool hadInitialOrigin = initialSweepOrigin.HasValue;
         Vector2 previous = ResolveSweepOrigin(initialSweepOrigin, currentPos);
         initialSweepOrigin = null;
 
-        // #111 — Bolsa VIP: na volta, persegue o dono e não é barrada por sólidos (garante o retorno).
+        // #111 — Bolsa VIP / Bolsa Giratória: na volta, acelera suavemente até alcançar o dono
+        // (nunca some no meio da arena quando o jogador está correndo/dando dash).
+        bool caughtOwnerThisFrame = false;
         if (isBoomerang && returning)
         {
             if (boomerangOwner == null || !IsInstanceValid(boomerangOwner))
@@ -161,24 +206,29 @@ public partial class Projectile : Node2D
                 QueueFree();
                 return;
             }
+            boomerangReturnElapsed += dt;
             Vector2 toOwner = boomerangOwner.GlobalPosition - currentPos;
-            float speed = velocity.Length();
-            if (speed < 1f) speed = 200f;
-            if (toOwner.LengthSquared() < (radius + 24f) * (radius + 24f))
+            float baseSpeed = Mathf.Max(boomerangBaseSpeed, 820f);
+            float returnSpeed = baseSpeed * (1f + Mathf.Min(1.35f, boomerangReturnElapsed * 1.15f));
+            float catchR = radius + 28f;
+            if (toOwner.LengthSquared() <= catchR * catchR || toOwner.Length() <= returnSpeed * dt * 1.15f)
             {
-                QueueFree();
-                return;
+                // Marca para encerrar APÓS CollectSegmentHits, garantindo dano em inimigos colados ao jogador na volta.
+                caughtOwnerThisFrame = true;
+                velocity = toOwner.LengthSquared() > 0.01f ? toOwner.Normalized() * returnSpeed : velocity;
             }
-            velocity = toOwner.Normalized() * speed;
+            else
+            {
+                velocity = toOwner.Normalized() * returnSpeed;
+            }
         }
 
         Vector2 targetPos;
         bool hitSolid;
         if (isBoomerang && returning)
         {
-            // #111 (4.2): na volta a Bolsa VIP atravessa sólidos — persegue o dono sem
-            // travar presa na parede até o timeout de 1.6s.
-            targetPos = currentPos + velocity * dt;
+            // #111 (4.2): na volta a Bolsa VIP atravessa sólidos — persegue o dono sem travar em paredes.
+            targetPos = caughtOwnerThisFrame ? boomerangOwner.GlobalPosition : currentPos + velocity * dt;
             hitSolid = false;
         }
         else if (blockedAtSpawn)
@@ -297,42 +347,226 @@ public partial class Projectile : Node2D
             }
         }
 
-        // #111 — Bolsa VIP: na ida, inverte imediatamente ao tocar obstáculo sólido ou alcançar o alcance.
+        // #111 / #115 — Bolsa VIP / Bolsa Giratória: na ida, ao tocar obstáculo sólido ou alcançar o alcance.
+        if (isBoomerang && returning && caughtOwnerThisFrame)
+        {
+            QueueFree();
+            return;
+        }
         if (isBoomerang && !returning)
         {
             if (hitSolid || (GlobalPosition - initialBoomerangOrigin).LengthSquared() >= boomerangRangeSq)
-                StartBoomerangReturn();
+            {
+                if (sourceEvolution == WeaponEvolutionId.BolsaGiratoria)
+                    StartBoomerangSpin();
+                else
+                    StartBoomerangReturn();
+            }
+            else
+            {
+                Rotation += dt * (sourceEvolution == WeaponEvolutionId.BolsaGiratoria ? 15f : 11f);
+                QueueRedraw();
+            }
         }
-        else if (isBoomerang && returning && hitSolid)
+        else if (isBoomerang && returning)
         {
-            // Na volta não para em sólidos: já redireciona para o dono no próximo frame.
+            // Na volta não para em sólidos: redireciona acelerando até o dono.
+            Rotation += dt * (sourceEvolution == WeaponEvolutionId.BolsaGiratoria ? 16f : 12f);
+            QueueRedraw();
         }
         // Colisão única do PDF: obstáculos da arena param o tiro no ponto de impacto.
         else if (hitSolid) QueueFree();
+    }
+
+    /// <summary>#115 — Bolsa Giratória: inicia giro estacionário de 0,7s (estendendo life para não expirar na volta).</summary>
+    public void StartBoomerangSpin()
+    {
+        if (boomerangSpinning || returning) return;
+        boomerangSpinning = true;
+        boomerangSpinTimer = WeaponEvolutionCatalog.SpinningBagDurationSeconds;
+        life += WeaponEvolutionCatalog.SpinningBagDurationSeconds;
+        boomerangSpinVisualAngle = Rotation;
+        // 1º tick imediato (t = 0,00s) e próximos a cada 0,25s (t = 0,25s, 0,50s -> 3 ticks em 0,70s).
+        ApplyBoomerangSpinTick();
+        boomerangSpinTickTimer = WeaponEvolutionCatalog.SpinningBagTickIntervalSeconds;
+        QueueRedraw();
+    }
+
+    void ApplyBoomerangSpinTick()
+    {
+        float radiusPx = WeaponEvolutionCatalog.SpinningBagRadiusUnits * Units.Px;
+        float tickDamage = baseDamage * WeaponEvolutionCatalog.SpinningBagDamageMultiplier;
+        boomerangSpinPulse = 1f;
+        UnstableSlot.DamageInRadius(GlobalPosition, radiusPx, tickDamage);
+
+        var spawner = EnemySpawner.Instance;
+        if (spawner == null) return;
+        var arena = Arena.Instance;
+
+        var victims = new List<Enemy>(spawner.Active.Count);
+        foreach (var e in spawner.Active)
+        {
+            if (e == null || !IsInstanceValid(e) || e.IsDead) continue;
+            float reach = radiusPx + e.Radius;
+            if ((e.GlobalPosition - GlobalPosition).LengthSquared() <= reach * reach
+                && (arena == null || arena.ShotClear(GlobalPosition, e.GlobalPosition)))
+                victims.Add(e);
+        }
+
+        for (int i = 0; i < victims.Count; i++)
+        {
+            var v = victims[i];
+            if (!IsInstanceValid(v) || v.IsDead) continue;
+            float applied = v.TakeDamage(tickDamage, isCrit: isCritical, forceFlash: true);
+            if (applied <= 0f) continue;
+
+            if (isCritical)
+            {
+                GameFeel.CritBurst(this, v.GlobalPosition);
+                SpawnCritPopup(this, v.GlobalPosition);
+            }
+            if (IsInstanceValid(v) && !v.IsDead)
+            {
+                if (RunState.Has(Passive.GeloNoCopo)) v.ApplySlow();
+                if (RunState.Has(Passive.MaoQuente)) v.ApplyBurn(applied);
+                if (RunState.Has(Passive.AllIn))
+                    v.ApplyAllInKnockback((v.GlobalPosition - GlobalPosition).Normalized());
+            }
+        }
     }
 
     /// <summary>#111 — Bolsa VIP: inicia a volta ao dono; limpa os alvos já atingidos na ida para permitir 22 ida + 22 volta.</summary>
     public void StartBoomerangReturn()
     {
         if (returning) return;
+        boomerangSpinning = false;
         returning = true;
+        boomerangReturnElapsed = 0f;
         velocity = -velocity;
         remainingPierce = Mathf.Max(0, remainingPierce);
         hitsLanded = 0;
         damage = baseDamage; // volta com dano cheio (22 ida + 22 volta)
+        // Garante tempo seguro de retorno mesmo se o jogador estiver correndo ou dando dash (sem sumir na arena).
+        life = Mathf.Max(life, 1.85f);
         hitEnemies?.Clear();
+        QueueRedraw();
     }
 
-    /// <summary>#111 — Bolsa VIP: lança a bolsa em modo retorno (Boomerang).</summary>
+    /// <summary>#111 / #115 — Bolsa VIP / Bolsa Giratória: lança a bolsa em modo retorno (Boomerang).</summary>
     public void LaunchBoomerang(Vector2 pos, Vector2 vel, float dmg, float lifetime, AtlasTexture texture, float scale,
-        float rangePx, int pierceCount, bool isCrit, Node2D owner, Vector2? sweepOrigin = null)
+        float rangePx, int pierceCount, bool isCrit, Node2D owner, Vector2? sweepOrigin = null,
+        WeaponEvolutionId evolution = WeaponEvolutionId.None)
     {
-        Launch(pos, vel, dmg, lifetime, texture, scale, pierceCount, isCrit, sweepOrigin, false, 0);
+        Launch(pos, vel, dmg, lifetime, texture, scale, pierceCount, isCrit, sweepOrigin, false, 0, evolution: evolution);
         isBoomerang = true;
         returning = false;
+        boomerangSpinning = false;
+        boomerangSpinTimer = 0f;
+        boomerangSpinTickTimer = 0f;
+        boomerangSpinVisualAngle = Rotation;
+        boomerangSpinPulse = 0f;
+        boomerangReturnElapsed = 0f;
+        boomerangBaseSpeed = Mathf.Max(700f, vel.Length());
         initialBoomerangOrigin = pos;
         boomerangRangeSq = rangePx * rangePx;
         boomerangOwner = owner;
+        // Enquanto o sprite final da Bolsa (#119/#120) ainda usa o placeholder da bala (9x5), desenha bolsa estilizada VIP.
+        boomerangUsesProceduralBag = texture == null || texture.Region.Size.X <= 12f;
+        if (boomerangUsesProceduralBag && sprite != null)
+        {
+            sprite.Visible = false;
+            radius = 13f;
+        }
+        QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        if (!isBoomerang) return;
+
+        bool isSpinEvo = sourceEvolution == WeaponEvolutionId.BolsaGiratoria;
+
+        if (isSpinEvo && boomerangSpinning)
+        {
+            // Vórtice Glamour VIP de Cassino (ouro-champanhe + veludo magenta + losangos ♦, sem cara de radar sci-fi)
+            float r = WeaponEvolutionCatalog.SpinningBagRadiusUnits * Units.Px;
+            float pulse = boomerangSpinPulse;
+            DrawCircle(Vector2.Zero, r, new Color(0.56f, 0.12f, 0.42f, 0.10f + 0.09f * pulse));
+            DrawCircle(Vector2.Zero, r * 0.52f, new Color(1f, 0.80f, 0.28f, 0.08f + 0.07f * pulse));
+
+            // 3 lâminas de vento curvas afiladas (swooshes) em magenta VIP, ouro e champanhe
+            for (int i = 0; i < 3; i++)
+            {
+                float a0 = i * (Mathf.Tau / 3f);
+                DrawTaperedSwoosh(r * 0.96f, a0, 1.35f, 12f, new Color(0.95f, 0.24f, 0.62f, 0.72f + 0.20f * pulse));
+                DrawTaperedSwoosh(r * 0.74f, a0 + 0.35f, 1.25f, 9f, new Color(1f, 0.84f, 0.28f, 0.82f + 0.16f * pulse));
+                DrawTaperedSwoosh(r * 0.48f, a0 + 0.70f, 1.10f, 5.5f, new Color(1f, 0.96f, 0.84f, 0.75f));
+
+                // Losangos de Ouros (♦) dourados orbitando a borda do vórtice
+                Vector2 tip = Vector2.FromAngle(a0 + 1.35f) * (r * 0.96f);
+                Vector2 tangent = Vector2.FromAngle(a0 + 1.35f + Mathf.Pi * 0.5f);
+                Vector2 radial = tip.Normalized();
+                var diamond = new[]
+                {
+                    tip + tangent * 8.5f,
+                    tip + radial * 5.2f,
+                    tip - tangent * 8.5f,
+                    tip - radial * 5.2f,
+                };
+                DrawColoredPolygon(diamond, new Color(1f, 0.86f, 0.30f, 0.95f));
+                DrawCircle(tip, 2.2f, Colors.White);
+            }
+
+            if (pulse > 0.05f)
+                DrawArc(Vector2.Zero, r * (0.88f + 0.14f * (1f - pulse)), 0f, Mathf.Tau, 36,
+                    new Color(1f, 0.92f, 0.52f, pulse * 0.78f), 3.0f);
+        }
+        else
+        {
+            // Rastro de seda/vento elegante durante ida e volta
+            Color trailCol = isSpinEvo
+                ? new Color(1f, 0.84f, 0.30f, 0.72f)
+                : new Color(0.96f, 0.36f, 0.70f, 0.58f);
+            DrawTaperedSwoosh(20f, 0f, 1.55f, 4.5f, trailCol);
+            DrawTaperedSwoosh(20f, Mathf.Pi, 1.55f, 4.5f, new Color(1f, 0.92f, 0.62f, 0.52f));
+        }
+
+        if (boomerangUsesProceduralBag)
+        {
+            // Mini Bolsa VIP de luxo (clutch veludo magenta/rubi com alça e fecho de ouro + contorno escuro nítido)
+            Color bagFill = isSpinEvo ? new Color(0.84f, 0.16f, 0.48f) : new Color(0.76f, 0.18f, 0.52f);
+            Color gold = new Color(1f, 0.84f, 0.26f);
+            // Alça dourada
+            DrawArc(new Vector2(0f, -7.5f), 5.5f, Mathf.Pi, Mathf.Tau, 12, new Color(0.05f, 0.02f, 0.08f), 4.2f);
+            DrawArc(new Vector2(0f, -7.5f), 5.5f, Mathf.Pi, Mathf.Tau, 12, gold, 2.2f);
+            // Corpo da bolsa com contorno escuro
+            DrawRect(new Rect2(-11.5f, -7.5f, 23f, 16f), new Color(0.05f, 0.02f, 0.08f));
+            DrawRect(new Rect2(-9.5f, -5.5f, 19f, 12f), bagFill);
+            // Aba triangular superior + fecho dourado VIP
+            var flap = new[] { new Vector2(-9.5f, -5.5f), new Vector2(9.5f, -5.5f), new Vector2(0f, 1.5f) };
+            DrawColoredPolygon(flap, bagFill.Lightened(0.18f));
+            DrawLine(new Vector2(-9.5f, -5.5f), new Vector2(0f, 1.5f), gold, 1.4f);
+            DrawLine(new Vector2(9.5f, -5.5f), new Vector2(0f, 1.5f), gold, 1.4f);
+            DrawCircle(new Vector2(0f, 1.5f), 2.8f, gold);
+            DrawCircle(new Vector2(0f, 1.5f), 1.3f, Colors.White);
+        }
+    }
+
+    void DrawTaperedSwoosh(float r, float startAngle, float arcLen, float maxThickness, Color col)
+    {
+        const int segs = 12;
+        var poly = new Vector2[(segs + 1) * 2];
+        for (int i = 0; i <= segs; i++)
+        {
+            float frac = (float)i / segs;
+            float a = startAngle + frac * arcLen;
+            // Afila nas pontas e engrossa perto da frente (frac ~0.78)
+            float thick = maxThickness * Mathf.Sin(Mathf.Pow(frac, 0.72f) * Mathf.Pi);
+            Vector2 dir = Vector2.FromAngle(a);
+            poly[i] = dir * (r + thick * 0.5f);
+            poly[(segs + 1) * 2 - 1 - i] = dir * Mathf.Max(4f, r - thick * 0.5f);
+        }
+        DrawColoredPolygon(poly, col);
     }
 
     void TrySpawnFortuneRicochet(Enemy sourceEnemy, Vector2 origin)

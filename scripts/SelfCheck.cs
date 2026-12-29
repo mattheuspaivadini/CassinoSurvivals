@@ -50,6 +50,7 @@ public static class SelfCheck
         NovasArmasCheckpoint7();
         HazardsDosAtos();
         EvolucoesArmas114();
+        EvolucoesNovasArmas115();
         PosMergeCorrecoesCp7();
     }
     /// <summary>
@@ -2919,17 +2920,18 @@ public static class SelfCheck
     {
         RunState.Reset();
 
-        // 1. Catálogo completo das 8 receitas oficiais.
-        Check(WeaponEvolutionCatalog.All.Count == 8, "Evoluções: catálogo com as 8 armas originais");
+        // 1. Catálogo completo das 13 receitas oficiais (8 originais + 5 novas da #115).
+        Check(WeaponEvolutionCatalog.All.Count == 13, "Evoluções: catálogo com todas as 13 armas oficiais");
+        var seenEvoIds = new HashSet<WeaponEvolutionId>();
         for (int i = 0; i < WeaponSystem.OfficialWeaponPaths.Length; i++)
         {
             var wd = Godot.GD.Load<WeaponData>(WeaponSystem.OfficialWeaponPaths[i]);
-            if (wd == null) continue;
-            if (WeaponEvolutionCatalog.TryGetRecipe(wd, out var spec))
-                Check(spec.Id != WeaponEvolutionId.None, $"Evoluções: receita válida para {WeaponSystem.OfficialWeaponPaths[i]}");
-            // Armas explosivas (#110: Bomba de Pavio, Ficha-Mina, Coquetel Molotov) ainda sem receita
-            // de evolução — serão adicionadas na #115.
+            Check(wd != null, $"Evoluções: arma oficial carregada ({WeaponSystem.OfficialWeaponPaths[i]})");
+            Check(WeaponEvolutionCatalog.TryGetRecipe(wd, out var spec) && spec.Id != WeaponEvolutionId.None,
+                $"Evoluções: receita válida para {WeaponSystem.OfficialWeaponPaths[i]}");
+            Check(seenEvoIds.Add(spec.Id), $"Evoluções: ID distinto para {WeaponSystem.OfficialWeaponPaths[i]}");
         }
+        Check(seenEvoIds.Count == 13, "Evoluções: todas as 13 armas oficiais possuem evolução distinta");
         Check(WeaponEvolutionCatalog.TryGetRecipe(new WeaponData { WeaponName = "Pistola" }, out var fallbackSpec) &&
               fallbackSpec.Id == WeaponEvolutionId.PistolasGemeas && fallbackSpec.RequiredPassive == Passive.SaqueRapido,
             "Evoluções: fallback por nome resolve Pistola -> Pistolas Gêmeas");
@@ -3206,8 +3208,10 @@ public static class SelfCheck
             Check(sbWs.SandboxAdjustWeaponLevel(smg, -1, out int lv4) && lv4 == 4 && !sbWs.Weapons[1].IsEvolved,
                 "Sandbox -1: Nv 5 -> Nv 4 remove evolução para permitir retestar gatilho");
             Check(WeaponEvolutionCatalog.DescribeRecipesForPassive(Passive.SaqueRapido) == "Pistola → Pistolas Gêmeas" &&
-                  WeaponEvolutionCatalog.DescribeRecipesForPassive(Passive.OpenBar) == null,
-                "Sandbox Passivas: indica qual arma cada passiva evolui");
+                  WeaponEvolutionCatalog.DescribeRecipesForPassive(Passive.OpenBar) == "Coquetel Molotov → Drink da Casa" &&
+                  WeaponEvolutionCatalog.DescribeRecipesForPassive(Passive.EfeitoDomino) == "Escopeta → Cano Duplo\nBomba de Pavio → Granada" &&
+                  WeaponEvolutionCatalog.DescribeRecipeLinesForPassive(Passive.EfeitoDomino).Count == 2,
+                "Sandbox Passivas: indica qual(is) arma(s) cada passiva evolui (1 por linha)");
 
             // Estética azul-diamante (B > R, sem branco puro) e ausência de menções textuais a OURO/DIAMANTE para o jogador.
             var orbitDiamond = WeaponEvolutionCatalog.EvaluateOrbitDiamondModulate(0f);
@@ -3260,6 +3264,561 @@ public static class SelfCheck
         finally
         {
             sbWs.Free();
+        }
+
+        RunState.Reset();
+    }
+
+    /// <summary>
+    /// Evoluções das 5 Novas Armas (#115): Granada, Mina Magnética, Drink da Casa, Bolsa Giratória e Bastão de Choque.
+    /// Valida catálogo 13/13, persistência, todas as mecânicas, travas anti-quebra, Colisão Única e Sandbox 1-clique.
+    /// </summary>
+    static void EvolucoesNovasArmas115()
+    {
+        RunState.Reset();
+
+        var bomba = Godot.GD.Load<WeaponData>("res://resources/weapons/BombaDePavio.tres");
+        var mina = Godot.GD.Load<WeaponData>("res://resources/weapons/FichaMina.tres");
+        var molotov = Godot.GD.Load<WeaponData>("res://resources/weapons/CoquetelMolotov.tres");
+        var bolsa = Godot.GD.Load<WeaponData>("res://resources/weapons/Boomerang.tres");
+        var cassetete = Godot.GD.Load<WeaponData>("res://resources/weapons/MeleeArc.tres");
+        var escopeta = Godot.GD.Load<WeaponData>("res://resources/weapons/EscopetaRoyalFlush.tres");
+
+        // 1. Catálogo, receitas, Sanitize(9..13), selos duplos de Efeito Dominó e resumo [Tab].
+        Check(WeaponEvolutionCatalog.TryGetRecipe(bomba, out var gSpec) && gSpec.Id == WeaponEvolutionId.Granada &&
+              gSpec.RequiredPassive == Passive.EfeitoDomino && gSpec.EvolvedName == "Granada",
+            "#115: Bomba de Pavio + Efeito Dominó -> Granada");
+        Check(WeaponEvolutionCatalog.TryGetRecipe(mina, out var mSpec) && mSpec.Id == WeaponEvolutionId.MinaMagnetica &&
+              mSpec.RequiredPassive == Passive.VirarAMesa && mSpec.EvolvedName == "Mina Magnética",
+            "#115: Ficha-Mina + Virar a Mesa -> Mina Magnética");
+        Check(WeaponEvolutionCatalog.TryGetRecipe(molotov, out var dSpec) && dSpec.Id == WeaponEvolutionId.DrinkDaCasa &&
+              dSpec.RequiredPassive == Passive.OpenBar && dSpec.EvolvedName == "Drink da Casa",
+            "#115: Coquetel Molotov + Open Bar -> Drink da Casa");
+        Check(WeaponEvolutionCatalog.TryGetRecipe(bolsa, out var bSpec) && bSpec.Id == WeaponEvolutionId.BolsaGiratoria &&
+              bSpec.RequiredPassive == Passive.BlefePerfeito && bSpec.EvolvedName == "Bolsa Giratória",
+            "#115: Bolsa VIP + Blefe Perfeito -> Bolsa Giratória");
+        Check(WeaponEvolutionCatalog.TryGetRecipe(cassetete, out var sSpec) && sSpec.Id == WeaponEvolutionId.BastaoDeChoque &&
+              sSpec.RequiredPassive == Passive.TrocoEmSangue && sSpec.EvolvedName == "Bastão de Choque",
+            "#115: Cassetete Tático + Troco em Sangue -> Bastão de Choque");
+
+        for (int raw = 9; raw <= 13; raw++)
+            Check(WeaponEvolutionCatalog.Sanitize(raw) == (WeaponEvolutionId)raw, $"#115: Sanitize({raw}) válido");
+        Check(WeaponEvolutionCatalog.Sanitize(99) == WeaponEvolutionId.None, "#115: Sanitize(99) retorna None");
+
+        var dualEquip = new[] { new WeaponInstance(escopeta, 5, 0), new WeaponInstance(bomba, 5, 1) };
+        Check(WeaponEvolutionCatalog.FindEvolvableWeaponLabelForPassive(Passive.EfeitoDomino, dualEquip) == "Escopeta / Bomba de Pavio" &&
+              Near(WeaponEvolutionCatalog.RouletteWeightFor(Passive.EfeitoDomino, dualEquip), 1.25f),
+            "#115: Efeito Dominó lista ambas armas equipadas no selo EVOLUI e recebe +25% peso");
+
+        var tabSummary = BuildSummaryPanel.FormatSummary(new[]
+        {
+            new WeaponInstance(bolsa, 6, 0, WeaponEvolutionId.BolsaGiratoria),
+            new WeaponInstance(cassetete, 10, 1, WeaponEvolutionId.BastaoDeChoque),
+        }, hardcore: false);
+        Check(tabSummary.Contains("Bolsa Giratória") && tabSummary.Contains("1 em voo") &&
+              tabSummary.Contains("Bastão de Choque") && tabSummary.Contains("Fôlego") &&
+              !tabSummary.Contains("OURO", StringComparison.OrdinalIgnoreCase) &&
+              !tabSummary.Contains("DIAMANTE", StringComparison.OrdinalIgnoreCase),
+            "#115: Resumo [Tab] exibe Bolsa Giratória (1 em voo) e Bastão de Choque (Fôlego) sem texto OURO/DIAMANTE");
+
+        // 2. Persistência no RunCheckpoint para as 5 novas evoluções.
+        const string cp115Path = "user://run_save_evo115_selfcheck.cfg";
+        RemoveUserFile(cp115Path);
+        try
+        {
+            var cp = new RunCheckpointData { CurrentStage = 8, InLounge = true };
+            cp.Weapons.Add(("res://resources/weapons/BombaDePavio.tres", 7));
+            cp.WeaponEvolutions.Add(WeaponEvolutionId.Granada);
+            cp.Weapons.Add(("res://resources/weapons/MeleeArc.tres", 9));
+            cp.WeaponEvolutions.Add(WeaponEvolutionId.BastaoDeChoque);
+            Check(RunCheckpoint.Save(cp, cp115Path), "#115: RunCheckpoint.Save grava novas evoluções");
+            var loaded = RunCheckpoint.Load(cp115Path);
+            Check(loaded != null &&
+                  loaded.GetWeaponEvolution(0) == WeaponEvolutionId.Granada &&
+                  loaded.GetWeaponEvolution(1) == WeaponEvolutionId.BastaoDeChoque,
+                "#115: RunCheckpoint.Load restaura Granada e Bastão de Choque");
+        }
+        finally
+        {
+            RemoveUserFile(cp115Path);
+        }
+
+        // 3. Regras puras: imunidade magnética (Bosses e Paus), Drink da Casa (teto 1/8s) e Troco em Sangue 2x.
+        var fichaData = EnemyCatalog.Load(EnemyKind.Ficha);
+        var pausData = EnemyCatalog.Load(EnemyKind.CartaPaus);
+        var espadasData = EnemyCatalog.Load(EnemyKind.CartaEspadas);
+        var rainhaData = EnemySandboxRules.BuildBossData(BossKind.Rainha, out _);
+        var reiData = EnemySandboxRules.BuildBossData(BossKind.Rei, out _);
+        var maquinaData = EnemySandboxRules.BuildBossData(BossKind.MaquinaCacaNiquel, out _);
+        Check(!WeaponEvolutionCatalog.IsImmuneToMagneticPull(fichaData) &&
+              !WeaponEvolutionCatalog.IsImmuneToMagneticPull(espadasData) &&
+              WeaponEvolutionCatalog.IsImmuneToMagneticPull(pausData) &&
+              WeaponEvolutionCatalog.IsImmuneToMagneticPull(rainhaData) &&
+              WeaponEvolutionCatalog.IsImmuneToMagneticPull(reiData) &&
+              WeaponEvolutionCatalog.IsImmuneToMagneticPull(maquinaData),
+            "#115: Mina Magnética puxa comuns mas Bosses e Carta de Paus são 100% imunes");
+
+        RunState.Reset();
+        Check(!RunState.TryRollHouseDrinkBonusDrop(isBoss: true, fixedRoll: 0.001f),
+            "#115: Drink da Casa nunca gera drop extra de bebida em Boss");
+        Check(!RunState.TryRollHouseDrinkBonusDrop(isBoss: false, fixedRoll: 0.05f),
+            "#115: Drink da Casa respeita limite exato de +5% (roll >= 0.05 não dropa)");
+        Check(RunState.TryRollHouseDrinkBonusDrop(isBoss: false, fixedRoll: 0.049f) &&
+              Near(RunState.HouseDrinkDropCooldownLeft, 8.0f),
+            "#115: Drink da Casa dropa com roll < 0.05 e trava cooldown em 8,0s");
+        Check(!RunState.TryRollHouseDrinkBonusDrop(isBoss: false, fixedRoll: 0.0f),
+            "#115: Drink da Casa bloqueia 2º drop durante o teto de 8,0s");
+        RunState.Tick(7.9f);
+        Check(!RunState.TryRollHouseDrinkBonusDrop(isBoss: false, fixedRoll: 0.0f),
+            "#115: Drink da Casa ainda bloqueado em 7,9s");
+        RunState.Tick(0.2f);
+        Check(RunState.TryRollHouseDrinkBonusDrop(isBoss: false, fixedRoll: 0.01f),
+            "#115: Drink da Casa volta a liberar drop após 8,0s");
+
+        // Troco em Sangue 2x (Bastão de Choque): +2 por comum (cura a cada 10 abates) e 2x por Dourado.
+        RunState.Reset();
+        RunState.AddPassive(Passive.TrocoEmSangue);
+        for (int k = 1; k <= 9; k++)
+            Check(Near(RunState.RegisterKillForBloodChange(isGolden: false, killWeight: 2), 0f) &&
+                  RunState.BloodChangeKillCount == k * 2,
+                $"#115: Bastão de Choque soma +2 no contador de Troco em Sangue ({k * 2}/20)");
+        Check(Near(RunState.RegisterKillForBloodChange(isGolden: false, killWeight: 2), PassiveRules.BloodChangeCommonHeal) &&
+              RunState.BloodChangeKillCount == 0,
+            "#115: Bastão de Choque dispara cura de Troco em Sangue no 10º abate comum (2x)");
+        Check(Near(RunState.RegisterKillForBloodChange(isGolden: true, killWeight: 2), PassiveRules.BloodChangeGoldenHeal * 2f),
+            "#115: Bastão de Choque concede 2x cura em Dourado para Troco em Sangue");
+
+        // 4. Testes integrados em cena (Arena com parede sólida + EnemySpawner + PlayerController + WeaponSystem).
+        RunState.Reset();
+        var enemyPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/Enemy.tscn");
+        var projPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/Projectile.tscn");
+        var playerPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/Player.tscn");
+        var prevSpawner = EnemySpawner.Instance;
+        var prevArena = Arena.Instance;
+        var prevPlayer = PlayerController.Instance;
+        var curScene = GameManager.Instance.GetTree()?.CurrentScene;
+        var prevState = GameManager.Instance.State;
+        if (prevState != GameState.Playing) GameManager.Instance.SetPaused(false);
+
+        var testSpawner = new EnemySpawner { Name = "SelfCheck115Spawner", AutoSpawn = false, EnemyScene = enemyPacked };
+        GameManager.Instance.AddChild(testSpawner);
+        testSpawner._Ready();
+
+        // Parede vertical sólida em X = [80..120], Y = [-300..300].
+        var arena = new Arena { HalfExtents = new Godot.Vector2(100f, 100f) };
+        var wall = new Godot.Node2D { Position = new Godot.Vector2(100f, 0f) };
+        wall.AddToGroup("solid");
+        wall.AddChild(new Godot.CollisionShape2D { Shape = new Godot.RectangleShape2D { Size = new Godot.Vector2(40f, 600f) } });
+        arena.AddChild(wall);
+        GameManager.Instance.AddChild(arena);
+        arena._Ready();
+
+        var testPlayer = playerPacked.Instantiate<PlayerController>();
+        testPlayer.Position = new Godot.Vector2(-240f, 0f);
+        GameManager.Instance.AddChild(testPlayer);
+
+        void CleanSceneTempNodes()
+        {
+            if (curScene == null) return;
+            foreach (Godot.Node child in curScene.GetChildren())
+            {
+                if (child is GranadaMiniBomb or Mine or AllyPuddle or LobProjectile or MeleeArcVisual or EnemyProjectile)
+                    if (Godot.GodotObject.IsInstanceValid(child)) child.Free();
+            }
+        }
+
+        try
+        {
+            // 4.1 GRANADA: gera exatamente 3 mini-bombas, respeita TrySweepSolid (parede), 0,45s, 30% dano, ShotClear, pausa e 0 cascata.
+            var mobFront = testSpawner.Spawn(fichaData, new Godot.Vector2(20f, 0f), hpMultiplier: 40f);
+            var mobWall = testSpawner.Spawn(fichaData, new Godot.Vector2(150f, 0f), hpMultiplier: 40f);
+            float frontHp0 = mobFront.Hp;
+            float wallHp0 = mobWall.Hp;
+
+            var granadaLob = new LobProjectile();
+            curScene.AddChild(granadaLob);
+            // Lança da esquerda (X=-40) em direção à direita para detonar perto de X=45 (antes da parede X=80).
+            granadaLob.Launch(new Godot.Vector2(45f, 0f), Godot.Vector2.Right * (11f * Units.Px),
+                100f, 0.2f, 0.005f, leavePuddle: false, evolution: WeaponEvolutionId.Granada);
+            granadaLob._Process(0.01f);
+            Check(GranadaMiniBomb.ActiveCount == 3,
+                $"#115 Granada: gera exatamente 3 mini-bombas (atual={GranadaMiniBomb.ActiveCount})");
+
+            var minis = new List<GranadaMiniBomb>();
+            foreach (Godot.Node child in curScene.GetChildren())
+                if (child is GranadaMiniBomb gm && Godot.GodotObject.IsInstanceValid(gm)) minis.Add(gm);
+            Check(minis.Count == 3, "#115 Granada: 3 nós GranadaMiniBomb instanciados na cena");
+            for (int i = 0; i < minis.Count; i++)
+            {
+                Check(Near(minis[i].Damage, 30f), "#115 Granada: cada mini-bomba causa exatamente 30% do dano");
+                Check(minis[i].LandingPosition.X <= 82f && !arena.IsSolid(minis[i].LandingPosition),
+                    $"#115 Granada: mini-bomba {i} não atravessa parede sólida (landing X={minis[i].LandingPosition.X:0.0})");
+            }
+
+            // Respeita pausa do jogo antes de detonar.
+            GameManager.Instance.SetPaused(true);
+            foreach (var gm in minis) gm._Process(0.50f);
+            Check(GranadaMiniBomb.ActiveCount == 3 && Near(minis[0].Elapsed, 0f),
+                "#115 Granada: mini-bombas respeitam pausa do jogo");
+            GameManager.Instance.SetPaused(false);
+
+            // Em 0,30s ainda não detonam; após 0,45s detonam e NÃO geram cascata recursiva.
+            foreach (var gm in minis) gm._Process(0.30f);
+            Check(GranadaMiniBomb.ActiveCount == 3, "#115 Granada: mini-bombas não detonam antes de 0,45s");
+
+            // Coloca mobFront exatamente no destino da mini-bomba 0 para medir dano exato (30 de cada mini em alcance).
+            mobFront.GlobalPosition = minis[0].LandingPosition;
+            float hpBeforeMinis = mobFront.Hp;
+            foreach (var gm in minis) gm._Process(0.20f);
+            Check(GranadaMiniBomb.ActiveCount == 0, "#115 Granada: zero cascata recursiva após detonação das 3 mini-bombas");
+            Check(hpBeforeMinis - mobFront.Hp >= 29.5f,
+                $"#115 Granada: mini-bomba causa 30% de dano ao inimigo em alcance (perdeu {hpBeforeMinis - mobFront.Hp:0.0})");
+            Check(Near(mobWall.Hp, wallHp0),
+                "#115 Granada: explosão da Granada e mini-bombas não atravessa parede (Colisão Única)");
+            mobFront.Kill();
+            mobWall.Kill();
+            CleanSceneTempNodes();
+
+            // 4.2 MINA MAGNÉTICA: puxa comum em 3,0u (ShotClear), ignora parede/fora de 3,0u/Paus/Boss, mantém teto de 6 minas.
+            var commonNear = testSpawner.Spawn(fichaData, new Godot.Vector2(-80f, 0f), hpMultiplier: 20f);
+            var commonFar = testSpawner.Spawn(fichaData, new Godot.Vector2(-300f, 0f), hpMultiplier: 20f);
+            var commonBehindWall = testSpawner.Spawn(fichaData, new Godot.Vector2(150f, 0f), hpMultiplier: 20f);
+            var pausNear = testSpawner.Spawn(pausData, new Godot.Vector2(0f, 110f), hpMultiplier: 20f);
+            var bossNear = testSpawner.Spawn(rainhaData, new Godot.Vector2(0f, -110f), hpMultiplier: 20f);
+
+            var magMine = new Mine();
+            curScene.AddChild(magMine);
+            magMine.Setup(new Godot.Vector2(20f, 0f), 52f, 2.2f, 1.1f, 1.0f, isCrit: false, isMagnetic: true);
+            magMine._Process(0.40f); // arma (0,35s) e executa 1º ciclo magnético
+            Check(magMine.IsArmed && magMine.IsMagnetic && Near(magMine.PullRadiusUnits, 3.0f),
+                "#115 Mina Magnética: arma em 0,35s com raio magnético de 3,0u");
+            Check(commonNear.ActiveMagneticPullVelocity.X > 100f,
+                $"#115 Mina Magnética: puxa inimigo comum em 3,0u em direção à mina (pullX={commonNear.ActiveMagneticPullVelocity.X:0.0})");
+            Check(commonFar.ActiveMagneticPullVelocity == Godot.Vector2.Zero,
+                "#115 Mina Magnética: não puxa inimigo comum fora do raio de 3,0u");
+            Check(commonBehindWall.ActiveMagneticPullVelocity == Godot.Vector2.Zero,
+                "#115 Mina Magnética: não puxa inimigo atrás de parede sólida (ShotClear)");
+            Check(pausNear.ActiveMagneticPullVelocity == Godot.Vector2.Zero,
+                "#115 Mina Magnética: Carta de Paus é imune ao puxão");
+            Check(bossNear.ActiveMagneticPullVelocity == Godot.Vector2.Zero,
+                "#115 Mina Magnética: Boss é imune ao puxão");
+
+            // Teto de 6 minas simultâneas preservado.
+            for (int m = 0; m < 7; m++)
+            {
+                var extraMine = new Mine();
+                curScene.AddChild(extraMine);
+                extraMine.Setup(new Godot.Vector2(-350f - m * 30f, 250f), 52f, 2.2f, 1.1f, 1.0f, isMagnetic: true);
+            }
+            Check(Mine.ActiveCount == 6, $"#115 Mina Magnética: mantém limite rígido de 6 minas (atual={Mine.ActiveCount})");
+            commonNear.Kill();
+            commonFar.Kill();
+            commonBehindWall.Kill();
+            pausNear.Kill();
+            testSpawner.Despawn(bossNear, freeNode: true);
+            CleanSceneTempNodes();
+
+            // 4.3 DRINK DA CASA: raio 2,8u, 5,0s, 22,5 DPS, -20% slow inimigo, +15% vel jogador (1,0s ao sair), upgrade sem somar DPS.
+            var puddleMob = testSpawner.Spawn(fichaData, new Godot.Vector2(-100f, 0f), hpMultiplier: 30f);
+            float baseMobSpeed = puddleMob.MoveSpeed;
+            // Cria poça normal antiga no mesmo ponto para validar upgrade sem somar DPS.
+            var normalPuddle = new AllyPuddle();
+            curScene.AddChild(normalPuddle);
+            normalPuddle.Setup(new Godot.Vector2(-100f, 0f), 2.0f, 18.0f, 3.5f, 0.4f, isHouseDrink: false);
+            Check(AllyPuddle.ActiveCount == 1 && !normalPuddle.IsHouseDrink, "#115 Drink da Casa: poça normal criada");
+
+            var drinkLob = new LobProjectile();
+            curScene.AddChild(drinkLob);
+            drinkLob.Launch(new Godot.Vector2(-100f, 0f), Godot.Vector2.Right * (11f * Units.Px),
+                14f, 0f, 0.005f, leavePuddle: true,
+                puddleRadius: molotov.PuddleRadius, puddleDuration: molotov.PuddleDuration,
+                puddleDPS: molotov.PuddleDPS, puddleTickInterval: molotov.PuddleTickInterval,
+                evolution: WeaponEvolutionId.DrinkDaCasa);
+            drinkLob._Process(0.01f);
+            Check(AllyPuddle.ActiveCount == 1 && normalPuddle.IsHouseDrink &&
+                  Near(normalPuddle.RadiusUnits, 2.8f) && Near(normalPuddle.Duration, 5.0f) && Near(normalPuddle.Dps, 22.5f),
+                $"#115 Drink da Casa: sobreposição promove poça para 2,8u / 5,0s / 22,5 DPS sem somar DPS (cnt={AllyPuddle.ActiveCount}, hd={normalPuddle.IsHouseDrink}, r={normalPuddle.RadiusUnits:0.00}, dur={normalPuddle.Duration:0.00}, dps={normalPuddle.Dps:0.0})");
+            Check(AllyPuddle.IsInsideHouseDrinkPuddle(puddleMob.GlobalPosition, puddleMob.Radius) &&
+                  !AllyPuddle.IsInsideHouseDrinkPuddle(new Godot.Vector2(300f, 300f), 10f),
+                "#115 Drink da Casa: IsInsideHouseDrinkPuddle detecta corretamente dentro/fora");
+
+            // Coloca o jogador dentro da poça e processa 1 frame -> inimigo -20% vel (esmeralda, NÃO gelo) e jogador +15% vel.
+            testPlayer.GlobalPosition = new Godot.Vector2(-100f, 0f);
+            float playerBaseMult = RunState.MoveSpeedMultiplier;
+            normalPuddle._Process(0.05f);
+            Check(puddleMob.IsSlowed && puddleMob.IsPuddleSlowed && !puddleMob.IsIceSlowed &&
+                  Near(puddleMob.MoveSpeed, baseMobSpeed * 0.80f),
+                $"#115 Drink da Casa: aplica exatamente -20% lentidão própria (não gelo) no inimigo ({puddleMob.MoveSpeed:0.00} vs {baseMobSpeed * 0.80f:0.00})");
+            // Lentidão da Ficha-Mina / Mina Magnética aplica exatamente -25% (não gelo).
+            puddleMob.ApplyMineSlow(1.0f);
+            Check(puddleMob.IsMineSlowed && !puddleMob.IsIceSlowed && Near(puddleMob.MoveSpeed, baseMobSpeed * 0.75f),
+                "#115 Mina: lentidão própria aplica exatamente -25% sem ativar visual de gelo");
+            // Com Gelo no Copo (-30%), não multiplica (permanece 0,70x).
+            puddleMob.ApplySlow();
+            Check(puddleMob.IsIceSlowed && Near(puddleMob.MoveSpeed, baseMobSpeed * 0.70f),
+                "#115 Drink da Casa: lentidão de -20% / -25% não empilha multiplicativamente com Gelo no Copo (-30%)");
+
+            Check(testPlayer.HasHouseDrinkSpeedBuff && Near(testPlayer.EffectiveMoveSpeedMultiplier, playerBaseMult + 0.15f),
+                "#115 Drink da Casa: concede +15% velocidade ao jogador dentro da poça");
+            // Sai da poça -> mantém buff por 1,0s (ativo em 0,5s, expirado em 1,05s).
+            testPlayer.GlobalPosition = new Godot.Vector2(-400f, 0f);
+            testPlayer._PhysicsProcess(0.50f);
+            Check(testPlayer.HasHouseDrinkSpeedBuff, "#115 Drink da Casa: buff de +15% persiste após sair (0,5s < 1,0s)");
+            testPlayer._PhysicsProcess(0.55f);
+            Check(!testPlayer.HasHouseDrinkSpeedBuff && Near(testPlayer.EffectiveMoveSpeedMultiplier, playerBaseMult),
+                "#115 Drink da Casa: buff de +15% expira após 1,0s fora da poça");
+
+            // Poças parcialmente sobrepostas (dist = 190px > 85% do raio 168px, mas < 336px):
+            // ambas existem no chão (2ª garrafa não some!), e inimigo na interseção NUNCA sofre DPS dobrado.
+            var secondPuddle = new AllyPuddle();
+            curScene.AddChild(secondPuddle);
+            secondPuddle.Setup(new Godot.Vector2(-290f, 0f), 2.8f, 22.5f, 5.0f, 0.4f, isHouseDrink: true);
+            Check(AllyPuddle.ActiveCount == 2,
+                $"#115 Drink da Casa: 2ª garrafa em outra posição cria poça normalmente (atual={AllyPuddle.ActiveCount})");
+            var overlapMob = testSpawner.Spawn(fichaData, new Godot.Vector2(-195f, 0f), hpMultiplier: 30f);
+            float overlapHp0 = overlapMob.Hp;
+            normalPuddle._Process(0.41f);
+            secondPuddle._Process(0.41f);
+            float overlapDmg = overlapHp0 - overlapMob.Hp;
+            Check(Math.Abs(overlapDmg - 9.0f) < 0.2f,
+                $"#115 Drink da Casa: interseção de 2 poças aplica exatamente 1 tick (9,0 dano, nunca 18,0; real={overlapDmg:0.0})");
+            overlapMob.Kill();
+
+            // Colisão Única na poça: inimigo atrás da parede (X=130) dentro do raio geométrico da poça em X=40 (dist 90 < 168) NÃO sofre dano/slow.
+            var wallPuddle = new AllyPuddle();
+            curScene.AddChild(wallPuddle);
+            wallPuddle.Setup(new Godot.Vector2(40f, 0f), 2.8f, 22.5f, 1.0f, 0.4f, isHouseDrink: true);
+            var mobBehindPuddleWall = testSpawner.Spawn(fichaData, new Godot.Vector2(135f, 0f), hpMultiplier: 20f);
+            float behindWallHp0 = mobBehindPuddleWall.Hp;
+            wallPuddle._Process(0.45f);
+            Check(!mobBehindPuddleWall.IsPuddleSlowed && Near(mobBehindPuddleWall.Hp, behindWallHp0),
+                "#115 Drink da Casa: poça respeita Colisão Única (não atravessa parede sólida)");
+
+            // Expirar a poça com inimigo dentro aplica o residual de 1,0s.
+            var expireMob = testSpawner.Spawn(fichaData, new Godot.Vector2(40f, 0f), hpMultiplier: 20f);
+            wallPuddle._Process(0.10f); // registra expireMob em inside
+            wallPuddle._Process(0.60f); // ultrapassa duration (1,0s) e expira -> aplica residual de 1,0s
+            float hpBeforeRes = expireMob.Hp;
+            expireMob._Process(0.45f); // 1º tick residual
+            Check(expireMob.Hp < hpBeforeRes,
+                "#115 Drink da Casa: expirar a poça com inimigo dentro aplica dano residual de 1,0s");
+            mobBehindPuddleWall.Kill();
+            expireMob.Kill();
+
+            // Coquetel Molotov / Bomba de Pavio não atravessa inimigo colado ao jogador (sweepOrigin = jogador).
+            var closeMob = testSpawner.Spawn(fichaData, new Godot.Vector2(-180f, 0f), hpMultiplier: 20f);
+            float closeHp0 = closeMob.Hp;
+            var closeLob = new LobProjectile();
+            curScene.AddChild(closeLob);
+            // Simula boca do cano já atrás do inimigo colado (-145 vs -180), com sweepOrigin no jogador (-210).
+            closeLob.Launch(new Godot.Vector2(-145f, 0f), Godot.Vector2.Right * (11f * Units.Px),
+                14f, 0f, 0.75f, leavePuddle: false, sweepOrigin: new Godot.Vector2(-210f, 0f));
+            closeLob._Process(0.016f);
+            Check(closeMob.Hp < closeHp0,
+                "#115 LobProjectile: varredura desde o jogador acerta inimigo colado sem atravessá-lo");
+            closeMob.Kill();
+            puddleMob.Kill();
+            CleanSceneTempNodes();
+
+            // 4.4 BOLSA VIP + BOLSA GIRATÓRIA: retorno garantido mesmo com jogador correndo para longe + giro 0,7s (1,8u, 3 ticks 55%).
+            testPlayer.GlobalPosition = new Godot.Vector2(-200f, 0f);
+            var movingBag = projPacked.Instantiate<Projectile>();
+            curScene.AddChild(movingBag);
+            movingBag.LaunchBoomerang(
+                new Godot.Vector2(-180f, 0f),
+                Godot.Vector2.Right * 700f,
+                dmg: 22f,
+                lifetime: 1.6f,
+                texture: null,
+                scale: 1f,
+                rangePx: 9.5f * Units.Px,
+                pierceCount: 0,
+                isCrit: false,
+                owner: testPlayer,
+                sweepOrigin: testPlayer.GlobalPosition,
+                evolution: WeaponEvolutionId.None);
+            bool caughtWhileRunning = false;
+            for (int f = 0; f < 140; f++)
+            {
+                testPlayer.GlobalPosition += Godot.Vector2.Left * (372f * 0.02f); // jogador correndo para longe na direção oposta
+                if (!Godot.GodotObject.IsInstanceValid(movingBag) || movingBag.IsQueuedForDeletion())
+                {
+                    caughtWhileRunning = true;
+                    break;
+                }
+                movingBag._Process(0.02f);
+                if (movingBag.IsQueuedForDeletion())
+                {
+                    caughtWhileRunning = movingBag.GlobalPosition.DistanceTo(testPlayer.GlobalPosition) <= 65f;
+                    break;
+                }
+            }
+            Check(caughtWhileRunning,
+                "#115/111 Bolsa VIP: sempre retorna até a mão do jogador mesmo correndo para longe (nunca some na arena)");
+            if (Godot.GodotObject.IsInstanceValid(movingBag)) movingBag.Free();
+
+            testPlayer.GlobalPosition = new Godot.Vector2(-260f, 0f);
+            var spinTarget = testSpawner.Spawn(fichaData, new Godot.Vector2(45f, 50f), hpMultiplier: 40f);
+            var spinWallMob = testSpawner.Spawn(fichaData, new Godot.Vector2(140f, 0f), hpMultiplier: 40f);
+            var spinFarMob = testSpawner.Spawn(fichaData, new Godot.Vector2(-150f, 0f), hpMultiplier: 40f);
+            float spinHp0 = spinTarget.Hp;
+            float spinWallHp0 = spinWallMob.Hp;
+            float spinFarHp0 = spinFarMob.Hp;
+
+            var spinBag = projPacked.Instantiate<Projectile>();
+            curScene.AddChild(spinBag);
+            spinBag.LaunchBoomerang(
+                new Godot.Vector2(65f, 0f),
+                Godot.Vector2.Right * 700f,
+                dmg: 100f,
+                lifetime: 1.0f,
+                texture: null,
+                scale: 1f,
+                rangePx: 9.5f * Units.Px,
+                pierceCount: 0,
+                isCrit: false,
+                owner: testPlayer,
+                sweepOrigin: new Godot.Vector2(40f, 0f),
+                evolution: WeaponEvolutionId.BolsaGiratoria);
+            // Avança para colidir com a parede em X=80 -> entra em giro estacionário de 0,7s e aplica 1º tick (55 dano).
+            spinBag._Process(0.05f);
+            Check(spinBag.IsBoomerangSpinning && !spinBag.IsBoomerangReturning,
+                "#115 Bolsa Giratória: inicia giro estacionário ao atingir parede");
+            Check(spinBag.RemainingLife > 1.50f,
+                $"#115 Bolsa Giratória: estende life em +0,7s para garantir retorno seguro (life={spinBag.RemainingLife:0.00})");
+            Check(Near(spinHp0 - spinTarget.Hp, 55f),
+                $"#115 Bolsa Giratória: 1º tick do giro causa exatamente 55% do dano ({spinHp0 - spinTarget.Hp:0.0})");
+            Check(Near(spinWallMob.Hp, spinWallHp0) && Near(spinFarMob.Hp, spinFarHp0),
+                "#115 Bolsa Giratória: giro respeita ShotClear e raio 1,8u");
+
+            // Avança até completar 0,70s em passos de 0,05s -> deve somar exatamente 3 ticks (165 dano total) e iniciar retorno!
+            for (int step = 0; step < 14; step++)
+                spinBag._Process(0.05f);
+            Check(!spinBag.IsBoomerangSpinning && spinBag.IsBoomerangReturning && spinBag.RemainingLife >= 1.30f,
+                "#115 Bolsa Giratória: após 0,70s encerra o giro e inicia retorno com margem segura de life");
+            Check(Near(spinHp0 - spinTarget.Hp, 165f),
+                $"#115 Bolsa Giratória: aplica exatamente 3 ticks (0,25s) em 0,70s = 165 dano (real={spinHp0 - spinTarget.Hp:0.0})");
+            if (Godot.GodotObject.IsInstanceValid(spinBag)) spinBag.Free();
+            spinTarget.Kill();
+            spinWallMob.Kill();
+            spinFarMob.Kill();
+            CleanSceneTempNodes();
+
+            // 4.5 BASTÃO DE CHOQUE: onda frontal até 4,5u (55% dano, para em sólidos), corta-projéteis SÓ no arco melee, 2x Troco em Sangue.
+            RunState.Reset();
+            RunState.AddPassive(Passive.TrocoEmSangue);
+            testPlayer.GlobalPosition = new Godot.Vector2(-150f, 0f);
+            var ws = testPlayer.GetNode<WeaponSystem>("WeaponSystem");
+            ws.Weapons.Clear();
+            ws.AddOrUpgrade(cassetete, 5, WeaponEvolutionId.BastaoDeChoque, notifyEvolutionFeedback: false);
+            var orb = testPlayer.GetNodeOrNull<OrbitingWeapon>("OrbitingWeapon");
+            // Posiciona alvo médio a 4,0u (240px) à direita: fora do arco melee (3,42u = 205px), dentro da onda (4,5u = 270px)!
+            // Parede está em X=80..120 -> distância do jogador (-150) à parede (80) é 230px (~3,83u).
+            // Vamos colocar o jogador em X=-220 para ter 300px (5,0u) livres até a parede em X=80, e outro inimigo atrás da parede em X=140!
+            testPlayer.GlobalPosition = new Godot.Vector2(-220f, 0f);
+            // Alvo 1: a 4,0u (X = +20, livre da parede em X=80) -> fora do arco melee (3,42u = 205px), dentro da onda (4,5u = 270px).
+            var waveMob = testSpawner.Spawn(fichaData, new Godot.Vector2(20f, 0f), hpMultiplier: 20f);
+            // Alvo 2: atrás da parede em X=130 (350px) -> bloqueado pela parede em X=80.
+            // Testa também parede próxima (X=-120 -> distância 200px = 3,33u até parede em X=80, e inimigo atrás em X=130 a 4,17u).
+            var blockedWaveMob = testSpawner.Spawn(fichaData, new Godot.Vector2(130f, 0f), hpMultiplier: 20f);
+            // Projétil inimigo A dentro do arco melee (2,0u = 120px -> X=-100) -> DEVE ser cortado.
+            var projInArc = new EnemyProjectile();
+            curScene.AddChild(projInArc);
+            projInArc.GlobalPosition = new Godot.Vector2(-100f, 0f);
+            // Projétil inimigo B na zona exclusiva da onda (4,0u = 240px -> X=+20) -> NÃO pode ser cortado!
+            var projInWaveOnly = new EnemyProjectile();
+            curScene.AddChild(projInWaveOnly);
+            projInWaveOnly.GlobalPosition = new Godot.Vector2(20f, 0f);
+
+            // Alinha mira do OrbitingWeapon para direita (+X) mirando no waveMob.
+            // Verifica também que a mira automática do Cassetete Tático (3,1u..3,82u) e do Bastão de Choque (4,5u) funciona (não zera por ProjectileSpeed=0).
+            Check(Near(WeaponSystem.ComputeAutoAimRangePx(new WeaponInstance(cassetete, 1, 0)), 3.1f * Units.Px) &&
+                  Near(WeaponSystem.ComputeAutoAimRangePx(ws.Weapons[0]), 4.5f * Units.Px),
+                "#115 Bastão de Choque: mira automática usa 3,1u no Cassetete Nv 1 e 4,5u no Bastão de Choque");
+            AimSettings.Auto = true;
+            Check(ws.TryGetAutoAim(out Godot.Vector2 autoTargetPos) && Near(autoTargetPos.X, waveMob.GlobalPosition.X),
+                "#115 Bastão de Choque: TryGetAutoAim detecta inimigo a 4,0u dentro do alcance da onda frontal");
+            if (orb != null) orb.GlobalRotation = 0f;
+            float expectedMeleeDmg = cassetete.ComputeShotDamage(5, MetaProgress.DamageBonus, 0f, 1f);
+            float expectedWaveDmg = expectedMeleeDmg * WeaponEvolutionCatalog.ShockBatonWaveDamageMultiplier;
+            float waveMobHp0 = waveMob.Hp;
+
+            // Desativa 777 Crítico para dano determinístico
+            ws.FireMeleeArc(ws.Weapons[0]);
+
+            float waveDmgDealt = waveMobHp0 - waveMob.Hp;
+            Check(Math.Abs(waveDmgDealt - expectedWaveDmg) < 0.5f,
+                $"#115 Bastão de Choque: onda frontal (4,0u) causa 55% do dano ({waveDmgDealt:0.0} vs {expectedWaveDmg:0.0})");
+            Check(projInArc.IsQueuedForDeletion(),
+                "#115 Bastão de Choque: projétil inimigo dentro do arco melee continua sendo cortado");
+            Check(!projInWaveOnly.IsQueuedForDeletion(),
+                "#115 Bastão de Choque: onda frontal NÃO corta projéteis inimigos além do arco melee");
+
+            // Testa bloqueio da onda por parede sólida: jogador em X=-110 (parede a 190px = 3,17u) e inimigo atrás da parede a 4,0u (X=+130).
+            testPlayer.GlobalPosition = new Godot.Vector2(-110f, 0f);
+            float blockedHp0 = blockedWaveMob.Hp;
+            ws.FireMeleeArc(ws.Weapons[0]);
+            Check(Near(blockedWaveMob.Hp, blockedHp0),
+                "#115 Bastão de Choque: onda frontal para no 1º sólido e não acerta atrás de parede");
+
+            // Testa abate real pela onda contabilizando 2x em Troco em Sangue!
+            testPlayer.GlobalPosition = new Godot.Vector2(-220f, 0f);
+            var weakWaveMob = testSpawner.Spawn(fichaData, new Godot.Vector2(20f, 0f), hpMultiplier: 0.05f);
+            int killsBefore = RunState.BloodChangeKillCount;
+            ws.FireMeleeArc(ws.Weapons[0]);
+            Check(weakWaveMob.IsDead && RunState.BloodChangeKillCount == killsBefore + 2,
+                $"#115 Bastão de Choque: abate pela onda conta 2x em Troco em Sangue ({killsBefore} -> {RunState.BloodChangeKillCount})");
+
+            if (Godot.GodotObject.IsInstanceValid(projInArc)) projInArc.Free();
+            if (Godot.GodotObject.IsInstanceValid(projInWaveOnly)) projInWaveOnly.Free();
+            waveMob.Kill();
+            blockedWaveMob.Kill();
+            CleanSceneTempNodes();
+
+            // 4.6 SANDBOX (1 CLIQUE): evolui todas as 5 novas armas com fromSandbox = true.
+            var sbWs = new WeaponSystem();
+            int sbEvents = 0;
+            sbWs.WeaponEvolved += (_, _, fromSandbox) => { if (fromSandbox) sbEvents++; };
+            try
+            {
+                var newWeapons = new[]
+                {
+                    (bomba, WeaponEvolutionId.Granada),
+                    (mina, WeaponEvolutionId.MinaMagnetica),
+                    (molotov, WeaponEvolutionId.DrinkDaCasa),
+                    (bolsa, WeaponEvolutionId.BolsaGiratoria),
+                    (cassetete, WeaponEvolutionId.BastaoDeChoque),
+                };
+                for (int i = 0; i < newWeapons.Length; i++)
+                {
+                    var (wData, expectedId) = newWeapons[i];
+                    Check(sbWs.SandboxEvolveWeapon(wData, out var evoSpec) && evoSpec.Id == expectedId,
+                        $"#115 Sandbox: 1 clique evolui {wData.WeaponName} -> {expectedId}");
+                }
+                Check(sbEvents == 5, $"#115 Sandbox: 5 eventos disparados com fromSandbox=true (atual={sbEvents})");
+            }
+            finally
+            {
+                sbWs.Free();
+            }
+        }
+        finally
+        {
+            if (prevState == GameState.Paused) GameManager.Instance.SetPaused(true);
+            else GameManager.Instance.SetPaused(false);
+            CleanSceneTempNodes();
+            if (Godot.GodotObject.IsInstanceValid(testPlayer))
+            {
+                GameManager.Instance.RemoveChild(testPlayer);
+                testPlayer.Free();
+            }
+            if (Godot.GodotObject.IsInstanceValid(prevPlayer)) prevPlayer._Ready();
+            GameManager.Instance.RemoveChild(testSpawner);
+            testSpawner.Free();
+            if (Godot.GodotObject.IsInstanceValid(prevSpawner)) prevSpawner._Ready();
+            GameManager.Instance.RemoveChild(arena);
+            arena.Free();
+            if (Godot.GodotObject.IsInstanceValid(prevArena)) prevArena._Ready();
         }
 
         RunState.Reset();

@@ -336,6 +336,14 @@ public static partial class EvolutionFx
         root.AddChild(fx);
     }
 
+    public static void SpawnShockBatonWave(Node context, Vector2 from, Vector2 to, float halfWidthPx, bool isCrit)
+    {
+        var root = context?.GetTree()?.CurrentScene;
+        if (root is not Node2D) return;
+        var fx = new ShockBatonWaveNode(from, to, halfWidthPx, isCrit);
+        root.AddChild(fx);
+    }
+
     sealed partial class RoyalFlushWaveNode : Node2D
     {
         readonly float angle;
@@ -493,6 +501,170 @@ public static partial class EvolutionFx
             };
             DrawColoredPolygon(pts, outer);
             DrawCircle(center, r * 0.24f, inner);
+        }
+    }
+
+    sealed partial class ShockBatonWaveNode : Node2D
+    {
+        readonly Vector2 startPos;
+        readonly Vector2 endPos;
+        readonly float halfWidth;
+        readonly bool crit;
+        const float Duration = 0.34f;
+        float elapsed;
+
+        public ShockBatonWaveNode() { }
+
+        public ShockBatonWaveNode(Vector2 from, Vector2 to, float halfWidthPx, bool isCrit)
+        {
+            startPos = from;
+            endPos = to;
+            halfWidth = Mathf.Max(20f, halfWidthPx);
+            crit = isCrit;
+            ZIndex = 41; // acima do arco melee (ZIndex=40) e dos inimigos, garantindo leitura imediata
+        }
+
+        public override void _Process(double delta)
+        {
+            elapsed += (float)delta;
+            if (elapsed >= Duration)
+            {
+                QueueFree();
+                return;
+            }
+            QueueRedraw();
+        }
+
+        public override void _Draw()
+        {
+            Vector2 fullDelta = endPos - startPos;
+            float fullLen = fullDelta.Length();
+            if (fullLen < 6f) return;
+
+            Vector2 dir = fullDelta / fullLen;
+            Vector2 perp = dir.Orthogonal();
+            float leadOffset = Mathf.Min(26f, fullLen * 0.22f);
+            Vector2 waveOrigin = startPos + dir * leadOffset;
+            float len = Mathf.Max(4f, fullLen - leadOffset);
+
+            float t = Mathf.Clamp(elapsed / Duration, 0f, 1f);
+            // Avança claramente nos primeiros 0,20s até os 4,5u e depois dissipa suavemente (bem legível ao olho)
+            float travelT = Mathf.Clamp(t / 0.62f, 0f, 1f);
+            float ease = 1f - (1f - travelT) * (1f - travelT);
+            float alpha = t < 0.55f ? 1f : Mathf.Clamp(1f - (t - 0.55f) / 0.45f, 0f, 1f);
+            float baseAngle = dir.Angle();
+
+            Vector2 headPos = waveOrigin + dir * (len * ease);
+            Vector2 tailPos = waveOrigin + dir * (len * Mathf.Max(0f, ease - 0.72f));
+            float trailW = halfWidth * (0.86f + 0.14f * ease);
+
+            // Paleta de alto contraste VIP Cassino: neon violeta-magenta elétrica + núcleo ouro-branco incandescente
+            // (destaca-se perfeitamente tanto no carpete azul quanto no carpete vermelho, e contrasta com o arco melee dourado!)
+            Color neonOuter = crit ? new Color(1f, 0.26f, 0.42f) : new Color(0.84f, 0.22f, 1.00f);
+            Color goldMid = new Color(1f, 0.86f, 0.26f);
+            Color hotCore = new Color(1f, 0.99f, 0.92f);
+
+            // 1. Corredor de energia frontal bem definido (trilha translúcida + 2 trilhos laterais luminosos até 4,5u)
+            DrawColoredPolygon(new[]
+            {
+                tailPos + perp * (trailW * 0.56f),
+                headPos + perp * (trailW * 0.88f),
+                headPos - perp * (trailW * 0.88f),
+                tailPos - perp * (trailW * 0.56f),
+            }, new Color(neonOuter, alpha * 0.22f));
+            DrawColoredPolygon(new[]
+            {
+                tailPos + perp * (trailW * 0.26f),
+                headPos + perp * (trailW * 0.40f),
+                headPos - perp * (trailW * 0.40f),
+                tailPos - perp * (trailW * 0.26f),
+            }, new Color(goldMid, alpha * 0.24f));
+
+            // Trilhos laterais elétricos acompanhando o alcance da onda
+            for (int s = -1; s <= 1; s += 2)
+            {
+                Vector2 a = tailPos + perp * (s * trailW * 0.56f);
+                Vector2 b = headPos + perp * (s * trailW * 0.86f);
+                DrawLine(a, b, new Color(neonOuter, alpha * 0.72f), 3.4f, antialiased: true);
+                DrawLine(a, b, new Color(hotCore, alpha * 0.85f), 1.4f, antialiased: true);
+            }
+
+            // 2. Onda de choque crescente principal bem encorpada (3 camadas: halo neon / corpo ouro / fio branco)
+            float arcRadius = halfWidth * (1.10f + 0.16f * ease);
+            Vector2 arcCenter = headPos - dir * (arcRadius * 0.70f);
+            const float arcHalf = 0.92f;
+            float widthFade = 1f - t * 0.28f;
+
+            DrawCrescentWave(arcCenter, arcRadius * 1.08f, baseAngle, arcHalf * 1.04f, 24f * widthFade,
+                new Color(neonOuter, alpha * 0.62f));
+            DrawCrescentWave(arcCenter, arcRadius, baseAngle, arcHalf, 15f * widthFade,
+                new Color(goldMid, alpha * 0.96f));
+            DrawCrescentWave(arcCenter, arcRadius * 0.98f, baseAngle, arcHalf * 0.88f, 7.2f * widthFade,
+                new Color(hotCore, alpha));
+
+            // 3. Duas ondas concussivas secundárias em sequência (ripple de alta tensão)
+            for (int rIdx = 1; rIdx <= 2; rIdx++)
+            {
+                float backFrac = ease - rIdx * 0.22f;
+                if (backFrac <= 0.04f) continue;
+                Vector2 echoHead = waveOrigin + dir * (len * backFrac);
+                Vector2 echoCenter = echoHead - dir * (arcRadius * 0.66f);
+                float scale = 1f - rIdx * 0.18f;
+                DrawCrescentWave(echoCenter, arcRadius * scale, baseAngle, arcHalf * 0.84f, 9f * scale * widthFade,
+                    new Color(neonOuter, alpha * (0.54f / rIdx)));
+                DrawCrescentWave(echoCenter, arcRadius * scale, baseAngle, arcHalf * 0.78f, 4.2f * scale * widthFade,
+                    new Color(hotCore, alpha * (0.78f / rIdx)));
+            }
+
+            // 4. Descargas/faíscas de alta tensão elegantes nos flancos da onda
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector2 p0 = headPos - dir * 32f + perp * (side * trailW * 0.68f);
+                Vector2 p2 = headPos + dir * 4f + perp * (side * trailW * 0.82f);
+                Vector2 p1 = (p0 + p2) * 0.5f + perp * (side * 8f * Mathf.Sin(t * 36f + side));
+                DrawLine(p0, p1, new Color(neonOuter, alpha * 0.90f), 3.2f, antialiased: true);
+                DrawLine(p1, p2, new Color(neonOuter, alpha * 0.90f), 3.2f, antialiased: true);
+                DrawLine(p0, p1, new Color(hotCore, alpha), 1.5f, antialiased: true);
+                DrawLine(p1, p2, new Color(hotCore, alpha), 1.5f, antialiased: true);
+            }
+
+            // 5. Clarão de impacto estelar marcante ao atingir os 4,5u (ou bater em parede/pilar)
+            if (ease > 0.55f)
+            {
+                float impactT = (ease - 0.55f) / 0.45f;
+                float starR = Mathf.Lerp(12f, crit ? 30f : 24f, impactT) * (1f - t * 0.25f);
+                DrawCircle(endPos, starR * 0.95f, new Color(neonOuter, alpha * 0.34f));
+                DrawImpactStar(endPos, starR, new Color(goldMid, alpha * 0.96f), new Color(hotCore, alpha));
+            }
+        }
+
+        void DrawCrescentWave(Vector2 center, float r, float angle, float halfArc, float maxThick, Color col)
+        {
+            const int segs = 14;
+            var poly = new Vector2[(segs + 1) * 2];
+            for (int i = 0; i <= segs; i++)
+            {
+                float frac = (float)i / segs;
+                float a = angle - halfArc + frac * halfArc * 2f;
+                float thick = maxThick * Mathf.Sin(frac * Mathf.Pi);
+                Vector2 n = Vector2.FromAngle(a);
+                poly[i] = center + n * (r + thick * 0.5f);
+                poly[(segs + 1) * 2 - 1 - i] = center + n * Mathf.Max(2f, r - thick * 0.5f);
+            }
+            DrawColoredPolygon(poly, col);
+        }
+
+        void DrawImpactStar(Vector2 c, float r, Color outer, Color inner)
+        {
+            float thin = r * 0.24f;
+            DrawColoredPolygon(new[]
+            {
+                c + new Vector2(0f, -r), c + new Vector2(thin, -thin),
+                c + new Vector2(r, 0f),  c + new Vector2(thin, thin),
+                c + new Vector2(0f, r),  c + new Vector2(-thin, thin),
+                c + new Vector2(-r, 0f), c + new Vector2(-thin, -thin),
+            }, outer);
+            DrawCircle(c, r * 0.24f, inner);
         }
     }
 }

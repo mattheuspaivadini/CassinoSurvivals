@@ -40,6 +40,14 @@ public partial class PlayerController : RigidBody2D
 		? Mathf.Clamp(1f - rollCooldownTimer / rollCooldownDuration, 0f, 1f)
 		: 1f;
 	public bool IsRollReady => rollTimer <= 0f && rollCooldownTimer <= 0f;
+	/// <summary>Drink da Casa (#115): +15% velocidade enquanto pisa na poça e por 1,0s ao sair (sem empilhar).</summary>
+	public bool HasHouseDrinkSpeedBuff => houseDrinkSpeedTimer > 0f;
+	public float HouseDrinkSpeedTimeLeft => Mathf.Max(0f, houseDrinkSpeedTimer);
+	/// <summary>Multiplicador de velocidade de movimento ativo (inclui Drink da Casa e Blefe Perfeito).</summary>
+	public float EffectiveMoveSpeedMultiplier =>
+		RunState.MoveSpeedMultiplier
+		+ (bluffSpeedTimer > 0f ? PassiveRules.PerfectBluffSpeedBonus : 0f)
+		+ (houseDrinkSpeedTimer > 0f ? WeaponEvolutionCatalog.HouseDrinkPlayerSpeedBonus : 0f);
 	/// <summary>Modo Sandbox (#23): imortalidade de teste, sempre false na campanha normal.</summary>
 	public bool DebugGodMode { get; set; }
 
@@ -57,13 +65,21 @@ public partial class PlayerController : RigidBody2D
 	float rollBufferTimer;
 	float bluffAuraPhase;
 	float bluffSpeedTimer;
+	float houseDrinkSpeedTimer;
 	uint defaultCollisionLayer;
 	uint defaultCollisionMask;
 	bool ghosting;
 	bool bluffImmuneThisRoll;
 	bool drewBluffAura;
+	bool drewHouseDrinkAura;
 	bool drewDashBar;
 	Vector2 rollDirection;
+
+	/// <summary>Drink da Casa (#115): renova o bônus não-empilhável de +15% velocidade (1,0s ao sair da poça).</summary>
+	public void RefreshHouseDrinkSpeedBuff(float duration = WeaponEvolutionCatalog.HouseDrinkPlayerSpeedLingerSeconds)
+	{
+		houseDrinkSpeedTimer = Mathf.Max(houseDrinkSpeedTimer, duration);
+	}
 
 	static readonly string[] Directions = { "down", "up", "left", "right" };
 
@@ -207,6 +223,7 @@ public partial class PlayerController : RigidBody2D
 	{
 		float dt = (float)delta;
 		if (bluffSpeedTimer > 0f) bluffSpeedTimer = Mathf.Max(0f, bluffSpeedTimer - dt);
+		if (houseDrinkSpeedTimer > 0f) houseDrinkSpeedTimer = Mathf.Max(0f, houseDrinkSpeedTimer - dt);
 		Vector2 input = Input.GetVector("move_left", "move_right", "move_up", "move_down");
 		bool canRoll = GameManager.Instance == null || GameManager.Instance.State == GameState.Playing;
 		bool rollPressed = canRoll && Input.IsActionJustPressed("roll");
@@ -254,7 +271,7 @@ public partial class PlayerController : RigidBody2D
 			return;
 		}
 
-		float speedMult = RunState.MoveSpeedMultiplier + (bluffSpeedTimer > 0f ? PassiveRules.PerfectBluffSpeedBonus : 0f);
+		float speedMult = EffectiveMoveSpeedMultiplier;
 		Vector2 moveDir = input.LengthSquared() > 0.01f ? ApplyCornerSlide(input) : Vector2.Zero;
 		LinearVelocity = moveDir * MoveSpeed * speedMult * Units.Px;
 		if (input.LengthSquared() > 0.01f)
@@ -333,17 +350,24 @@ public partial class PlayerController : RigidBody2D
 		if (flashTimer > 0f) flashTimer = Mathf.Max(0f, flashTimer - dt);
 
 		bool showBluffAura = IsBluffImmune || RunState.IsPerfectBluffReady;
+		bool showHouseDrinkAura = HasHouseDrinkSpeedBuff;
 		bool showDashBar = rollCooldownTimer > 0f;
 		bool needsRedraw = false;
-		if (showBluffAura)
+		if (showBluffAura || showHouseDrinkAura)
 		{
 			bluffAuraPhase += dt;
-			drewBluffAura = true;
+			if (showBluffAura) drewBluffAura = true;
+			if (showHouseDrinkAura) drewHouseDrinkAura = true;
 			needsRedraw = true;
 		}
-		else if (drewBluffAura)
+		if (!showBluffAura && drewBluffAura)
 		{
 			drewBluffAura = false;
+			needsRedraw = true;
+		}
+		if (!showHouseDrinkAura && drewHouseDrinkAura)
+		{
+			drewHouseDrinkAura = false;
 			needsRedraw = true;
 		}
 		if (showDashBar)
@@ -404,6 +428,19 @@ public partial class PlayerController : RigidBody2D
 				Color tint = (i & 1) == 0 ? GameFeel.Cyan : GameFeel.Gold;
 				DrawSparkle(new Vector2(x, y), Mathf.Lerp(3.2f, 4.8f, alpha), new Color(tint, alpha * 0.9f));
 			}
+		}
+
+		if (HasHouseDrinkSpeedBuff)
+		{
+			// Aura discreta verde-esmeralda + brilho dourado sob os pés indicando +15% velocidade do Drink da Casa.
+			float fade = Mathf.Clamp(houseDrinkSpeedTimer / 0.35f, 0.35f, 1f);
+			Vector2 feet = new Vector2(0f, 34f);
+			float r = 28f + 2.5f * Mathf.Sin(bluffAuraPhase * 8.5f);
+			DrawSetTransform(feet, 0f, new Vector2(1f, 0.42f));
+			DrawCircle(Vector2.Zero, r, new Color(0.16f, 0.92f, 0.62f, 0.18f * fade));
+			DrawArc(Vector2.Zero, r, 0f, Mathf.Tau, 28, new Color(0.38f, 1.00f, 0.76f, 0.78f * fade), 2.2f);
+			DrawArc(Vector2.Zero, r * 0.72f, 0f, Mathf.Tau, 24, new Color(1f, 0.86f, 0.34f, 0.56f * fade), 1.5f);
+			DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
 		}
 
 		// Mini-barra discreta de recarga do Dash sob os pés do jogador enquanto em cooldown (#59).

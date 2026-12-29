@@ -36,8 +36,10 @@ public static class RunState
     /// <summary>Recarga restante do Blefe Perfeito (0 = próximo dash imune a contato).</summary>
     public static float PerfectBluffCooldownLeft { get; private set; }
     public static bool IsPerfectBluffReady => Has(Passive.BlefePerfeito) && PerfectBluffCooldownLeft <= 0f;
-    /// <summary>Contador de inimigos comuns abatidos para Troco em Sangue (cura 5% a cada 20).</summary>
+    /// <summary>Contador de inimigos comuns abatidos para Troco em Sangue (cura 4% a cada 20).</summary>
     public static int BloodChangeKillCount { get; private set; }
+    /// <summary>Recarga restante (teto de 8s) do drop extra de bebida do Drink da Casa (#115).</summary>
+    public static float HouseDrinkDropCooldownLeft { get; private set; }
     /// <summary>Imortalidade (Loja Externa): verdadeiro após reviver 1x na partida atual.</summary>
     public static bool ReviveUsed { get; set; }
 
@@ -54,6 +56,7 @@ public static class RunState
         SavedSelectedWeapon = 0;
         PerfectBluffCooldownLeft = 0f;
         BloodChangeKillCount = 0;
+        HouseDrinkDropCooldownLeft = 0f;
         ReviveUsed = false;
         Changed?.Invoke();
     }
@@ -78,6 +81,7 @@ public static class RunState
             SavedSelectedWeapon = 0;
             PerfectBluffCooldownLeft = 0f;
             BloodChangeKillCount = 0;
+            HouseDrinkDropCooldownLeft = 0f;
             ReviveUsed = false;
             Changed?.Invoke();
             return;
@@ -108,6 +112,7 @@ public static class RunState
         SavedSelectedWeapon = data.SelectedWeapon;
         PerfectBluffCooldownLeft = Math.Max(0f, data.PerfectBluffCooldownLeft);
         BloodChangeKillCount = Math.Max(0, data.BloodChangeKillCount);
+        HouseDrinkDropCooldownLeft = 0f;
         ReviveUsed = data.ReviveUsed;
         Changed?.Invoke();
     }
@@ -215,6 +220,21 @@ public static class RunState
         }
         if (PerfectBluffCooldownLeft > 0f)
             PerfectBluffCooldownLeft = Math.Max(0f, PerfectBluffCooldownLeft - dt);
+        if (HouseDrinkDropCooldownLeft > 0f)
+            HouseDrinkDropCooldownLeft = Math.Max(0f, HouseDrinkDropCooldownLeft - dt);
+    }
+
+    /// <summary>
+    /// Drink da Casa (#115): +5% de chance de dropar bebida extra em abates dentro da poça,
+    /// respeitando teto rígido de 1 drop extra a cada 8,0s (nunca em Bosses).
+    /// </summary>
+    public static bool TryRollHouseDrinkBonusDrop(bool isBoss, Random rng = null, float? fixedRoll = null)
+    {
+        if (isBoss || HouseDrinkDropCooldownLeft > 0f) return false;
+        float roll = fixedRoll ?? (float)(rng ?? Rng).NextDouble();
+        if (roll >= WeaponEvolutionCatalog.HouseDrinkBonusDropChance) return false;
+        HouseDrinkDropCooldownLeft = WeaponEvolutionCatalog.HouseDrinkBonusDropCooldownSeconds;
+        return true;
     }
 
     // ---------- Melhorias (Caça-níquel de Melhorias) ----------
@@ -286,15 +306,20 @@ public static class RunState
         return true;
     }
 
-    /// <summary>Troco em Sangue: 3% por Dourado e 5% a cada 20 inimigos comuns abatidos.</summary>
-    public static float RegisterKillForBloodChange(bool isGolden)
+    /// <summary>Troco em Sangue: 4% por Dourado e 4% a cada 20 inimigos comuns abatidos (killWeight=2 no Bastão de Choque).</summary>
+    public static float RegisterKillForBloodChange(bool isGolden, int killWeight = 1)
     {
         if (!Has(Passive.TrocoEmSangue)) return 0f;
-        if (isGolden) return PassiveRules.BloodChangeGoldenHeal;
-        BloodChangeKillCount++;
-        if (BloodChangeKillCount < PassiveRules.BloodChangeCommonKills) return 0f;
-        BloodChangeKillCount -= PassiveRules.BloodChangeCommonKills;
-        return PassiveRules.BloodChangeCommonHeal;
+        int weight = Math.Max(1, killWeight);
+        if (isGolden) return PassiveRules.BloodChangeGoldenHeal * weight;
+        BloodChangeKillCount += weight;
+        float totalHeal = 0f;
+        while (BloodChangeKillCount >= PassiveRules.BloodChangeCommonKills)
+        {
+            BloodChangeKillCount -= PassiveRules.BloodChangeCommonKills;
+            totalHeal += PassiveRules.BloodChangeCommonHeal;
+        }
+        return totalHeal;
     }
 
     /// <summary>Sangue Frio: até +30% de cadência e +25% de movimento conforme o HP do jogador cai.</summary>
