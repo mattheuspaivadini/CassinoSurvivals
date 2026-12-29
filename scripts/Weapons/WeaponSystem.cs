@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 
@@ -23,8 +24,6 @@ public partial class WeaponSystem : Node
         "res://resources/weapons/BombaDePavio.tres",
         "res://resources/weapons/FichaMina.tres",
         "res://resources/weapons/CoquetelMolotov.tres",
-        "res://resources/weapons/Boomerang.tres",
-        "res://resources/weapons/MeleeArc.tres",
     };
 
     const string ProjectileSheetPath = "res://assets/GunsAssetPack/Gun_Sprite_Sheet/gun_sprite_sheet.png";
@@ -50,6 +49,8 @@ public partial class WeaponSystem : Node
     [Signal] public delegate void WeaponsChangedEventHandler();
     /// <summary>Emitido somente após um disparo validado (munição consumida e projéteis criados).</summary>
     [Signal] public delegate void WeaponFiredEventHandler();
+    /// <summary>Emitido quando uma arma evolui (fromSandbox=true impede gravação em Almanaque/Conquistas reais).</summary>
+    public event Action<WeaponInstance, WeaponEvolutionId, bool> WeaponEvolved;
 
     public int Selected { get; private set; }
 
@@ -93,24 +94,166 @@ public partial class WeaponSystem : Node
             firePlayers.Add(player);
         }
 
+        RunState.Changed += OnRunStateChanged;
+
         if (RunState.SavedWeapons.Count > 0)
         {
             for (int i = 0; i < RunState.SavedWeapons.Count; i++)
             {
                 var (path, level) = RunState.SavedWeapons[i];
+                var savedEvolution = RunState.SavedWeaponEvolutionAt(i);
                 var data = GD.Load<WeaponData>(path);
-                if (data != null) AddOrUpgrade(data, level);
+                if (data != null) AddOrUpgrade(data, level, savedEvolution, notifyEvolutionFeedback: false);
             }
             if (Weapons.Count > 0)
             {
                 Selected = Mathf.Clamp(RunState.SavedSelectedWeapon, 0, Weapons.Count - 1);
+                CheckAutoEvolutions(notifyFeedback: false);
                 EmitSignal(SignalName.WeaponsChanged);
                 return;
             }
         }
 
         if (StartingWeapons == null) return;
-        foreach (var w in StartingWeapons) AddOrUpgrade(w, 1);
+        foreach (var w in StartingWeapons) AddOrUpgrade(w, 1, notifyEvolutionFeedback: false);
+    }
+
+    public override void _ExitTree()
+    {
+        RunState.Changed -= OnRunStateChanged;
+    }
+
+    void OnRunStateChanged()
+    {
+        if (!IsInstanceValid(this)) return;
+        CheckAutoEvolutions(notifyFeedback: true);
+    }
+
+    static bool IsIsolatedSandboxOrTutorial() =>
+        GameManager.Instance != null && (GameManager.Instance.EnemySandboxActive || GameManager.Instance.TutorialActive);
+
+    /// <summary>
+    /// Verifica todas as armas equipadas e ativa automaticamente a evolução quando Nv 5+ e passiva
+    /// correspondente estiverem ativos. Remover passivas posteriormente nunca desfaz evoluções já obtidas.
+    /// </summary>
+    public int CheckAutoEvolutions(bool notifyFeedback = true)
+    {
+        int evolvedCount = 0;
+        bool isolated = IsIsolatedSandboxOrTutorial();
+        for (int i = 0; i < Weapons.Count; i++)
+        {
+            var w = Weapons[i];
+            if (!w.TryAutoEvolve(RunState.Has)) continue;
+            evolvedCount++;
+            WeaponEvolved?.Invoke(w, w.Evolution, isolated);
+            if (notifyFeedback) ShowEvolutionFeedback(w);
+        }
+        if (evolvedCount > 0) EmitSignal(SignalName.WeaponsChanged);
+        return evolvedCount;
+    }
+
+    void ShowEvolutionFeedback(WeaponInstance w)
+    {
+        if (!IsInsideTree() || w == null || !w.IsEvolved) return;
+        Color accent = w.IsGolden ? WeaponEvolutionCatalog.DiamondGoldColor : WeaponEvolutionCatalog.DiamondBright;
+        var prestige = w.IsGolden ? WeaponPrestigeTier.DiamondGold : WeaponPrestigeTier.Diamond;
+        AudioManager.Instance?.PlayJackpot();
+        string prefix = w.IsGolden ? "★◆ EVOLUÇÃO!" : "◆ EVOLUÇÃO!";
+        HUD.Instance?.ShowBanner($"{prefix} {w.Data.WeaponName} → {w.DisplayName}!", accent, 3.2f, prestige);
+        if (GetParent() is Node2D owner && IsInstanceValid(owner))
+        {
+            GameFeel.PulseRing(this, owner.GlobalPosition, 1.8f * Units.Px, WeaponEvolutionCatalog.DiamondColor, 0.30f);
+            GameFeel.WorldBurst(this, owner.GlobalPosition, WeaponEvolutionCatalog.DiamondColor, 24, 300f);
+            if (w.IsGolden)
+                GameFeel.WorldBurst(this, owner.GlobalPosition, WeaponEvolutionCatalog.DiamondGoldColor, 18, 280f);
+        }
+    }
+
+    /// <summary>
+    /// Modo Sandbox: ajusta o nível de qualquer arma equipada (incluindo diminuir em -1).
+    /// Se cair abaixo de Nv 5, remove a evolução para permitir testar novamente a transição Nv 4 → Nv 5.
+    /// </summary>
+    public bool SandboxAdjustWeaponLevel(WeaponData data, int delta, out int newLevel)
+    {
+        newLevel = 0;
+        if (data == null || delta == 0) return false;
+        int idx = -1;
+        for (int i = 0; i < Weapons.Count; i++)
+            if (Weapons[i].Data == data) { idx = i; break; }
+        if (idx < 0) return false;
+
+        var current = Weapons[idx];
+        int target = Mathf.Clamp(current.Level + delta, 1, WeaponInstance.MaxLevel);
+        newLevel = target;
+        if (target == current.Level) return false;
+
+        if (delta > 0)
+        {
+            current.AddLevels(target - current.Level);
+            CheckAutoEvolutions(notifyFeedback: true);
+        }
+        else
+        {
+            var keepEvo = target >= WeaponEvolutionCatalog.MinEvolutionLevel ? current.Evolution : WeaponEvolutionId.None;
+            Weapons[idx] = new WeaponInstance(current.Data, target, current.SlotIndex, keepEvo);
+        }
+        EmitSignal(SignalName.WeaponsChanged);
+        return true;
+    }
+
+    /// <summary>
+    /// Modo Sandbox: evolui em 1 clique a arma atualmente na mão (garantindo Nv 5+) sem gravar em saves reais.
+    /// </summary>
+    public bool SandboxEvolveSelected(out WeaponEvolutionSpec spec)
+    {
+        spec = default;
+        if (Weapons.Count == 0) return false;
+        int idx = Mathf.Clamp(Selected, 0, Weapons.Count - 1);
+        return SandboxEvolveWeapon(Weapons[idx].Data, out spec);
+    }
+
+    /// <summary>
+    /// Modo Sandbox: evolui em 1 clique qualquer arma do catálogo (mesmo fora da mão/outro slot/não equipada),
+    /// garantindo Nv 5+ e sem gravar em CodexProgress, MetaProgress ou RunCheckpoint.
+    /// </summary>
+    public bool SandboxEvolveWeapon(WeaponData data, out WeaponEvolutionSpec spec)
+    {
+        spec = default;
+        if (data == null || !WeaponEvolutionCatalog.TryGetRecipe(data, out spec)) return false;
+
+        var owned = Find(data);
+        if (owned != null)
+        {
+            if (owned.Level < WeaponEvolutionCatalog.MinEvolutionLevel)
+                owned.AddLevels(WeaponEvolutionCatalog.MinEvolutionLevel - owned.Level);
+            bool newlyEvolved = owned.ForceEvolve(spec.Id);
+            if (newlyEvolved)
+            {
+                WeaponEvolved?.Invoke(owned, spec.Id, true);
+                ShowEvolutionFeedback(owned);
+            }
+            EmitSignal(SignalName.WeaponsChanged);
+            return true;
+        }
+
+        WeaponInstance created;
+        if (!sandboxMode && Weapons.Count >= MaxSlots)
+        {
+            int idx = Mathf.Clamp(Selected, 0, Weapons.Count - 1);
+            created = new WeaponInstance(data, WeaponEvolutionCatalog.MinEvolutionLevel, idx, spec.Id);
+            Weapons[idx] = created;
+            Selected = idx;
+        }
+        else
+        {
+            created = new WeaponInstance(data, WeaponEvolutionCatalog.MinEvolutionLevel, Weapons.Count, spec.Id);
+            Weapons.Add(created);
+        }
+
+        WeaponEvolved?.Invoke(created, spec.Id, true);
+        ShowEvolutionFeedback(created);
+        EmitSignal(SignalName.WeaponsChanged);
+        return true;
     }
 
     public WeaponInstance Find(WeaponData data)
@@ -128,22 +271,25 @@ public partial class WeaponSystem : Node
     /// Se já tem a arma: +levels (até Nv 10). Se há slot livre (ou sandbox): adiciona no próximo slot.
     /// Se os 2 slots estão cheios com outra arma: retorna false para a UI abrir substituição.
     /// </summary>
-    public bool AddOrUpgrade(WeaponData data, int levels)
+    public bool AddOrUpgrade(WeaponData data, int levels, WeaponEvolutionId restoredEvolution = WeaponEvolutionId.None, bool notifyEvolutionFeedback = true)
     {
         if (data == null) return false;
         var w = Find(data);
         if (w != null)
         {
             w.AddLevels(levels);
+            if (restoredEvolution != WeaponEvolutionId.None) w.ForceEvolve(restoredEvolution);
             CodexProgress.RecordWeapon(data);
+            CheckAutoEvolutions(notifyEvolutionFeedback);
             EmitSignal(SignalName.WeaponsChanged);
             return true;
         }
 
         if (!sandboxMode && Weapons.Count >= MaxSlots) return false;
 
-        Weapons.Add(new WeaponInstance(data, levels, Weapons.Count));
+        Weapons.Add(new WeaponInstance(data, levels, Weapons.Count, restoredEvolution));
         CodexProgress.RecordWeapon(data);
+        CheckAutoEvolutions(notifyEvolutionFeedback);
         EmitSignal(SignalName.WeaponsChanged);
         return true;
     }
@@ -168,15 +314,16 @@ public partial class WeaponSystem : Node
     }
 
     /// <summary>Substitui o slot escolhido (0 ou 1) pela nova arma, aplicando herança de 70% ou piso do Ato (o maior).</summary>
-    public bool ReplaceSlot(int slotIndex, WeaponData data, int rolledLevels, bool inheritLevel = true, int stage = 1)
+    public bool ReplaceSlot(int slotIndex, WeaponData data, int rolledLevels, bool inheritLevel = true, int stage = 1, WeaponEvolutionId preserveEvolution = WeaponEvolutionId.None)
     {
         if (data == null || slotIndex < 0 || slotIndex >= Weapons.Count) return false;
         int finalLevel = inheritLevel
             ? InheritedSwapLevel(Weapons[slotIndex].Level, rolledLevels, stage)
             : Mathf.Clamp(rolledLevels, 1, WeaponInstance.MaxLevel);
-        Weapons[slotIndex] = new WeaponInstance(data, finalLevel, slotIndex);
+        Weapons[slotIndex] = new WeaponInstance(data, finalLevel, slotIndex, preserveEvolution);
         Selected = slotIndex;
         CodexProgress.RecordWeapon(data);
+        CheckAutoEvolutions(notifyFeedback: true);
         EmitSignal(SignalName.WeaponsChanged);
         return true;
     }
@@ -451,17 +598,6 @@ public partial class WeaponSystem : Node
             FireMine(w);
             return;
         }
-        // #111: retorno e melee (Boomerang, MeleeArc)
-        if (d.Behavior == WeaponData.WeaponBehavior.Boomerang)
-        {
-            FireBoomerang(w);
-            return;
-        }
-        if (d.Behavior == WeaponData.WeaponBehavior.MeleeArc)
-        {
-            FireMeleeArc(w);
-            return;
-        }
 
         if (ProjectileScene == null) return;
         var player = (Node2D)GetParent();
@@ -481,34 +617,94 @@ public partial class WeaponSystem : Node
         if (baseDir.LengthSquared() < 0.0001f) baseDir = Vector2.Right;
         baseDir = baseDir.Normalized();
 
-        int n = Mathf.Max(1, d.ProjectilesPerShot);
-        // Calibre Pesado (+1 perfuração) e 777 Crítico (20% chance de 2x dano).
-        int pierce = d.PierceCount + PassiveRules.ExtraPierce(RunState.Has(Passive.CalibrePesado));
-        float critChance = (RunState.Has(Passive.Critico777) ? PassiveRules.CritChance : 0f) + RunState.DrinkCritChance;
+        WeaponEvolutionId evo = w.Evolution;
+        bool hasCritSource = RunState.Has(Passive.Critico777) || evo == WeaponEvolutionId.TamborDaFortuna;
+        float critChance = (hasCritSource ? PassiveRules.CritChance : 0f) + RunState.DrinkCritChance;
+        float extraBonus = RunState.WeaponDamageBonus(w.SlotIndex) + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
+
+        // 8. Mira Laser: feixe instantâneo hitscan atravessando inimigos até o primeiro sólido (-15%/alvo, piso 40%).
+        if (evo == WeaponEvolutionId.MiraLaser)
+        {
+            FireMiraLaser(w, player.GlobalPosition, muzzleBlocked ? player.GlobalPosition : muzzle, baseDir, critChance, extraBonus);
+            PlayFireSound(d);
+            return;
+        }
+
+        if (ProjectileScene == null) return;
+
+        bool isTwinPistols = evo == WeaponEvolutionId.PistolasGemeas;
+        bool isHeavyAk = evo == WeaponEvolutionId.TiroPesado;
+        int n = isTwinPistols ? WeaponEvolutionCatalog.TwinPistolsProjectileCount : Mathf.Max(1, d.ProjectilesPerShot);
+        int nativePierce = d.PierceCount + (isHeavyAk ? WeaponEvolutionCatalog.HeavyAkExtraNativePierce : 0);
+        int pierce = nativePierce + PassiveRules.ExtraPierce(RunState.Has(Passive.CalibrePesado));
+        float damageScale = isTwinPistols ? WeaponEvolutionCatalog.TwinPistolsDamageMultiplier : 1f;
+        float projScale = isHeavyAk ? d.ProjectileScale * WeaponEvolutionCatalog.HeavyAkProjectileScaleMultiplier : d.ProjectileScale;
+        int ricochets = evo == WeaponEvolutionId.TamborDaFortuna ? WeaponEvolutionCatalog.FortuneDrumMaxRicochetsPerBullet : 0;
+        Vector2 perp = baseDir.Orthogonal();
 
         for (int i = 0; i < n; i++)
         {
             bool isCrit = critChance > 0f && RunState.Rng.NextDouble() < critChance;
             // Fórmula aditiva (PDF, seção 4): DanoBase × (1 + BônusNível + Arsenal + MelhoriasDano + BebidaDano + SaqueRápido) × Crítico.
-            float extraBonus = RunState.WeaponDamageBonus(w.SlotIndex) + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
-            float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f);
+            float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f) * damageScale;
 
-            // Leque uniforme para múltiplos projéteis; dispersão leve quando arma de tiro único tem SpreadAngle > 0.
             float offset;
-            if (n > 1)
+            if (isTwinPistols)
+                offset = 0f;
+            else if (n > 1)
                 offset = Mathf.DegToRad(d.SpreadAngle) * ((float)i / (n - 1) - 0.5f);
             else if (d.SpreadAngle > 0f)
                 offset = Mathf.DegToRad((float)GD.RandRange(-d.SpreadAngle * 0.5, d.SpreadAngle * 0.5));
             else
                 offset = 0f;
 
+            Vector2 spawnPos = muzzle;
+            bool spawnBlocked = muzzleBlocked;
+            if (isTwinPistols)
+            {
+                float side = i == 0 ? -WeaponEvolutionCatalog.TwinPistolsLateralOffsetPx : WeaponEvolutionCatalog.TwinPistolsLateralOffsetPx;
+                Vector2 candidate = muzzle + perp * side;
+                if (Arena.Instance != null && Projectile.TrySweepSolid(Arena.Instance, player.GlobalPosition, candidate, out Vector2 safePos))
+                {
+                    spawnPos = safePos;
+                    spawnBlocked = true;
+                }
+                else
+                {
+                    spawnPos = candidate;
+                }
+            }
+
             var v = baseDir.Rotated(offset) * d.ProjectileSpeed; // ProjectileSpeed já é px/s
             var p = ProjectileScene.Instantiate<Projectile>();
             GetTree().CurrentScene.AddChild(p);
             // Passa player.GlobalPosition como origem da varredura inicial para acertar inimigos colados ao jogador (queima-roupa)
             // sem atravessar obstáculos sólidos entre o jogador e a ponta do cano.
-            p.Launch(muzzle, v, damage, d.ProjectileLifetime, GetProjectileTexture(d), d.ProjectileScale, pierce, isCrit, sweepOrigin: player.GlobalPosition, blockedBySolid: muzzleBlocked, nativePierce: d.PierceCount);
+            p.Launch(
+                spawnPos,
+                v,
+                damage,
+                d.ProjectileLifetime,
+                GetProjectileTexture(d),
+                projScale,
+                pierce,
+                isCrit,
+                sweepOrigin: player.GlobalPosition,
+                blockedBySolid: spawnBlocked,
+                nativePierce: nativePierce,
+                evolution: evo,
+                weaponInstance: w,
+                ricochets: ricochets,
+                projectileScene: ricochets > 0 ? ProjectileScene : null);
         }
+
+        // 3. Cano Duplo: 1 única onda explosiva frontal em cone (4,5u, 35% do dano total do disparo).
+        if (evo == WeaponEvolutionId.CanoDuplo)
+        {
+            float totalShotBaseDamage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, 1f) * n;
+            FireRoyalFlushWave(player.GlobalPosition, muzzleBlocked ? player.GlobalPosition : muzzle, baseDir, totalShotBaseDamage);
+        }
+
         PlayFireSound(d);
     }
 
@@ -539,15 +735,17 @@ public partial class WeaponSystem : Node
             target = muzzle + baseDir * d.Range * Units.Px;
         }
 
-        // Parábola: position(t) = start + v*t + 0.5*g*t², g para baixo (Y+).
-        // Para chegar em target no tempo t: v = (target - start - 0.5*g*t²) / t
-        const float Gravity = 900f; // px/s²
-        float flightTime = 0.75f;
-        Vector2 g = new Vector2(0f, Gravity);
-        Vector2 displacement = target - muzzle;
-        Vector2 velocity = (displacement - 0.5f * g * flightTime * flightTime) / flightTime;
+        // Arremesso em linha reta (~11 u/s) na direção da mira (Spec, Seção 4).
+        // A hitbox lógica segue o projétil; arco/sombra, se usados, são apenas offset visual.
+        const float LobSpeedUnits = 11f; // u/s
+        float flightTime = d.Range / LobSpeedUnits;
+        Vector2 velocity = baseDir * LobSpeedUnits * Units.Px; // px/s
 
-        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, 0f);
+        // Bônus de dano, 777 Crítico e passivas: mesmo cálculo do disparo balístico.
+        float critChance = (RunState.Has(Passive.Critico777) ? PassiveRules.CritChance : 0f) + RunState.DrinkCritChance;
+        bool isCrit = critChance > 0f && RunState.Rng.NextDouble() < critChance;
+        float extraBonus = RunState.WeaponDamageBonus(w.SlotIndex) + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
+        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f);
 
         var lob = new LobProjectile();
         GetTree().CurrentScene.AddChild(lob);
@@ -578,7 +776,11 @@ public partial class WeaponSystem : Node
         if (arena != null && Projectile.TrySweepSolid(arena, muzzle, end, out Vector2 freePoint))
             landPos = freePoint;
 
-        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, 0f);
+        // Bônus de dano, 777 Crítico e passivas: mesmo cálculo do disparo balístico.
+        float critChance = (RunState.Has(Passive.Critico777) ? PassiveRules.CritChance : 0f) + RunState.DrinkCritChance;
+        bool isMineCrit = critChance > 0f && RunState.Rng.NextDouble() < critChance;
+        float extraMineBonus = RunState.WeaponDamageBonus(w.SlotIndex) + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
+        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraMineBonus, isMineCrit ? PassiveRules.CritMultiplier : 1f);
         var mine = new Mine();
         GetTree().CurrentScene.AddChild(mine);
         mine.Setup(landPos, damage, d.BlastRadius, d.MineTriggerRadius, d.MineSlowDuration);
@@ -588,150 +790,115 @@ public partial class WeaponSystem : Node
 
     #endregion
 
-    #region #111 — Bolsa VIP (Boomerang) e Cassetete Tático (MeleeArc)
-
-    /// <summary>Bolsa em voo desta arma (1 por vez; null quando livre).</summary>
-    Projectile activeBoomerang;
-    /// <summary>Cooldown interno do corta-projéteis do Cassetete Tático (0.45s).</summary>
-    float projectileCutCooldown;
-
-    /// <summary>
-    /// #111 — Bolsa VIP (Boomerang): 22 de ida + 22 de volta, alcance 9.5u, inverte imediatamente ao tocar
-    /// obstáculo sólido, 1 bolsa em voo por vez (timeout seguro 1.6s). Balas no Pente converte em +10% vel/alcance.
-    /// </summary>
-    void FireBoomerang(WeaponInstance w)
+    void FireRoyalFlushWave(Vector2 origin, Vector2 visualOrigin, Vector2 baseDir, float totalShotDamage)
     {
-        // Trava de 1 bolsa em voo por vez.
-        if (activeBoomerang != null && IsInstanceValid(activeBoomerang))
-        {
-            activeBoomerang.StartBoomerangReturn(); // já em voo: antecipa a volta
-            return;
-        }
-        activeBoomerang = null;
-        if (ProjectileScene == null) return;
+        float rangePx = WeaponEvolutionCatalog.RoyalFlushWaveRangeUnits * Units.Px;
+        float halfAngleRad = Mathf.DegToRad(WeaponEvolutionCatalog.RoyalFlushWaveHalfAngleDeg);
+        float waveDamage = totalShotDamage * WeaponEvolutionCatalog.RoyalFlushWaveDamageFraction;
 
-        var d = w.Data;
-        var player = (Node2D)GetParent();
-        var orbiting = GetOrbitingWeapon();
-
-        Vector2 muzzle = orbiting != null ? orbiting.GetMuzzleGlobalPosition(out bool _) : player.GlobalPosition;
-        Vector2 baseDir = orbiting != null ? orbiting.GetAimDirection() : player.GetGlobalMousePosition() - player.GlobalPosition;
-        if (baseDir.LengthSquared() < 0.0001f) baseDir = Vector2.Right;
-        baseDir = baseDir.Normalized();
-
-        // Balas no Pente (melhoria do Caça-níquel de Melhorias) converte em +10% vel/alcance por bala extra.
-        float magBonus = Mathf.Max(0f, w.MagazineSize - d.BaseMagazine) * d.BoomerangBonusPerMagazine;
-        float speed = d.ProjectileSpeed * (1f + magBonus);
-        float rangePx = d.Range * Units.Px * (1f + magBonus);
-
-        bool isCrit = RunState.Has(Passive.Critico777) && RunState.Rng.NextDouble() < PassiveRules.CritChance;
-        float extraBonus = RunState.WeaponDamageBonus(w.SlotIndex) + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
-        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f);
-        int pierce = d.PierceCount + PassiveRules.ExtraPierce(RunState.Has(Passive.CalibrePesado));
-
-        var p = ProjectileScene.Instantiate<Projectile>();
-        GetTree().CurrentScene.AddChild(p);
-        p.LaunchBoomerang(muzzle, baseDir * speed, damage, d.ProjectileLifetime, GetProjectileTexture(d),
-            d.ProjectileScale, rangePx, pierce, isCrit, player, sweepOrigin: player.GlobalPosition);
-        activeBoomerang = p;
-
-        PlayFireSound(d);
-    }
-
-    /// <summary>
-    /// #111 — Cassetete Tático (MeleeArc): dano 29, cone frontal 115°→151° (+4°/nv), alcance 3.1u→3.82u (+0.08u/nv),
-    /// checagem ShotClear (não atravessa sólidos), empurrão firme e corta-projéteis no arco (cooldown 0.45s).
-    /// O Fôlego (4 golpes + pausa 1.25s) é gerido pelo pente/recarga da arma.
-    /// </summary>
-    void FireMeleeArc(WeaponInstance w)
-    {
-        var d = w.Data;
-        var player = (Node2D)GetParent();
-        var orbiting = GetOrbitingWeapon();
-
-        Vector2 origin = player.GlobalPosition;
-        Vector2 baseDir = orbiting != null ? orbiting.GetAimDirection() : player.GetGlobalMousePosition() - origin;
-        if (baseDir.LengthSquared() < 0.0001f) baseDir = Vector2.Right;
-        baseDir = baseDir.Normalized();
-
-        float rangePx = d.MeleeRangeAt(w.Level) * Units.Px;
-        float halfAngle = Mathf.DegToRad(d.ArcAngleAt(w.Level)) * 0.5f;
-
-        bool isCrit = RunState.Has(Passive.Critico777) && RunState.Rng.NextDouble() < PassiveRules.CritChance;
-        float extraBonus = RunState.WeaponDamageBonus(w.SlotIndex) + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
-        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f);
+        EvolutionFx.SpawnRoyalFlushWave(this, visualOrigin, baseDir, rangePx, halfAngleRad);
 
         var spawner = EnemySpawner.Instance;
+        if (spawner == null) return;
         var arena = Arena.Instance;
-        if (spawner != null)
+
+        var victims = new List<Enemy>(12);
+        foreach (var enemy in spawner.Active)
         {
-            for (int i = 0; i < spawner.GetChildCount(); i++)
+            if (enemy == null || !IsInstanceValid(enemy) || enemy.IsDead) continue;
+            Vector2 delta = enemy.GlobalPosition - origin;
+            float dist = delta.Length();
+            if (dist > rangePx + enemy.Radius) continue;
+
+            if (dist > enemy.Radius)
             {
-                if (spawner.GetChild(i) is not Enemy enemy || enemy.ActiveIndex < 0 || enemy.IsDead) continue;
-
-                Vector2 toEnemy = enemy.GlobalPosition - origin;
-                if (toEnemy.LengthSquared() > rangePx * rangePx) continue;
-
-                // Cone frontal: ângulo entre a mira e o inimigo dentro da metade do arco.
-                float angle = Mathf.Abs(baseDir.AngleTo(toEnemy));
-                if (angle > halfAngle) continue;
-
-                // ShotClear (Colisão Única): golpe não atravessa sólidos.
-                if (arena != null && !arena.ShotClear(origin, enemy.GlobalPosition)) continue;
-
-                float applied = enemy.TakeDamage(damage, isCrit: isCrit);
-                if (applied > 0f)
-                {
-                    if (isCrit)
-                    {
-                        GameFeel.CritBurst(this, enemy.GlobalPosition);
-                        GameFeel.Shake(4f, 0.1f);
-                    }
-                    // Empurrão firme (respeita Paus/Bosses via ApplyKnockback).
-                    enemy.ApplyKnockback(toEnemy.Normalized(), d.MeleePushSpeedPx, ignoreMass: true);
-                    if (IsInstanceValid(enemy) && !enemy.IsDead)
-                    {
-                        if (RunState.Has(Passive.GeloNoCopo)) enemy.ApplySlow();
-                        if (RunState.Has(Passive.MaoQuente)) enemy.ApplyBurn(applied);
-                    }
-                }
+                float forward = delta.Dot(baseDir);
+                float angle = Mathf.Acos(Mathf.Clamp(forward / dist, -1f, 1f));
+                float angularTol = Mathf.Asin(Mathf.Clamp(enemy.Radius / dist, 0f, 1f));
+                if (angle > halfAngleRad + angularTol) continue;
             }
+
+            if (arena != null && !arena.ShotClear(origin, enemy.GlobalPosition)) continue;
+            victims.Add(enemy);
         }
 
-        // Corta-projéteis: destrói projéteis inimigos dentro do arco com cooldown interno.
-        if (projectileCutCooldown <= 0f)
+        for (int i = 0; i < victims.Count; i++)
         {
-            bool cutAny = false;
-            foreach (Node child in GetTree().CurrentScene.GetChildren())
-            {
-                if (child is not EnemyProjectile ep || !IsInstanceValid(ep)) continue;
-                Vector2 toProj = ep.GlobalPosition - origin;
-                if (toProj.LengthSquared() > rangePx * rangePx) continue;
-                if (Mathf.Abs(baseDir.AngleTo(toProj)) > halfAngle) continue;
-                ep.QueueFree();
-                cutAny = true;
-            }
-            if (cutAny) projectileCutCooldown = d.ProjectileCutCooldown;
+            var enemy = victims[i];
+            if (!IsInstanceValid(enemy) || enemy.IsDead) continue;
+            float applied = enemy.TakeDamage(waveDamage, isCrit: false);
+            if (applied <= 0f || !IsInstanceValid(enemy) || enemy.IsDead) continue;
+            if (RunState.Has(Passive.GeloNoCopo)) enemy.ApplySlow();
+            if (RunState.Has(Passive.MaoQuente)) enemy.ApplyBurn(applied);
+            if (RunState.Has(Passive.AllIn)) enemy.ApplyAllInKnockback(baseDir);
+        }
+    }
+
+    /// <summary>Alcance máximo do feixe da Mira Laser: cobre toda a diagonal da arena para sempre ir até o 1º sólido.</summary>
+    public static float ComputeMiraLaserMaxRangePx(WeaponData d, Arena arena)
+    {
+        float weaponSpan = d != null
+            ? Mathf.Max(d.Range * Units.Px, d.ProjectileSpeed * d.ProjectileLifetime)
+            : 40f * Units.Px;
+        float arenaDiag = arena != null ? arena.Bounds.Size.Length() + 4f * Units.Px : 45f * Units.Px;
+        return Mathf.Max(weaponSpan, arenaDiag);
+    }
+
+    void FireMiraLaser(WeaponInstance w, Vector2 origin, Vector2 visualOrigin, Vector2 baseDir, float critChance, float extraBonus)
+    {
+        var d = w.Data;
+        bool isCrit = critChance > 0f && RunState.Rng.NextDouble() < critChance;
+        float baseShotDamage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f);
+
+        var arena = Arena.Instance;
+        float maxRangePx = ComputeMiraLaserMaxRangePx(d, arena);
+        Vector2 maxEnd = origin + baseDir * maxRangePx;
+        Projectile.TrySweepSolid(arena, origin, maxEnd, out Vector2 beamEnd);
+
+        EvolutionFx.SpawnLaserBeam(this, visualOrigin, beamEnd, isCrit);
+        GameFeel.Shake(isCrit ? 6f : 3.5f, 0.12f);
+
+        var spawner = EnemySpawner.Instance;
+        if (spawner == null) return;
+
+        var hits = new List<(Enemy Enemy, float DistSq)>(16);
+        foreach (var enemy in spawner.Active)
+        {
+            if (enemy == null || !IsInstanceValid(enemy) || enemy.ActiveIndex < 0 || enemy.IsDead) continue;
+            Vector2 closest = Geometry2D.GetClosestPointToSegment(enemy.GlobalPosition, origin, beamEnd);
+            float reach = WeaponEvolutionCatalog.MiraLaserBeamHalfWidthPx + enemy.Radius;
+            if ((enemy.GlobalPosition - closest).LengthSquared() > reach * reach) continue;
+            if (arena != null && arena.IsSolid(closest)) continue;
+            hits.Add((enemy, (closest - origin).LengthSquared()));
         }
 
-        PlayFireSound(d);
-    }
+        if (hits.Count > 1) hits.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));
 
-    public override void _PhysicsProcess(double delta)
-    {
-        // Resfria o corta-projéteis e limpa a referência da bolsa quando ela é liberada.
-        if (projectileCutCooldown > 0f) projectileCutCooldown = Mathf.Max(0f, projectileCutCooldown - (float)delta);
-        if (activeBoomerang != null && !IsInstanceValid(activeBoomerang)) activeBoomerang = null;
-    }
+        int hitOrder = 0;
+        for (int i = 0; i < hits.Count; i++)
+        {
+            var enemy = hits[i].Enemy;
+            if (!IsInstanceValid(enemy) || enemy.IsDead) continue;
 
-    /// <summary>#111: Fôlego atual do Cassetete Tático para o HUD (golpes restantes / total).</summary>
-    public (int current, int max) GetStamina(WeaponInstance w)
-    {
-        if (w == null || w.Data.Behavior != WeaponData.WeaponBehavior.MeleeArc) return (0, 0);
-        return (w.Ammo, w.MagazineSize);
-    }
+            float dmg = baseShotDamage * WeaponEvolutionCatalog.MiraLaserDamageMultiplier(hitOrder++);
+            Vector2 hitPos = enemy.GlobalPosition;
+            float applied = enemy.TakeDamage(dmg, isCrit: isCrit, forceFlash: true);
+            if (applied <= 0f) continue;
 
-    #endregion
+            GameFeel.WorldBurst(this, hitPos, new Color(1f, 0.24f, 0.22f), 8, 185f);
+            if (isCrit)
+            {
+                GameFeel.CritBurst(this, hitPos);
+                Projectile.SpawnCritPopup(this, hitPos);
+            }
+            if (IsInstanceValid(enemy) && !enemy.IsDead)
+            {
+                if (RunState.Has(Passive.GeloNoCopo)) enemy.ApplySlow();
+                if (RunState.Has(Passive.MaoQuente)) enemy.ApplyBurn(applied);
+                if (RunState.Has(Passive.AllIn)) enemy.ApplyAllInKnockback(baseDir);
+            }
+        }
+    }
 
     Enemy autoTarget;
     ulong autoTargetFrame = ulong.MaxValue;

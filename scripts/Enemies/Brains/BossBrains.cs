@@ -546,7 +546,7 @@ public class MaquinaCacaNiquelBrain : BossBrain
         Hold(0.4f);
     }
 
-    public override void Draw(Enemy canvas)
+    public override void Draw(CanvasItem canvas)
     {
         base.Draw(canvas);
         if (!Invulnerable) return;
