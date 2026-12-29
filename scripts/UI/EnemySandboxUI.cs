@@ -144,9 +144,11 @@ public partial class EnemySandboxUI : CanvasLayer
         panel = new PanelContainer
         {
             AnchorLeft = 1f, AnchorRight = 1f, AnchorTop = 0f, AnchorBottom = 1f,
-            OffsetLeft = -362f, OffsetRight = -16f, OffsetTop = 148f, OffsetBottom = -140f,
+            OffsetLeft = -376f, OffsetRight = -16f, OffsetTop = 148f, OffsetBottom = -140f,
+            GrowHorizontal = Control.GrowDirection.Begin,
+            ClipContents = true,
         };
-        CasinoUiTheme.StylePanel(panel, CasinoUiTheme.Cyan, marginH: 12, marginV: 10, bgAlpha: 0.95f);
+        CasinoUiTheme.StylePanel(panel, CasinoUiTheme.Cyan, marginH: 10, marginV: 10, bgAlpha: 0.95f);
         AddChild(panel);
 
         var scroll = new ScrollContainer
@@ -230,34 +232,59 @@ public partial class EnemySandboxUI : CanvasLayer
             var data = GD.Load<WeaponData>(path);
             if (data == null) continue;
             var card = new PanelContainer();
-            CasinoUiTheme.StyleCard(card, new Color(0.42f, 0.34f, 0.65f, 0.72f), CasinoUiTheme.CardBgDark, padH: 6, padV: 4, radius: 8);
+            CasinoUiTheme.StyleCard(card, new Color(0.42f, 0.34f, 0.65f, 0.72f), CasinoUiTheme.CardBgDark, padH: 8, padV: 5, radius: 8);
             weaponsPage.AddChild(card);
 
-            var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", 6);
-            card.AddChild(row);
+            var cardCol = new VBoxContainer();
+            cardCol.AddThemeConstantOverride("separation", 4);
+            card.AddChild(cardCol);
 
-            row.AddChild(MakeThumb(CasinoUiTheme.LoadTexture(SlotMachineUI.WeaponFramePath(data)), 28));
+            var titleRow = new HBoxContainer();
+            titleRow.AddThemeConstantOverride("separation", 6);
+            cardCol.AddChild(titleRow);
+            titleRow.AddChild(MakeThumb(CasinoUiTheme.LoadTexture(SlotMachineUI.WeaponFramePath(data)), 24));
             var name = MakeLabel(data.WeaponName, 13, CasinoUiTheme.TextPrimary);
+            name.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
             name.AutowrapMode = TextServer.AutowrapMode.Off;
+            name.ClipText = true;
             name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             name.VerticalAlignment = VerticalAlignment.Center;
-            row.AddChild(name);
-            row.AddChild(MakeSmallButton("Pegar", () => GiveWeapon(data, 0), UiTone.Cyan));
-            row.AddChild(MakeSmallButton("+1", () => GiveWeapon(data, 1), UiTone.Purple));
-            row.AddChild(MakeSmallButton("★", () => GiveWeapon(data, WeaponInstance.MaxLevel), UiTone.Gold));
+            titleRow.AddChild(name);
+
+            var btnRow = new HBoxContainer();
+            btnRow.AddThemeConstantOverride("separation", 4);
+            cardCol.AddChild(btnRow);
+            btnRow.AddChild(MakeCompactButton("Pegar", () => GiveWeapon(data, 0), UiTone.Cyan));
+            btnRow.AddChild(MakeCompactButton("-1", () => AdjustWeaponLevelInSandbox(data, -1), UiTone.Slate));
+            btnRow.AddChild(MakeCompactButton("+1", () => GiveWeapon(data, 1), UiTone.Purple));
+            btnRow.AddChild(MakeCompactButton("Nv 10", () => GiveWeapon(data, WeaponInstance.MaxLevel), UiTone.Gold));
+            btnRow.AddChild(MakeCompactButton("Evo", () => EvolveWeaponInSandbox(data), UiTone.Emerald));
         }
 
+        // Card dedicado e limpo para controle rápido da arma atualmente equipada na mão
+        var handCard = new PanelContainer();
+        CasinoUiTheme.StyleCard(handCard, WeaponEvolutionCatalog.DiamondColor, WeaponEvolutionCatalog.DiamondDarkBg, padH: 8, padV: 7, radius: 9);
+        weaponsPage.AddChild(handCard);
+
+        var handCol = new VBoxContainer();
+        handCol.AddThemeConstantOverride("separation", 6);
+        handCard.AddChild(handCol);
+
+        var handHeader = CasinoUiTheme.MakeSectionHeader("ARMA NA MÃO (AJUSTE RÁPIDO)", WeaponEvolutionCatalog.DiamondBright, 12);
+        handCol.AddChild(handHeader);
+
         var levelRow = new HBoxContainer();
-        levelRow.AddThemeConstantOverride("separation", 6);
-        weaponsPage.AddChild(levelRow);
-        var levelLabel = MakeLabel("Na mão:", 13, CasinoUiTheme.TextSecondary);
-        levelLabel.AutowrapMode = TextServer.AutowrapMode.Off;
-        levelLabel.VerticalAlignment = VerticalAlignment.Center;
-        levelRow.AddChild(levelLabel);
-        levelRow.AddChild(MakeButton("Nv 1", () => SetSelectedWeaponLevel(1), UiTone.Slate, 12));
-        levelRow.AddChild(MakeButton("Nv 5", () => SetSelectedWeaponLevel(5), UiTone.Cyan, 12));
-        levelRow.AddChild(MakeButton("Nv 10 ★", () => SetSelectedWeaponLevel(10), UiTone.Gold, 12));
+        levelRow.AddThemeConstantOverride("separation", 4);
+        handCol.AddChild(levelRow);
+        levelRow.AddChild(MakeCompactButton("Nv 1", () => SetSelectedWeaponLevel(1), UiTone.Slate));
+        levelRow.AddChild(MakeCompactButton("-1", () => AdjustSelectedLevelInSandbox(-1), UiTone.Slate));
+        levelRow.AddChild(MakeCompactButton("+1", () => AdjustSelectedLevelInSandbox(1), UiTone.Purple));
+        levelRow.AddChild(MakeCompactButton("Nv 5", () => SetSelectedWeaponLevel(5), UiTone.Cyan));
+        levelRow.AddChild(MakeCompactButton("Nv 10", () => SetSelectedWeaponLevel(10), UiTone.Gold));
+
+        var evolveHandBtn = MakeButton("◆ EVOLUIR NA MÃO (1 CLIQUE)", EvolveSelectedInSandbox, UiTone.Cyan, 12);
+        PrestigeCardOverlay.Attach(evolveHandBtn, WeaponPrestigeTier.Diamond, compact: true);
+        handCol.AddChild(evolveHandBtn);
 
         // 7 arquétipos de inimigos com seletor de quantidade (1x, 10x, 50x, 100x) e ícones reais
         enemiesPage.AddChild(MakeSectionHeader("INIMIGOS (QUANTIDADE POR CLIQUE)"));
@@ -330,7 +357,7 @@ public partial class EnemySandboxUI : CanvasLayer
         {
             bool active = i == index;
             pages[i].Visible = active;
-            CasinoUiTheme.StyleButton(pageTabs[i], active ? UiTone.TabActive : UiTone.Tab, fontSize: 12, minHeight: 32f);
+            CasinoUiTheme.StyleButton(pageTabs[i], active ? UiTone.TabActive : UiTone.Tab, fontSize: 12, minHeight: 32f, padH: 8, padV: 4);
         }
         RefreshPassives();
         RefreshStats();
@@ -351,6 +378,13 @@ public partial class EnemySandboxUI : CanvasLayer
             page.AddChild(button);
             passiveButtons[i] = button;
             passiveLabels[i] = lbl;
+            string evoHint = WeaponEvolutionCatalog.DescribeRecipesForPassive(passive);
+            if (!string.IsNullOrEmpty(evoHint))
+            {
+                var evoLabel = MakeLabel($"◆ Evolui: {evoHint}", 11, WeaponEvolutionCatalog.DiamondBright);
+                evoLabel.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
+                page.AddChild(evoLabel);
+            }
             var description = MakeLabel(PassiveCatalog.Description(passive), 11, CasinoUiTheme.TextSecondary);
             page.AddChild(description);
         }
@@ -438,7 +472,7 @@ public partial class EnemySandboxUI : CanvasLayer
         spawnMultiplier = mult;
         for (int i = 0; i < SpawnMultipliers.Length; i++)
             if (spawnMultButtons[i] != null)
-                CasinoUiTheme.StyleButton(spawnMultButtons[i], SpawnMultipliers[i] == mult ? UiTone.Gold : UiTone.Slate, fontSize: 13, minHeight: 34f);
+                CasinoUiTheme.StyleButton(spawnMultButtons[i], SpawnMultipliers[i] == mult ? UiTone.Gold : UiTone.Slate, fontSize: 13, minHeight: 34f, padH: 8, padV: 5);
         SetStatus($"Multiplicador de spawn: {mult}×");
     }
 
@@ -539,11 +573,12 @@ public partial class EnemySandboxUI : CanvasLayer
         var b = new Button
         {
             Text = text,
+            ClipText = true,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             CustomMinimumSize = new Vector2(0f, 34f),
             FocusMode = Control.FocusModeEnum.None,
         };
-        CasinoUiTheme.StyleButton(b, tone, fontSize: fontSize, minHeight: 34f);
+        CasinoUiTheme.StyleButton(b, tone, fontSize: fontSize, minHeight: 34f, padH: 8, padV: 5);
         b.Pressed += onPressed;
         return b;
     }
@@ -553,10 +588,25 @@ public partial class EnemySandboxUI : CanvasLayer
         var b = new Button
         {
             Text = text,
-            CustomMinimumSize = new Vector2(36f, 30f),
+            CustomMinimumSize = new Vector2(32f, 30f),
             FocusMode = Control.FocusModeEnum.None,
         };
-        CasinoUiTheme.StyleButton(b, tone, fontSize: 12, minHeight: 30f);
+        CasinoUiTheme.StyleButton(b, tone, fontSize: 12, minHeight: 30f, padH: 8, padV: 4);
+        b.Pressed += onPressed;
+        return b;
+    }
+
+    static Button MakeCompactButton(string text, System.Action onPressed, UiTone tone = UiTone.Slate)
+    {
+        var b = new Button
+        {
+            Text = text,
+            ClipText = true,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(0f, 26f),
+            FocusMode = Control.FocusModeEnum.None,
+        };
+        CasinoUiTheme.StyleButton(b, tone, fontSize: 11, minHeight: 26f, padH: 5, padV: 3);
         b.Pressed += onPressed;
         return b;
     }
@@ -731,13 +781,14 @@ public partial class EnemySandboxUI : CanvasLayer
         if (owned != null)
         {
             if (extraLevels > 0) ws.AddOrUpgrade(data, extraLevels);
-            SetStatus($"{data.WeaponName} Nv {owned.Level}");
+            SetStatus($"{owned.DisplayName} Nv {owned.Level}");
             return;
         }
         int level = Mathf.Max(1, extraLevels);
         if (ws.NeedsSlotReplacement(data)) ws.ReplaceSlot(ws.Selected, data, level, inheritLevel: false);
         else ws.AddOrUpgrade(data, level);
-        SetStatus($"Pegou {data.WeaponName} (Nv {level})");
+        var equipped = ws.Find(data);
+        SetStatus($"Pegou {equipped?.DisplayName ?? data.WeaponName} (Nv {equipped?.Level ?? level})");
     }
 
     void SetSelectedWeaponLevel(int level)
@@ -745,9 +796,59 @@ public partial class EnemySandboxUI : CanvasLayer
         var ws = CurrentWeapons();
         if (ws == null || ws.Weapons.Count == 0) return;
         int idx = Mathf.Clamp(ws.Selected, 0, ws.Weapons.Count - 1);
-        var data = ws.Weapons[idx].Data;
-        ws.ReplaceSlot(idx, data, level, inheritLevel: false);
-        SetStatus($"{data.WeaponName} ajustada para Nv {level}");
+        var current = ws.Weapons[idx];
+        var keepEvo = level >= WeaponEvolutionCatalog.MinEvolutionLevel ? current.Evolution : WeaponEvolutionId.None;
+        ws.ReplaceSlot(idx, current.Data, level, inheritLevel: false, preserveEvolution: keepEvo);
+        SetStatus($"{ws.Weapons[idx].DisplayName} ajustada para Nv {level}");
+    }
+
+    void AdjustWeaponLevelInSandbox(WeaponData data, int delta)
+    {
+        var ws = CurrentWeapons();
+        if (ws == null || data == null) return;
+        var owned = ws.Find(data);
+        if (owned == null)
+        {
+            SetStatus($"Equipe {data.WeaponName} primeiro para ajustar o nível");
+            return;
+        }
+        if (!ws.SandboxAdjustWeaponLevel(data, delta, out int nextLv))
+        {
+            SetStatus($"{owned.DisplayName} já está no Nv {nextLv}");
+            return;
+        }
+        var updated = ws.Find(data);
+        SetStatus($"{updated?.DisplayName ?? data.WeaponName} → Nv {nextLv}");
+    }
+
+    void AdjustSelectedLevelInSandbox(int delta)
+    {
+        var ws = CurrentWeapons();
+        if (ws == null || ws.Weapons.Count == 0) return;
+        int idx = Mathf.Clamp(ws.Selected, 0, ws.Weapons.Count - 1);
+        AdjustWeaponLevelInSandbox(ws.Weapons[idx].Data, delta);
+    }
+
+    void EvolveSelectedInSandbox()
+    {
+        var ws = CurrentWeapons();
+        if (ws == null || !ws.SandboxEvolveSelected(out var spec))
+        {
+            SetStatus("Arma na mão não possui evolução cadastrada");
+            return;
+        }
+        SetStatus($"Evoluída: {spec.BaseWeaponDisplayName} → {spec.EvolvedName}");
+    }
+
+    void EvolveWeaponInSandbox(WeaponData data)
+    {
+        var ws = CurrentWeapons();
+        if (ws == null || !ws.SandboxEvolveWeapon(data, out var spec))
+        {
+            SetStatus($"{data?.WeaponName ?? "Arma"} não possui evolução cadastrada");
+            return;
+        }
+        SetStatus($"Evoluída (1 clique): {spec.BaseWeaponDisplayName} → {spec.EvolvedName}");
     }
 
     void SpawnEnemy(EnemySandboxRules.EnemyOption opt)
@@ -787,8 +888,7 @@ public partial class EnemySandboxUI : CanvasLayer
 
         Vector2 pos = FindBossSpawnPosition();
         spawner.Spawn(data, pos, 1f, isExtra: false, damageMultiplier: stageSpec.DamageScale);
-        spawner.AnnounceBoss();
-        AudioManager.Instance?.PlayBossMusic(opt.Boss == BossKind.Rainha);
+        spawner.AnnounceBoss(opt.Boss);
         RefreshBossInfo();
         SetStatus($"Boss: {data.EnemyName} ({data.MaxHp:0} HP | cap {data.BossDpsCap:0})");
     }
@@ -821,6 +921,7 @@ public partial class EnemySandboxUI : CanvasLayer
 
     void ClearArena()
     {
+        GameManager.Instance?.AbortBossFreeze();
         HordeDirector.Instance?.ClearPendingDoors();
         int removed = 0;
         var spawner = EnemySpawner.Instance;
@@ -901,10 +1002,10 @@ public partial class EnemySandboxUI : CanvasLayer
     void RefreshStateLabels()
     {
         goldenButton.Text = goldenMode ? "DOURADO: ON ★ [G]" : "DOURADO: OFF [G]";
-        CasinoUiTheme.StyleButton(goldenButton, goldenMode ? UiTone.Gold : UiTone.Slate, fontSize: 12, minHeight: 34f);
+        CasinoUiTheme.StyleButton(goldenButton, goldenMode ? UiTone.Gold : UiTone.Slate, fontSize: 12, minHeight: 34f, padH: 8, padV: 5);
 
         godModeButton.Text = godMode ? "GOD: ON [I]" : "GOD: OFF [I]";
-        CasinoUiTheme.StyleButton(godModeButton, godMode ? UiTone.Cyan : UiTone.Slate, fontSize: 12, minHeight: 34f);
+        CasinoUiTheme.StyleButton(godModeButton, godMode ? UiTone.Cyan : UiTone.Slate, fontSize: 12, minHeight: 34f, padH: 8, padV: 5);
 
         var gm = GameManager.Instance;
         bool enemiesPaused = gm?.IsSandboxEnemiesPaused == true;
@@ -913,13 +1014,13 @@ public partial class EnemySandboxUI : CanvasLayer
         bool anyPaused = enemiesPaused || weaponsPaused;
 
         pauseAllButton.Text = allPaused ? "RETOMAR TUDO [P]" : "PAUSAR TUDO [P]";
-        CasinoUiTheme.StyleButton(pauseAllButton, allPaused ? UiTone.Gold : UiTone.Slate, fontSize: 12, minHeight: 34f);
+        CasinoUiTheme.StyleButton(pauseAllButton, allPaused ? UiTone.Gold : UiTone.Slate, fontSize: 12, minHeight: 34f, padH: 8, padV: 5);
 
         pauseEnemiesButton.Text = enemiesPaused ? "INIMIGOS: PAUSA" : "INIMIGOS: ATIVOS";
-        CasinoUiTheme.StyleButton(pauseEnemiesButton, enemiesPaused ? UiTone.Crimson : UiTone.Slate, fontSize: 11, minHeight: 32f);
+        CasinoUiTheme.StyleButton(pauseEnemiesButton, enemiesPaused ? UiTone.Crimson : UiTone.Slate, fontSize: 11, minHeight: 32f, padH: 8, padV: 5);
 
         pauseWeaponsButton.Text = weaponsPaused ? "ARMAS: PAUSA" : "ARMAS: ATIVAS";
-        CasinoUiTheme.StyleButton(pauseWeaponsButton, weaponsPaused ? UiTone.Crimson : UiTone.Slate, fontSize: 11, minHeight: 32f);
+        CasinoUiTheme.StyleButton(pauseWeaponsButton, weaponsPaused ? UiTone.Crimson : UiTone.Slate, fontSize: 11, minHeight: 32f, padH: 8, padV: 5);
 
         if (collapsedPill != null)
             collapsedPill.Text = anyPaused ? "SANDBOX [PAUSA] [F1]" : "SANDBOX [F1]";
