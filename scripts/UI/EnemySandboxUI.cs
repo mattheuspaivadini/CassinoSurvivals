@@ -226,6 +226,31 @@ public partial class EnemySandboxUI : CanvasLayer
         BuildRoomsPage(roomsPage);
         ShowPage(0);
 
+        // Card dedicado e limpo no topo para controle rápido da arma atualmente equipada na mão (sem precisar rolar 13 armas)
+        var handCard = new PanelContainer();
+        CasinoUiTheme.StyleCard(handCard, WeaponEvolutionCatalog.DiamondColor, WeaponEvolutionCatalog.DiamondDarkBg, padH: 8, padV: 7, radius: 9);
+        weaponsPage.AddChild(handCard);
+
+        var handCol = new VBoxContainer();
+        handCol.AddThemeConstantOverride("separation", 6);
+        handCard.AddChild(handCol);
+
+        var handHeader = CasinoUiTheme.MakeSectionHeader("ARMA NA MÃO (AJUSTE RÁPIDO)", WeaponEvolutionCatalog.DiamondBright, 12);
+        handCol.AddChild(handHeader);
+
+        var levelRow = new HBoxContainer();
+        levelRow.AddThemeConstantOverride("separation", 4);
+        handCol.AddChild(levelRow);
+        levelRow.AddChild(MakeCompactButton("Nv 1", () => SetSelectedWeaponLevel(1), UiTone.Slate));
+        levelRow.AddChild(MakeCompactButton("-1", () => AdjustSelectedLevelInSandbox(-1), UiTone.Slate));
+        levelRow.AddChild(MakeCompactButton("+1", () => AdjustSelectedLevelInSandbox(1), UiTone.Purple));
+        levelRow.AddChild(MakeCompactButton("Nv 5", () => SetSelectedWeaponLevel(5), UiTone.Cyan));
+        levelRow.AddChild(MakeCompactButton("Nv 10", () => SetSelectedWeaponLevel(10), UiTone.Gold));
+
+        var evolveHandBtn = MakeButton("◆ EVOLUIR NA MÃO (1 CLIQUE)", EvolveSelectedInSandbox, UiTone.Cyan, 12);
+        PrestigeCardOverlay.Attach(evolveHandBtn, WeaponPrestigeTier.Diamond, compact: true);
+        handCol.AddChild(evolveHandBtn);
+
         weaponsPage.AddChild(MakeSectionHeader("ARMAS (2 SLOTS · PEGAR TROCA A DA MÃO)"));
         foreach (string path in WeaponSystem.OfficialWeaponPaths)
         {
@@ -260,31 +285,6 @@ public partial class EnemySandboxUI : CanvasLayer
             btnRow.AddChild(MakeCompactButton("Nv 10", () => GiveWeapon(data, WeaponInstance.MaxLevel), UiTone.Gold));
             btnRow.AddChild(MakeCompactButton("Evo", () => EvolveWeaponInSandbox(data), UiTone.Emerald));
         }
-
-        // Card dedicado e limpo para controle rápido da arma atualmente equipada na mão
-        var handCard = new PanelContainer();
-        CasinoUiTheme.StyleCard(handCard, WeaponEvolutionCatalog.DiamondColor, WeaponEvolutionCatalog.DiamondDarkBg, padH: 8, padV: 7, radius: 9);
-        weaponsPage.AddChild(handCard);
-
-        var handCol = new VBoxContainer();
-        handCol.AddThemeConstantOverride("separation", 6);
-        handCard.AddChild(handCol);
-
-        var handHeader = CasinoUiTheme.MakeSectionHeader("ARMA NA MÃO (AJUSTE RÁPIDO)", WeaponEvolutionCatalog.DiamondBright, 12);
-        handCol.AddChild(handHeader);
-
-        var levelRow = new HBoxContainer();
-        levelRow.AddThemeConstantOverride("separation", 4);
-        handCol.AddChild(levelRow);
-        levelRow.AddChild(MakeCompactButton("Nv 1", () => SetSelectedWeaponLevel(1), UiTone.Slate));
-        levelRow.AddChild(MakeCompactButton("-1", () => AdjustSelectedLevelInSandbox(-1), UiTone.Slate));
-        levelRow.AddChild(MakeCompactButton("+1", () => AdjustSelectedLevelInSandbox(1), UiTone.Purple));
-        levelRow.AddChild(MakeCompactButton("Nv 5", () => SetSelectedWeaponLevel(5), UiTone.Cyan));
-        levelRow.AddChild(MakeCompactButton("Nv 10", () => SetSelectedWeaponLevel(10), UiTone.Gold));
-
-        var evolveHandBtn = MakeButton("◆ EVOLUIR NA MÃO (1 CLIQUE)", EvolveSelectedInSandbox, UiTone.Cyan, 12);
-        PrestigeCardOverlay.Attach(evolveHandBtn, WeaponPrestigeTier.Diamond, compact: true);
-        handCol.AddChild(evolveHandBtn);
 
         // 7 arquétipos de inimigos com seletor de quantidade (1x, 10x, 50x, 100x) e ícones reais
         enemiesPage.AddChild(MakeSectionHeader("INIMIGOS (QUANTIDADE POR CLIQUE)"));
@@ -378,10 +378,10 @@ public partial class EnemySandboxUI : CanvasLayer
             page.AddChild(button);
             passiveButtons[i] = button;
             passiveLabels[i] = lbl;
-            string evoHint = WeaponEvolutionCatalog.DescribeRecipesForPassive(passive);
-            if (!string.IsNullOrEmpty(evoHint))
+            var evoLines = WeaponEvolutionCatalog.DescribeRecipeLinesForPassive(passive);
+            for (int r = 0; r < evoLines.Count; r++)
             {
-                var evoLabel = MakeLabel($"◆ Evolui: {evoHint}", 11, WeaponEvolutionCatalog.DiamondBright);
+                var evoLabel = MakeLabel($"◆ Evolui: {evoLines[r]}", 11, WeaponEvolutionCatalog.DiamondBright);
                 evoLabel.AddThemeFontOverride("font", CasinoUiTheme.BoldFont);
                 page.AddChild(evoLabel);
             }

@@ -341,6 +341,11 @@ public partial class OrbitingWeapon : Node2D
     {
         if (WeaponSprite == null) return;
 
+        bool hideForBoomerang = currentData?.Behavior == WeaponData.WeaponBehavior.Boomerang
+            && weaponSystem != null && weaponSystem.IsBoomerangInFlight;
+        if (WeaponSprite.Visible == hideForBoomerang)
+            WeaponSprite.Visible = !hideForBoomerang;
+
         UpdateOrbit();
 
         float dt = (float)delta;
