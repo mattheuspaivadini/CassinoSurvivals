@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 /// <summary>Regras puras do caça-níquel/armas. Rodar: godot --headless --path . -- --selfcheck</summary>
 public static class SelfCheck
@@ -1802,6 +1803,45 @@ public static class SelfCheck
                     Check(!string.IsNullOrEmpty(cd.DisplayName) && !string.IsNullOrEmpty(cd.PassiveName),
                         $"Personagem: {id} tem nome e passiva preenchidos");
                 }
+            }
+
+            // Issue #126 (5.3): WeaponName real das 4 armas iniciais lido do WeaponData.
+            var weaponNames = new Dictionary<string, string>
+            {
+                { "dicehead", "Pistola" },
+                { "barman", "Coquetel Molotov" },
+                { "patricinha", "Bolsa VIP" },
+                { "seguranca", "Cassetete Tático" },
+            };
+            foreach (var kvp in weaponNames)
+            {
+                var cd = Godot.GD.Load<CharacterData>($"res://resources/characters/{kvp.Key}.tres");
+                var wd = cd != null ? Godot.GD.Load<WeaponData>(cd.StarterWeaponPath) : null;
+                Check(wd != null && wd.WeaponName == kvp.Value,
+                    $"Personagem: {kvp.Key} arma inicial WeaponName = '{kvp.Value}' (encontrado: {wd?.WeaponName ?? "<null>"})");
+            }
+
+            // Issue #126 (5.4): PassiveSummary alinhado com a Secao 7 da especificacao.
+            var passiveSummaries = new Dictionary<string, string>
+            {
+                { "dicehead", "Reroll gratis por Ato/Sala" },
+                { "barman", "Bebidas duram mais" },
+                { "patricinha", "1ª bebida grátis no Bar" },
+                { "seguranca", "Escudo de Bloqueio" },
+            };
+            foreach (var kvp in passiveSummaries)
+            {
+                var cd = Godot.GD.Load<CharacterData>($"res://resources/characters/{kvp.Key}.tres");
+                Check(cd != null && cd.PassiveSummary.Contains(kvp.Value),
+                    $"Personagem: {kvp.Key} PassiveSummary contem '{kvp.Value}' (atual: {cd?.PassiveSummary ?? "<null>"})");
+            }
+
+            // Issue #126 (5.2): personagem bloqueado nao pode ser SelectedCharacterId ativo.
+            // Verifica que personagens com IsStarter=false e IsUnlocked=false nao estao como starter.
+            foreach (string id in new[] { "barman", "patricinha", "seguranca" })
+            {
+                var cd = Godot.GD.Load<CharacterData>($"res://resources/characters/{id}.tres");
+                Check(cd == null || cd.IsStarter == false, $"Personagem: {id} nao e starter (IsStarter=false)");
             }
 
             // Issue #126: fallback "dicehead" para save legado sem character_id.

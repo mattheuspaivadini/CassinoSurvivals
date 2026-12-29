@@ -26,6 +26,9 @@ public partial class MainMenu : Control
     readonly List<CharacterData> allCharacters = new List<CharacterData>();
     CharacterData selectedCharacter;
     Button characterConfirmBtn;
+    Button selectedCharacterCard;
+    readonly Dictionary<string, Button> characterCards = new Dictionary<string, Button>();
+    bool hardcoreSelection;
 
     public override void _Ready()
     {
@@ -122,12 +125,12 @@ public partial class MainMenu : Control
         continueButton.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         col.AddChild(continueButton);
 
-        playButton = MakeButton("▶  JOGAR", ShowCharacterSelection, UiTone.Gold, fontSize: 32, height: 74f);
+        playButton = MakeButton("▶  JOGAR", () => ShowCharacterSelection(), UiTone.Gold, fontSize: 32, height: 74f);
         col.AddChild(playButton);
 
         // Nível 2 (Desafio): Modo Hardcore separado com destaque carmesim
         col.AddChild(new Control { CustomMinimumSize = new Vector2(0f, 4f) });
-        col.AddChild(MakeButton("★  MODO HARDCORE", () => { if (hardcoreModal != null) { hardcoreModal.Visible = true; SetCodexBadgeVisible(false); } }, UiTone.Crimson, fontSize: 21, height: 48f));
+        col.AddChild(MakeButton("★  MODO HARDCORE", () => ShowCharacterSelection(hardcore: true), UiTone.Crimson, fontSize: 21, height: 48f));
 
         // Divisor sutil separando modos de jogo das telas de progressão/consulta
         col.AddChild(MakeSectionDivider());
@@ -215,8 +218,10 @@ public partial class MainMenu : Control
 
     Button BuildCharacterCard(CharacterData data)
     {
-        var card = new Button { FocusMode = FocusModeEnum.None, Name = $"CharacterBtn_{data.Id}" };
-        CasinoUiTheme.StyleButton(card, UiTone.Slate, fontSize: 14, minHeight: 230f);
+        var card = new Button { Name = $"CharacterBtn_{data.Id}" };
+        // #126 (5.3): destaque visual claro — selecionado = UiTone.Gold, demais = UiTone.Slate.
+        var isSelected = selectedCharacter != null && data.Id == selectedCharacter.Id;
+        CasinoUiTheme.StyleButton(card, isSelected ? UiTone.Gold : UiTone.Slate, fontSize: 14, minHeight: 230f);
         card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         card.SizeFlagsVertical = SizeFlags.ExpandFill;
 
@@ -284,12 +289,28 @@ public partial class MainMenu : Control
         box.AddChild(unlockLbl);
 
         card.Pressed += () => SelectCharacter(data, card);
+        characterCards[data.Id] = card;
         return card;
+    }
+
+    void UpdateCardSelection(Button pressedCard)
+    {
+        // #126 (5.3): destaque visual — apenas o card pressionado fica em Gold; os demais em Slate.
+        foreach (var kvp in characterCards)
+        {
+            bool isPressed = kvp.Value == pressedCard;
+            CasinoUiTheme.StyleButton(kvp.Value, isPressed ? UiTone.Gold : UiTone.Slate, fontSize: 14, minHeight: 230f);
+        }
+        selectedCharacterCard = pressedCard;
     }
 
     static string WeaponNameFromPath(string path)
     {
         if (string.IsNullOrEmpty(path)) return "—";
+        // #126 (5.3): le o WeaponName real do WeaponData (ex.: "Pistola", "Bolsa VIP")
+        // com fallback para o nome do arquivo .tres.
+        var wd = Godot.GD.Load<WeaponData>(path);
+        if (wd != null && !string.IsNullOrEmpty(wd.WeaponName)) return wd.WeaponName;
         var last = path.Replace("\\", "/");
         var slash = last.LastIndexOf('/');
         var name = slash >= 0 ? last.Substring(slash + 1) : last;
@@ -301,9 +322,14 @@ public partial class MainMenu : Control
     void SelectCharacter(CharacterData data, Button card)
     {
         selectedCharacter = data;
-        GameManager.Instance.SelectedCharacterId = data.Id;
+        // #126 (5.2): so persiste SelectedCharacterId ao confirmar um personagem desbloqueado.
+        // Clicar em card bloqueado nao grava o id bloqueado; o botao CONFIRMAR fica desabilitado.
+        if (data.IsUnlocked)
+        {
+            GameManager.Instance.SelectedCharacterId = data.Id;
+        }
         UpdateConfirmButton(characterConfirmBtn);
-        card.GrabFocus();
+        UpdateCardSelection(card);
     }
 
     void UpdateConfirmButton(Button btn)
@@ -315,8 +341,9 @@ public partial class MainMenu : Control
             : "CONFIRMAR — INICIAR RUN";
     }
 
-    void ShowCharacterSelection()
+    void ShowCharacterSelection(bool hardcore = false)
     {
+        hardcoreSelection = hardcore;
         if (allCharacters.Count == 0) return;
         if (selectedCharacter == null)
             selectedCharacter = allCharacters.Find(c => c.IsStarter) ?? allCharacters[0];
@@ -328,7 +355,8 @@ public partial class MainMenu : Control
     {
         if (selectedCharacter == null || !selectedCharacter.IsUnlocked) return;
         GameManager.Instance.SelectedCharacterId = selectedCharacter.Id;
-        GameManager.Instance.StartNewRun(showCutscene: true, hardcore: false);
+        GameManager.Instance.StartNewRun(showCutscene: true, hardcore: hardcoreSelection);
+        hardcoreSelection = false;
     }
 
     static Control MakeSectionDivider()
