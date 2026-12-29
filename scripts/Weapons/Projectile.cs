@@ -452,9 +452,10 @@ public partial class Projectile : Node2D
         // Caça-Níquel Instável (#117): o projétil que alcança a máquina a danifica. Sem skip de IsSolid
         // aqui — a própria máquina é sólida e bloqueia o avanço, mas absorve o dano. Só aplica com o
         // segmento em movimento: parado encostado nela não re-danifica a cada frame.
-        if ((to - from).LengthSquared() > 1f)
+        // Na volta da Bolsa VIP (isBoomerang && returning), não re-danifica o slot nem atravessa sólidos dando dano.
+        if ((to - from).LengthSquared() > 1f && !(isBoomerang && returning))
         {
-            for (int i = 0; i < UnstableSlot.ActiveSlots.Count; i++)
+            for (int i = UnstableSlot.ActiveSlots.Count - 1; i >= 0; i--)
             {
                 var slot = UnstableSlot.ActiveSlots[i];
                 if (slot == null || !IsInstanceValid(slot)) continue;
@@ -480,6 +481,8 @@ public partial class Projectile : Node2D
             Vector2 closest = Geometry2D.GetClosestPointToSegment(enemy.GlobalPosition, from, to);
             if ((enemy.GlobalPosition - closest).LengthSquared() > reach * reach) continue;
             if (arena != null && arena.IsSolid(closest)) continue;
+            // Colisão Única na volta da Bolsa VIP: nunca causa dano em inimigo atrás de obstáculo sólido.
+            if (isBoomerang && returning && arena != null && !arena.ShotClear(from, enemy.GlobalPosition)) continue;
 
             segmentHits.Add((enemy, (closest - from).LengthSquared()));
         }

@@ -9,15 +9,16 @@ public partial class Mine : Node2D
 
     float elapsed, armTime = 0.35f;
     float damage, blastRadius, triggerRadius, slowDuration;
-    bool armed, exploded;
+    bool isCritical, armed, exploded;
 
-    public void Setup(Vector2 pos, float dmg, float blastRadius, float triggerRadius, float slowDuration)
+    public void Setup(Vector2 pos, float dmg, float blastRadius, float triggerRadius, float slowDuration, bool isCrit = false)
     {
         GlobalPosition = pos;
         damage = dmg;
         this.blastRadius = blastRadius;
         this.triggerRadius = triggerRadius;
         this.slowDuration = slowDuration;
+        this.isCritical = isCrit;
         ZIndex = 0;
 
         ActiveMines.Add(this);
@@ -75,11 +76,13 @@ public partial class Mine : Node2D
 
         // Dano em área + lentidão a inimigos (Colisão Única: ShotClear contra sólidos;
         // não existe friendly fire — o jogador nunca é atingido).
+        float blastPx = blastRadius * Units.Px;
+        UnstableSlot.DamageInRadius(GlobalPosition, blastPx, damage);
+
         var spawner = EnemySpawner.Instance;
         if (spawner != null)
         {
             var arena = Arena.Instance;
-            float blastPx = blastRadius * Units.Px;
             // Snapshot evita InvalidOperationException quando TakeDamage remove da lista ativa
             // (morte, divisão de Fichona/Troco etc.).
             var victims = new List<Enemy>(spawner.Active.Count);
@@ -94,14 +97,22 @@ public partial class Mine : Node2D
             foreach (var v in victims)
             {
                 if (!IsInstanceValid(v) || v.IsDead) continue;
-                float applied = v.TakeDamage(damage);
+                float applied = v.TakeDamage(damage, isCrit: isCritical);
                 if (applied > 0f)
                 {
-                    v.ApplySlow(slowDuration); // −25% velocidade (efeito próprio da mina, 1.0s)
-                    if (RunState.Has(Passive.GeloNoCopo)) v.ApplySlow();
-                    if (RunState.Has(Passive.MaoQuente)) v.ApplyBurn(applied);
-                    if (RunState.Has(Passive.AllIn))
-                        v.ApplyAllInKnockback((v.GlobalPosition - GlobalPosition).Normalized());
+                    if (isCritical)
+                    {
+                        GameFeel.CritBurst(this, v.GlobalPosition);
+                        Projectile.SpawnCritPopup(this, v.GlobalPosition);
+                    }
+                    if (IsInstanceValid(v) && !v.IsDead)
+                    {
+                        v.ApplySlow(slowDuration); // −25% velocidade (efeito próprio da mina, 1.0s)
+                        if (RunState.Has(Passive.GeloNoCopo)) v.ApplySlow();
+                        if (RunState.Has(Passive.MaoQuente)) v.ApplyBurn(applied);
+                        if (RunState.Has(Passive.AllIn))
+                            v.ApplyAllInKnockback((v.GlobalPosition - GlobalPosition).Normalized());
+                    }
                 }
             }
         }
@@ -109,7 +120,7 @@ public partial class Mine : Node2D
         AudioManager.Instance?.PlayExplosion();
         GameFeel.PulseRing(this, GlobalPosition, blastRadius * Units.Px, new Color(1f, 0.5f, 0f), 0.22f);
         GameFeel.WorldBurst(this, GlobalPosition, new Color(1f, 0.55f, 0.16f), 26, 320f);
-        GameFeel.Shake(6f, 0.2f);
+        GameFeel.Shake(isCritical ? 8f : 6f, 0.2f);
 
         QueueFree();
     }

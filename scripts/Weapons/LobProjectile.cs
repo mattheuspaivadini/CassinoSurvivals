@@ -8,15 +8,15 @@ using Godot;
 public partial class LobProjectile : Node2D
 {
     float elapsed, flightTime, damage, blastRadius;
-    bool leavePuddle, detonated;
+    bool leavePuddle, isCritical, detonated;
     float puddleRadius, puddleDuration, puddleDPS, puddleTickInterval;
     Vector2 direction;   // direção de voo (reta), já normalizada
     float speedPx;       // velocidade em px/s
-    const float ProjectileRadiusPx = 8f; // hitbox lógica do projétil em voo
+    public const float ProjectileRadiusPx = 8f; // hitbox lógica do projétil em voo
 
     public void Launch(Vector2 pos, Vector2 vel, float dmg, float blastRadius, float time,
         bool leavePuddle, float puddleRadius = 0f, float puddleDuration = 0f,
-        float puddleDPS = 0f, float puddleTickInterval = 0f)
+        float puddleDPS = 0f, float puddleTickInterval = 0f, bool isCrit = false)
     {
         GlobalPosition = pos;
         direction = vel.LengthSquared() > 0f ? vel.Normalized() : Vector2.Right;
@@ -25,6 +25,7 @@ public partial class LobProjectile : Node2D
         this.blastRadius = blastRadius;
         flightTime = time;
         this.leavePuddle = leavePuddle;
+        this.isCritical = isCrit;
         this.puddleRadius = puddleRadius;
         this.puddleDuration = puddleDuration;
         this.puddleDPS = puddleDPS;
@@ -91,11 +92,15 @@ public partial class LobProjectile : Node2D
         // Dano em área a inimigos. Snapshot da lista ativa ANTES de aplicar TakeDamage:
         // matar inimigos (ou dividir a Fichona/Troco) modifica spawner.Active durante a iteração,
         // o que lançaria InvalidOperationException sem a cópia (mesmo padrão de Enemy.TriggerDominoExplosion).
+        // Quando blastRadius <= 0 (ex.: impacto direto do Coquetel Molotov), usa ProjectileRadiusPx
+        // para garantir que o próprio inimigo que disparou a colisão em voo receba o dano de impacto.
+        float blastPx = blastRadius > 0f ? blastRadius * Units.Px : ProjectileRadiusPx;
+        UnstableSlot.DamageInRadius(GlobalPosition, blastPx, damage);
+
         var spawner = EnemySpawner.Instance;
         if (spawner != null)
         {
             var arena = Arena.Instance;
-            float blastPx = blastRadius * Units.Px;
             var victims = new List<Enemy>(spawner.Active.Count);
             foreach (var e in spawner.Active)
             {
@@ -108,23 +113,33 @@ public partial class LobProjectile : Node2D
             foreach (var v in victims)
             {
                 if (!IsInstanceValid(v) || v.IsDead) continue;
-                float applied = v.TakeDamage(damage);
+                float applied = v.TakeDamage(damage, isCrit: isCritical);
                 if (applied > 0f)
                 {
+                    if (isCritical)
+                    {
+                        GameFeel.CritBurst(this, v.GlobalPosition);
+                        Projectile.SpawnCritPopup(this, v.GlobalPosition);
+                    }
                     // Passivas da roleta sobre explosões de área (mesmo caminho do disparo balístico).
-                    if (RunState.Has(Passive.GeloNoCopo)) v.ApplySlow();
-                    if (RunState.Has(Passive.MaoQuente)) v.ApplyBurn(applied);
-                    if (RunState.Has(Passive.AllIn))
-                        v.ApplyAllInKnockback((v.GlobalPosition - GlobalPosition).Normalized());
+                    if (IsInstanceValid(v) && !v.IsDead)
+                    {
+                        if (RunState.Has(Passive.GeloNoCopo)) v.ApplySlow();
+                        if (RunState.Has(Passive.MaoQuente)) v.ApplyBurn(applied);
+                        if (RunState.Has(Passive.AllIn))
+                            v.ApplyAllInKnockback((v.GlobalPosition - GlobalPosition).Normalized());
+                    }
                 }
             }
         }
 
         // Efeitos visuais / áudio.
         AudioManager.Instance?.PlayExplosion();
-        GameFeel.PulseRing(this, GlobalPosition, blastRadius * Units.Px, new Color(1f, 0.5f, 0f), 0.22f);
-        GameFeel.WorldBurst(this, GlobalPosition, new Color(1f, 0.55f, 0.16f), 26, 320f);
-        GameFeel.Shake(6f, 0.2f);
+        float ringPx = leavePuddle ? Mathf.Max(blastPx, puddleRadius * Units.Px) : blastPx;
+        Color ringCol = leavePuddle ? new Color(0.2f, 0.9f, 0.6f) : new Color(1f, 0.5f, 0f);
+        GameFeel.PulseRing(this, GlobalPosition, ringPx, ringCol, 0.22f);
+        GameFeel.WorldBurst(this, GlobalPosition, leavePuddle ? new Color(0.35f, 1f, 0.72f) : new Color(1f, 0.55f, 0.16f), 26, 320f);
+        GameFeel.Shake(isCritical ? 8f : 6f, 0.2f);
 
         // Poça aliada (HazardLob / Coquetel Molotov).
         if (leavePuddle && puddleRadius > 0f)

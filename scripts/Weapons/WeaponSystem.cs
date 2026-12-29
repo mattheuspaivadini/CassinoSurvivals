@@ -512,11 +512,23 @@ public partial class WeaponSystem : Node
             EmitSignal(SignalName.WeaponsChanged);
         }
 
+        // Bolsa VIP: acompanha retorno da bolsa e aplica atraso pós-retorno de 0,35s (spec Seção 4).
+        if (boomerangReturnDelay > 0f) boomerangReturnDelay = Mathf.Max(0f, boomerangReturnDelay - dt);
+        bool boomerangInFlight = activeBoomerang != null && IsInstanceValid(activeBoomerang);
+        if (boomerangWasInFlight && !boomerangInFlight)
+        {
+            activeBoomerang = null;
+            boomerangReturnDelay = BoomerangPostReturnDelay;
+        }
+        boomerangWasInFlight = boomerangInFlight;
+
         // Tick continua avançando o cooldown/recarga mesmo sem gatilho.
         var w = Weapons[selectedIdx];
         bool trigger = AimSettings.Auto
             ? TryGetAutoAim(out _)
             : Input.IsMouseButtonPressed(MouseButton.Left) && !IsPointerOverUi();
+        if (w.Data.Behavior == WeaponData.WeaponBehavior.Boomerang && (boomerangInFlight || boomerangReturnDelay > 0f))
+            trigger = false;
         float reloadBefore = ReloadElapsed(w);
         bool fired = w.Tick(dt, trigger);
         // Recarga longa: o som repete a cada intervalo completado enquanto ela durar.
@@ -718,7 +730,8 @@ public partial class WeaponSystem : Node
         // 3. Cano Duplo: 1 única onda explosiva frontal em cone (4,5u, 35% do dano total do disparo).
         if (evo == WeaponEvolutionId.CanoDuplo)
         {
-            float totalShotBaseDamage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, 1f) * n;
+            float totalShotBaseDamage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, 1f) * n
+                * RouletteZone.PlayerDamageMultiplier(player.GlobalPosition);
             FireRoyalFlushWave(player.GlobalPosition, muzzleBlocked ? player.GlobalPosition : muzzle, baseDir, totalShotBaseDamage);
         }
 
@@ -727,30 +740,19 @@ public partial class WeaponSystem : Node
 
     #region #110 — Comportamentos explosivos/área
 
-    /// <summary>Arremesso em parábola (ExplosiveLob / HazardLob): detona em área ao atingir inimigo, sólido ou alcance.</summary>
+    /// <summary>Arremesso em linha reta (ExplosiveLob / HazardLob): detona em área ao atingir inimigo, sólido ou alcance.</summary>
     void FireLob(WeaponInstance w, bool leavePuddle)
     {
         var d = w.Data;
         var player = (Node2D)GetParent();
         var orbiting = GetOrbitingWeapon();
 
-        Vector2 muzzle = orbiting != null ? orbiting.GetMuzzleGlobalPosition(out bool _) : player.GlobalPosition;
+        bool muzzleBlocked = false;
+        Vector2 muzzle = orbiting != null ? orbiting.GetMuzzleGlobalPosition(out muzzleBlocked) : player.GlobalPosition;
+        Vector2 spawnPos = muzzleBlocked ? player.GlobalPosition : muzzle;
         Vector2 baseDir = orbiting != null ? orbiting.GetAimDirection() : player.GetGlobalMousePosition() - player.GlobalPosition;
         if (baseDir.LengthSquared() < 0.0001f) baseDir = Vector2.Right;
         baseDir = baseDir.Normalized();
-
-        // Alvo: mira automática (exige ShotClear) ou direção manual × alcance.
-        Vector2 target;
-        if (AimSettings.Auto && TryGetAutoAim(out Vector2 autoTarget))
-        {
-            var arena = Arena.Instance;
-            if (arena != null && !arena.ShotClear(muzzle, autoTarget)) return;
-            target = autoTarget;
-        }
-        else
-        {
-            target = muzzle + baseDir * d.Range * Units.Px;
-        }
 
         // Arremesso em linha reta (~11 u/s) na direção da mira (Spec, Seção 4).
         // A hitbox lógica segue o projétil; arco/sombra, se usados, são apenas offset visual.
@@ -758,16 +760,17 @@ public partial class WeaponSystem : Node
         float flightTime = d.Range / LobSpeedUnits;
         Vector2 velocity = baseDir * LobSpeedUnits * Units.Px; // px/s
 
-        // Bônus de dano, 777 Crítico e passivas: mesmo cálculo do disparo balístico.
+        // Bônus de dano, 777 Crítico, Bebida de Dano e Zona de Roleta: mesmo cálculo do disparo balístico.
         float critChance = (RunState.Has(Passive.Critico777) ? PassiveRules.CritChance : 0f) + RunState.DrinkCritChance;
         bool isCrit = critChance > 0f && RunState.Rng.NextDouble() < critChance;
         float extraBonus = RunState.WeaponDamageBonus(w.SlotIndex) + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
-        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f);
+        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f)
+            * RouletteZone.PlayerDamageMultiplier(player.GlobalPosition);
 
         var lob = new LobProjectile();
         GetTree().CurrentScene.AddChild(lob);
-        lob.Launch(muzzle, velocity, damage, d.BlastRadius, flightTime, leavePuddle,
-            d.PuddleRadius, d.PuddleDuration, d.PuddleDPS, d.PuddleTickInterval);
+        lob.Launch(spawnPos, velocity, damage, d.BlastRadius, flightTime, leavePuddle,
+            d.PuddleRadius, d.PuddleDuration, d.PuddleDPS, d.PuddleTickInterval, isCrit: isCrit);
 
         PlayFireSound(d);
     }
@@ -779,28 +782,31 @@ public partial class WeaponSystem : Node
         var player = (Node2D)GetParent();
         var orbiting = GetOrbitingWeapon();
 
-        Vector2 muzzle = orbiting != null ? orbiting.GetMuzzleGlobalPosition(out bool _) : player.GlobalPosition;
+        bool muzzleBlocked = false;
+        Vector2 muzzle = orbiting != null ? orbiting.GetMuzzleGlobalPosition(out muzzleBlocked) : player.GlobalPosition;
+        Vector2 spawnPos = muzzleBlocked ? player.GlobalPosition : muzzle;
         Vector2 baseDir = orbiting != null ? orbiting.GetAimDirection() : player.GetGlobalMousePosition() - player.GlobalPosition;
         if (baseDir.LengthSquared() < 0.0001f) baseDir = Vector2.Right;
         baseDir = baseDir.Normalized();
 
         float throwRange = d.Range * Units.Px;
-        Vector2 end = muzzle + baseDir * throwRange;
+        Vector2 end = spawnPos + baseDir * throwRange;
 
         // Para em sólidos (Colisão Única).
         var arena = Arena.Instance;
         Vector2 landPos = end;
-        if (arena != null && Projectile.TrySweepSolid(arena, muzzle, end, out Vector2 freePoint))
+        if (arena != null && Projectile.TrySweepSolid(arena, spawnPos, end, out Vector2 freePoint))
             landPos = freePoint;
 
-        // Bônus de dano, 777 Crítico e passivas: mesmo cálculo do disparo balístico.
+        // Bônus de dano, 777 Crítico, Bebida de Dano e Zona de Roleta: mesmo cálculo do disparo balístico.
         float critChance = (RunState.Has(Passive.Critico777) ? PassiveRules.CritChance : 0f) + RunState.DrinkCritChance;
         bool isMineCrit = critChance > 0f && RunState.Rng.NextDouble() < critChance;
         float extraMineBonus = RunState.WeaponDamageBonus(w.SlotIndex) + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
-        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraMineBonus, isMineCrit ? PassiveRules.CritMultiplier : 1f);
+        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraMineBonus, isMineCrit ? PassiveRules.CritMultiplier : 1f)
+            * RouletteZone.PlayerDamageMultiplier(player.GlobalPosition);
         var mine = new Mine();
         GetTree().CurrentScene.AddChild(mine);
-        mine.Setup(landPos, damage, d.BlastRadius, d.MineTriggerRadius, d.MineSlowDuration);
+        mine.Setup(landPos, damage, d.BlastRadius, d.MineTriggerRadius, d.MineSlowDuration, isCrit: isMineCrit);
 
         PlayFireSound(d);
     }
@@ -814,6 +820,7 @@ public partial class WeaponSystem : Node
         float waveDamage = totalShotDamage * WeaponEvolutionCatalog.RoyalFlushWaveDamageFraction;
 
         EvolutionFx.SpawnRoyalFlushWave(this, visualOrigin, baseDir, rangePx, halfAngleRad);
+        UnstableSlot.DamageInCone(origin, baseDir, rangePx, halfAngleRad, waveDamage);
 
         var spawner = EnemySpawner.Instance;
         if (spawner == null) return;
@@ -865,7 +872,8 @@ public partial class WeaponSystem : Node
     {
         var d = w.Data;
         bool isCrit = critChance > 0f && RunState.Rng.NextDouble() < critChance;
-        float baseShotDamage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f);
+        float baseShotDamage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f)
+            * RouletteZone.PlayerDamageMultiplier(origin);
 
         var arena = Arena.Instance;
         float maxRangePx = ComputeMiraLaserMaxRangePx(d, arena);
@@ -874,6 +882,7 @@ public partial class WeaponSystem : Node
 
         EvolutionFx.SpawnLaserBeam(this, visualOrigin, beamEnd, isCrit);
         GameFeel.Shake(isCrit ? 6f : 3.5f, 0.12f);
+        UnstableSlot.DamageOnSegment(origin, beamEnd, WeaponEvolutionCatalog.MiraLaserBeamHalfWidthPx, baseShotDamage);
 
         var spawner = EnemySpawner.Instance;
         if (spawner == null) return;
@@ -919,8 +928,13 @@ public partial class WeaponSystem : Node
 
     #region #111 — Bolsa VIP (Boomerang) e Cassetete Tático (MeleeArc)
 
+    /// <summary>Atraso mínimo após o retorno da Bolsa VIP (spec Seção 4: retorno + 0,35s).</summary>
+    public const float BoomerangPostReturnDelay = 0.35f;
+
     /// <summary>Bolsa em voo desta arma (1 por vez; null quando livre).</summary>
     Projectile activeBoomerang;
+    bool boomerangWasInFlight;
+    float boomerangReturnDelay;
     /// <summary>Cooldown interno do corta-projéteis do Cassetete Tático (0.45s).</summary>
     float projectileCutCooldown;
 
@@ -943,26 +957,31 @@ public partial class WeaponSystem : Node
         var player = (Node2D)GetParent();
         var orbiting = GetOrbitingWeapon();
 
-        Vector2 muzzle = orbiting != null ? orbiting.GetMuzzleGlobalPosition(out bool _) : player.GlobalPosition;
+        bool muzzleBlocked = false;
+        Vector2 muzzle = orbiting != null ? orbiting.GetMuzzleGlobalPosition(out muzzleBlocked) : player.GlobalPosition;
+        Vector2 spawnPos = muzzleBlocked ? player.GlobalPosition : muzzle;
         Vector2 baseDir = orbiting != null ? orbiting.GetAimDirection() : player.GetGlobalMousePosition() - player.GlobalPosition;
         if (baseDir.LengthSquared() < 0.0001f) baseDir = Vector2.Right;
         baseDir = baseDir.Normalized();
 
-        // Balas no Pente (melhoria do Caça-níquel de Melhorias) converte em +10% vel/alcance por bala extra.
-        float magBonus = Mathf.Max(0f, w.MagazineSize - d.BaseMagazine) * d.BoomerangBonusPerMagazine;
-        float speed = d.ProjectileSpeed * (1f + magBonus);
-        float rangePx = d.Range * Units.Px * (1f + magBonus);
+        // Balas no Pente (melhoria do Caça-níquel de Melhorias) converte em +10% vel/alcance.
+        float boomScale = w.BoomerangSpeedRangeMultiplier();
+        float speed = d.ProjectileSpeed * boomScale;
+        float rangePx = d.Range * Units.Px * boomScale;
 
-        bool isCrit = RunState.Has(Passive.Critico777) && RunState.Rng.NextDouble() < PassiveRules.CritChance;
+        float critChance = (RunState.Has(Passive.Critico777) ? PassiveRules.CritChance : 0f) + RunState.DrinkCritChance;
+        bool isCrit = critChance > 0f && RunState.Rng.NextDouble() < critChance;
         float extraBonus = RunState.WeaponDamageBonus(w.SlotIndex) + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
-        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f);
+        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f)
+            * RouletteZone.PlayerDamageMultiplier(player.GlobalPosition);
         int pierce = d.PierceCount + PassiveRules.ExtraPierce(RunState.Has(Passive.CalibrePesado));
 
         var p = ProjectileScene.Instantiate<Projectile>();
         GetTree().CurrentScene.AddChild(p);
-        p.LaunchBoomerang(muzzle, baseDir * speed, damage, d.ProjectileLifetime, GetProjectileTexture(d),
+        p.LaunchBoomerang(spawnPos, baseDir * speed, damage, d.ProjectileLifetime, GetProjectileTexture(d),
             d.ProjectileScale, rangePx, pierce, isCrit, player, sweepOrigin: player.GlobalPosition);
         activeBoomerang = p;
+        boomerangWasInFlight = true;
 
         PlayFireSound(d);
     }
@@ -986,9 +1005,11 @@ public partial class WeaponSystem : Node
         float rangePx = d.MeleeRangeAt(w.Level) * Units.Px;
         float halfAngle = Mathf.DegToRad(d.ArcAngleAt(w.Level)) * 0.5f;
 
-        bool isCrit = RunState.Has(Passive.Critico777) && RunState.Rng.NextDouble() < PassiveRules.CritChance;
+        float critChance = (RunState.Has(Passive.Critico777) ? PassiveRules.CritChance : 0f) + RunState.DrinkCritChance;
+        bool isCrit = critChance > 0f && RunState.Rng.NextDouble() < critChance;
         float extraBonus = RunState.WeaponDamageBonus(w.SlotIndex) + (w.HasQuickDrawBuff ? PassiveRules.QuickDrawDamageBonus : 0f);
-        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f);
+        float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f)
+            * RouletteZone.PlayerDamageMultiplier(origin);
 
         // #111 (4.4): nó visual do arco — leque translúcido que desaparece rápido, legível sem poluir.
         var visual = new MeleeArcVisual(rangePx, halfAngle)
@@ -998,6 +1019,7 @@ public partial class WeaponSystem : Node
             ZIndex = 40,
         };
         GetTree().CurrentScene.AddChild(visual);
+        UnstableSlot.DamageInCone(origin, baseDir, rangePx, halfAngle, damage);
 
         var spawner = EnemySpawner.Instance;
         var arena = Arena.Instance;
@@ -1027,6 +1049,7 @@ public partial class WeaponSystem : Node
                     if (isCrit)
                     {
                         GameFeel.CritBurst(this, enemy.GlobalPosition);
+                        Projectile.SpawnCritPopup(this, enemy.GlobalPosition);
                         GameFeel.Shake(4f, 0.1f);
                     }
                     // Empurrão firme (respeita Paus/Bosses via ApplyKnockback).
@@ -1040,7 +1063,7 @@ public partial class WeaponSystem : Node
             }
         }
 
-        // Corta-projéteis: destrói projéteis inimigos dentro do arco com cooldown interno.
+        // Corta-projéteis: destrói projéteis inimigos dentro do arco com cooldown interno (respeita Colisão Única).
         if (projectileCutCooldown <= 0f)
         {
             bool cutAny = false;
@@ -1050,6 +1073,7 @@ public partial class WeaponSystem : Node
                 Vector2 toProj = ep.GlobalPosition - origin;
                 if (toProj.LengthSquared() > rangePx * rangePx) continue;
                 if (Mathf.Abs(baseDir.AngleTo(toProj)) > halfAngle) continue;
+                if (arena != null && !arena.ShotClear(origin, ep.GlobalPosition)) continue;
                 ep.QueueFree();
                 cutAny = true;
             }

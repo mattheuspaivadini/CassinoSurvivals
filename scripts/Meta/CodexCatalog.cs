@@ -233,7 +233,7 @@ public static class CodexCatalog
         list.Add(MakeWeaponEntry("weapon_sniper", "res://resources/weapons/SniperVip.tres",
             "Canhão de corredor: cadência mais lenta em alvo único, mas dano altíssimo com perfuração nativa de 3 inimigos (atinge até 4 em linha — ou 5 com Calibre Pesado)."));
         list.Add(MakeWeaponEntry("weapon_bomba", "res://resources/weapons/BombaDePavio.tres",
-            "Arremesso explosivo em parábola: detona ao tocar inimigo, obstáculo sólido ou alcance máximo (8,5u), causando 85 de dano em raio de 2,4u (Colisão Única respeitada)."));
+            "Arremesso explosivo em linha reta: detona ao tocar inimigo, obstáculo sólido ou alcance máximo (8,5u), causando 85 de dano em raio de 2,4u (Colisão Única respeitada)."));
         list.Add(MakeWeaponEntry("weapon_ficha_mina", "res://resources/weapons/FichaMina.tres",
             "Ficha-mina de proximidade: arremesso curto (3,5u) que assenta no solo, arma em 0,35s e explode com 52 de dano + lentidão de 1s quando um inimigo se aproxima (gatilho 1,1u / explosão 2,2u)."));
         list.Add(MakeWeaponEntry("weapon_coquetel", "res://resources/weapons/CoquetelMolotov.tres",

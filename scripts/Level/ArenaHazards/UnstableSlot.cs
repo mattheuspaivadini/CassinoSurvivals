@@ -122,4 +122,58 @@ public partial class UnstableSlot : StaticBody2D
         Arena.Instance?.UnregisterSolid(new Rect2(GlobalPosition - ShapeSize / 2f, ShapeSize));
         QueueFree();
     }
+
+    /// <summary>Aplica dano a Caça-Níqueis Instáveis alcançados por explosão/impacto em área (Bomba, Mina, Molotov).</summary>
+    public static void DamageInRadius(Vector2 center, float radiusPx, float damage)
+    {
+        if (damage <= 0f || ActiveSlots.Count == 0) return;
+        var snapshot = new List<UnstableSlot>(ActiveSlots);
+        for (int i = 0; i < snapshot.Count; i++)
+        {
+            var slot = snapshot[i];
+            if (slot == null || !IsInstanceValid(slot) || slot.IsExploded) continue;
+            float reach = Mathf.Max(0f, radiusPx) + HitRadiusPx;
+            if ((slot.GlobalPosition - center).LengthSquared() <= reach * reach)
+                slot.TakeDamage(damage);
+        }
+    }
+
+    /// <summary>Aplica dano a Caça-Níqueis Instáveis dentro de um cone frontal (Cassetete Tático, Cano Duplo).</summary>
+    public static void DamageInCone(Vector2 origin, Vector2 dir, float rangePx, float halfAngleRad, float damage)
+    {
+        if (damage <= 0f || ActiveSlots.Count == 0) return;
+        var snapshot = new List<UnstableSlot>(ActiveSlots);
+        for (int i = 0; i < snapshot.Count; i++)
+        {
+            var slot = snapshot[i];
+            if (slot == null || !IsInstanceValid(slot) || slot.IsExploded) continue;
+            Vector2 delta = slot.GlobalPosition - origin;
+            float dist = delta.Length();
+            if (dist > rangePx + HitRadiusPx) continue;
+            if (dist > HitRadiusPx)
+            {
+                float forward = delta.Dot(dir);
+                float angle = Mathf.Acos(Mathf.Clamp(forward / dist, -1f, 1f));
+                float angularTol = Mathf.Asin(Mathf.Clamp(HitRadiusPx / dist, 0f, 1f));
+                if (angle > halfAngleRad + angularTol) continue;
+            }
+            slot.TakeDamage(damage);
+        }
+    }
+
+    /// <summary>Aplica dano a Caça-Níqueis Instáveis atingidos ao longo de um segmento (Mira Laser).</summary>
+    public static void DamageOnSegment(Vector2 from, Vector2 to, float halfWidthPx, float damage)
+    {
+        if (damage <= 0f || ActiveSlots.Count == 0 || (to - from).LengthSquared() <= 1f) return;
+        var snapshot = new List<UnstableSlot>(ActiveSlots);
+        for (int i = 0; i < snapshot.Count; i++)
+        {
+            var slot = snapshot[i];
+            if (slot == null || !IsInstanceValid(slot) || slot.IsExploded) continue;
+            float reach = Mathf.Max(0f, halfWidthPx) + HitRadiusPx;
+            Vector2 closest = Geometry2D.GetClosestPointToSegment(slot.GlobalPosition, from, to);
+            if ((slot.GlobalPosition - closest).LengthSquared() <= reach * reach)
+                slot.TakeDamage(damage);
+        }
+    }
 }
