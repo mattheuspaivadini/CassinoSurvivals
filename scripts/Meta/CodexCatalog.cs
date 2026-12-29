@@ -122,6 +122,9 @@ public static class CodexCatalog
         if (key.Contains("bomba") || key.Contains("pavio")) return "weapon_bomba";
         if (key.Contains("ficha-mina") || key.Contains("fichamina")) return "weapon_ficha_mina";
         if (key.Contains("coquetel") || key.Contains("molotov")) return "weapon_coquetel";
+        // #111: armas de retorno e melee.
+        if (key.Contains("bolsa vip") || key.Contains("boomerang")) return "weapon_boomerang";
+        if (key.Contains("cassetete") || key.Contains("melee")) return "weapon_melee_arc";
         return null;
     }
 
@@ -212,7 +215,7 @@ public static class CodexCatalog
             "res://assets/sprites/spritesheet_niquel_frente.png", 32, 61,
             "A grande reviravolta após a Fase 14: gira os próprios rolos para atacar — 3 Espadas (rajadas em 8 direções), 3 Bombas (chuva explosiva + poças) ou 3 Fichas (invoca Naipes/Garrafas). Possui 2 Travas de Fase (65% e 35% HP) com grade metálica e Fúria JACKPOT 777."));
 
-        // ---------- 2. Armas Oficiais (8 entradas) ----------
+        // ---------- 2. Armas Oficiais (13 entradas) ----------
         list.Add(MakeWeaponEntry("weapon_pistola", "res://resources/weapons/PistolaNeon.tres",
             "Arma inicial equilibrada, ágil e com recarga muito rápida (0,95s). Confiável no Ato 1 enquanto você monta sua build."));
         list.Add(MakeWeaponEntry("weapon_revolver", "res://resources/weapons/RevolverHighRoller.tres",
@@ -235,6 +238,10 @@ public static class CodexCatalog
             "Ficha-mina de proximidade: arremesso curto (3,5u) que assenta no solo, arma em 0,35s e explode com 52 de dano + lentidão de 1s quando um inimigo se aproxima (gatilho 1,1u / explosão 2,2u)."));
         list.Add(MakeWeaponEntry("weapon_coquetel", "res://resources/weapons/CoquetelMolotov.tres",
             "Coquetel incendiário: impacto de 14 de dano + poça aliada verde-esmeralda/ciano (raio 2,0u por 3,5s) que aplica 18 DPS em ticks de 0,4s."));
+        list.Add(MakeWeaponEntry("weapon_boomerang", "res://resources/weapons/Boomerang.tres",
+            "Bolsa VIP de retorno: 22 de dano na ida e 22 na volta, alcance 9,5u, inverte ao tocar sólido. 1 bolsa em voo por vez com timeout de 1,6s e cooldown mínimo de 1,05s."));
+        list.Add(MakeWeaponEntry("weapon_melee_arc", "res://resources/weapons/MeleeArc.tres",
+            "Cassetete Tático: golpe em cone frontal com dano 29, empurrão firme e Fôlego de 4 golpes (pausa 1,25s). Cresce +4° de arco e +0,08u de alcance por nível (115°/3,1u Nv 1 → 151°/3,82u Nv 10). Corta projéteis inimigos no arco (cooldown 0,45s)."));
 
         // ---------- 3. Passivas da Roleta (12 entradas) ----------
         string[] passiveCategories =
@@ -324,7 +331,7 @@ public static class CodexCatalog
             IconPath = "res://assets/molduras/armas/pistola.png",
             StartsUnlocked = true,
             StatsProvider = () => $"Custo: {LoungeRules.WeaponSlotCost} Fichas  ·  1x = +1 nv · 2x = +2 nv · 3x Jackpot = +3 nv",
-            Description = "Sorteia 3 rolos entre as 8 armas oficiais. Você escolhe 1 resultado ou recusa o giro (a ficha não volta). Com os 2 slots cheios, pode substituir o Slot 1, o Slot 2 ou descartar — ao substituir, a nova arma herda metade do nível da arma trocada (floor(Nv/2), somando +1/+2 em 2x/3x, máx. Nv 10). Sorte (Loja Externa) aumenta as chances de 2x e 3x.",
+            Description = "Sorteia 3 rolos entre as 13 armas oficiais. Você escolhe 1 resultado ou recusa o giro (a ficha não volta). Com os 2 slots cheios, pode substituir o Slot 1, o Slot 2 ou descartar — ao substituir, a nova arma herda metade do nível da arma trocada (floor(Nv/2), somando +1/+2 em 2x/3x, máx. Nv 10). Sorte (Loja Externa) aumenta as chances de 2x e 3x.",
         });
         list.Add(new CodexEntry
         {

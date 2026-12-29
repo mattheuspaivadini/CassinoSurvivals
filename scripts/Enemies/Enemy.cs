@@ -474,11 +474,13 @@ public partial class Enemy : RigidBody2D
         RedrawVisuals();
     }
 
+
     /// <summary>Holofote VIP (#117): entrou na luz — inimigos iluminados ficam +15% mais rápidos e valem +50% nos abates.</summary>
     public void Illuminate() => spotlightCount++;
 
     /// <summary>Holofote VIP (#117): saiu da luz (clampa em 0 para não desequilibrar contadores entre holofotes).</summary>
     public void Dim() => spotlightCount = Mathf.Max(0, spotlightCount - 1);
+
 
     /// <summary>Mão Quente (passiva #4): acumula +25% do dano do disparo em queimadura por 1,5s.</summary>
     public void ApplyBurn(float shotDamage)
