@@ -40,6 +40,7 @@ public partial class RouletteZone : Node2D
         GlobalPosition = pos;
         ZIndex = -2; // decalque no chão, abaixo dos atores
         if (!ActiveZones.Contains(this)) ActiveZones.Add(this);
+        QueueRedraw(); // desenha o placeholder imediatamente
     }
 
     /// <summary>Avança o ciclo (puro e testável): alterna Dourada/Inativa a cada CycleSeconds.</summary>
@@ -50,6 +51,7 @@ public partial class RouletteZone : Node2D
         {
             cycleTimer -= CycleSeconds;
             phase = phase == Phase.Dourada ? Phase.Inativa : Phase.Dourada;
+            QueueRedraw(); // redesenha ao trocar de fase (também sai da janela de aviso)
         }
     }
 
@@ -57,7 +59,35 @@ public partial class RouletteZone : Node2D
     {
         var gm = GameManager.Instance;
         if (gm == null || gm.State != GameState.Playing) return;
+        if (gm.IsSandboxEnemiesPaused) return; // pausa do Sandbox: congela ciclo e piscada
         Advance((float)delta);
+        if (IsWarning) QueueRedraw(); // redesenha apenas durante a janela de aviso (últimos 2s)
+    }
+
+    /// <summary>
+    /// Placeholder visual da zona no chão (até a arte final do #124): círculo dourado translúcido quando
+    /// Dourada, cinza discreto quando Inativa, e piscada clara (~2 Hz) durante toda a janela IsWarning.
+    /// </summary>
+    public override void _Draw()
+    {
+        float r = RadiusUnits * Units.Px;
+        Color fill;
+        if (IsWarning)
+        {
+            // Piscada ~2 Hz (alternância on/off) durante os 2s de aviso, nas duas direções da troca.
+            bool on = Mathf.PosMod(cycleTimer * 4f, 2f) < 1f;
+            fill = phase == Phase.Dourada
+                ? (on ? new Color(1f, 0.9f, 0.2f, 0.65f) : new Color(1f, 0.8f, 0.1f, 0.14f))
+                : (on ? new Color(0.7f, 0.7f, 0.75f, 0.30f) : new Color(0.3f, 0.3f, 0.35f, 0.10f));
+        }
+        else
+        {
+            fill = phase == Phase.Dourada
+                ? new Color(1f, 0.8f, 0.1f, 0.22f)
+                : new Color(0.3f, 0.3f, 0.35f, 0.12f);
+        }
+        DrawCircle(Vector2.Zero, r, fill);
+        DrawCircle(Vector2.Zero, r, new Color(1f, 1f, 1f, 0.35f), false); // borda sutil
     }
 
     bool InRadius(Vector2 p)

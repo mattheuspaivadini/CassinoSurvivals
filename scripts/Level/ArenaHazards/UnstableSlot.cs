@@ -43,6 +43,7 @@ public partial class UnstableSlot : StaticBody2D
         AddChild(shape);
         AddToGroup("solid");
         if (!ActiveSlots.Contains(this)) ActiveSlots.Add(this);
+        QueueRedraw(); // desenha o placeholder imediatamente
     }
 
     /// <summary>Dano do jogador acumula; ao esgotar o HP a máquina explode (uso único por fase).</summary>
@@ -50,7 +51,43 @@ public partial class UnstableSlot : StaticBody2D
     {
         if (exploded || amount <= 0f) return;
         hp -= Mathf.CeilToInt(amount);
+        QueueRedraw(); // feedback visual de dano (barra de HP / flash crítico)
         if (hp <= 0) Explode();
+    }
+
+    /// <summary>
+    /// Placeholder visual da máquina (até a arte final do #124): corpo alinhado à colisão (ShapeSize),
+    /// display central de caça-níquel, barra de HP acima quando danificada e flash crítico com HP baixo.
+    /// Some junto ao QueueFree() da explosão (uso único por fase).
+    /// </summary>
+    public override void _Draw()
+    {
+        if (exploded) return;
+
+        // Corpo da máquina: retângulo alinhado à colisão física (64×72).
+        var body = new Rect2(-ShapeSize / 2f, ShapeSize);
+        DrawRect(body, new Color(0.28f, 0.28f, 0.34f, 1f));
+        DrawRect(body, new Color(0.75f, 0.75f, 0.85f, 1f), false); // borda
+
+        // Display central do caça-níquel (detalhe visual de máquina).
+        var display = new Rect2(-ShapeSize.X / 2f + 8f, -10f, ShapeSize.X - 16f, 20f);
+        DrawRect(display, new Color(0.1f, 0.1f, 0.15f, 1f));
+        DrawRect(display, new Color(0.4f, 0.4f, 0.5f, 1f), false);
+        DrawCircle(Vector2.Zero, 5f, new Color(1f, 0.8f, 0.2f, 1f)); // lâmpada
+
+        // Barra de HP acima da máquina: visível apenas quando danificada.
+        if (hp < MaxHp)
+        {
+            float hpFraction = Mathf.Clamp((float)hp / MaxHp, 0f, 1f);
+            var barBg = new Rect2(-ShapeSize.X / 2f - 4f, -ShapeSize.Y / 2f - 12f, ShapeSize.X + 8f, 6f);
+            DrawRect(barBg, new Color(0.15f, 0.15f, 0.15f, 1f));
+            var barFill = new Rect2(-ShapeSize.X / 2f - 4f, -ShapeSize.Y / 2f - 12f, (ShapeSize.X + 8f) * hpFraction, 6f);
+            DrawRect(barFill, hpFraction > 0.5f ? new Color(0.4f, 1f, 0.4f, 1f) : new Color(1f, 0.4f, 0.4f, 1f));
+        }
+
+        // Flash crítico: halo vermelho translúcido quando o HP chega ao quarto (≤ 25%).
+        if (hp <= MaxHp / 4)
+            DrawCircle(Vector2.Zero, ShapeSize.X / 2f + 6f, new Color(1f, 0.3f, 0.3f, 0.45f));
     }
 
     void Explode()

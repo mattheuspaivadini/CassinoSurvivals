@@ -42,17 +42,32 @@ public partial class VipSpotlight : Node2D
         GlobalPosition = pos;
         ZIndex = -1; // poça de luz sobre o chão, abaixo dos atores
         if (!ActiveSpotlights.Contains(this)) ActiveSpotlights.Add(this);
+        QueueRedraw(); // desenha o placeholder imediatamente
     }
 
     public override void _Process(double delta)
     {
         var gm = GameManager.Instance;
         if (gm == null || gm.State != GameState.Playing) return;
+        if (gm.IsSandboxEnemiesPaused) return; // pausa do Sandbox: congela o holofote
 
         float dt = (float)delta;
         moveTimer += dt;
         GlobalPosition = anchor + new Vector2(Mathf.Sin(moveTimer * MoveSpeedRad) * MoveRangePx, 0f);
         UpdateIllumination();
+    }
+
+    /// <summary>
+    /// Placeholder visual do holofote (até a arte final do #124): círculos concêntricos translúcidos
+    /// centrados em Vector2.Zero. O desenho é estático no espaço local — mover o nó re-renderiza
+    /// automaticamente, sem QueueRedraw() por frame.
+    /// </summary>
+    public override void _Draw()
+    {
+        float r = RadiusUnits * Units.Px;
+        DrawCircle(Vector2.Zero, r, new Color(1f, 1f, 0.7f, 0.12f));          // halo externo
+        DrawCircle(Vector2.Zero, r * 0.55f, new Color(1f, 1f, 0.9f, 0.28f));  // núcleo
+        DrawCircle(Vector2.Zero, r * 0.25f, new Color(1f, 1f, 1f, 0.55f));   // centro intenso
     }
 
     /// <summary>Rastreia entrada/saída dos inimigos na luz (padrão AllyPuddle): acende/apaga via Illuminate/Dim.</summary>
