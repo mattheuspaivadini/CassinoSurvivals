@@ -26,13 +26,17 @@ public partial class Enemy : RigidBody2D
     public bool IsDead => dead;
     public bool IsDamageFlashActive => flashTimer > 0f;
     public bool IsDeathFlashActive => dead && (deathPreFlashTimer > 0f || deathFadeTimer > 0f);
-    public bool IsSlowed => slowTimer > 0f || cryoBossSlowTimer > 0f;
+    public bool IsIceSlowed => slowTimer > 0f || cryoBossSlowTimer > 0f;
+    public bool IsMineSlowed => mineSlowTimer > 0f;
+    public bool IsPuddleSlowed => puddleSlowTimer > 0f;
+    public bool IsSlowed => IsIceSlowed || IsMineSlowed || IsPuddleSlowed;
     public bool IsBurning => burn.IsActive;
     public float BurnRemainingDamage => burn.RemainingDamage;
     public bool IsFrozen => freezeTimer > 0f;
     public bool IsFreezeImmune => freezeImmunityTimer > 0f;
     public int CryoStacks => cryoStacks;
     public bool IsHouseMarked => houseMarkTimer > 0f;
+    public Vector2 ActiveMagneticPullVelocity => magneticPullTimer > 0f ? magneticPullVelocity : Vector2.Zero;
     public float StatusVisualTime => statusVisualTimer;
     public bool ContactWarnActive => contactWarnActive;
     public float ContactWarnAngle => contactWarnAngle;
@@ -40,9 +44,16 @@ public partial class Enemy : RigidBody2D
 
     float EffectiveSlowMultiplier()
     {
+        float mult = 1f;
         if (Data != null && Data.IsBoss && cryoBossSlowTimer > 0f)
-            return WeaponEvolutionCatalog.CryoBossSlowMultiplier;
-        return slowTimer > 0f ? PassiveRules.SlowSpeedMultiplierFor(Data != null && Data.IsBoss) : 1f;
+            mult = Mathf.Min(mult, WeaponEvolutionCatalog.CryoBossSlowMultiplier);
+        if (slowTimer > 0f)
+            mult = Mathf.Min(mult, PassiveRules.SlowSpeedMultiplierFor(Data != null && Data.IsBoss));
+        if (mineSlowTimer > 0f)
+            mult = Mathf.Min(mult, mineSlowMultiplier);
+        if (puddleSlowTimer > 0f)
+            mult = Mathf.Min(mult, WeaponEvolutionCatalog.HouseDrinkEnemySlowMultiplier);
+        return mult;
     }
 
     /// <summary>Índice na lista ativa do EnemySpawner (remoção O(1) por swap).</summary>
@@ -68,7 +79,7 @@ public partial class Enemy : RigidBody2D
     float hp, hpMultiplierUsed = 1f, damageMultiplierUsed = 1f, contactTimer, flashTimer, flashCooldown, hitPunchTimer, flankAngle, fuseTimer, overrideAnimTimer;
     bool flashFreshFrame, deathFlashFreshFrame, deathHasAnim;
     float deathPreFlashTimer, deathFadeTimer;
-    float slowTimer, statusVisualTimer, allInKnockbackCooldown;
+    float slowTimer, mineSlowTimer, mineSlowMultiplier = 0.75f, puddleSlowTimer, statusVisualTimer, allInKnockbackCooldown;
     int cryoStacks;
     float freezeTimer, freezeImmunityTimer, cryoBossSlowTimer, houseMarkTimer;
     float stuckTimer, unstuckTimer, unstuckSign = 1f;
@@ -78,6 +89,9 @@ public partial class Enemy : RigidBody2D
     PassiveRules.BurnState burn;
     PassiveRules.PuddleResidualState puddleResidual;
     Vector2 knockbackVelocity;
+    Vector2 magneticPullVelocity;
+    float magneticPullTimer;
+    ulong magneticPullFrame = ulong.MaxValue;
     Vector2 entry;
     bool entering, fusing, dead;
     int plannedSplitCount = -1;
@@ -121,6 +135,9 @@ public partial class Enemy : RigidBody2D
         overrideAnim = null;
         overrideAnimTimer = 0f;
         slowTimer = 0f;
+        mineSlowTimer = 0f;
+        mineSlowMultiplier = 0.75f;
+        puddleSlowTimer = 0f;
         allInKnockbackCooldown = 0f;
         statusVisualTimer = 0f;
         cryoStacks = 0;
@@ -136,6 +153,9 @@ public partial class Enemy : RigidBody2D
         burn.Clear();
         puddleResidual.Clear();
         knockbackVelocity = Vector2.Zero;
+        magneticPullVelocity = Vector2.Zero;
+        magneticPullTimer = 0f;
+        magneticPullFrame = ulong.MaxValue;
 
         CollisionLayer = 4;
         CollisionMask = 7;
@@ -207,6 +227,8 @@ public partial class Enemy : RigidBody2D
         {
             LinearVelocity = Vector2.Zero;
             knockbackVelocity = Vector2.Zero;
+            magneticPullVelocity = Vector2.Zero;
+            magneticPullTimer = 0f;
             contactWarnActive = false;
             return;
         }
@@ -251,16 +273,23 @@ public partial class Enemy : RigidBody2D
         }
 
         Vector2 baseVel = snap ? desired : LinearVelocity.Lerp(desired, Mathf.Min(1f, Steering * dt));
+        Vector2 extraVel = Vector2.Zero;
         if (knockbackVelocity.LengthSquared() > 1f)
         {
-            LinearVelocity = baseVel + knockbackVelocity;
+            extraVel += knockbackVelocity;
             knockbackVelocity = knockbackVelocity.Lerp(Vector2.Zero, Mathf.Min(1f, 14f * dt));
         }
         else
         {
             knockbackVelocity = Vector2.Zero;
-            LinearVelocity = baseVel;
         }
+        if (magneticPullTimer > 0f)
+        {
+            extraVel += magneticPullVelocity;
+            magneticPullTimer = Mathf.Max(0f, magneticPullTimer - dt);
+            if (magneticPullTimer <= 0f) magneticPullVelocity = Vector2.Zero;
+        }
+        LinearVelocity = baseVel + extraVel;
 
         if (attackTimer > 0f) attackTimer -= dt;
         if (overrideAnimTimer > 0f) overrideAnimTimer -= dt;
@@ -474,6 +503,48 @@ public partial class Enemy : RigidBody2D
         RedrawVisuals();
     }
 
+    /// <summary>Ficha-Mina / Mina Magnética: -25% de velocidade por 1,0s (visual de abalo âmbar, distinto de gelo).</summary>
+    public void ApplyMineSlow(float duration = 1.0f, float multiplier = 0.75f)
+    {
+        if (dead || duration <= 0f) return;
+        mineSlowTimer = Mathf.Max(mineSlowTimer, duration);
+        mineSlowMultiplier = Mathf.Clamp(multiplier, 0.25f, 1f);
+        RedrawVisuals();
+    }
+
+    /// <summary>Drink da Casa (#115): -20% de lentidão enquanto pisa na poça (visual esmeralda, sem multiplicar com Gelo no Copo).</summary>
+    public void ApplyPuddleSlow(float duration = WeaponEvolutionCatalog.HouseDrinkEnemySlowLingerSeconds)
+    {
+        if (dead) return;
+        puddleSlowTimer = Mathf.Max(puddleSlowTimer, duration);
+        RedrawVisuals();
+    }
+
+    /// <summary>
+    /// Mina Magnética (#115): puxão contínuo integrado ao RigidBody2D (respeita física/paredes).
+    /// Bosses e Cartas de Paus são 100% imunes.
+    /// </summary>
+    public bool ApplyMagneticPull(Vector2 pullVelocity)
+    {
+        if (dead || freezeTimer > 0f || WeaponEvolutionCatalog.IsImmuneToMagneticPull(Data)) return false;
+        if (pullVelocity.LengthSquared() < 0.01f) return false;
+        ulong frame = Engine.GetProcessFrames();
+        if (magneticPullFrame != frame || magneticPullTimer <= 0f)
+        {
+            magneticPullFrame = frame;
+            magneticPullVelocity = pullVelocity;
+        }
+        else
+        {
+            magneticPullVelocity += pullVelocity;
+        }
+        float maxPull = WeaponEvolutionCatalog.MagneticMineMaxPullVelocityPx;
+        if (magneticPullVelocity.LengthSquared() > maxPull * maxPull)
+            magneticPullVelocity = magneticPullVelocity.Normalized() * maxPull;
+        magneticPullTimer = 0.12f;
+        return true;
+    }
+
 
     /// <summary>Holofote VIP (#117): entrou na luz — inimigos iluminados ficam +15% mais rápidos e valem +50% nos abates.</summary>
     public void Illuminate() => spotlightCount++;
@@ -584,9 +655,11 @@ public partial class Enemy : RigidBody2D
     {
         Color c = Brain?.TelegraphTint ?? (Data != null ? Data.Color : Colors.White);
         if (IsFrozen) return c * new Color(0.52f, 0.92f, 1f);
-        if (IsSlowed && IsBurning) return c * new Color(0.92f, 0.78f, 0.85f);
+        if (IsIceSlowed && IsBurning) return c * new Color(0.92f, 0.78f, 0.85f);
         if (IsBurning) return c * new Color(1f, 0.60f, 0.32f);
-        if (IsSlowed) return c * new Color(0.55f, 0.88f, 1f);
+        if (IsIceSlowed) return c * new Color(0.55f, 0.88f, 1f);
+        if (IsMineSlowed) return c * new Color(1f, 0.86f, 0.62f);
+        if (IsPuddleSlowed) return c * new Color(0.76f, 1f, 0.86f);
         return c;
     }
 
@@ -643,6 +716,18 @@ public partial class Enemy : RigidBody2D
             {
                 slowTimer = Mathf.Max(0f, slowTimer - dt);
                 if (hadSlow && slowTimer <= 0f) RedrawVisuals();
+            }
+            bool hadMineSlow = mineSlowTimer > 0f;
+            if (mineSlowTimer > 0f)
+            {
+                mineSlowTimer = Mathf.Max(0f, mineSlowTimer - dt);
+                if (hadMineSlow && mineSlowTimer <= 0f) RedrawVisuals();
+            }
+            bool hadPuddleSlow = puddleSlowTimer > 0f;
+            if (puddleSlowTimer > 0f)
+            {
+                puddleSlowTimer = Mathf.Max(0f, puddleSlowTimer - dt);
+                if (hadPuddleSlow && puddleSlowTimer <= 0f) RedrawVisuals();
             }
             if (burn.IsActive)
             {
@@ -772,7 +857,7 @@ public partial class Enemy : RigidBody2D
     public static bool ShouldDrawGoldenHpBar(bool isDead, EnemyData data, float currentHp, float maxHp) =>
         ShouldDrawHpBar(isDead, data, currentHp, maxHp) && data.IsGolden;
 
-    public float TakeDamage(float amount, bool isCrit = false, bool fromDot = false, bool allowDomino = true, bool forceFlash = false)
+    public float TakeDamage(float amount, bool isCrit = false, bool fromDot = false, bool allowDomino = true, bool forceFlash = false, int bloodChangeKillWeight = 1)
     {
         if (dead || hp <= 0f) return 0f;
         if (houseMarkTimer > 0f) amount *= WeaponEvolutionCatalog.VipRifleMarkDamageMultiplier;
@@ -796,11 +881,11 @@ public partial class Enemy : RigidBody2D
         }
         hpBarOverlay?.QueueRedraw();
         if (!fromDot) AudioManager.Instance?.PlayEnemyHit();
-        if (hp <= 0f) ResolveDeath(killedByPlayer: true, allowDomino: allowDomino);
+        if (hp <= 0f) ResolveDeath(killedByPlayer: true, allowDomino: allowDomino, bloodChangeKillWeight: bloodChangeKillWeight);
         return amount;
     }
 
-    void ResolveDeath(bool killedByPlayer, bool explode = true, bool allowSplit = true, bool allowGuaranteedDrop = true, bool allowDomino = true)
+    void ResolveDeath(bool killedByPlayer, bool explode = true, bool allowSplit = true, bool allowGuaranteedDrop = true, bool allowDomino = true, int bloodChangeKillWeight = 1)
     {
         if (dead) return;
         dead = true;
@@ -814,6 +899,9 @@ public partial class Enemy : RigidBody2D
         deathPreFlashTimer = 0f;
         deathFadeTimer = 0f;
         slowTimer = 0f;
+        mineSlowTimer = 0f;
+        mineSlowMultiplier = 0.75f;
+        puddleSlowTimer = 0f;
         allInKnockbackCooldown = 0f;
         cryoStacks = 0;
         freezeTimer = 0f;
@@ -823,6 +911,8 @@ public partial class Enemy : RigidBody2D
         burn.Clear();
         puddleResidual.Clear();
         knockbackVelocity = Vector2.Zero;
+        magneticPullVelocity = Vector2.Zero;
+        magneticPullTimer = 0f;
         QueueRedraw();
         hpBarOverlay?.QueueRedraw();
         Brain?.OnDeath();
@@ -844,8 +934,17 @@ public partial class Enemy : RigidBody2D
             GameManager.Instance?.AddDollars(Data.Dollars);
             DropManager.Instance?.RollDrops(Data, GlobalPosition);
 
-            // Troco em Sangue (passiva #10): 5% HP a cada 20 comuns e 3% HP por Dourado.
-            float healFrac = RunState.RegisterKillForBloodChange(Data.IsGolden);
+            // Drink da Casa (#115): abates de inimigos comuns dentro da poça têm +5% chance de dropar bebida (teto 1/8s).
+            if (!Data.IsBoss && AllyPuddle.IsInsideHouseDrinkPuddle(GlobalPosition, Radius) &&
+                RunState.TryRollHouseDrinkBonusDrop(Data.IsBoss))
+            {
+                Vector2 bonusPos = GlobalPosition + new Vector2(18f, -12f);
+                if (Arena.Instance != null && Arena.Instance.IsSolid(bonusPos)) bonusPos = GlobalPosition;
+                DropManager.Instance?.Spawn(DropType.Drink, bonusPos);
+            }
+
+            // Troco em Sangue (passiva #10): 4% HP a cada 20 comuns e 4% HP por Dourado (2x no Bastão de Choque).
+            float healFrac = RunState.RegisterKillForBloodChange(Data.IsGolden, bloodChangeKillWeight);
             if (healFrac > 0f && PlayerController.Instance != null && IsInstanceValid(PlayerController.Instance))
                 PlayerController.Instance.Heal(PlayerController.Instance.MaxHp * healFrac);
 
@@ -1013,7 +1112,7 @@ public partial class EnemyHpBarOverlay : Node2D
 {
     readonly Enemy owner;
 
-    enum StatusBadgeKind { Frozen, CryoStacks, Slow, Burn, HouseMark }
+    enum StatusBadgeKind { Frozen, CryoStacks, IceSlow, MineSlow, PuddleSlow, Burn, HouseMark }
 
     public EnemyHpBarOverlay() { }
     public EnemyHpBarOverlay(Enemy enemy) => owner = enemy;
@@ -1074,10 +1173,28 @@ public partial class EnemyHpBarOverlay : Node2D
             ringR += ringStep;
         }
 
-        if (owner.IsSlowed && !owner.IsFrozen)
+        if (owner.IsIceSlowed && !owner.IsFrozen)
         {
             DrawArc(Vector2.Zero, ringR, 0f, Mathf.Tau, 30, new Color(0f, 0f, 0f, 0.48f), 4.8f);
             DrawArc(Vector2.Zero, ringR, 0f, Mathf.Tau, 30, new Color(0.45f, 0.90f, 1f, 0.92f), 2.8f);
+            ringR += ringStep;
+        }
+        else if (owner.IsMineSlowed && !owner.IsFrozen)
+        {
+            // Abalo de explosão da Ficha-Mina / Mina Magnética: anel tracejado âmbar-ouro sutil (sem poluir hordas)
+            const int segs = 12;
+            float step = Mathf.Tau / segs;
+            for (int i = 0; i < segs; i++)
+            {
+                float a0 = i * step;
+                DrawArc(Vector2.Zero, ringR, a0, a0 + step * 0.55f, 4, new Color(1f, 0.78f, 0.24f, 0.74f), 2.2f);
+            }
+            ringR += ringStep;
+        }
+        else if (owner.IsPuddleSlowed && !owner.IsFrozen)
+        {
+            // Encharcado do Drink da Casa: anel fino verde-esmeralda discreto (sem parecer gelo)
+            DrawArc(Vector2.Zero, ringR, 0f, Mathf.Tau, 28, new Color(0.24f, 0.96f, 0.68f, 0.62f), 2.0f);
             ringR += ringStep;
         }
 
@@ -1143,7 +1260,9 @@ public partial class EnemyHpBarOverlay : Node2D
         else
         {
             if (owner.CryoStacks > 0) badges.Add(StatusBadgeKind.CryoStacks);
-            if (owner.IsSlowed) badges.Add(StatusBadgeKind.Slow);
+            if (owner.IsIceSlowed) badges.Add(StatusBadgeKind.IceSlow);
+            else if (owner.IsMineSlowed) badges.Add(StatusBadgeKind.MineSlow);
+            else if (owner.IsPuddleSlowed) badges.Add(StatusBadgeKind.PuddleSlow);
         }
         if (owner.IsBurning) badges.Add(StatusBadgeKind.Burn);
         if (owner.IsHouseMarked) badges.Add(StatusBadgeKind.HouseMark);
@@ -1184,7 +1303,9 @@ public partial class EnemyHpBarOverlay : Node2D
         {
             StatusBadgeKind.Frozen => WeaponEvolutionCatalog.DiamondBright,
             StatusBadgeKind.CryoStacks => WeaponEvolutionCatalog.DiamondColor,
-            StatusBadgeKind.Slow => new Color(0.45f, 0.88f, 1f),
+            StatusBadgeKind.IceSlow => new Color(0.45f, 0.88f, 1f),
+            StatusBadgeKind.MineSlow => new Color(1f, 0.78f, 0.24f),
+            StatusBadgeKind.PuddleSlow => new Color(0.28f, 0.96f, 0.68f),
             StatusBadgeKind.Burn => new Color(1f, 0.48f, 0.14f),
             _ => new Color(1f, 0.28f, 0.48f),
         };
@@ -1209,8 +1330,27 @@ public partial class EnemyHpBarOverlay : Node2D
                 DrawRect(new Rect2(barBg.Position, new Vector2(barBg.Size.X * frac, barBg.Size.Y)), WeaponEvolutionCatalog.DiamondColor);
                 break;
 
-            case StatusBadgeKind.Slow:
+            case StatusBadgeKind.IceSlow:
                 DrawSnowflake(c, r * 0.85f, new Color(0.62f, 0.94f, 1f));
+                break;
+
+            case StatusBadgeKind.MineSlow:
+                // Setas duplas âmbar-ouro para baixo (lentidão/atordoamento da Ficha-Mina / Mina Magnética)
+                DrawSlowChevron(c + new Vector2(0f, -r * 0.28f), r * 0.80f, new Color(1f, 0.84f, 0.30f));
+                DrawSlowChevron(c + new Vector2(0f, r * 0.36f), r * 0.80f, new Color(1f, 0.58f, 0.18f));
+                break;
+
+            case StatusBadgeKind.PuddleSlow:
+                // Gotinha esmeralda (encharcado do Drink da Casa)
+                var drop = new[]
+                {
+                    c + new Vector2(0f, -r * 0.95f),
+                    c + new Vector2(r * 0.68f, r * 0.25f),
+                    c + new Vector2(0f, r * 0.90f),
+                    c + new Vector2(-r * 0.68f, r * 0.25f),
+                };
+                DrawColoredPolygon(drop, new Color(0.22f, 0.96f, 0.68f));
+                DrawCircle(c + new Vector2(-r * 0.15f, r * 0.15f), r * 0.22f, new Color(0.88f, 1f, 0.94f));
                 break;
 
             case StatusBadgeKind.Burn:
@@ -1231,6 +1371,12 @@ public partial class EnemyHpBarOverlay : Node2D
                 DrawLine(c + new Vector2(0f, -r), c + new Vector2(0f, r), new Color(1f, 0.88f, 0.35f), 1.3f);
                 break;
         }
+    }
+
+    void DrawSlowChevron(Vector2 c, float r, Color col)
+    {
+        DrawLine(c + new Vector2(-r, -r * 0.42f), c + new Vector2(0f, r * 0.42f), col, 1.7f);
+        DrawLine(c + new Vector2(0f, r * 0.42f), c + new Vector2(r, -r * 0.42f), col, 1.7f);
     }
 
     void DrawSnowflake(Vector2 c, float r, Color col)
