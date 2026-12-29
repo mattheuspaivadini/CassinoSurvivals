@@ -371,6 +371,7 @@ public partial class GameManager : Node
         SandboxPauseEnemies = SandboxPauseWeapons = false;
         TutorialActive = true;
         tutorialReturnToMenu = returnToMenuOnFinish;
+        SelectedCharacterId = "dicehead";
         LoungeStation.RouletteUsesInRun = 0;
         LoungeStation.RouletteUsesInCurrentLounge = 0;
         RunState.Reset();
