@@ -35,8 +35,21 @@ public class WeaponInstance
                 float magBonus = RunState.WeaponMagazineMultiplier(SlotIndex) - 1f;
                 return Mathf.Clamp(1 + Mathf.FloorToInt(magBonus / 0.25f), 1, 3);
             }
+            if (Data.Behavior == WeaponData.WeaponBehavior.Boomerang)
+                return 1; // Bolsa VIP: sempre 1 bolsa em voo por vez (Balas no Pente converte-se em +10% vel/alcance).
             return Mathf.CeilToInt(Data.Magazine(Level) * RunState.WeaponMagazineMultiplier(SlotIndex) - 0.0001f);
         }
+    }
+
+    /// <summary>Bolsa VIP (Boomerang): converte melhorias de "Balas no Pente" em +10% de velocidade de voo e alcance.</summary>
+    public float BoomerangSpeedRangeMultiplier()
+    {
+        if (Data.Behavior != WeaponData.WeaponBehavior.Boomerang) return 1f;
+        int virtualMag = Mathf.CeilToInt(Data.Magazine(Level) * RunState.WeaponMagazineMultiplier(SlotIndex) - 0.0001f);
+        int extraSteps = Mathf.Max(0, virtualMag - Data.BaseMagazine);
+        float stepBonus = extraSteps * Data.BoomerangBonusPerMagazine;
+        float directBonus = Mathf.Max(0f, RunState.WeaponMagazineMultiplier(SlotIndex) - 1f);
+        return 1f + Mathf.Max(stepBonus, directBonus);
     }
 
     float fireTimer, reloadTimer, reloadDuration = 1f, holsterTimer, quickDrawBuffTimer;
@@ -147,6 +160,13 @@ public class WeaponInstance
 
         if (fireTimer > 0f) fireTimer -= dt;
         if (!hasTarget || fireTimer > 0f || Ammo <= 0) return false;
+
+        if (Data.Behavior == WeaponData.WeaponBehavior.Boomerang)
+        {
+            // Bolsa VIP: cooldown mínimo fixo de 1,05s (Data.FireInterval) mesmo em Nv 5+ ou com Bebida de Velocidade.
+            fireTimer = Data.FireInterval;
+            return true;
+        }
 
         fireTimer = Data.FireIntervalAt(Level) / RunState.FireRateMultiplier; // Marco Nv 5 + Bebida de Velocidade
         Ammo--;
