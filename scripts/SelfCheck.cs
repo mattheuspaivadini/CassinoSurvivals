@@ -47,6 +47,7 @@ public static class SelfCheck
         AlmanaqueCassino61();
         CorrecoesBalanceamento97();
         EvolucoesArmas114();
+        NovasArmasCheckpoint7();
     }
 
     /// <summary>
@@ -152,15 +153,15 @@ public static class SelfCheck
     /// </summary>
     static void AlmanaqueCassino61()
     {
-        // 1. Integridade do catálogo (46 entradas em 6 categorias + 36 combos na aba COMBOS = 82 itens).
-        Check(CodexCatalog.TotalCount == 46, $"Almanaque: catálogo com 46 entradas (atual={CodexCatalog.TotalCount})");
+        // 1. Integridade do catálogo (48 entradas em 6 categorias + 36 combos na aba COMBOS = 84 itens).
+        Check(CodexCatalog.TotalCount == 48, $"Almanaque: catálogo com 48 entradas (atual={CodexCatalog.TotalCount})");
         Check(CodexCatalog.ByCategory(CodexCategory.EnemiesAndBosses).Count == 11, "Almanaque: 11 inimigos/bosses");
-        Check(CodexCatalog.ByCategory(CodexCategory.Weapons).Count == 11, "Almanaque: 11 armas oficiais");
+        Check(CodexCatalog.ByCategory(CodexCategory.Weapons).Count == 13, "Almanaque: 13 armas oficiais");
         Check(CodexCatalog.ByCategory(CodexCategory.Passives).Count == 12, "Almanaque: 12 passivas");
         Check(CodexCatalog.ByCategory(CodexCategory.Drinks).Count == 3, "Almanaque: 3 bebidas na aba BEBIDAS");
         Check(CodexCatalog.ByCategory(CodexCategory.ExternalShop).Count == 5, "Almanaque: 5 habilidades na aba LOJA");
         Check(CodexCatalog.ByCategory(CodexCategory.Stations).Count == 4, "Almanaque: 4 locais na aba ESTAÇÕES");
-        Check(CodexProgress.TotalAllItems == 82, "Almanaque: total unificado de 82 itens (46 + 36 combos)");
+        Check(CodexProgress.TotalAllItems == 84, "Almanaque: total unificado de 84 itens (48 + 36 combos)");
 
         // Recompensas em $ válidas apenas para monstros, armas, passivas e combos (0 para bebidas/estações/loja).
         Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get("enemy_ficha")) == 8, "Almanaque: inimigo comum dá $8");
@@ -1200,9 +1201,11 @@ public static class SelfCheck
         var bomba = Godot.GD.Load<WeaponData>("res://resources/weapons/BombaDePavio.tres");
         var mina = Godot.GD.Load<WeaponData>("res://resources/weapons/FichaMina.tres");
         var coquetel = Godot.GD.Load<WeaponData>("res://resources/weapons/CoquetelMolotov.tres");
+        var boomerang = Godot.GD.Load<WeaponData>("res://resources/weapons/Boomerang.tres");
+        var melee = Godot.GD.Load<WeaponData>("res://resources/weapons/MeleeArc.tres");
 
-        var all = new[] { pistola, revolver, escopeta, m4, ak47, mg, rifle, sniper, bomba, mina, coquetel };
-        Check(WeaponSystem.OfficialWeaponPaths.Length == 11, "catálogo oficial tem 11 armas");
+        var all = new[] { pistola, revolver, escopeta, m4, ak47, mg, rifle, sniper, bomba, mina, coquetel, boomerang, melee };
+        Check(WeaponSystem.OfficialWeaponPaths.Length == 13, "catalogo oficial tem 13 armas");
         for (int i = 0; i < all.Length; i++)
         {
             Check(all[i] != null, $"arma oficial #{i + 1} carrega");
@@ -1356,13 +1359,26 @@ public static class SelfCheck
             ws.Free();
         }
 
-        // 3. SalaDescanso.tscn expõe as 8 armas no Caça-níquel de Armas e Player.tscn configura i-frames + camadas de ghosting.
+        // 3. SalaDescanso.tscn expõe as 13 armas oficiais no Caça-níquel de Armas (8 originais + 5 do #110/#111) e Player.tscn configura i-frames + camadas de ghosting.
         var loungePacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/levels/SalaDescanso.tscn");
         var lounge = loungePacked.Instantiate();
         try
         {
             var slotUi = lounge.GetNode<SlotMachineUI>("Canvas_SlotMachine");
-            Check(slotUi != null && slotUi.WeaponPool.Count == 8, $"SalaDescanso WeaponPool tem 8 armas (encontradas: {slotUi?.WeaponPool.Count})");
+            Check(slotUi != null && slotUi.WeaponPool.Count == 13, $"SalaDescanso WeaponPool tem 13 armas (encontradas: {slotUi?.WeaponPool.Count})");
+            // #111 (4.3): as 5 armas novas (Bomba de Pavio, Ficha-Mina, Coquetel Molotov, Bolsa VIP, Cassetete Tático) presentes no pool.
+            var poolNames = new System.Collections.Generic.HashSet<string>();
+            if (slotUi != null)
+            {
+                foreach (var wd in slotUi.WeaponPool)
+                {
+                    if (wd != null) poolNames.Add(wd.WeaponName);
+                }
+            }
+            Check(poolNames.Contains("Bomba de Pavio") && poolNames.Contains("Ficha-Mina") && poolNames.Contains("Coquetel Molotov"),
+                "Caça-níquel de Armas: pool da SalaDescanso contém Bomba de Pavio, Ficha-Mina e Coquetel Molotov (#110)");
+            Check(poolNames.Contains("Bolsa VIP") && poolNames.Contains("Cassetete Tático"),
+                "Caça-níquel de Armas: pool da SalaDescanso contém Bolsa VIP e Cassetete Tático (#111)");
         }
         finally
         {
@@ -2601,6 +2617,59 @@ public static class SelfCheck
         }
 
         RunState.Reset();
+    }
+
+    /// <summary>#111 — Validação dos novos arquétipos: Boomerang, MeleeArc, Fôlego e corta-projéteis.</summary>
+    static void NovasArmasCheckpoint7()
+    {
+        var bm = Godot.GD.Load<WeaponData>("res://resources/weapons/Boomerang.tres");
+        var mc = Godot.GD.Load<WeaponData>("res://resources/weapons/MeleeArc.tres");
+
+        Check(bm != null && mc != null, "novas armas .tres carregam");
+        Check(bm.Behavior == WeaponData.WeaponBehavior.Boomerang, "Boomerang tem Behavior correto");
+        Check(mc.Behavior == WeaponData.WeaponBehavior.MeleeArc, "MeleeArc tem Behavior correto");
+
+        // Bolsa VIP: 22 de dano, alcance 9.5u, 1 em voo, timeout 1.6s, cooldown 1.05s.
+        Check(Near(bm.BaseDamage, 22f), $"Boomerang dano base 22 ({bm.BaseDamage})");
+        Check(Near(bm.Range, 9.5f), $"Boomerang alcance 9.5u ({bm.Range})");
+        Check(Near(bm.ProjectileLifetime, 1.6f), $"Boomerang timeout 1.6s ({bm.ProjectileLifetime})");
+        Check(Near(bm.FireInterval, 1.05f), $"Boomerang cooldown 1.05s ({bm.FireInterval})");
+        Check(bm.BaseMagazine == 1, "Boomerang pente 1 (1 bolsa em voo)");
+        Check(Godot.Mathf.IsEqualApprox(bm.BoomerangBonusPerMagazine, 0.10f), "Boomerang +10% vel/alcance por bala extra");
+
+        // Cassetete Tático: dano 29, arco 115°→151°, alcance 3.1u→3.82u.
+        Check(Near(mc.BaseDamage, 29f), $"MeleeArc dano base 29 ({mc.BaseDamage})");
+        Check(Near(mc.ArcAngleAt(1), 115f), $"MeleeArc arco base 115° ({mc.ArcAngleAt(1)})");
+        Check(Near(mc.ArcAngleAt(10), 151f), $"MeleeArc arco Nv 10 = 151° ({mc.ArcAngleAt(10)})");
+        Check(Near(mc.MeleeRangeAt(1), 3.1f), $"MeleeArc alcance base 3.1u ({mc.MeleeRangeAt(1)})");
+        Check(Near(mc.MeleeRangeAt(10), 3.82f), $"MeleeArc alcance Nv 10 = 3.82u ({mc.MeleeRangeAt(10)})");
+        Check(Godot.Mathf.IsEqualApprox(mc.ProjectileCutCooldown, 0.45f), "MeleeArc corta-projéteis cooldown 0.45s");
+
+        // Fôlego: 4 golpes base, pausa 1.25s (usando pente/recarga nativa).
+        Check(mc.BaseMagazine == 4, $"MeleeArc Fôlego base 4 golpes ({mc.BaseMagazine})");
+        Check(Near(mc.BaseReloadTime, 1.25f), $"MeleeArc pausa Fôlego 1.25s ({mc.BaseReloadTime})");
+
+        // Pool oficial: 13 armas (8 originais + 5 novas do #110/#111).
+        var novoPool = WeaponSystem.OfficialWeaponPaths;
+        Check(NovoPoolContem("Boomerang") && NovoPoolContem("MeleeArc"), "pool oficial registra Boomerang e MeleeArc");
+        Check(NovoPoolContem("Bolsa VIP") && NovoPoolContem("Cassetete Tático"), "pool oficial registra nomes completos das novas armas");
+
+        // 4.2: Boomerang nunca é destruído por perfuração nem perde dano por PierceDamageMultiplier.
+        // (coberto por Projectile.cs: isBoomerang pula o bloco de remainingPierce<=0)
+        Check(bm.PierceCount == 0, "Boomerang PierceCount = 0 (perfuração desabilitada)");
+
+        // 4.4: snapshot + enemy.Radius já estão em WeaponSystem.FireMeleeArc (coberto por lógica).
+        Check(mc.ProjectileCutCooldown > 0f, "MeleeArc corta-projéteis com cooldown positivo");
+    }
+
+    static bool NovoPoolContem(string nome)
+    {
+        foreach (var path in WeaponSystem.OfficialWeaponPaths)
+        {
+            var d = Godot.GD.Load<WeaponData>(path);
+            if (d != null && (d.WeaponName == nome || path.Contains(nome))) return true;
+        }
+        return false;
     }
 
     /// <summary>#121: slots preenchidos e uma trilha própria por boss.</summary>

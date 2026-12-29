@@ -22,6 +22,11 @@
 [ext_resource type="Resource" path="res://resources/weapons/SMGViceCity.tres" id="w_smg"]
 [ext_resource type="Resource" path="res://resources/weapons/LancaDados.tres" id="w_lanca"]
 [ext_resource type="Resource" path="res://resources/weapons/SniperVip.tres" id="w_sniper"]
+[ext_resource type="Resource" path="res://resources/weapons/BombaDePavio.tres" id="w_bomba"]
+[ext_resource type="Resource" path="res://resources/weapons/FichaMina.tres" id="w_mina"]
+[ext_resource type="Resource" path="res://resources/weapons/CoquetelMolotov.tres" id="w_molotov"]
+[ext_resource type="Resource" path="res://resources/weapons/Boomerang.tres" id="w_boomerang"]
+[ext_resource type="Resource" path="res://resources/weapons/MeleeArc.tres" id="w_melee"]
 [ext_resource type="Script" path="res://scripts/Level/Arena.cs" id="s_arena"]
 [ext_resource type="Script" path="res://scripts/Level/ExitDoor.cs" id="s_exit"]
 [ext_resource type="Script" path="res://scripts/Level/TutorialController.cs" id="s_tut"]
@@ -655,7 +660,7 @@ ArrowTexture = ExtResource("t_tri")
 [node name="Canvas_SlotMachine" type="CanvasLayer" parent="." node_paths=PackedStringArray("WeaponSystem")]
 layer = 10
 script = ExtResource("s_slot_ui")
-WeaponPool = Array[ExtResource("s_wdata")]([ExtResource("w_revolver"), ExtResource("w_escopeta"), ExtResource("w_m4"), ExtResource("w_ak47"), ExtResource("w_smg"), ExtResource("w_lanca"), ExtResource("w_sniper")])
+WeaponPool = Array[ExtResource("s_wdata")]([ExtResource("w_revolver"), ExtResource("w_escopeta"), ExtResource("w_m4"), ExtResource("w_ak47"), ExtResource("w_smg"), ExtResource("w_lanca"), ExtResource("w_sniper"), ExtResource("w_bomba"), ExtResource("w_mina"), ExtResource("w_molotov"), ExtResource("w_boomerang"), ExtResource("w_melee")])
 WeaponSystem = NodePath("../Player/WeaponSystem")
 
 [node name="Panel" type="ColorRect" parent="Canvas_SlotMachine"]
