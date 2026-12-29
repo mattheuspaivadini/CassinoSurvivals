@@ -28,6 +28,7 @@ public partial class Projectile : Node2D
     bool returning;
     float boomerangRangeSq;
     Node2D boomerangOwner;
+    Vector2 initialBoomerangOrigin;
 
     public static Vector2 ResolveSweepOrigin(Vector2? origin, Vector2 currentPos) => origin ?? currentPos;
 
