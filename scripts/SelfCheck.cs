@@ -46,7 +46,155 @@ public static class SelfCheck
         OnboardingUx60();
         AlmanaqueCassino61();
         CorrecoesBalanceamento97();
+        HazardsDosAtos();
         EvolucoesArmas114();
+    }
+
+    /// <summary>
+    /// Hazards interativos dos 3 Atos (#117): constantes exatas da spec, ciclo da Zona de Roleta,
+    /// multiplicadores puros, Caça-Níquel Instável destrutível com remoção de sólido da Arena e
+    /// despacho do ArenaHazardSpawner pelos marcadores do #109.
+    /// </summary>
+    static void HazardsDosAtos()
+    {
+        // 1. Constantes da spec: valores exatos por Ato.
+        Check(UnstableSlot.MaxHp == 40 && Near(UnstableSlot.ExplosionDamage, 120f),
+            "#117: Caça-Níquel 40 de HP e explosão de 120 de dano");
+        Check(Near(UnstableSlot.ExplosionRadiusUnits, 3.2f) && Near(UnstableSlot.ExplosionRadiusPx, 192f),
+            "#117: raio da explosão 3.2u = 192px");
+        Check(Near(RouletteZone.CycleSeconds, 12f) && Near(RouletteZone.WarnSeconds, 2f),
+            "#117: ciclo da roleta 12s com aviso de 2s");
+        Check(Near(RouletteZone.DamageBonus, 0.20f) && Near(RouletteZone.ScoreBonus, 0.25f),
+            "#117: zona Dourada +20% de dano e +25% de pontos");
+        Check(Near(VipSpotlight.ScoreBonus, 0.50f) && Near(VipSpotlight.EnemySpeedBonus, 0.15f),
+            "#117: holofote +50% de pontos e +15% de velocidade");
+
+        // 2. Multiplicadores puros sem hazards ativos são neutros.
+        Check(Near(RouletteZone.PlayerDamageMultiplier(Godot.Vector2.Zero), 1f) &&
+              Near(RouletteZone.PlayerScoreMultiplier(Godot.Vector2.Zero), 1f),
+            "#117: sem zonas ativas, multiplicadores de roleta = 1x");
+        Check(Near(VipSpotlight.ScoreMultiplier(0), 1f) && Near(VipSpotlight.SpeedMultiplier(0), 1f),
+            "#117: sem luz, multiplicadores do holofote neutros");
+        Check(Near(VipSpotlight.ScoreMultiplier(1), 1.5f) && Near(VipSpotlight.ScoreMultiplier(3), 1.5f),
+            "#117: holofote +50% de pontos, não acumula entre luzes");
+        Check(Near(VipSpotlight.SpeedMultiplier(1), 1.15f) && Near(VipSpotlight.SpeedMultiplier(3), 1.15f),
+            "#117: holofote +15% de velocidade, não acumula entre luzes");
+
+        // 3. Ciclo da Zona de Roleta: começa Dourada, alterna a cada 12s, aviso nos últimos 2s.
+        var zone = new RouletteZone();
+        try
+        {
+            Godot.Vector2 zonePos = new Godot.Vector2(600f, 300f);
+            zone.Setup(zonePos);
+            Check(zone.CurrentPhase == RouletteZone.Phase.Dourada, "#117: zona começa Dourada");
+            Check(Near(RouletteZone.PlayerDamageMultiplier(zonePos), 1.20f) &&
+                  Near(RouletteZone.PlayerScoreMultiplier(zonePos), 1.25f),
+                "#117: jogador na zona Dourada recebe +20% dano / +25% pontos");
+            Check(Near(RouletteZone.PlayerDamageMultiplier(zonePos + new Godot.Vector2(999f, 999f)), 1f),
+                "#117: fora do raio da zona não há bônus");
+            zone.Advance(9.9f);
+            Check(zone.CurrentPhase == RouletteZone.Phase.Dourada && !zone.IsWarning,
+                "#117: aos 9,9s ainda Dourada sem aviso");
+            zone.Advance(0.2f);
+            Check(zone.IsWarning, "#117: aviso de 2s antes da troca (10s–12s)");
+            zone.Advance(2f);
+            Check(zone.CurrentPhase == RouletteZone.Phase.Inativa && !zone.IsWarning,
+                "#117: após 12s a zona fica Inativa");
+            Check(Near(RouletteZone.PlayerDamageMultiplier(zonePos), 1f) &&
+                  Near(RouletteZone.PlayerScoreMultiplier(zonePos), 1f),
+                "#117: zona Inativa não dá bônus");
+            zone.Advance(12f);
+            Check(zone.CurrentPhase == RouletteZone.Phase.Dourada,
+                "#117: após mais 12s a zona volta a Dourada");
+        }
+        finally
+        {
+            RouletteZone.ActiveZones.Remove(zone);
+            zone.Free();
+        }
+
+        // 4. Spawner: _Ready só roda na árvore; despacha pelos prefixos dos marcadores (#109).
+        var spawner = new ArenaHazardSpawner();
+        var slotMarker = new Godot.Marker2D { Name = "UnstableSlot_NW" };
+        slotMarker.Position = new Godot.Vector2(100f, 50f);
+        var zoneMarker = new Godot.Marker2D { Name = "RouletteZone_SW" };
+        zoneMarker.Position = new Godot.Vector2(-240f, 480f);
+        var lightMarker = new Godot.Marker2D { Name = "VipSpotlight_E" };
+        lightMarker.Position = new Godot.Vector2(60f, -60f);
+        var decoyMarker = new Godot.Marker2D { Name = "PontoIgnorado" };
+        spawner.AddChild(slotMarker);
+        spawner.AddChild(zoneMarker);
+        spawner.AddChild(lightMarker);
+        spawner.AddChild(decoyMarker);
+        GameManager.Instance.AddChild(spawner);
+        try
+        {
+            UnstableSlot spawnedSlot = null;
+            RouletteZone spawnedZone = null;
+            VipSpotlight spawnedLight = null;
+            int hazardCount = 0;
+            foreach (var c in spawner.GetChildren())
+            {
+                if (c is UnstableSlot s) { spawnedSlot = s; hazardCount++; }
+                else if (c is RouletteZone z) { spawnedZone = z; hazardCount++; }
+                else if (c is VipSpotlight v) { spawnedLight = v; hazardCount++; }
+            }
+            Check(hazardCount == 3, "#117: spawner instancia 3 hazards e ignora marcadores desconhecidos");
+            Check(spawnedSlot != null && spawnedSlot.GlobalPosition == slotMarker.GlobalPosition &&
+                  spawnedSlot.IsInGroup("solid"),
+                "#117: slot nasce no marcador e no grupo solid (Colisão Única)");
+            Check(spawnedZone != null && spawnedZone.GlobalPosition == zoneMarker.GlobalPosition &&
+                  spawnedZone.CurrentPhase == RouletteZone.Phase.Dourada,
+                "#117: zona nasce no marcador e começa Dourada");
+            Check(spawnedLight != null && spawnedLight.GlobalPosition == lightMarker.GlobalPosition,
+                "#117: holofote nasce no marcador");
+        }
+        finally
+        {
+            if (Godot.GodotObject.IsInstanceValid(spawner)) spawner.Free(); // _ExitTree limpa listas estáticas
+        }
+
+        // 5. Caça-Níquel Instável: sólido para a Arena, destrutível, uso único e abre passagem ao explodir.
+        var slot = new UnstableSlot();
+        var arena = new Arena();
+        Godot.Vector2 slotPos = new Godot.Vector2(900f, -300f);
+        GameManager.Instance.AddChild(slot);
+        slot.Setup(slotPos);
+        GameManager.Instance.AddChild(arena); // _Ready da arena captura o slot do grupo "solid"
+        try
+        {
+            Check(Arena.Instance == arena, "#117: arena de teste registra instância ativa");
+            Check(arena.IsSolid(slotPos), "#117: slot nasce sólido (Colisão Única)");
+            slot.TakeDamage(19f);
+            Check(!slot.IsExploded && arena.IsSolid(slotPos), "#117: 19 de dano não detona o slot (40 HP)");
+            slot.TakeDamage(21f);
+            Check(slot.IsExploded && !arena.IsSolid(slotPos),
+                "#117: 40 de dano detona o slot, remove o sólido e abre passagem");
+            // #117: slot já detonado não recebe novo acerto em CollectSegmentHits (usado único).
+            slot.TakeDamage(999f);
+            Check(slot.IsExploded, "#117: slot já detonado permanece detonado (não re-danifica)");
+        }
+        finally
+        {
+            if (Godot.GodotObject.IsInstanceValid(slot) && !slot.IsQueuedForDeletion()) slot.Free();
+            UnstableSlot.ActiveSlots.Remove(slot);
+            if (Godot.GodotObject.IsInstanceValid(arena)) arena.Free(); // Arena.Instance = null
+        }
+
+        // 6. Bônus de pontuação contextual via GameManager.AddScore (compatível com chamadas antigas).
+        var gmScore = new GameManager();
+        try
+        {
+            int before = gmScore.Score;
+            gmScore.AddScore(100, 1.25f);
+            Check(gmScore.Score == before + 125, "#117: AddScore com multiplicador 1,25x (100 → 125)");
+            gmScore.AddScore(10);
+            Check(gmScore.Score == before + 135, "#117: AddScore sem multiplicador segue 1x");
+        }
+        finally
+        {
+            gmScore.Free();
+        }
     }
 
     /// <summary>

@@ -20,8 +20,8 @@ public partial class Enemy : RigidBody2D
     public float MaxHp { get; private set; }
     public float DamageMultiplier => damageMultiplierUsed;
     public float HpMultiplier => hpMultiplierUsed;
-    /// <summary>Velocidade de movimento (u/s) já com escala da fase e lentidão do Gelo no Copo / Criometralhadora.</summary>
-    public float MoveSpeed => Data.MoveSpeed * speedMultiplierUsed * EffectiveSlowMultiplier();
+    /// <summary>Velocidade de movimento (u/s) já com escala da fase, luz do Holofote VIP e lentidão do Gelo no Copo / Criometralhadora.</summary>
+    public float MoveSpeed => Data.MoveSpeed * speedMultiplierUsed * VipSpotlight.SpeedMultiplier(spotlightCount) * EffectiveSlowMultiplier();
     float speedMultiplierUsed = 1f;
     public bool IsDead => dead;
     public bool IsDamageFlashActive => flashTimer > 0f;
@@ -82,6 +82,8 @@ public partial class Enemy : RigidBody2D
     bool entering, fusing, dead;
     int plannedSplitCount = -1;
     bool splitPrecounted;
+    /// <summary>Holofotes VIP (#117) iluminando este inimigo agora: +15% de velocidade e +50% de pontos no abate (não acumula).</summary>
+    int spotlightCount;
 
     public override void _Ready()
     {
@@ -472,6 +474,12 @@ public partial class Enemy : RigidBody2D
         RedrawVisuals();
     }
 
+    /// <summary>Holofote VIP (#117): entrou na luz — inimigos iluminados ficam +15% mais rápidos e valem +50% nos abates.</summary>
+    public void Illuminate() => spotlightCount++;
+
+    /// <summary>Holofote VIP (#117): saiu da luz (clampa em 0 para não desequilibrar contadores entre holofotes).</summary>
+    public void Dim() => spotlightCount = Mathf.Max(0, spotlightCount - 1);
+
     /// <summary>Mão Quente (passiva #4): acumula +25% do dano do disparo em queimadura por 1,5s.</summary>
     public void ApplyBurn(float shotDamage)
     {
@@ -824,7 +832,13 @@ public partial class Enemy : RigidBody2D
         {
             GameManager.Instance?.RegisterKill(Data.IsGolden, Data.IsBoss);
             CodexProgress.RecordEnemyKill(Data);
-            GameManager.Instance?.AddScore(Data.Points);
+            // Bônus de pontos contextuais (#117): abate sob Holofote VIP (+50%) e/ou dentro de uma Zona
+            // de Roleta Dourada (+25%). Lê spotlightCount antes de qualquer limpeza — o inimigo morrendo
+            // ainda está sob a luz, zerar antes perderia o bônus.
+            var killer = PlayerController.Instance;
+            Godot.Vector2 killerPos = killer != null && IsInstanceValid(killer) ? killer.GlobalPosition : GlobalPosition;
+            float scoreMult = VipSpotlight.ScoreMultiplier(spotlightCount) * RouletteZone.PlayerScoreMultiplier(killerPos);
+            GameManager.Instance?.AddScore(Data.Points, scoreMult);
             GameManager.Instance?.AddDollars(Data.Dollars);
             DropManager.Instance?.RollDrops(Data, GlobalPosition);
 
