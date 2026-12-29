@@ -662,6 +662,9 @@ public partial class WeaponSystem : Node
             // Fórmula aditiva (PDF, seção 4): DanoBase × (1 + BônusNível + Arsenal + MelhoriasDano + BebidaDano + SaqueRápido) × Crítico.
             float damage = d.ComputeShotDamage(w.Level, MetaProgress.DamageBonus, extraBonus, isCrit ? PassiveRules.CritMultiplier : 1f) * damageScale;
 
+            // Zona de Roleta Dourada (#117): +20% de dano nos tiros do jogador dentro da zona.
+            damage *= RouletteZone.PlayerDamageMultiplier(player.GlobalPosition);
+
             float offset;
             if (isTwinPistols)
                 offset = 0f;

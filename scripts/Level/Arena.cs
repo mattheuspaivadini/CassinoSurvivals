@@ -179,6 +179,20 @@ public partial class Arena : Node2D
         return false;
     }
 
+    /// <summary>
+    /// Remove um sólido liberado em jogo (Caça-Níquel Instável explodido, #117) e reconstrói a grade e
+    /// o flow field: inimigos e projéteis voltam a atravessar o espaço da máquina.
+    /// </summary>
+    public void UnregisterSolid(Rect2 rect)
+    {
+        int before = solids.Count;
+        solids.RemoveAll(s => s.Position == rect.Position && s.Size == rect.Size);
+        if (solids.Count == before) return;
+        Grid = new ArenaGrid(Bounds, Units.Px, solids, Inflate * Units.Px);
+        flow = new FlowField(Grid);
+        lastPlayerCell = new Vector2I(int.MinValue, int.MinValue); // força recomputar o flow field
+    }
+
     /// <summary>Tiro livre entre dois pontos (amostra a cada 20px contra os sólidos reais, sem inflar).</summary>
     public bool ShotClear(Vector2 a, Vector2 b)
     {

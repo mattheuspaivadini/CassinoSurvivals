@@ -28,6 +28,7 @@ public partial class Projectile : Node2D
     bool returning;
     float boomerangRangeSq;
     Node2D boomerangOwner;
+    Vector2 initialBoomerangOrigin;
 
     public static Vector2 ResolveSweepOrigin(Vector2? origin, Vector2 currentPos) => origin ?? currentPos;
 
@@ -310,8 +311,6 @@ public partial class Projectile : Node2D
         else if (hitSolid) QueueFree();
     }
 
-    Vector2 initialBoomerangOrigin;
-
     /// <summary>#111 — Bolsa VIP: inicia a volta ao dono; limpa os alvos já atingidos na ida para permitir 22 ida + 22 volta.</summary>
     public void StartBoomerangReturn()
     {
@@ -449,6 +448,25 @@ public partial class Projectile : Node2D
     void CollectSegmentHits(Vector2 from, Vector2 to)
     {
         segmentHits.Clear();
+
+        // Caça-Níquel Instável (#117): o projétil que alcança a máquina a danifica. Sem skip de IsSolid
+        // aqui — a própria máquina é sólida e bloqueia o avanço, mas absorve o dano. Só aplica com o
+        // segmento em movimento: parado encostado nela não re-danifica a cada frame.
+        if ((to - from).LengthSquared() > 1f)
+        {
+            for (int i = 0; i < UnstableSlot.ActiveSlots.Count; i++)
+            {
+                var slot = UnstableSlot.ActiveSlots[i];
+                if (slot == null || !IsInstanceValid(slot)) continue;
+                // #117: ignora slot já detonado para não re-danificar após o QueueFree().
+                if (slot.IsExploded) continue;
+                float reach = radius + UnstableSlot.HitRadiusPx;
+                Vector2 closest = Geometry2D.GetClosestPointToSegment(slot.GlobalPosition, from, to);
+                if ((slot.GlobalPosition - closest).LengthSquared() > reach * reach) continue;
+                slot.TakeDamage(damage);
+            }
+        }
+
         var spawner = EnemySpawner.Instance;
         if (spawner == null) return;
 

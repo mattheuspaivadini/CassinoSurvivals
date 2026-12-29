@@ -150,10 +150,12 @@ public partial class GameManager : Node
         return d;
     }
 
-    public void AddScore(int amount)
+    public void AddScore(int amount, float multiplier = 1f)
     {
         if (amount <= 0) return;
-        Score += amount;
+        // Bônus de contexto (#117: Zona de Roleta Dourada, Holofote VIP): arredonda para cima, nunca abaixo do valor base.
+        int final = Mathf.CeilToInt(amount * multiplier);
+        Score += final;
         if (!TutorialActive && !EnemySandboxActive && State != GameState.GameOver && State != GameState.Victory)
         {
             while (ScoreBase >= ScoreMilestoneAt(ScoreMilestoneIndex))
