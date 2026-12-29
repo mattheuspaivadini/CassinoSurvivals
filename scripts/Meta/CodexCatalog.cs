@@ -49,7 +49,7 @@ public sealed class CodexEntry
 }
 
 /// <summary>
-/// Catálogo oficial do Almanaque do Cassino (43 entradas: 11 inimigos/bosses, 8 armas, 12 passivas e 12 itens do cassino).
+/// Catálogo oficial do Almanaque do Cassino (46 entradas: 11 inimigos/bosses, 11 armas, 12 passivas e 12 itens do cassino).
 /// Estatísticas de armas, inimigos, bosses, bebidas, estações e Loja Externa são lidas dinamicamente dos recursos e regras atuais.
 /// </summary>
 public static class CodexCatalog
@@ -118,6 +118,10 @@ public static class CodexCatalog
         if (key.Contains("sniper")) return "weapon_sniper";
         if (key.Contains("rifle") || key.Contains("lancadados") || key.Contains("fuzil")) return "weapon_rifle";
         if (key.Contains("pistola")) return "weapon_pistola";
+        // #110: armas explosivas/área.
+        if (key.Contains("bomba") || key.Contains("pavio")) return "weapon_bomba";
+        if (key.Contains("ficha-mina") || key.Contains("fichamina")) return "weapon_ficha_mina";
+        if (key.Contains("coquetel") || key.Contains("molotov")) return "weapon_coquetel";
         return null;
     }
 
@@ -225,6 +229,12 @@ public static class CodexCatalog
             "Atirador de médio-longo alcance com perfuração nativa de 1 inimigo (atinge até 2 alvos). Mais ágil que a Sniper para limpar filas e abater Ouros/Garrafas."));
         list.Add(MakeWeaponEntry("weapon_sniper", "res://resources/weapons/SniperVip.tres",
             "Canhão de corredor: cadência mais lenta em alvo único, mas dano altíssimo com perfuração nativa de 3 inimigos (atinge até 4 em linha — ou 5 com Calibre Pesado)."));
+        list.Add(MakeWeaponEntry("weapon_bomba", "res://resources/weapons/BombaDePavio.tres",
+            "Arremesso explosivo em parábola: detona ao tocar inimigo, obstáculo sólido ou alcance máximo (8,5u), causando 85 de dano em raio de 2,4u (Colisão Única respeitada)."));
+        list.Add(MakeWeaponEntry("weapon_ficha_mina", "res://resources/weapons/FichaMina.tres",
+            "Ficha-mina de proximidade: arremesso curto (3,5u) que assenta no solo, arma em 0,35s e explode com 52 de dano + lentidão de 1s quando um inimigo se aproxima (gatilho 1,1u / explosão 2,2u)."));
+        list.Add(MakeWeaponEntry("weapon_coquetel", "res://resources/weapons/CoquetelMolotov.tres",
+            "Coquetel incendiário: impacto de 14 de dano + poça aliada verde-esmeralda/ciano (raio 2,0u por 3,5s) que aplica 18 DPS em ticks de 0,4s."));
 
         // ---------- 3. Passivas da Roleta (12 entradas) ----------
         string[] passiveCategories =

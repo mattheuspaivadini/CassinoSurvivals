@@ -25,7 +25,19 @@ public class WeaponInstance
     public bool CanManualReload => !IsReloading && Ammo < MagazineSize;
     public bool HasQuickDrawBuff => quickDrawBuffTimer > 0f;
     /// <summary>Pente com o bônus de "Balas no Pente" do Caça-níquel de Melhorias.</summary>
-    public int MagazineSize => Mathf.CeilToInt(Data.Magazine(Level) * RunState.WeaponMagazineMultiplier(SlotIndex) - 0.0001f);
+    public int MagazineSize
+    {
+        get
+        {
+            if (Data.Behavior == WeaponData.WeaponBehavior.ExplosiveLob)
+            {
+                // Bomba de Pavio: +1 carga a cada +25% acumulados de Balas no Pente, teto de 3 cargas.
+                float magBonus = RunState.WeaponMagazineMultiplier(SlotIndex) - 1f;
+                return Mathf.Clamp(1 + Mathf.FloorToInt(magBonus / 0.25f), 1, 3);
+            }
+            return Mathf.CeilToInt(Data.Magazine(Level) * RunState.WeaponMagazineMultiplier(SlotIndex) - 0.0001f);
+        }
+    }
 
     float fireTimer, reloadTimer, reloadDuration = 1f, holsterTimer, quickDrawBuffTimer;
 

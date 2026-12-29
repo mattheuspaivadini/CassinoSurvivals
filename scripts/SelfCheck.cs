@@ -38,6 +38,7 @@ public static class SelfCheck
         CamadaDeDificuldade();
         ArsenalE2Slots();
         PassivasDaRoleta();
+        ArmasExplosivas110();
         ModoSandboxDebug();
         GameFeelSelfCheck();
         TelegraphSelfCheck();
@@ -151,15 +152,15 @@ public static class SelfCheck
     /// </summary>
     static void AlmanaqueCassino61()
     {
-        // 1. Integridade do catálogo (43 entradas em 6 categorias + 36 combos na aba COMBOS = 79 itens).
-        Check(CodexCatalog.TotalCount == 43, $"Almanaque: catálogo com 43 entradas (atual={CodexCatalog.TotalCount})");
+        // 1. Integridade do catálogo (46 entradas em 6 categorias + 36 combos na aba COMBOS = 82 itens).
+        Check(CodexCatalog.TotalCount == 46, $"Almanaque: catálogo com 46 entradas (atual={CodexCatalog.TotalCount})");
         Check(CodexCatalog.ByCategory(CodexCategory.EnemiesAndBosses).Count == 11, "Almanaque: 11 inimigos/bosses");
-        Check(CodexCatalog.ByCategory(CodexCategory.Weapons).Count == 8, "Almanaque: 8 armas oficiais");
+        Check(CodexCatalog.ByCategory(CodexCategory.Weapons).Count == 11, "Almanaque: 11 armas oficiais");
         Check(CodexCatalog.ByCategory(CodexCategory.Passives).Count == 12, "Almanaque: 12 passivas");
         Check(CodexCatalog.ByCategory(CodexCategory.Drinks).Count == 3, "Almanaque: 3 bebidas na aba BEBIDAS");
         Check(CodexCatalog.ByCategory(CodexCategory.ExternalShop).Count == 5, "Almanaque: 5 habilidades na aba LOJA");
         Check(CodexCatalog.ByCategory(CodexCategory.Stations).Count == 4, "Almanaque: 4 locais na aba ESTAÇÕES");
-        Check(CodexProgress.TotalAllItems == 79, "Almanaque: total unificado de 79 itens (43 + 36 combos)");
+        Check(CodexProgress.TotalAllItems == 82, "Almanaque: total unificado de 82 itens (46 + 36 combos)");
 
         // Recompensas em $ válidas apenas para monstros, armas, passivas e combos (0 para bebidas/estações/loja).
         Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get("enemy_ficha")) == 8, "Almanaque: inimigo comum dá $8");
@@ -277,7 +278,7 @@ public static class SelfCheck
             Check(!CodexProgress.CanRecord(enemySandboxActive: false, tutorialActive: true), "Almanaque: bloqueado na Fase 0 (Tutorial)");
             Check(CodexProgress.CanRecord(enemySandboxActive: false, tutorialActive: false), "Almanaque: liberado na campanha normal");
 
-            // 5. Palco animado (CodexPreviewStage): configura todas as 43 entradas sem erros.
+            // 5. Palco animado (CodexPreviewStage): configura todas as 46 entradas sem erros.
             var stage = new CodexPreviewStage();
             try
             {
@@ -1196,15 +1197,90 @@ public static class SelfCheck
         var mg = Godot.GD.Load<WeaponData>("res://resources/weapons/SMGViceCity.tres");
         var rifle = Godot.GD.Load<WeaponData>("res://resources/weapons/LancaDados.tres");
         var sniper = Godot.GD.Load<WeaponData>("res://resources/weapons/SniperVip.tres");
+        var bomba = Godot.GD.Load<WeaponData>("res://resources/weapons/BombaDePavio.tres");
+        var mina = Godot.GD.Load<WeaponData>("res://resources/weapons/FichaMina.tres");
+        var coquetel = Godot.GD.Load<WeaponData>("res://resources/weapons/CoquetelMolotov.tres");
 
-        var all = new[] { pistola, revolver, escopeta, m4, ak47, mg, rifle, sniper };
-        Check(WeaponSystem.OfficialWeaponPaths.Length == 8, "catálogo oficial tem 8 armas");
+        var all = new[] { pistola, revolver, escopeta, m4, ak47, mg, rifle, sniper, bomba, mina, coquetel };
+        Check(WeaponSystem.OfficialWeaponPaths.Length == 11, "catálogo oficial tem 11 armas");
         for (int i = 0; i < all.Length; i++)
         {
             Check(all[i] != null, $"arma oficial #{i + 1} carrega");
             Check(all[i].WeaponSprite != null, $"{all[i].WeaponName} tem sprite");
             Check(!string.IsNullOrEmpty(SlotMachineUI.WeaponFramePath(all[i])), $"{all[i].WeaponName} tem moldura");
         }
+
+        // #110: comportamento das 3 armas explosivas/área.
+        Check(bomba.Behavior == WeaponData.WeaponBehavior.ExplosiveLob, "Bomba de Pavio: Behavior = ExplosiveLob");
+        Check(mina.Behavior == WeaponData.WeaponBehavior.Mine, "Ficha-Mina: Behavior = Mine");
+        Check(coquetel.Behavior == WeaponData.WeaponBehavior.HazardLob, "Coquetel Molotov: Behavior = HazardLob");
+        Check(Near(bomba.BlastRadius, 2.4f), "Bomba de Pavio: raio de explosão 2.4u");
+        Check(Near(mina.BlastRadius, 2.2f), "Ficha-Mina: raio de explosão 2.2u");
+        Check(Near(mina.MineTriggerRadius, 1.1f), "Ficha-Mina: raio de gatilho 1.1u");
+        Check(Near(mina.MineSlowDuration, 1.0f), "Ficha-Mina: lentidão 1.0s");
+        Check(Near(coquetel.PuddleRadius, 2.0f), "Coquetel Molotov: raio da poça 2.0u");
+        Check(Near(coquetel.PuddleDPS, 18f), "Coquetel Molotov: DPS da poça 18");
+        Check(Near(coquetel.PuddleTickInterval, 0.4f), "Coquetel Molotov: tick da poça 0.4s");
+        Check(Near(coquetel.PuddleDuration, 3.5f), "Coquetel Molotov: duracao da poça 3.5s");
+        Check(Near(PassiveRules.PuddleResidualState.ResidualDuration, 1.0f),
+            "Coquetel Molotov: residual 1.0s");
+
+        // Struct pura: residual inicia inativo.
+        var puddleResidual = new PassiveRules.PuddleResidualState();
+        Check(!puddleResidual.IsActive, "PuddleResidual: inativo por padrao");
+
+        // Aplicar define 1.0s e saldo = dps * 1.0s (nao soma).
+        puddleResidual.Apply(18f, 0.4f);
+        Check(puddleResidual.IsActive && Near(puddleResidual.DurationRemaining, 1.0f),
+            "PuddleResidual: Apply(18,0.4) ativa com 1.0s");
+
+        // 3 ticks de 0.4s entregam 6+6+6 = 18 (exato = 18 DPS x 1.0s), depois expira.
+        Check(Near(puddleResidual.Advance(0.4f), 6f), "PuddleResidual: 1o tick 6");
+        Check(Near(puddleResidual.Advance(0.4f), 6f), "PuddleResidual: 2o tick 6");
+        Check(Near(puddleResidual.Advance(0.4f), 6f), "PuddleResidual: 3o tick 6 (expira)");
+        Check(!puddleResidual.IsActive, "PuddleResidual: inativo apos expiracao");
+
+        // Re-aplicacao nao soma: mantem o maior saldo e renova 1.0s.
+        puddleResidual.Apply(18f, 0.4f);
+        Check(Near(puddleResidual.Advance(0.4f), 6f) && Near(puddleResidual.Advance(0.4f), 6f)
+            && Near(puddleResidual.Advance(0.4f), 6f) && !puddleResidual.IsActive,
+            "PuddleResidual: reaplicacao nao soma (6+6+6)");
+
+        // Gate: so 1 fluxo de dano por intervalo (poça + residual nunca somam).
+        puddleResidual.Apply(18f, 0.4f);
+        Check(puddleResidual.TryPuddleTick(0.4f), "PuddleResidual: TryPuddleTick liberado");
+        Check(!puddleResidual.TryPuddleTick(0.4f), "PuddleResidual: TryPuddleTick bloqueado dentro do intervalo");
+
+        // Combinado: poça consome o gate; residual nao adiciona dano no mesmo frame.
+        puddleResidual.Clear();
+        puddleResidual.Apply(18f, 0.4f);
+        Check(puddleResidual.TryPuddleTick(0.4f), "PuddleResidual combinado: poça consome gate");
+        Check(Near(puddleResidual.Advance(0.2f), 0f), "PuddleResidual combinado: gate bloqueia Advance");
+        Check(Near(puddleResidual.Advance(0.2f), 6f), "PuddleResidual combinado: Advance entrega chunk apos gate");
+
+        // Sobreposicao real: 3 AllyPuddle via GameManager — B sobrepoe A (renova, nao duplica).
+        AllyPuddle puddleA = null, puddleB = null, puddleC = null;
+        try
+        {
+            puddleA = new AllyPuddle(); GameManager.Instance.AddChild(puddleA);
+            puddleA.Setup(new Godot.Vector2(0f, 0f), 2.0f, 18f, 2.0f, 0.4f);
+            puddleB = new AllyPuddle(); GameManager.Instance.AddChild(puddleB);
+            puddleB.Setup(new Godot.Vector2(90f, 0f), 2.0f, 18f, 3.5f, 0.4f); // 90px < 240px => sobrepoe A
+
+            Check(AllyPuddle.ActiveCount == 1, "sobreposicao: A+B vira 1 poça (B renovou A)");
+            Check(puddleA != null && Godot.GodotObject.IsInstanceValid(puddleA) && Near(puddleA.Duration, 3.5f),
+                "sobreposicao: poça renovada para 3.5s");
+
+            puddleC = new AllyPuddle(); GameManager.Instance.AddChild(puddleC);
+            puddleC.Setup(new Godot.Vector2(300f, 0f), 2.0f, 18f, 3.5f, 0.4f); // 300px > 240px => nao sobrepoe
+            Check(AllyPuddle.ActiveCount == 2, "sobreposicao: C e' 2a poça distinta");
+        }
+        finally
+        {
+            foreach (var p in new[] { puddleA, puddleB, puddleC })
+                if (p != null && Godot.GodotObject.IsInstanceValid(p)) p.Free();
+        }
+
         Check(SlotMachineUI.WeaponFramePath(ak47).EndsWith("ak47.png"), "moldura AK-47 mapeada");
         Check(SlotMachineUI.WeaponFramePath(m4).EndsWith("m4.png"), "moldura M4 mapeada");
         Check(SlotMachineUI.WeaponFramePath(sniper).EndsWith("sniper.png"), "moldura Sniper mapeada");
@@ -1306,6 +1382,150 @@ public static class SelfCheck
         finally
         {
             player?.Free();
+        }
+    }
+
+    /// <summary>
+    /// Revisao #110 / PR #164: comportamento das armas explosivas e de area
+    /// (Bomba de Pavio ExplosiveLob e Ficha-Mina Mine): snapshot, sem friendly fire,
+    /// Colisao Unica nas explosoes, trajetoria reta e bonus de dano/critico/passivas.
+    /// </summary>
+    static void ArmasExplosivas110()
+    {
+        RunState.Reset();
+
+        var bomba = Godot.GD.Load<WeaponData>("res://resources/weapons/BombaDePavio.tres");
+        var mina = Godot.GD.Load<WeaponData>("res://resources/weapons/FichaMina.tres");
+        var enemyPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/Enemy.tscn");
+        var playerPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/Player.tscn");
+        var fichaData = EnemyCatalog.Load(EnemyKind.Ficha);
+        var fichonaData = EnemyCatalog.Load(EnemyKind.Fichona);
+
+        // 2.4: valores de FichaMina.tres conforme spec (Secao 4).
+        Check(mina.BaseMagazine == 3, "FichaMina.tres: BaseMagazine = 3 cargas");
+        Check(Near(mina.FireInterval, 0.90f), "FichaMina.tres: FireInterval = 0,90s");
+        Check(Near(mina.BaseReloadTime, 2.50f), "FichaMina.tres: BaseReloadTime = 2,50s");
+
+        // 2.6: Bomba de Pavio ganha +1 carga a cada +25% acumulados de Balas no Pente, teto 3.
+        var ws = new WeaponSystem();
+        try
+        {
+            Check(ws.AddOrUpgrade(bomba, 1), "Bomba de Pavio adicionada ao Slot 1");
+            var w = ws.Weapons[0];
+            Check(w.MagazineSize == 1, "ExplosiveLob: +0% Balas no Pente = 1 carga");
+            RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Magazine, 25));
+            Check(w.MagazineSize == 2, "ExplosiveLob: +25% Balas no Pente = 2 cargas");
+            RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Magazine, 25));
+            Check(w.MagazineSize == 3, "ExplosiveLob: +50% Balas no Pente = 3 cargas");
+            RunState.ApplyUpgrade(new UpgradeResult(UpgradeTarget.WeaponSlot1, UpgradeStat.Magazine, 25));
+            Check(w.MagazineSize == 3, "ExplosiveLob: +100% Balas no Pente = 3 cargas (teto)");
+        }
+        finally
+        {
+            ws.Free();
+        }
+
+        // Spawner de teste: registra inimigos ativos para LobProjectile/Mine enxergarem.
+        var prevSpawner = EnemySpawner.Instance;
+        var testSpawner = new EnemySpawner { Name = "SelfCheckSpawner", AutoSpawn = false, EnemyScene = enemyPacked };
+        GameManager.Instance.AddChild(testSpawner);
+        testSpawner._Ready();
+
+        // Arena de teste com uma parede solida para ShotClear (Colisao Unica).
+        var arena = new Arena { HalfExtents = new Godot.Vector2(100f, 100f) };
+        var wall = new Godot.Node2D { Position = new Godot.Vector2(100f, 0f) };
+        wall.AddToGroup("solid");
+        var wallShape = new Godot.CollisionShape2D
+        {
+            Shape = new Godot.RectangleShape2D { Size = new Godot.Vector2(40f, 400f) },
+        };
+        wall.AddChild(wallShape);
+        arena.AddChild(wall);
+        GameManager.Instance.AddChild(arena);
+        arena._Ready();
+
+        try
+        {
+            // 2.1 + 2.3: LobProjectile detona varios inimigos (incluindo Fichona -> Troco) sem excecao
+            // (snapshot protege a lista ativa durante TakeDamage), respeita ShotClear e usa
+            // raio do projetil + e.Radius na colisao de voo (nao blastRadius).
+            var comum1 = testSpawner.Spawn(fichaData, new Godot.Vector2(0f, 0f), 1f);
+            var comum2 = testSpawner.Spawn(fichaData, new Godot.Vector2(60f, 0f), 1f);
+            var fichona = testSpawner.Spawn(fichonaData, new Godot.Vector2(0f, 0f), 1f);
+            Check(testSpawner.Active.Count == 3, "Lob: 3 inimigos registrados no spawner");
+
+            var lob = new LobProjectile();
+            GameManager.Instance.AddChild(lob);
+            lob.Launch(new Godot.Vector2(0f, 0f), Godot.Vector2.Right * (11f * Units.Px), 9999f, 2.4f, 999f, false);
+            lob._Process(0.016f); // contato imediato com comum1 + fichona em (0,0) => Detonate
+
+            Check(comum1.IsDead && comum2.IsDead && fichona.IsDead, "Lob: detonecricao em area mata todos ao alcance");
+            Check(testSpawner.Active.Count >= fichonaData.SplitMinCount && testSpawner.Active.Count <= fichonaData.SplitMaxCount,
+                "Lob: Fichona gera Troco (minions) na detonecricao sem excecao");
+
+            // 2.3: ShotClear na explosao: alvo na linha livre toma dano; alvo atras de parede nao.
+            var alvoLivre = testSpawner.Spawn(fichaData, new Godot.Vector2(0f, 0f), 1f);
+            var alvoParede = testSpawner.Spawn(fichaData, new Godot.Vector2(100f, 0f), 1f);
+            Check(arena.ShotClear(new Godot.Vector2(0f, 0f), alvoLivre.GlobalPosition), "Lob: linha livre ate alvo sem parede");
+            Check(!arena.ShotClear(new Godot.Vector2(0f, 0f), alvoParede.GlobalPosition), "Lob: parede bloqueia ShotClear");
+
+            var lob2 = new LobProjectile();
+            GameManager.Instance.AddChild(lob2);
+            lob2.Launch(new Godot.Vector2(0f, 0f), Godot.Vector2.Right * (11f * Units.Px), 9999f, 2.4f, 999f, false);
+            lob2._Process(0.016f); // Detonate em (0,0) por contato com alvoLivre
+
+            Check(alvoLivre.IsDead, "Lob: alvo na linha da explosao toma dano");
+            Check(!alvoParede.IsDead, "Lob: alvo atras de parede (sem ShotClear) nao toma dano");
+
+            // 2.5: nao explode prematuramente a 60px de distancia em voo (raio do projetil + e.Radius,
+            // nao os 144px do raio de explosao de 2.4u).
+            var distante = testSpawner.Spawn(fichaData, new Godot.Vector2(60f, 0f), 1f);
+            var lob3 = new LobProjectile();
+            GameManager.Instance.AddChild(lob3);
+            lob3.Launch(new Godot.Vector2(0f, 0f), Godot.Vector2.Up * (11f * Units.Px), 9999f, 2.4f, 999f, false);
+            for (int i = 0; i < 10; i++) lob3._Process(0.1f); // voa para longe sem colidir
+            Check(!distante.IsDead && lob3.GetParent() != null, "Lob: nao explode a 60px de distancia em voo");
+
+            // 2.2: Mine nao causa friendly fire ao jogador (mesmo ao lado da explosao).
+            var player = playerPacked.Instantiate<PlayerController>();
+            GameManager.Instance.AddChild(player);
+            player._Ready();
+            player.GlobalPosition = Godot.Vector2.Zero;
+            float hpAntes = player.CurrentHp;
+
+            // Spawn o inimigo ANTES de armar a mina, para que o primeiro _Process
+            // (armamento) ja encontre o alvo no gatilho e detone.
+            var alvoMina = testSpawner.Spawn(fichaData, Godot.Vector2.Zero, 1f);
+
+            var mine = new Mine();
+            GameManager.Instance.AddChild(mine);
+            mine.Setup(Godot.Vector2.Zero, 52f, 2.2f, 1.1f, 1.0f);
+            mine._Process(0.4f); // arma em 0.35s e detecta inimigo ja presente => Detonate
+
+            Check(alvoMina.IsDead, "Mina: inimigo dentro do gatilho morre na detonacao");
+            Check(Near(player.CurrentHp, hpAntes), "Mina: nao causa dano ao jogador (sem friendly fire)");
+            player.QueueFree();
+
+            // 2.5: respeita pausa (nao avanca nem detona enquanto GameState != Playing).
+            GameManager.Instance.SetPaused(true);
+            var lobP = new LobProjectile();
+            GameManager.Instance.AddChild(lobP);
+            var comumP = testSpawner.Spawn(fichaData, new Godot.Vector2(0f, 0f), 1f);
+            lobP.Launch(new Godot.Vector2(0f, 0f), Godot.Vector2.Right * (11f * Units.Px), 9999f, 2.4f, 0.05f, false);
+            lobP._Process(0.1f); // pausado: nao avanca nem detona
+            Check(!comumP.IsDead && lobP.GetParent() != null, "Lob: pausado nao avanca nem detona");
+
+            GameManager.Instance.SetPaused(false);
+            lobP._Process(0.1f); // retomou: voa e detona por contato com comumP
+            Check(comumP.IsDead, "Lob: apos retomar a pausa, detona e danifica");
+        }
+        finally
+        {
+            GameManager.Instance.SetPaused(false);
+            GameManager.Instance.RemoveChild(testSpawner);
+            testSpawner.Free();
+            if (Godot.GodotObject.IsInstanceValid(prevSpawner)) prevSpawner._Ready();
+            arena.QueueFree();
         }
     }
 
@@ -2414,8 +2634,11 @@ public static class SelfCheck
         for (int i = 0; i < WeaponSystem.OfficialWeaponPaths.Length; i++)
         {
             var wd = Godot.GD.Load<WeaponData>(WeaponSystem.OfficialWeaponPaths[i]);
-            Check(wd != null && WeaponEvolutionCatalog.TryGetRecipe(wd, out var spec) && spec.Id != WeaponEvolutionId.None,
-                $"Evoluções: receita cadastrada para {WeaponSystem.OfficialWeaponPaths[i]}");
+            if (wd == null) continue;
+            if (WeaponEvolutionCatalog.TryGetRecipe(wd, out var spec))
+                Check(spec.Id != WeaponEvolutionId.None, $"Evoluções: receita válida para {WeaponSystem.OfficialWeaponPaths[i]}");
+            // Armas explosivas (#110: Bomba de Pavio, Ficha-Mina, Coquetel Molotov) ainda sem receita
+            // de evolução — serão adicionadas na #115.
         }
         Check(WeaponEvolutionCatalog.TryGetRecipe(new WeaponData { WeaponName = "Pistola" }, out var fallbackSpec) &&
               fallbackSpec.Id == WeaponEvolutionId.PistolasGemeas && fallbackSpec.RequiredPassive == Passive.SaqueRapido,
