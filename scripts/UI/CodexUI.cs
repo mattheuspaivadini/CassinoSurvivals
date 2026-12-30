@@ -3,14 +3,24 @@ using System.Collections.Generic;
 using Godot;
 
 /// <summary>
-/// Modal interativo do Almanaque do Cassino (issue #61):
-/// 7 abas dedicadas (Inimigos, Armas, Passivas, Bebidas, Loja, Estações e Combos),
+/// Modal interativo do Almanaque do Cassino (issues #61 e #116):
+/// 8 abas dedicadas (Inimigos, Armas, Passivas, Evoluções, Bebidas, Loja, Estações e Combos),
 /// contador único de progresso, bônus em $ da Loja Externa por desbloqueio, palco animado 60 FPS
 /// e modo 100% liberado automaticamente durante o Modo Sandbox.
 /// </summary>
 public partial class CodexUI : CanvasLayer
 {
-    const int TabCount = 7;
+    public static readonly CodexCategory[] TabOrder =
+    {
+        CodexCategory.EnemiesAndBosses,
+        CodexCategory.Weapons,
+        CodexCategory.Passives,
+        CodexCategory.Evolutions,
+        CodexCategory.Drinks,
+        CodexCategory.ExternalShop,
+        CodexCategory.Stations,
+        CodexCategory.UpgradeCombos,
+    };
 
     static CodexUI instance;
 
@@ -21,8 +31,8 @@ public partial class CodexUI : CanvasLayer
     PanelContainer shopBalancePill;
     Label shopBalanceLabel;
     Button markAllReadButton;
-    readonly Button[] tabButtons = new Button[TabCount];
-    readonly NotificationBadge[] tabBadges = new NotificationBadge[TabCount];
+    readonly Button[] tabButtons = new Button[TabOrder.Length];
+    readonly NotificationBadge[] tabBadges = new NotificationBadge[TabOrder.Length];
 
     HBoxContainer splitView;
     PanelContainer combosPage;
@@ -31,6 +41,7 @@ public partial class CodexUI : CanvasLayer
 
     // Painel de detalhes (direita)
     PanelContainer stageFrame;
+    PrestigeCardOverlay stagePrestige;
     CodexPreviewStage previewStage;
     Label detailName;
     Label detailSubtitle;
@@ -146,8 +157,9 @@ public partial class CodexUI : CanvasLayer
     {
         // Abre automaticamente em uma aba que tenha recompensa pendente ou novidade,
         // mas NUNCA auto-seleciona nem auto-resgata um item com recompensa pendente (exige clique explícito!).
-        foreach (CodexCategory cat in Enum.GetValues(typeof(CodexCategory)))
+        for (int i = 0; i < TabOrder.Length; i++)
         {
+            var cat = TabOrder[i];
             if (CodexProgress.UnreadCountIn(cat) > 0)
             {
                 activeCategory = cat;
@@ -248,20 +260,20 @@ public partial class CodexUI : CanvasLayer
         closeBtn.Pressed += Close;
         header.AddChild(closeBtn);
 
-        // Barra das 7 abas dedicadas com badges circulares numéricos
+        // Barra das 8 abas dedicadas (EVOLUÇÕES posicionada após PASSIVAS) com badges circulares numéricos
         var tabs = new HBoxContainer();
-        tabs.AddThemeConstantOverride("separation", 8);
+        tabs.AddThemeConstantOverride("separation", 6);
         col.AddChild(tabs);
-        for (int i = 0; i < TabCount; i++)
+        for (int i = 0; i < TabOrder.Length; i++)
         {
-            var cat = (CodexCategory)i;
+            var cat = TabOrder[i];
             var btn = new Button
             {
                 Text = CodexCatalog.CategoryName(cat),
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
                 CustomMinimumSize = new Vector2(0f, 44f),
             };
-            CasinoUiTheme.StyleButton(btn, UiTone.Tab, fontSize: 14, minHeight: 44f);
+            CasinoUiTheme.StyleButton(btn, UiTone.Tab, fontSize: 13, minHeight: 44f, padH: 8);
             btn.Pressed += () => SwitchCategory(cat);
             tabs.AddChild(btn);
             tabButtons[i] = btn;
@@ -319,6 +331,7 @@ public partial class CodexUI : CanvasLayer
             SizeFlagsVertical = Control.SizeFlags.ExpandFill,
         };
         stageFrame.AddChild(previewStage);
+        stagePrestige = PrestigeCardOverlay.Attach(stageFrame, WeaponPrestigeTier.None, compact: false, animateParentBg: false);
 
         detailName = CasinoUiTheme.MakeTitle("", 30, CasinoUiTheme.Gold, new Color(0.28f, 0.04f, 0.22f), 6);
         dCol.AddChild(detailName);
@@ -434,11 +447,11 @@ public partial class CodexUI : CanvasLayer
         }
         markAllReadButton.Visible = CodexProgress.HasNonRewardUnread;
 
-        for (int i = 0; i < tabButtons.Length; i++)
+        for (int i = 0; i < TabOrder.Length; i++)
         {
-            var cat = (CodexCategory)i;
+            var cat = TabOrder[i];
             bool active = cat == activeCategory;
-            CasinoUiTheme.StyleButton(tabButtons[i], active ? UiTone.TabActive : UiTone.Tab, fontSize: 14, minHeight: 44f);
+            CasinoUiTheme.StyleButton(tabButtons[i], active ? UiTone.TabActive : UiTone.Tab, fontSize: 13, minHeight: 44f, padH: 8);
             tabBadges[i]?.SetCount(CodexProgress.UnreadCountIn(cat));
         }
 
@@ -653,6 +666,7 @@ public partial class CodexUI : CanvasLayer
             bool hasPendingReward = pendingReward > 0;
             bool isUnread = CodexProgress.IsUnread(entry.Id);
             bool isSelected = entry.Id == selectedId;
+            bool isEvoUnlocked = entry.Category == CodexCategory.Evolutions && state == CodexUnlockState.Unlocked;
 
             var btn = new Button
             {
@@ -663,12 +677,14 @@ public partial class CodexUI : CanvasLayer
             Color cardBorder = hasPendingReward
                 ? CasinoUiTheme.GoldBright
                 : isSelected
-                    ? CasinoUiTheme.Gold
-                    : state == CodexUnlockState.Seen
-                        ? CasinoUiTheme.Cyan
-                        : state == CodexUnlockState.Unlocked
-                            ? new Color(0.46f, 0.34f, 0.72f, 0.85f)
-                            : new Color(0.28f, 0.22f, 0.40f, 0.65f);
+                    ? (isEvoUnlocked ? WeaponEvolutionCatalog.DiamondBright : CasinoUiTheme.Gold)
+                    : isEvoUnlocked
+                        ? WeaponEvolutionCatalog.DiamondColor
+                        : state == CodexUnlockState.Seen
+                            ? CasinoUiTheme.Cyan
+                            : state == CodexUnlockState.Unlocked
+                                ? new Color(0.46f, 0.34f, 0.72f, 0.85f)
+                                : new Color(0.28f, 0.22f, 0.40f, 0.65f);
             if (hasPendingReward)
             {
                 StylePendingRewardButton(btn);
@@ -677,6 +693,8 @@ public partial class CodexUI : CanvasLayer
             else
             {
                 CasinoUiTheme.StyleOptionCardButton(btn, cardBorder, highlighted: isSelected);
+                if (isEvoUnlocked && isSelected)
+                    PrestigeCardOverlay.Attach(btn, WeaponPrestigeTier.Diamond, compact: true, animateParentBg: false);
             }
             btn.Pressed += () =>
             {
@@ -744,20 +762,30 @@ public partial class CodexUI : CanvasLayer
                 thumbBox.AddChild(thumb);
             }
 
-            string displayName = state == CodexUnlockState.Locked ? "???" : entry.Name;
+            string displayName = state == CodexUnlockState.Locked
+                ? "???"
+                : isEvoUnlocked
+                    ? $"◆ {entry.Name}"
+                    : entry.Name;
             if (state == CodexUnlockState.Seen) displayName += "  [Silhueta]";
             var nameLbl = new Label
             {
                 Text = displayName,
                 VerticalAlignment = VerticalAlignment.Center,
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                ClipText = true,
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
             nameLbl.AddThemeFontSizeOverride("font_size", 15);
             nameLbl.AddThemeFontOverride("font", (isSelected || hasPendingReward) ? CasinoUiTheme.HeavyFont : CasinoUiTheme.BoldFont);
             nameLbl.AddThemeColorOverride("font_color",
                 state == CodexUnlockState.Locked ? CasinoUiTheme.TextMuted :
-                (isSelected || hasPendingReward) ? CasinoUiTheme.GoldBright : CasinoUiTheme.TextPrimary);
+                hasPendingReward ? CasinoUiTheme.GoldBright :
+                (isSelected && isEvoUnlocked) ? WeaponEvolutionCatalog.DiamondBright :
+                isSelected ? CasinoUiTheme.GoldBright :
+                isEvoUnlocked ? WeaponEvolutionCatalog.DiamondBright.Lerp(Colors.White, 0.35f) :
+                CasinoUiTheme.TextPrimary);
             CasinoUiTheme.ApplyOutline(nameLbl, 3, shadow: false);
             row.AddChild(nameLbl);
 
@@ -825,8 +853,10 @@ public partial class CodexUI : CanvasLayer
         if (entry == null)
         {
             previewStage?.PausePreview();
+            if (stagePrestige != null) stagePrestige.Tier = WeaponPrestigeTier.None;
             detailClaimBanner.Visible = false;
             stageFrame.Visible = false;
+            detailName.AddThemeColorOverride("font_color", CasinoUiTheme.Gold);
             detailName.Text = "RECOMPENSA DISPONÍVEL!";
             detailSubtitle.Text = CodexCatalog.CategoryName(activeCategory);
             SetStatusPill("CLIQUE PARA RESGATAR ★", CasinoUiTheme.GoldBright, new Color(0.30f, 0.20f, 0.04f, 0.96f));
@@ -837,6 +867,8 @@ public partial class CodexUI : CanvasLayer
 
         stageFrame.Visible = true;
         var state = CodexProgress.GetState(entry.Id);
+        if (state == CodexUnlockState.Seen && !entry.SupportsSilhouette)
+            state = CodexUnlockState.Locked;
 
         previewStage?.Configure(entry, state, state != CodexUnlockState.Locked ? LoadPortrait(entry) : null);
 
@@ -850,9 +882,13 @@ public partial class CodexUI : CanvasLayer
 
         if (state == CodexUnlockState.Locked)
         {
+            if (stagePrestige != null) stagePrestige.Tier = WeaponPrestigeTier.None;
             CasinoUiTheme.StyleCard(stageFrame, new Color(0.45f, 0.34f, 0.70f, 0.8f), new Color(0.06f, 0.02f, 0.11f, 0.98f), padH: 4, padV: 4, radius: 12);
+            detailName.AddThemeColorOverride("font_color", CasinoUiTheme.Gold);
             detailName.Text = "???";
-            detailSubtitle.Text = CodexCatalog.CategoryName(entry.Category);
+            detailSubtitle.Text = entry.Category == CodexCategory.Evolutions
+                ? "Forma Evoluída · Receita Secreta"
+                : CodexCatalog.CategoryName(entry.Category);
             SetStatusPill("BLOQUEADO", CasinoUiTheme.TextMuted, new Color(0.18f, 0.12f, 0.28f, 0.95f));
             detailStatsRow.Visible = false;
             detailBody.Text = (entry.Category switch
@@ -860,30 +896,49 @@ public partial class CodexUI : CanvasLayer
                 CodexCategory.EnemiesAndBosses => "Você ainda não encontrou este inimigo na campanha.\n\n• [color=#52F2FF][b]1º encontro:[/b][/color] revela a silhueta iluminada e o nome.\n• [color=#FFD633][b]1º abate:[/b][/color] libera a demonstração animada, atributos e dicas de combate.",
                 CodexCategory.Weapons => "Você ainda não equipou esta arma.\n\nObtenha-a no [color=#FFD633][b]Caça-níquel de Armas[/b][/color] da Sala de Descanso para desbloquear sua demonstração e ficha técnica.",
                 CodexCategory.Passives => "Você ainda não escolheu esta passiva.\n\nGire a [color=#C480FF][b]Mesa de Roleta[/b][/color] na Sala de Descanso para desbloquear sua ficha.",
+                CodexCategory.Evolutions => "Você ainda não despertou esta forma evoluída em partida válida.\n\nLeve a arma base até [color=#52F2FF][b]Nv 5+[/b][/color] enquanto possui a [color=#C480FF][b]passiva correspondente[/b][/color] na Mesa de Roleta (fora do Sandbox e do Tutorial).\n\n• Na Mesa de Roleta, procure o selo [color=#8FEFFF][b]◆ EVOLUI: [Arma][/b][/color].\n• No Caça-níquel de Armas, procure o selo [color=#8FEFFF][b]◆ SINERGIA ATIVA[/b][/color].",
                 _ => "Continue jogando para desbloquear esta entrada.",
             }) + rewardHint;
             return;
         }
 
-        detailName.Text = entry.Name;
+        bool isEvolution = entry.Category == CodexCategory.Evolutions;
+        detailName.Text = isEvolution ? $"◆ {entry.Name}" : entry.Name;
         detailSubtitle.Text = entry.Subtitle;
 
         if (state == CodexUnlockState.Seen)
         {
+            if (stagePrestige != null) stagePrestige.Tier = WeaponPrestigeTier.None;
             CasinoUiTheme.StyleCard(stageFrame, CasinoUiTheme.Cyan, new Color(0.06f, 0.02f, 0.11f, 0.98f), padH: 4, padV: 4, radius: 12);
+            detailName.AddThemeColorOverride("font_color", CasinoUiTheme.Gold);
             SetStatusPill("SILHUETA · DERROTE 1×", CasinoUiTheme.GoldBright, new Color(0.32f, 0.20f, 0.05f, 0.95f));
             detailStatsRow.Visible = false;
             detailBody.Text = "Você já cruzou com este inimigo na arena!\n\nDerrote-o pelo menos [color=#FFD633][b]1 vez[/b][/color] na campanha (fora do Sandbox e do Tutorial) para liberar sua demonstração ao vivo, atributos exatos e dicas de combate." + rewardHint;
             return;
         }
 
-        CasinoUiTheme.StyleCard(stageFrame, CasinoUiTheme.Gold, new Color(0.06f, 0.02f, 0.11f, 0.98f), padH: 4, padV: 4, radius: 12);
+        if (isEvolution)
+        {
+            CasinoUiTheme.StyleCard(stageFrame, WeaponEvolutionCatalog.DiamondColor, new Color(0.04f, 0.08f, 0.17f, 0.98f), padH: 4, padV: 4, radius: 12);
+            if (stagePrestige != null)
+            {
+                stagePrestige.Tier = WeaponPrestigeTier.Diamond;
+                stagePrestige.SyncParentStyleNow();
+            }
+            detailName.AddThemeColorOverride("font_color", WeaponEvolutionCatalog.DiamondBright);
+        }
+        else
+        {
+            if (stagePrestige != null) stagePrestige.Tier = WeaponPrestigeTier.None;
+            CasinoUiTheme.StyleCard(stageFrame, CasinoUiTheme.Gold, new Color(0.06f, 0.02f, 0.11f, 0.98f), padH: 4, padV: 4, radius: 12);
+            detailName.AddThemeColorOverride("font_color", CasinoUiTheme.Gold);
+        }
         SetStatusPill(reward > 0 ? $"COMPLETO ✓ (+${reward})" : "COMPLETO ✓", CasinoUiTheme.Emerald, new Color(0.08f, 0.24f, 0.15f, 0.95f));
 
         string statsText = entry.StatsProvider?.Invoke() ?? string.Empty;
         detailStatsRow.Visible = !string.IsNullOrEmpty(statsText);
         if (!string.IsNullOrEmpty(statsText))
-            PopulateStatPills(statsText);
+            PopulateStatPills(statsText, isEvolution);
 
         detailBody.Text = entry.Description ?? string.Empty;
     }
@@ -895,10 +950,12 @@ public partial class CodexUI : CanvasLayer
         CasinoUiTheme.StyleCard(detailStatusPill, accent, bg, padH: 10, padV: 3, radius: 12);
     }
 
-    void PopulateStatPills(string statsText)
+    void PopulateStatPills(string statsText, bool isEvolution = false)
     {
         string[] parts = statsText.Split("·", StringSplitOptions.RemoveEmptyEntries);
-        Color[] accents = { CasinoUiTheme.Cyan, CasinoUiTheme.GoldBright, CasinoUiTheme.Emerald, CasinoUiTheme.Magenta, CasinoUiTheme.PurpleAccent };
+        Color[] accents = isEvolution
+            ? new[] { CasinoUiTheme.GoldBright, CasinoUiTheme.PurpleAccent, WeaponEvolutionCatalog.DiamondBright, CasinoUiTheme.Emerald }
+            : new[] { CasinoUiTheme.Cyan, CasinoUiTheme.GoldBright, CasinoUiTheme.Emerald, CasinoUiTheme.Magenta, CasinoUiTheme.PurpleAccent };
         for (int i = 0; i < parts.Length; i++)
         {
             string chunk = parts[i].Trim();

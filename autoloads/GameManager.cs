@@ -77,6 +77,13 @@ public partial class GameManager : Node
     bool tutorialReturnToMenu;
     /// <summary>Modo Sandbox/Debug (#23): 100% desativado por padrão; só liga com a flag CLI --enemy-sandbox.</summary>
     public bool EnemySandboxActive { get; private set; }
+
+    /// <summary>Exclusivo para testes isolados do --selfcheck (#116): valida travas reais de Sandbox e Tutorial.</summary>
+    internal void SetTestIsolationFlags(bool sandbox, bool tutorial)
+    {
+        EnemySandboxActive = sandbox;
+        TutorialActive = tutorial;
+    }
     /// <summary>Fase (1..15) executada dentro do Modo Sandbox (0 = arena livre sem horda).</summary>
     public int SandboxStageToRun { get; private set; }
     /// <summary>Sandbox: pausa independente de inimigos/spawns/ataques e de armas do jogador (persiste entre salas do Sandbox).</summary>
