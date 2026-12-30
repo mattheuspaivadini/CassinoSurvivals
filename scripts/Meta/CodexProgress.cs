@@ -43,7 +43,7 @@ public static class CodexProgress
     static bool RecordBlocked =>
         GameManager.Instance?.EnemySandboxActive == true || GameManager.Instance?.TutorialActive == true;
 
-    /// <summary>Recompensa equilibrada em $ da Loja Externa ao concluir 100% uma entrada de monstro, arma ou passiva.</summary>
+    /// <summary>Recompensa equilibrada em $ da Loja Externa ao concluir 100% uma entrada do Almanaque.</summary>
     public static int RewardDollarsForEntry(CodexEntry entry)
     {
         if (entry == null || entry.StartsUnlocked) return 0;
@@ -52,6 +52,7 @@ public static class CodexProgress
             CodexCategory.EnemiesAndBosses => entry.PreviewBossKind.HasValue ? 25 : 8,
             CodexCategory.Weapons => 10,
             CodexCategory.Passives => 12,
+            CodexCategory.Evolutions => 20,
             _ => 0,
         };
     }
@@ -260,7 +261,7 @@ public static class CodexProgress
         }
     }
 
-    /// <summary>Total unificado de itens completos no Almanaque (46 entradas + 36 combos de melhoria = 82).</summary>
+    /// <summary>Total unificado de itens completos no Almanaque (entradas do catálogo + 36 combos de melhoria).</summary>
     public static int TotalCompletedAll => CompletedCount + UnlockedUpgradeComboCount;
 
     public static bool RecordEnemyEncounter(EnemyData data, string path = null)
@@ -294,6 +295,14 @@ public static class CodexProgress
     {
         if (!CanRecord(RecordBlocked)) return false;
         return RecordState(CodexCatalog.PassiveIdFor(passive), CodexUnlockState.Unlocked, path);
+    }
+
+    /// <summary>Registra o desbloqueio de uma Forma Evoluída de arma em partida válida (bloqueado no Sandbox e Tutorial, #116).</summary>
+    public static bool RecordEvolution(WeaponEvolutionId id, string path = null)
+    {
+        if (id == WeaponEvolutionId.None || !CanRecord(RecordBlocked)) return false;
+        string codexId = CodexCatalog.EvolutionIdFor(id);
+        return codexId != null && RecordState(codexId, CodexUnlockState.Unlocked, path);
     }
 
     /// <summary>Promove uma entrada (nunca regride), marca bônus $ pendente (resgatado ao clicar no Almanaque) e dispara alerta.</summary>
@@ -415,6 +424,7 @@ public static class CodexProgress
             {
                 if (e.StartsUnlocked) continue;
                 int raw = ReadInt(cfg, "states", e.Id, 0);
+                if (raw == (int)CodexUnlockState.Seen && !e.SupportsSilhouette) continue;
                 if (raw >= (int)CodexUnlockState.Seen && raw <= (int)CodexUnlockState.Unlocked)
                     states[e.Id] = (CodexUnlockState)raw;
                 if (ReadBool(cfg, "unread", e.Id, false) && states.ContainsKey(e.Id))

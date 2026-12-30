@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 
-/// <summary>Abas do Almanaque do Cassino (issue #61).</summary>
+/// <summary>Abas do Almanaque do Cassino (issues #61 e #116).</summary>
 public enum CodexCategory
 {
     EnemiesAndBosses = 0,
@@ -12,6 +12,7 @@ public enum CodexCategory
     ExternalShop = 4,
     Stations = 5,
     UpgradeCombos = 6,
+    Evolutions = 7,
 }
 
 /// <summary>
@@ -44,13 +45,14 @@ public sealed class CodexEntry
     public EnemyKind? PreviewEnemyKind { get; init; }
     public BossKind? PreviewBossKind { get; init; }
     public string PreviewWeaponPath { get; init; }
+    public WeaponEvolutionId? PreviewEvolutionId { get; init; }
     public Func<string> StatsProvider { get; init; }
     public string Description { get; init; }
 }
 
 /// <summary>
-/// Catálogo oficial do Almanaque do Cassino (46 entradas: 11 inimigos/bosses, 11 armas, 12 passivas e 12 itens do cassino).
-/// Estatísticas de armas, inimigos, bosses, bebidas, estações e Loja Externa são lidas dinamicamente dos recursos e regras atuais.
+/// Catálogo oficial do Almanaque do Cassino (61 entradas: 11 inimigos/bosses, 13 armas, 12 passivas,
+/// 13 evoluções de armas e 12 itens do cassino). Estatísticas são lidas dinamicamente dos recursos e regras atuais.
 /// </summary>
 public static class CodexCatalog
 {
@@ -78,6 +80,7 @@ public static class CodexCatalog
         CodexCategory.EnemiesAndBosses => "INIMIGOS",
         CodexCategory.Weapons => "ARMAS",
         CodexCategory.Passives => "PASSIVAS",
+        CodexCategory.Evolutions => "EVOLUÇÕES",
         CodexCategory.Drinks => "BEBIDAS",
         CodexCategory.ExternalShop => "LOJA",
         CodexCategory.Stations => "ESTAÇÕES",
@@ -130,6 +133,9 @@ public static class CodexCatalog
 
     public static string PassiveIdFor(Passive p) => $"passive_{(int)p}";
 
+    public static string EvolutionIdFor(WeaponEvolutionId id) =>
+        id == WeaponEvolutionId.None ? null : $"evo_{id.ToString().ToLowerInvariant()}";
+
     static Dictionary<string, CodexEntry> BuildIndex(List<CodexEntry> entries)
     {
         var map = new Dictionary<string, CodexEntry>(entries.Count, StringComparer.Ordinal);
@@ -139,7 +145,7 @@ public static class CodexCatalog
 
     static List<CodexEntry> BuildAll()
     {
-        var list = new List<CodexEntry>(40);
+        var list = new List<CodexEntry>(64);
 
         // ---------- 1. Inimigos & Bosses (11 entradas) ----------
         list.Add(MakeEnemyEntry(
@@ -264,6 +270,11 @@ public static class CodexCatalog
             });
         }
 
+        // ---------- 3b. Evoluções de Armas (13 entradas — geradas a partir de WeaponEvolutionCatalog.All) ----------
+        var specs = WeaponEvolutionCatalog.All;
+        for (int i = 0; i < specs.Count; i++)
+            list.Add(MakeEvolutionEntry(specs[i]));
+
         // ---------- 4. Bebidas (3 entradas) ----------
         list.Add(new CodexEntry
         {
@@ -330,8 +341,8 @@ public static class CodexCatalog
             Subtitle = "Estação da Sala de Descanso",
             IconPath = "res://assets/molduras/armas/pistola.png",
             StartsUnlocked = true,
-            StatsProvider = () => $"Custo: {LoungeRules.WeaponSlotCost} Fichas  ·  1x = +1 nv · 2x = +2 nv · 3x Jackpot = +3 nv",
-            Description = "Sorteia 3 rolos entre as 13 armas oficiais. Você escolhe 1 resultado ou recusa o giro (a ficha não volta). Com os 2 slots cheios, pode substituir o Slot 1, o Slot 2 ou descartar — ao substituir, a nova arma herda metade do nível da arma trocada (floor(Nv/2), somando +1/+2 em 2x/3x, máx. Nv 10). Sorte (Loja Externa) aumenta as chances de 2x e 3x.",
+            StatsProvider = () => $"Custo: {LoungeRules.WeaponSlotCost} Fichas  ·  Reroll: +{SlotMachineUI.RerollCost} Ficha  ·  Reciclar: +1 Nível",
+            Description = "Sorteia 3 rolos entre as 13 armas oficiais com peso 2,2× para armas já equipadas (1x = +1 nv, 2x = +2 nv, 3x Jackpot = +3 nv). Você pode escolher 1 arma, pagar +1 Ficha para dar Reroll, usar Reciclar Giro (+1 Nível em uma arma equipada) ou recusar. Ao trocar uma arma com os 2 slots cheios, entra pelo maior valor entre o Piso do Ato (Nv 1/2/3) e a Herança de 70%. Armas compatíveis com suas passivas exibem o selo ◆ SINERGIA ATIVA.",
         });
         list.Add(new CodexEntry
         {
@@ -342,7 +353,7 @@ public static class CodexCatalog
             IconPath = "res://assets/molduras/roleta/777.png",
             StartsUnlocked = true,
             StatsProvider = () => $"Custo: {LoungeRules.RouletteMinCost}–{LoungeRules.RouletteMaxCost} Fichas  ·  Máx. {LoungeRules.RouletteMaxPerRoom}/sala ({LoungeRules.RouletteMinRunLimit}–{LoungeRules.RouletteMaxRunLimit}/run)",
-            Description = "Sorteia 3 Passivas Únicas distintas que você ainda não possui e permite escolher 1 para o resto da run. Cada passiva só aparece uma vez por run.",
+            Description = "Sorteia 3 Passivas Únicas distintas que você ainda não possui e permite escolher 1 para o resto da run. Passivas que fecham evolução com alguma arma equipada recebem +25% de peso no sorteio e exibem o selo ◆ EVOLUI: [Arma].",
         });
 
         // ---------- 6. Habilidades da Loja Externa (5 entradas com molduras evolutivas) ----------
@@ -453,6 +464,41 @@ public static class CodexCatalog
             PreviewWeaponPath = weaponTresPath,
             StatsProvider = () => baseStats,
             Description = roleDescription + "\n\nEvolução: +10% dano, +10% pente e -4% recarga por nível (teto -36%). Marco Nv 5: +15% cadência. Marco Nv 10 (Arma Dourada): +20% dano extra (210% do base) e brilho dourado.",
+        };
+    }
+
+    static CodexEntry MakeEvolutionEntry(WeaponEvolutionSpec spec)
+    {
+        var baseWeapon = !string.IsNullOrEmpty(spec.WeaponResourcePath) && ResourceLoader.Exists(spec.WeaponResourcePath)
+            ? GD.Load<WeaponData>(spec.WeaponResourcePath)
+            : null;
+        string baseName = !string.IsNullOrEmpty(baseWeapon?.WeaponName) ? baseWeapon.WeaponName : spec.BaseWeaponDisplayName;
+        string passiveName = PassiveCatalog.Name(spec.RequiredPassive);
+        string fallbackIcon = SlotMachineUI.WeaponFramePath(baseWeapon);
+        var evoId = spec.Id;
+
+        return new CodexEntry
+        {
+            Id = EvolutionIdFor(spec.Id),
+            Category = CodexCategory.Evolutions,
+            Name = spec.EvolvedName,
+            Subtitle = $"Forma Evoluída · Nv {WeaponEvolutionCatalog.MinEvolutionLevel}+ + Passiva",
+            IconPath = fallbackIcon,
+            IconPathProvider = () =>
+            {
+                string custom = WeaponEvolutionCatalog.GetEvolvedSpritePath(evoId);
+                if (!string.IsNullOrEmpty(custom) &&
+                    (ResourceLoader.Exists(custom) || System.IO.File.Exists(ProjectSettings.GlobalizePath(custom))))
+                    return custom;
+                return fallbackIcon;
+            },
+            PreviewEvolutionId = spec.Id,
+            StatsProvider = () => $"Arma Base: {baseName}  ·  Passiva: {passiveName}  ·  Requisito: Nv {WeaponEvolutionCatalog.MinEvolutionLevel}+",
+            Description =
+                $"[color=#8FEFFF][b]RECEITA:[/b][/color] {baseName} (Nv {WeaponEvolutionCatalog.MinEvolutionLevel}+) + {passiveName}.\n\n" +
+                $"[color=#FFD633][b]EFEITO:[/b][/color] {spec.MechanicalEffect}\n\n" +
+                $"[color=#C480FF][b]EQUILÍBRIO:[/b][/color] {spec.BalanceGuard}\n\n" +
+                $"[color=#B8B0D4]Regra: ativa automaticamente ao atingir Nv {WeaponEvolutionCatalog.MinEvolutionLevel}+ com a passiva equipada e permanece ativa nessa instância mesmo que a passiva seja substituída depois. Se trocar a arma e comprar outra igual mais tarde, precisará da passiva novamente no Nv {WeaponEvolutionCatalog.MinEvolutionLevel}+.[/color]",
         };
     }
 }
