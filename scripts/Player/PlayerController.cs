@@ -130,6 +130,11 @@ public partial class PlayerController : RigidBody2D
 		if (!sprite.SpriteFrames.HasAnimation("idle") || sprite.SpriteFrames.GetFrameCount("idle") <= 0)
 			GD.PushWarning("[PlayerController] Nenhum frame de idle após aplicar CharacterData.");
 		PlayAnim("idle");
+
+		// Escudo de Bloqueio do Segurança (Ronda Blindada): absorve 1 golpe por fase,
+		// preservando o Streak (dano bloqueado pelo escudo não é dano direto ao HP).
+		if (characterId == "seguranca")
+			RunState.GrantShield(1);
 	}
 
 	public override void _ExitTree()

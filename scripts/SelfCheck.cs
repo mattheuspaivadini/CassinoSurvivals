@@ -4070,6 +4070,21 @@ public static class SelfCheck
             Check(gm.StreakCount == 50 && CodexProgress.IsAchievementUnlocked("ach_mao_quente"),
                 "146: streak 50 desbloqueia Mão Quente");
 
+            // --- Escudo do Segurança: consome golpe sem perder HP, preservando o Streak ---
+            RunState.GrantShield(1);
+            Check(RunState.ShieldCharges == 1, "146: Segurança concede 1 carga de escudo");
+            Check(RunState.ConsumeShield(), "146: ConsumeShield consome 1 carga");
+            Check(RunState.ShieldCharges == 0, "146: escudo zerado após consumir");
+            Check(!RunState.ConsumeShield(), "146: sem carga, ConsumeShield retorna false");
+            // Reset entre runs zera escudo (RunState.Reset); streak é resetado por GameManager.ResetStreak
+            RunState.GrantShield(1);
+            gm.SetStreak(30);
+            RunState.Reset();
+            Check(RunState.ShieldCharges == 0, "146: RunState.Reset zera ShieldCharges");
+            Check(gm.StreakCount == 30, "146: RunState.Reset não mexe no Streak (reset é do GameManager)");
+            gm.ResetStreak();
+            Check(gm.StreakCount == 0, "146: GameManager.ResetStreak zera o Streak entre runs");
+
             // --- Conquista CP9 concede título (Estrategista), idempotente ---
             Check(!CodexProgress.HasTitle("[Estrategista]"), "146: [Estrategista] ainda não concedido");
             Check(CodexProgress.RecordAchievement("ach_combo_completo"), "146: desbloqueia Combo Completo");
