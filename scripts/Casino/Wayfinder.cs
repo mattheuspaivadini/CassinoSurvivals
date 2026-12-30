@@ -54,21 +54,24 @@ public partial class Wayfinder : Node2D
         int chips = gm?.Chips ?? 0;
         Vector2 pos = GlobalPosition;
 
-        LoungeStationType? preferred = gm?.TutorialActive == true
-            && TutorialController.Instance != null
-            && IsInstanceValid(TutorialController.Instance)
-            ? TutorialController.Instance.RequiredStation
+        var tut = gm?.TutorialActive == true && TutorialController.Instance != null && IsInstanceValid(TutorialController.Instance)
+            ? TutorialController.Instance
             : null;
+        LoungeStationType? preferred = tut?.RequiredStation;
 
-        Node2D target = LoungeStation.All.Count > 0
-            ? FindNearestUsableLounge(pos, chips, LoungeStation.All, preferred)
-            : (chips > 0 && SlotMachine.All.Count > 0 ? SlotMachine.FindNearest(pos) : null);
+        Vector2? directObjective = tut?.ObjectiveWorldPosition;
+        Node2D target = directObjective.HasValue
+            ? null
+            : LoungeStation.All.Count > 0
+                ? FindNearestUsableLounge(pos, chips, LoungeStation.All, preferred)
+                : (chips > 0 && SlotMachine.All.Count > 0 ? SlotMachine.FindNearest(pos) : null);
 
-        bool show = target != null;
+        bool show = directObjective.HasValue || target != null;
         if (Arrow.Visible != show) Arrow.Visible = show;
         if (!show) return;
 
-        Vector2 deltaPos = target.GlobalPosition - pos;
+        Vector2 targetPos = directObjective ?? target.GlobalPosition;
+        Vector2 deltaPos = targetPos - pos;
         if (deltaPos.LengthSquared() < 1f) return;
         Vector2 dir = deltaPos.Normalized();
         Arrow.GlobalPosition = pos + dir * OrbitRadius * Units.Px;

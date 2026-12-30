@@ -9,6 +9,8 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/Diamond.png" id="t_dia"]
 [ext_resource type="Texture2D" path="res://assets/sprites/Triangle.png" id="t_tri"]
 [ext_resource type="Texture2D" path="res://assets/2D Top Down Pixel Art Tileset Casino/Casino_Tileset_1024x512_Vibrante.png" id="t_jephed"]
+[ext_resource type="Texture2D" path="res://assets/levels/fase1/marble_column.png" id="t_marble_col"]
+[ext_resource type="Script" path="res://scripts/Level/PillarBehindFade.cs" id="s_pillar_fade"]
 [ext_resource type="PackedScene" path="res://scenes/Player.tscn" id="p_player"]
 [ext_resource type="PackedScene" path="res://scenes/Enemy.tscn" id="p_enemy"]
 [ext_resource type="PackedScene" path="res://scenes/Drop.tscn" id="p_drop"]
@@ -65,7 +67,14 @@ size = Vector2(130, 260)
 [sub_resource type="RectangleShape2D" id="rect_roulette"]
 size = Vector2(220, 110)
 
+[sub_resource type="RectangleShape2D" id="rect_pillar_demo"]
+size = Vector2(100, 72)
+
+[sub_resource type="RectangleShape2D" id="rect_palm_base"]
+size = Vector2(46, 34)
+
 [node name="Tutorial" type="Node2D"]
+y_sort_enabled = true
 script = ExtResource("s_arena")
 HalfExtents = Vector2(14.5, 7.5)
 Inflate = 0.65
@@ -103,6 +112,66 @@ scale = Vector2(3.75, 3.75)
 region_enabled = true
 region_rect = Rect2(0, 0, 64, 48)
 texture_repeat = 2
+
+[node name="Shadow_WeaponSlot" type="Sprite2D" parent="Floor"]
+modulate = Color(0, 0, 0, 0.34)
+z_index = 3
+texture_filter = 1
+position = Vector2(-460, 182)
+scale = Vector2(3.1, 1.5)
+texture = ExtResource("t_circ")
+
+[node name="Shadow_Bar" type="Sprite2D" parent="Floor"]
+modulate = Color(0, 0, 0, 0.34)
+z_index = 3
+texture_filter = 1
+position = Vector2(786, 108)
+scale = Vector2(2.1, 4.1)
+texture = ExtResource("t_circ")
+
+[node name="Shadow_Roulette" type="Sprite2D" parent="Floor"]
+modulate = Color(0, 0, 0, 0.34)
+z_index = 3
+texture_filter = 1
+position = Vector2(-520, -184)
+scale = Vector2(3.7, 1.7)
+texture = ExtResource("t_circ")
+
+[node name="DiceFloor0" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-110, 220)
+scale = Vector2(2.6, 2.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(657, 342, 15, 18)
+
+[node name="DiceFloor1" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(115, 195)
+scale = Vector2(2.6, 2.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(673, 342, 15, 18)
+
+[node name="DiceFloor2" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(-85, 65)
+scale = Vector2(2.6, 2.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(673, 342, 15, 18)
+
+[node name="DiceFloor3" type="Sprite2D" parent="Floor"]
+z_index = 4
+texture_filter = 1
+position = Vector2(95, 95)
+scale = Vector2(2.6, 2.6)
+texture = ExtResource("t_jephed")
+region_enabled = true
+region_rect = Rect2(657, 342, 15, 18)
 
 [node name="Walls" type="Node2D" parent="."]
 z_index = -5
@@ -228,6 +297,7 @@ scale = Vector2(435, 1.5)
 modulate = Color(0.32, 0.95, 1.0, 1.0)
 
 [node name="Obstacles" type="Node2D" parent="."]
+y_sort_enabled = true
 z_index = 0
 
 [node name="WeaponSlotObstacle" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
@@ -340,24 +410,103 @@ text = "MESA DE ROLETA
 theme_override_colors/font_color = Color(1.0, 0.55, 0.85, 1.0)
 theme_override_font_sizes/font_size = 20
 
+[node name="SolidPillarDemo" type="StaticBody2D" parent="Obstacles" groups=["solid"]]
+y_sort_enabled = true
+position = Vector2(560, -280)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/SolidPillarDemo"]
+position = Vector2(0, 74)
+shape = SubResource("rect_pillar_demo")
+
+[node name="Shadow" type="Sprite2D" parent="Obstacles/SolidPillarDemo"]
+modulate = Color(0, 0, 0, 0.36)
+z_index = -1
+texture_filter = 1
+position = Vector2(0, 92)
+scale = Vector2(2.0, 1.15)
+texture = ExtResource("t_circ")
+
+[node name="Sprite" type="Sprite2D" parent="Obstacles/SolidPillarDemo"]
+z_index = 3
+texture_filter = 1
+position = Vector2(0, 76)
+scale = Vector2(3.6, 3.6)
+texture = ExtResource("t_marble_col")
+offset = Vector2(0, -21)
+script = ExtResource("s_pillar_fade")
+HalfWidthPx = 78.0
+MinYOffset = -220.0
+
 [node name="Decor" type="Node2D" parent="."]
+y_sort_enabled = true
 z_index = 1
 
-[node name="Palm_SW" type="Sprite2D" parent="Decor"]
+[node name="Palm_SW" type="StaticBody2D" parent="Decor" groups=["solid"]]
+position = Vector2(-815, 340)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Decor/Palm_SW"]
+position = Vector2(0, 50)
+shape = SubResource("rect_palm_base")
+
+[node name="Shadow" type="Sprite2D" parent="Decor/Palm_SW"]
+modulate = Color(0, 0, 0, 0.34)
+z_index = -1
 texture_filter = 1
-position = Vector2(-815, 385)
-texture = ExtResource("t_jephed")
+position = Vector2(0, 58)
+scale = Vector2(1.05, 0.58)
+texture = ExtResource("t_circ")
+
+[node name="Sprite" type="Sprite2D" parent="Decor/Palm_SW"]
+z_index = 3
+texture_filter = 1
+position = Vector2(0, 50)
 scale = Vector2(2.1, 2.1)
+texture = ExtResource("t_jephed")
+offset = Vector2(0, -24)
 region_enabled = true
 region_rect = Rect2(615, 318, 36, 67)
 
-[node name="Palm_SE" type="Sprite2D" parent="Decor"]
+[node name="Palm_SE" type="StaticBody2D" parent="Decor" groups=["solid"]]
+position = Vector2(815, 340)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Decor/Palm_SE"]
+position = Vector2(0, 50)
+shape = SubResource("rect_palm_base")
+
+[node name="Shadow" type="Sprite2D" parent="Decor/Palm_SE"]
+modulate = Color(0, 0, 0, 0.34)
+z_index = -1
 texture_filter = 1
-position = Vector2(815, 385)
-texture = ExtResource("t_jephed")
+position = Vector2(0, 58)
+scale = Vector2(1.05, 0.58)
+texture = ExtResource("t_circ")
+
+[node name="Sprite" type="Sprite2D" parent="Decor/Palm_SE"]
+z_index = 3
+texture_filter = 1
+position = Vector2(0, 50)
 scale = Vector2(2.1, 2.1)
+texture = ExtResource("t_jephed")
+offset = Vector2(0, -24)
 region_enabled = true
 region_rect = Rect2(615, 318, 36, 67)
+
+[node name="Hazards" type="Node2D" parent="."]
+
+[node name="RouletteZone_Demo" type="Marker2D" parent="Hazards"]
+position = Vector2(220, 40)
+
+[node name="UnstableSlot_Demo" type="Marker2D" parent="Hazards"]
+position = Vector2(300, -50)
+
+[node name="VipSpotlight_Demo" type="Marker2D" parent="Hazards"]
+position = Vector2(0, -140)
 
 [node name="Stations" type="Node2D" parent="."]
 z_index = 2
@@ -493,9 +642,9 @@ shape = SubResource("rect_trigger")
 [node name="Label" type="Label" parent="Exit"]
 z_index = 6
 offset_left = -190.0
-offset_top = -126.0
+offset_top = 8.0
 offset_right = 190.0
-offset_bottom = -92.0
+offset_bottom = 42.0
 horizontal_alignment = 1
 vertical_alignment = 1
 text = "SAÍDA DO TUTORIAL"
@@ -503,6 +652,7 @@ theme_override_colors/font_color = Color(0.45, 1.0, 0.65, 1.0)
 theme_override_font_sizes/font_size = 21
 
 [node name="Player" parent="." instance=ExtResource("p_player")]
+y_sort_enabled = true
 position = Vector2(0, 290)
 
 [node name="Managers" type="Node" parent="."]

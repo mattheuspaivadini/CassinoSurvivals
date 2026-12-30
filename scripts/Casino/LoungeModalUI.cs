@@ -518,6 +518,36 @@ public partial class LoungeModalUI : CanvasLayer
     public const int RouletteOptionsCount = 3;
     readonly List<Passive> offered = new List<Passive>(RouletteOptionsCount);
 
+    /// <summary>
+    /// Exclusivo do Tutorial (Fase 0, #116): garante que pelo menos 1 das 3 cartas sorteadas na Mesa de Roleta
+    /// feche a evolução de uma arma equipada (selo ◆ EVOLUI: [Arma]), evitando depender de sorte pura na aula.
+    /// </summary>
+    internal static void EnsureTutorialEvolutionOffer(List<Passive> offer, IReadOnlyList<WeaponInstance> equippedWeapons)
+    {
+        if (GameManager.Instance?.TutorialActive != true || offer == null || offer.Count == 0 || equippedWeapons == null)
+            return;
+
+        for (int i = 0; i < offer.Count; i++)
+            if (WeaponEvolutionCatalog.FindEvolvableWeaponLabelForPassive(offer[i], equippedWeapons) != null)
+                return;
+
+        // Prioriza uma arma equipada que já esteja no Nv 5+ para garantir evolução imediata no Tutorial.
+        for (int pass = 0; pass < 2; pass++)
+        {
+            bool requireMinLevel = pass == 0;
+            for (int wIdx = 0; wIdx < equippedWeapons.Count; wIdx++)
+            {
+                var w = equippedWeapons[wIdx];
+                if (w == null || w.Data == null || w.IsEvolved) continue;
+                if (requireMinLevel && w.Level < WeaponEvolutionCatalog.MinEvolutionLevel) continue;
+                if (!WeaponEvolutionCatalog.TryGetRecipe(w.Data, out var spec)) continue;
+                if (RunState.Has(spec.RequiredPassive) || offer.Contains(spec.RequiredPassive)) continue;
+                offer[0] = spec.RequiredPassive;
+                return;
+            }
+        }
+    }
+
     void ShowRouletteIdle()
     {
         body.Text = $"Sorteia {RouletteOptionsCount} passivas únicas e você escolhe 1. Máx. 1 por sala.\n{ChipsLine}";
@@ -543,6 +573,7 @@ public partial class LoungeModalUI : CanvasLayer
             RouletteOptionsCount,
             RunState.Rng,
             p => WeaponEvolutionCatalog.RouletteWeightFor(p, equippedWeapons)));
+        EnsureTutorialEvolutionOffer(offered, equippedWeapons);
         SetOptions(offered.Count, false);
 
         for (float t = 0f; t < SpinDuration; t += SpinTick)

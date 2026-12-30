@@ -154,6 +154,23 @@ public partial class LoungeStation : Node2D
         promptState = int.MinValue;
     }
 
+    /// <summary>
+    /// Exclusivo da Fase 0 (Tutorial, #116): destrava o uso da estação na sala de treino para impedir softlock
+    /// caso o jogador tenha girado a Roleta antes da hora ou escolhido uma carta sem evolução. No-op fora do Tutorial.
+    /// </summary>
+    public bool ResetTutorialRoomUse()
+    {
+        if (GameManager.Instance?.TutorialActive != true) return false;
+        if (StationType == LoungeStationType.Roulette && UsesInRoom > 0)
+        {
+            RouletteUsesInRun = System.Math.Max(0, RouletteUsesInRun - UsesInRoom);
+            RouletteUsesInCurrentLounge = 0;
+        }
+        UsesInRoom = 0;
+        promptState = int.MinValue;
+        return true;
+    }
+
     /// <summary>Roleta sem passivas restantes no catálogo fica indisponível.</summary>
     bool NoPassivesLeft => StationType == LoungeStationType.Roulette && PassiveCatalog.Remaining(RunState.Passives) <= 0;
 
