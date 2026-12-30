@@ -42,6 +42,14 @@ public static class RunState
     public static float HouseDrinkDropCooldownLeft { get; private set; }
     /// <summary>Imortalidade (Loja Externa): verdadeiro após reviver 1x na partida atual.</summary>
     public static bool ReviveUsed { get; set; }
+    /// <summary>Escudo de Bloqueio (Segurança): absorve golpes sem perder HP, preservando o Streak.</summary>
+    public static int ShieldCharges { get; private set; }
+    public static void GrantShield(int charges = 1) => ShieldCharges = charges;
+    public static bool ConsumeShield()
+    {
+        if (ShieldCharges > 0) { ShieldCharges--; return true; }
+        return false;
+    }
 
     public static void Reset()
     {
@@ -58,6 +66,7 @@ public static class RunState
         BloodChangeKillCount = 0;
         HouseDrinkDropCooldownLeft = 0f;
         ReviveUsed = false;
+        ShieldCharges = 0;
         Changed?.Invoke();
     }
 

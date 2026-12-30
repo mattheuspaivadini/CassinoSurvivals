@@ -4015,7 +4015,91 @@ public static class SelfCheck
             if (Godot.GodotObject.IsInstanceValid(menu)) menu.Free();
         }
 
+        StreakConquistasTitulos146();
         RunState.Reset();
+    }
+
+    /// <summary>Issue #146: multiplicador de Streak (Mão Quente), 6 conquistas do Checkpoint 9 e 15 RewardTitle (retroativos).</summary>
+    static void StreakConquistasTitulos146()
+    {
+        const string realPath = CodexProgress.SavePath; // user://codex.cfg (real do jogador)
+        byte[] realBackup = Godot.FileAccess.FileExists(realPath) ? Godot.FileAccess.GetFileAsBytes(realPath) : null;
+        try
+        {
+            RemoveUserFile(realPath);
+            CodexProgress.ResetMemoryForTest();
+            var gm = GameManager.Instance;
+            Check(gm != null, "146: GameManager instância disponível");
+
+            // --- Faixas exatas do multiplicador de Streak (Seção 13 da spec) ---
+            Check(Near(GameManager.GetStreakMultiplier(0), 1f) && Near(GameManager.GetStreakMultiplier(14), 1f),
+                "146: streak 0–14 = 1,00×");
+            Check(Near(GameManager.GetStreakMultiplier(15), 1.25f) && Near(GameManager.GetStreakMultiplier(29), 1.25f),
+                "146: streak 15–29 = 1,25×");
+            Check(Near(GameManager.GetStreakMultiplier(30), 1.50f) && Near(GameManager.GetStreakMultiplier(49), 1.50f),
+                "146: streak 30–49 = 1,50×");
+            Check(Near(GameManager.GetStreakMultiplier(50), 2f) && Near(GameManager.GetStreakMultiplier(100), 2f),
+                "146: streak 50+ = 2,00× JACKPOT");
+            Check(AchievementCatalog.TotalCount == 17, "146: catálogo com 17 conquistas (11 CP8 + 6 CP9)");
+
+            // --- Controle de StreakCount ---
+            gm.ResetStreak();
+            Check(gm.StreakCount == 0, "146: ResetStreak zera o streak");
+            gm.AddStreakKill(15);
+            Check(gm.StreakCount == 15, "146: AddStreakKill(15)");
+            Check(Near(gm.StreakMultiplier, 1.25f), "146: multiplicador acompanha o streak");
+
+            // --- AddScore multiplica pelo Streak ---
+            int beforeScore = gm.Score;
+            gm.AddScore(100, 1f);
+            Check(gm.Score == beforeScore + 125, "146: AddScore(100) com streak 15 = 125 pts (×1,25)");
+
+            // --- Abate sob Holofote VIP conta 2× no ganho de Streak ---
+            gm.ResetStreak();
+            gm.RegisterKill(isGolden: false, isBoss: false, underSpotlight: true);
+            Check(gm.StreakCount == 2, "146: abate sob holofote conta 2× no streak");
+            gm.RegisterKill(isGolden: false, isBoss: false, underSpotlight: false);
+            Check(gm.StreakCount == 3, "146: abate normal conta 1× no streak");
+
+            // --- Mão Quente desbloqueia aos 50 abates (não concede título) ---
+            gm.ResetStreak();
+            Check(!CodexProgress.IsAchievementUnlocked("ach_mao_quente"), "146: Mão Quente começa trancada");
+            Check(AchievementCatalog.Get("ach_mao_quente").RewardTitle == null,
+                "146: Mão Quente não concede título");
+            for (int i = 0; i < 50; i++) gm.AddStreakKill(1);
+            Check(gm.StreakCount == 50 && CodexProgress.IsAchievementUnlocked("ach_mao_quente"),
+                "146: streak 50 desbloqueia Mão Quente");
+
+            // --- Conquista CP9 concede título (Estrategista), idempotente ---
+            Check(!CodexProgress.HasTitle("[Estrategista]"), "146: [Estrategista] ainda não concedido");
+            Check(CodexProgress.RecordAchievement("ach_combo_completo"), "146: desbloqueia Combo Completo");
+            Check(CodexProgress.HasTitle("[Estrategista]"), "146: Combo Completo concede [Estrategista]");
+            Check(!CodexProgress.RecordAchievement("ach_combo_completo"), "146: desbloqueio duplicado ignorado (idempotente)");
+            Check(CodexProgress.HasTitle("[Estrategista]"), "146: título [Estrategista] mantido após segunda chamada");
+
+            // --- Conquistas CP8 concedem títulos retroativamente em saves antigos ---
+            using (var f = Godot.FileAccess.Open(realPath, Godot.FileAccess.ModeFlags.Write))
+                f.StoreString("[achievements]\nach_cortem_a_cabeca=true\n");
+            CodexProgress.ResetMemoryForTest();
+            CodexProgress.ReloadFromDisk(realPath);
+            Check(CodexProgress.IsAchievementUnlocked("ach_cortem_a_cabeca"), "146: save antigo carrega conquista CP8");
+            Check(CodexProgress.HasTitle("[Xeque-Mate]"), "146: [Xeque-Mate] concedido retroativamente ao carregar save antigo");
+            CodexProgress.GrantTitlesForUnlocked();
+            Check(CodexProgress.HasTitle("[Xeque-Mate]"), "146: GrantTitlesForUnlocked idempotente (não duplica título)");
+        }
+        finally
+        {
+            // Restaura o user://codex.cfg real do jogador e recarrega o estado em memória.
+            if (realBackup != null)
+            {
+                using var file = Godot.FileAccess.Open(realPath, Godot.FileAccess.ModeFlags.Write);
+                file?.StoreBuffer(realBackup);
+            }
+            else RemoveUserFile(realPath);
+            CodexProgress.ResetMemoryForTest();
+            CodexProgress.ReloadFromDisk(realPath);
+            GameFeel.ReloadFromDisk();
+        }
     }
 
     static void Check(bool ok, string what)

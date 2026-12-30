@@ -98,6 +98,8 @@ public partial class Enemy : RigidBody2D
     bool splitPrecounted;
     /// <summary>Holofotes VIP (#117) iluminando este inimigo agora: +15% de velocidade e +50% de pontos no abate (não acumula).</summary>
     int spotlightCount;
+    /// <summary>O inimigo está sob ao menos um Holofote VIP (abate conta 2× no ganho de Streak).</summary>
+    public bool IsUnderSpotlight => spotlightCount > 0;
 
     public override void _Ready()
     {
@@ -922,7 +924,7 @@ public partial class Enemy : RigidBody2D
 
         if (killedByPlayer)
         {
-            GameManager.Instance?.RegisterKill(Data.IsGolden, Data.IsBoss);
+            GameManager.Instance?.RegisterKill(Data.IsGolden, Data.IsBoss, IsUnderSpotlight);
             CodexProgress.RecordEnemyKill(Data);
             // Bônus de pontos contextuais (#117): abate sob Holofote VIP (+50%) e/ou dentro de uma Zona
             // de Roleta Dourada (+25%). Lê spotlightCount antes de qualquer limpeza — o inimigo morrendo

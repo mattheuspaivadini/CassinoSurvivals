@@ -27,6 +27,17 @@ public static class CodexProgress
     static readonly HashSet<string> pendingComboRewards = new HashSet<string>(StringComparer.Ordinal);
     static bool loaded;
 
+    // ---------- Conquistas & Títulos de Perfil (issue #146, Checkpoint 9) ----------
+    static readonly HashSet<string> unlockedAchievements = new HashSet<string>(StringComparer.Ordinal);
+    /// <summary>Títulos de perfil já concedidos (idempotente: nunca duplica o mesmo título).</summary>
+    static readonly HashSet<string> grantedTitles = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>Travas de gravação: Sandbox, Tutorial e GodMode nunca registram conquistas nem títulos.</summary>
+    public static bool CanRecordAchievement =>
+        !GameManager.Instance?.EnemySandboxActive == true
+        && !GameManager.Instance?.TutorialActive == true
+        && PlayerController.Instance?.DebugGodMode != true;
+
     public static readonly int[] UpgradeComboPercents = { 5, 10, 15, 20, 25, 30 };
     public const int TotalUpgradeCombos = 36;
     public static int TotalAllItems => CodexCatalog.TotalCount + TotalUpgradeCombos;
@@ -318,6 +329,59 @@ public static class CodexProgress
         return true;
     }
 
+    // ---------- Conquistas ----------
+
+    public static bool IsAchievementUnlocked(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return false;
+        EnsureLoaded();
+        return unlockedAchievements.Contains(id);
+    }
+
+    /// <summary>Registra o desbloqueio de uma conquista e concede seu título (se houver). Idempotente.</summary>
+    public static bool RecordAchievement(string id, string path = null)
+    {
+        if (string.IsNullOrEmpty(id) || !CanRecordAchievement) return false;
+        EnsureLoaded();
+        if (!unlockedAchievements.Add(id)) return false; // já desbloqueado: não recompensa duas vezes
+
+        var def = AchievementCatalog.Get(id);
+        if (def != null && !string.IsNullOrEmpty(def.RewardTitle))
+            grantedTitles.Add(def.RewardTitle); // Set: idempotente
+        // A recompensa em $ da conquista é resgatada pelo Almanaque (CodexUI), não auto-bancada aqui.
+
+        Save(path);
+        Changed?.Invoke();
+        string label = def?.Name ?? id;
+        DiscoveryNotified?.Invoke(label, true, def?.RewardDollars ?? 0);
+        return true;
+    }
+
+    /// <summary>Títulos de perfil já concedidos (para o jogador equipar no Perfil).</summary>
+    public static bool HasTitle(string title) =>
+        !string.IsNullOrEmpty(title) && grantedTitles.Contains(title);
+
+    public static IReadOnlyCollection<string> GrantedTitles
+    {
+        get
+        {
+            EnsureLoaded();
+            return grantedTitles;
+        }
+    }
+
+    /// <summary>Concede retroativamente os títulos das conquistas já desbloqueadas (CP8 concluídas em saves antigos). Idempotente.</summary>
+    public static void GrantTitlesForUnlocked()
+    {
+        EnsureLoaded();
+        foreach (string id in unlockedAchievements)
+        {
+            var def = AchievementCatalog.Get(id);
+            if (def != null && !string.IsNullOrEmpty(def.RewardTitle))
+                grantedTitles.Add(def.RewardTitle);
+        }
+    }
+
     public static void MarkRead(string id, string path = null)
     {
         if (IsSandboxUnlockedView) return;
@@ -356,6 +420,8 @@ public static class CodexProgress
         unlockedUpgradeCombos.Clear();
         pendingEntryRewards.Clear();
         pendingComboRewards.Clear();
+        unlockedAchievements.Clear();
+        grantedTitles.Clear();
         loaded = true;
     }
 
@@ -366,8 +432,12 @@ public static class CodexProgress
         unlockedUpgradeCombos.Clear();
         pendingEntryRewards.Clear();
         pendingComboRewards.Clear();
+        unlockedAchievements.Clear();
+        grantedTitles.Clear();
         loaded = true;
         LoadFrom(path ?? SavePath);
+        // Concessão retroativa: conquistas do CP8 já desbloqueadas em saves antigos geram seus títulos.
+        GrantTitlesForUnlocked();
     }
 
     static void EnsureLoaded()
@@ -440,6 +510,18 @@ public static class CodexProgress
                     if (ReadBool(cfg, "pending_combo_rewards", key, false) && unlockedUpgradeCombos.Contains(key))
                         pendingComboRewards.Add(key);
             }
+            if (cfg.HasSection("achievements"))
+            {
+                foreach (string id in cfg.GetSectionKeys("achievements"))
+                    if (ReadBool(cfg, "achievements", id, false) && AchievementCatalog.Get(id) != null)
+                        unlockedAchievements.Add(id);
+            }
+            if (cfg.HasSection("granted_titles"))
+            {
+                foreach (string title in cfg.GetSectionKeys("granted_titles"))
+                    if (ReadBool(cfg, "granted_titles", title, false))
+                        grantedTitles.Add(title);
+            }
         }
         catch (Exception e)
         {
@@ -467,6 +549,10 @@ public static class CodexProgress
             cfg.SetValue("pending_entry_rewards", id, true);
         foreach (var combo in pendingComboRewards)
             cfg.SetValue("pending_combo_rewards", combo, true);
+        foreach (var id in unlockedAchievements)
+            cfg.SetValue("achievements", id, true);
+        foreach (var title in grantedTitles)
+            cfg.SetValue("granted_titles", title, true);
         return cfg.Save(file) == Error.Ok;
     }
 }

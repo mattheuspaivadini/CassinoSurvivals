@@ -488,9 +488,13 @@ public partial class PlayerController : RigidBody2D
 			return;
 		}
 
+		// Escudo de Bloqueio (Segurança): absorve 1 golpe sem perder HP -> Streak preservado.
+		if (RunState.ConsumeShield()) return;
+
 		amount *= PassiveRules.ColdBloodDamageMultiplier(RunState.Has(Passive.SangueFrio), CurrentHp, MaxHp);
 		invulnTimer = InvulnerabilityDuration;
 		CurrentHp = Mathf.Max(0f, CurrentHp - amount);
+		GameManager.Instance?.ResetStreak(); // dano direto ao HP reseta o Streak
 		Flash(Colors.Red);
 		AudioManager.Instance?.PlayPlayerHurt();
 		GameFeel.Shake(Mathf.Clamp(amount * 0.4f, 4f, 14f), 0.18f);

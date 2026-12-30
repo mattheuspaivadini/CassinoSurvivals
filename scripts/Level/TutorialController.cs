@@ -6,16 +6,17 @@ public enum TutorialStep
     Move = 0,
     Dash = 1,
     DefeatFichona = 2,
-    Reload = 3,
-    ToggleAim = 4,
-    GoldenAndChips = 5,
-    UseBar = 6,
-    UseDrink = 7,
-    UseWeaponSlot = 8,
-    SwitchWeapon = 9,
-    UseRoulette = 10,
-    DefeatWithNewWeapon = 11,
-    ExitDoor = 12,
+    Streak = 3,          // NOVO: explica o multiplicador de Streak (Mão Quente)
+    Reload = 4,
+    ToggleAim = 5,
+    GoldenAndChips = 6,
+    UseBar = 7,
+    UseDrink = 8,
+    UseWeaponSlot = 9,
+    SwitchWeapon = 10,
+    UseRoulette = 11,
+    DefeatWithNewWeapon = 12,
+    ExitDoor = 13,
 }
 
 /// <summary>
@@ -47,6 +48,7 @@ public partial class TutorialController : Node
 
     const float RequiredMoveDistance = 240f;
     const int RequiredNewWeaponKills = 2;
+    const int RequiredStreakKills = 2;
 
     CanvasLayer uiLayer;
     PanelContainer trackerCard;
@@ -72,6 +74,7 @@ public partial class TutorialController : Node
     int prevSelectedWeapon;
     bool newWeaponMobsSpawned;
     int newWeaponKills;
+    int streakKills;
     bool exitOpened;
 
     static readonly string[] StepTitles =
@@ -79,6 +82,7 @@ public partial class TutorialController : Node
         "Mova-se pela arena [WASD ou Setas]",
         "Faça 1 Dash para esquivar [Espaço]",
         "Derrote a Fichona e o Troco",
+        "Domine o Streak (Mão Quente): abates seguidos sem dano direto à vida dão bônus de pontos",
         "Recarregue sua arma manualmente [R]",
         "Alterne a Mira Automática / Manual [T]",
         "Derrote o Elite Dourado e pegue as Fichas",
@@ -281,6 +285,11 @@ public partial class TutorialController : Node
                 if (!fichonaSpawned) SpawnTrainingFichona();
                 TickFichonaWave();
                 break;
+            case TutorialStep.Streak:
+                UpdateProgressBar((float)streakKills / RequiredStreakKills);
+                if (streakKills >= RequiredStreakKills)
+                    CompleteCurrentStep();
+                break;
             case TutorialStep.Reload:
                 TickReload(player);
                 break;
@@ -335,6 +344,11 @@ public partial class TutorialController : Node
             prevSelectedWeapon = ws.Selected;
         else if (Step == TutorialStep.ExitDoor)
             OpenTutorialExit();
+        else if (Step == TutorialStep.Streak)
+        {
+            streakKills = 0;
+            SpawnTrainingFichas(2);
+        }
 
         RefreshTrackerUi();
     }
@@ -376,6 +390,19 @@ public partial class TutorialController : Node
         // HP 100% real para o jogador acompanhar a barra de vida e ver o Troco ao abater!
         spawner.Spawn(CreateTrainingEnemy(FichonaType), new Vector2(80f, -150f), hpMultiplier: 1.0f, isExtra: false, damageMultiplier: 0.50f);
         HUD.Instance?.ShowBanner("UMA FICHONA APARECEU!\nAO MORRER ELA SE DIVIDE EM FICHAS MENORES", CasinoUiTheme.Gold, 3.0f);
+    }
+
+    void SpawnTrainingFichas(int count)
+    {
+        var spawner = EnemySpawner.Instance;
+        if (spawner == null || FichaType == null) return;
+        float x = -140f;
+        for (int i = 0; i < count; i++)
+        {
+            spawner.Spawn(CreateTrainingEnemy(FichaType), new Vector2(x, -140f), hpMultiplier: 1.0f, isExtra: false, damageMultiplier: 0.50f);
+            x += 140f;
+        }
+        HUD.Instance?.ShowBanner("STREAK EM JOGO!\nABATE OS INIMIGOS SEGUIDOS SEM LEVAR DANO DIRETO À VIDA", CasinoUiTheme.Cyan, 3.0f);
     }
 
     void TickFichonaWave()
@@ -533,6 +560,14 @@ public partial class TutorialController : Node
             if (newWeaponKills >= RequiredNewWeaponKills)
                 CompleteCurrentStep();
         }
+        else if (Step == TutorialStep.Streak)
+        {
+            streakKills++;
+            activeTitleLabel.Text = $"▶ Derrote {streakKills}/{RequiredStreakKills} inimigos seguidos";
+            UpdateProgressBar((float)streakKills / RequiredStreakKills);
+            if (streakKills >= RequiredStreakKills)
+                CompleteCurrentStep();
+        }
     }
 
     void CompleteCurrentStep()
@@ -580,6 +615,7 @@ public partial class TutorialController : Node
             TutorialStep.Move => "Use WASD ou as Setas. Deslize suavemente pelas bordas e obstáculos.",
             TutorialStep.Dash => "Aperte [Espaço]: o Dash atravessa inimigos sem travar!",
             TutorialStep.DefeatFichona => "Sua arma atira sozinha na Mira Automática. Observe a barra de vida e o Troco!",
+            TutorialStep.Streak => "Abates seguidos sem levar dano direto à vida geram Streak: 15 = ×1,25, 30 = ×1,50, 50 = ×2,00 (JACKPOT) nos pontos!",
             TutorialStep.Reload => "Aperte [R] para recarregar sua arma antes do pente zerar.",
             TutorialStep.ToggleAim => "Aperte [T] para alternar entre Mira Automática e Mira do Mouse (clique atira).",
             TutorialStep.GoldenAndChips => "Elites Dourados brilham em ouro e soltam Fichas usadas nas estações!",
@@ -592,7 +628,7 @@ public partial class TutorialController : Node
             _ => "Tudo pronto! Atravesse a porta superior para entrar no Cassino.",
         };
 
-        bool showBar = Step == TutorialStep.Move || Step == TutorialStep.DefeatWithNewWeapon;
+        bool showBar = Step == TutorialStep.Move || Step == TutorialStep.Streak || Step == TutorialStep.DefeatWithNewWeapon;
         progressBg.Visible = showBar;
         progressFill.Color = CasinoUiTheme.Cyan;
         if (!showBar) UpdateProgressBar(0f);
