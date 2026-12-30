@@ -180,7 +180,7 @@ public static class AchievementCatalog
         {
             Id = "ach_sobrevivente_after_hours",
             Name = "Sobrevivente do After-Hours",
-            Description = "Alcançe a Fase 25 no Modo Infinito.",
+            Description = "Alcance a Fase 25 no Modo Infinito.",
             Checkpoint = "9",
             RewardTitle = "[Viciado]",
             RewardDollars = 0,
@@ -200,7 +200,7 @@ public static class AchievementCatalog
         {
             Id = "ach_aposta_cega",
             Name = "Aposta Cega",
-            Description = "Vença uma Sala de Desafio com Apagão Neon ou Pós de Chumbo.",
+            Description = "Vença uma Sala de Desafio com Apagão Neon ou Pés de Chumbo.",
             Checkpoint = "9",
             RewardTitle = null,
             RewardDollars = 200,
