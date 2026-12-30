@@ -31,7 +31,7 @@ public partial class EnemySandboxUI : CanvasLayer
     PanelContainer panel;
     Button collapsedPill;
     Button goldenButton, godModeButton, pauseAllButton, pauseEnemiesButton, pauseWeaponsButton, forceLockButton, forceFuryButton, finishStageButton;
-    Label statusLabel, stageLabel, bossInfoLabel;
+    Label statusLabel, stageLabel, bossInfoLabel, streakLabel, titlesLabel;
 
     const int StatStepPercent = 10;
     static readonly int[] SpawnMultipliers = { 1, 10, 50, 100 };
@@ -67,6 +67,7 @@ public partial class EnemySandboxUI : CanvasLayer
             stageScale = Mathf.Clamp(runningStage, 1, CampaignRules.TotalStages);
         BuildUi();
         RefreshStateLabels();
+        RefreshStreak();
     }
 
     public override void _ExitTree()
@@ -82,6 +83,7 @@ public partial class EnemySandboxUI : CanvasLayer
         if (refreshTimer > 0f) return;
         refreshTimer = 0.15f;
         RefreshBossInfo();
+        RefreshStreak();
     }
 
     public override void _UnhandledInput(InputEvent e)
@@ -211,6 +213,28 @@ public partial class EnemySandboxUI : CanvasLayer
         col.AddChild(chipsRow);
         chipsRow.AddChild(MakeButton("+10 FICHAS", () => GiveChips(10), UiTone.Gold, 13));
         chipsRow.AddChild(MakeButton("+50 FICHAS", () => GiveChips(50), UiTone.Gold, 13));
+
+        // Controle direto de Streak (apenas Sandbox: não grava conquista nem título).
+        var streakRow = new HBoxContainer();
+        streakRow.AddThemeConstantOverride("separation", 6);
+        col.AddChild(streakRow);
+        streakRow.AddChild(MakeSectionHeader("STREAK / MÃO QUENTE"));
+        streakLabel = MakeLabel("STREAK: 0  ×1,00", 13, CasinoUiTheme.TextPrimary);
+        streakLabel.HorizontalAlignment = HorizontalAlignment.Center;
+        streakLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        streakRow.AddChild(streakLabel);
+        var streakBtnRow = new HBoxContainer();
+        streakBtnRow.AddThemeConstantOverride("separation", 5);
+        col.AddChild(streakBtnRow);
+        streakBtnRow.AddChild(MakeSmallButton("STREAK 0", () => SetStreak(0), UiTone.Slate));
+        streakBtnRow.AddChild(MakeSmallButton("STREAK 15", () => SetStreak(15), UiTone.Slate));
+        streakBtnRow.AddChild(MakeSmallButton("STREAK 30", () => SetStreak(30), UiTone.Slate));
+        streakBtnRow.AddChild(MakeSmallButton("STREAK 50", () => SetStreak(50), UiTone.Gold));
+
+        // Preview de títulos de perfil concedidos (somente leitura, não grava).
+        titlesLabel = MakeLabel("TÍTULOS: —", 11, CasinoUiTheme.TextSecondary);
+        titlesLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        col.AddChild(titlesLabel);
 
         var tabRow = new GridContainer { Columns = 3 };
         tabRow.AddThemeConstantOverride("h_separation", 5);
@@ -1027,6 +1051,37 @@ public partial class EnemySandboxUI : CanvasLayer
 
         var (hpScale, dmgScale) = EnemySandboxRules.StageScaling(stageScale);
         stageLabel.Text = $"F{stageScale} (HP {hpScale:0.00}x · Dano {dmgScale:0.00}x)";
+
+        RefreshStreak();
+    }
+
+    void SetStreak(int streak)
+    {
+        var gm = GameManager.Instance;
+        if (gm == null) return;
+        gm.SetStreak(streak);
+        RefreshStreak();
+        SetStatus($"Streak definido como {gm.StreakCount} (×{gm.StreakMultiplier:0.00}) — Sandbox não grava");
+    }
+
+    void RefreshStreak()
+    {
+        var gm = GameManager.Instance;
+        if (gm == null || streakLabel == null) return;
+        streakLabel.Text = $"STREAK: {gm.StreakCount}  ×{gm.StreakMultiplier:0.00}";
+
+        // Preview de títulos de perfil já concedidos (somente leitura).
+        var sb = new System.Text.StringBuilder();
+        sb.Append("TÍTULOS: ");
+        bool first = true;
+        foreach (var t in CodexProgress.GrantedTitles)
+        {
+            if (!first) sb.Append("  ·  ");
+            first = false;
+            sb.Append(t);
+        }
+        if (first) sb.Append("—");
+        titlesLabel.Text = sb.ToString();
     }
 
     void RefreshBossInfo()

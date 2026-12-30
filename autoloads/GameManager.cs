@@ -27,6 +27,7 @@ public partial class GameManager : Node
     [Signal] public delegate void ScoreChangedEventHandler(int score);
     [Signal] public delegate void ChipsChangedEventHandler(int chips);
     [Signal] public delegate void DollarsChangedEventHandler(int dollars);
+    [Signal] public delegate void StreakChangedEventHandler(int streak);
     [Signal] public delegate void StateChangedEventHandler(int state); // GameState
 
     public int Score { get; private set; }
@@ -67,6 +68,14 @@ public partial class GameManager : Node
     public int GoldenKills { get; private set; }
     public int BossKills { get; private set; }
     public int TotalKills => CommonKills + GoldenKills + BossKills;
+    /// <summary>Abates consecutivos sem sofrer dano direto à vida (Streak "Mão Quente"). Zerado ao iniciar run e ao sofrer dano ao HP.</summary>
+    public int StreakCount { get; private set; }
+    /// <summary>Multiplicador de pontuação da fase com base no Streak: 0–14 = 1,00×; 15–29 = 1,25×; 30–49 = 1,50×; 50+ = 2,00× (JACKPOT).</summary>
+    public float StreakMultiplier => GetStreakMultiplier(StreakCount);
+
+    /// <summary>Faixas exatas do multiplicador de Streak (issue #146, Seção 13).</summary>
+    public static float GetStreakMultiplier(int streak) =>
+        streak >= 50 ? 2.00f : streak >= 30 ? 1.50f : streak >= 15 ? 1.25f : 1.00f;
     public float Elapsed { get; private set; }
     public GameState State { get; private set; }
     public int CurrentStage { get; private set; } = 1;
@@ -160,8 +169,9 @@ public partial class GameManager : Node
     public void AddScore(int amount, float multiplier = 1f)
     {
         if (amount <= 0) return;
-        // Bônus de contexto (#117: Zona de Roleta Dourada, Holofote VIP): arredonda para cima, nunca abaixo do valor base.
-        int final = Mathf.CeilToInt(amount * multiplier);
+        // Bônus de contexto (#117: Zona de Roleta Dourada, Holofote VIP) + Multiplicador de Streak (#146).
+        // Arredonda para cima, nunca abaixo do valor base.
+        int final = Mathf.CeilToInt(amount * multiplier * StreakMultiplier);
         Score += final;
         if (!TutorialActive && !EnemySandboxActive && State != GameState.GameOver && State != GameState.Victory)
         {
@@ -180,7 +190,7 @@ public partial class GameManager : Node
 
     void SyncScoreMilestoneIndex()
     {
-        ScoreMilestoneIndex = 0;
+        ScoreMilestoneIndex = StreakCount = 0;
         while (ScoreBase >= ScoreMilestoneAt(ScoreMilestoneIndex))
             ScoreMilestoneIndex++;
     }
@@ -199,12 +209,45 @@ public partial class GameManager : Node
     }
 
     /// <summary>Registra um abate do jogador na run atual para o resumo da tela final (#60).</summary>
-    public void RegisterKill(bool isGolden, bool isBoss)
+    /// <param name="underSpotlight">Se o abate ocorreu sob Holofote VIP, conta 2× no ganho de Streak.</param>
+    public void RegisterKill(bool isGolden, bool isBoss, bool underSpotlight = false)
     {
         if (State == GameState.GameOver || State == GameState.Victory) return;
         if (isBoss) BossKills++;
         else if (isGolden) GoldenKills++;
         else CommonKills++;
+        // Streak "Mão Quente": abates consecutivos sem dano direto ao HP.
+        if (!TutorialActive && !EnemySandboxActive)
+        {
+            StreakCount += underSpotlight ? 2 : 1;
+            if (StreakCount >= 50)
+                CodexProgress.RecordAchievement("ach_mao_quente");
+            EmitSignal(SignalName.StreakChanged, StreakCount);
+        }
+    }
+
+    /// <summary>Aumenta o Streak manualmente (ex.: Sandbox). Não grava conquista nem título.</summary>
+    public void AddStreakKill(int amount = 1)
+    {
+        if (TutorialActive || EnemySandboxActive) return;
+        StreakCount += amount;
+        if (StreakCount >= 50)
+            CodexProgress.RecordAchievement("ach_mao_quente");
+        EmitSignal(SignalName.StreakChanged, StreakCount);
+    }
+
+    /// <summary>Reseta o Streak para 1,00× (dano direto ao HP ou início/nova run).</summary>
+    public void ResetStreak()
+    {
+        StreakCount = 0;
+        EmitSignal(SignalName.StreakChanged, 0);
+    }
+
+    /// <summary>Define o Streak diretamente (uso do Sandbox/preview). Não grava conquista nem título.</summary>
+    public void SetStreak(int streak)
+    {
+        StreakCount = Mathf.Max(0, streak);
+        EmitSignal(SignalName.StreakChanged, StreakCount);
     }
 
     public bool TrySpendChip()
@@ -331,7 +374,7 @@ public partial class GameManager : Node
         if (transitioning) return;
         if (!EnemySandboxActive && !TutorialActive) RunCheckpoint.Delete(); // Nova Partida descarta o checkpoint anterior
         MetaProgress.HardcoreRun = hardcore;
-        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
+        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = StreakCount = 0;
         pendingOpenBarDrinkAnnouncement = null;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
@@ -366,7 +409,7 @@ public partial class GameManager : Node
     {
         if (transitioning) return;
         MetaProgress.HardcoreRun = false;
-        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
+        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = StreakCount = 0;
         pendingOpenBarDrinkAnnouncement = null;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
@@ -396,7 +439,7 @@ public partial class GameManager : Node
         bool returnMenu = tutorialReturnToMenu;
         TutorialActive = false;
         tutorialReturnToMenu = false;
-        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
+        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = StreakCount = 0;
         pendingOpenBarDrinkAnnouncement = null;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
@@ -414,7 +457,7 @@ public partial class GameManager : Node
     {
         if (transitioning) return;
         MetaProgress.HardcoreRun = false;
-        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
+        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = StreakCount = 0;
         pendingOpenBarDrinkAnnouncement = null;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
@@ -459,7 +502,7 @@ public partial class GameManager : Node
     {
         if (transitioning) return;
         MetaProgress.HardcoreRun = false;
-        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
+        Score = Chips = RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = StreakCount = 0;
         pendingOpenBarDrinkAnnouncement = null;
         CommonKills = GoldenKills = BossKills = 0;
         Elapsed = 0f;
@@ -733,7 +776,7 @@ public partial class GameManager : Node
             PauseMenu.Instance?.ForceClose();
             AudioManager.Instance?.StopCombatLoops();
             Score = Chips = 0;
-            RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = 0;
+            RunDollars = CashedOutChips = ScoreDollarBonus = HardcoreDollarBonus = ScoreMilestoneIndex = StreakCount = 0;
             CommonKills = GoldenKills = BossKills = 0;
             Elapsed = 0f;
             RunState.Reset();

@@ -41,7 +41,7 @@ public partial class HUD : CanvasLayer
     NotificationBadge codexBadge;
     Label codexToast;
     float codexToastTimer;
-    Label hpText, scoreText, chipsText, dollarsText, timerText, bannerText;
+    Label hpText, scoreText, chipsText, dollarsText, streakText, timerText, bannerText;
     Panel topLeftBackdrop;
     RichTextLabel weaponsText;
     ScrollContainer passivesScroll;
@@ -113,6 +113,7 @@ public partial class HUD : CanvasLayer
             sceneRoot.CallDeferred(Node.MethodName.AddChild, new EnemySandboxUI { Name = "EnemySandboxUI" });
         gm.ScoreChanged += UpdateScore;
         gm.ChipsChanged += UpdateChips;
+        gm.StreakChanged += UpdateStreak;
         // $ da partida logo abaixo das fichas (mesmo estilo).
         dollarsText = (Label)chipsText.Duplicate();
         dollarsText.Name = "Dollars";
@@ -121,6 +122,21 @@ public partial class HUD : CanvasLayer
         AddChild(dollarsText);
         gm.DollarsChanged += UpdateDollars;
         UpdateDollars(gm.RunDollars);
+        // Label de Streak ao lado da pontuação (só aparece quando ativo, não polui o layout).
+        float streakTopY = gm.IsHardcoreMode ? 36f : 16f;
+        streakText = new Label { Name = "Streak", MouseFilter = Control.MouseFilterEnum.Ignore };
+        streakText.AddThemeFontSizeOverride("font_size", 17);
+        streakText.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+        streakText.AddThemeColorOverride("font_color", new Color(1f, 0.9f, 0.35f));
+        streakText.AddThemeColorOverride("font_outline_color", Colors.Black);
+        streakText.AddThemeConstantOverride("outline_size", 4);
+        streakText.AnchorLeft = 1f; streakText.AnchorRight = 1f;
+        streakText.AnchorTop = 0f; streakText.AnchorBottom = 0f;
+        streakText.OffsetLeft = -660f; streakText.OffsetRight = -434f;
+        streakText.OffsetTop = streakTopY; streakText.OffsetBottom = streakTopY + 30f;
+        streakText.HorizontalAlignment = HorizontalAlignment.Right;
+        streakText.Visible = false;
+        AddChild(streakText);
         PlayerController.Instance.HpChanged += UpdateHp;
         if (Horde != null)
         {
@@ -132,6 +148,7 @@ public partial class HUD : CanvasLayer
         StyleTopHudBar(gm.IsHardcoreMode);
         UpdateScore(gm.Score);
         UpdateChips(gm.Chips);
+        UpdateStreak(gm.StreakCount);
         BuildPlayerHpBar();
         BuildDashBadge();
         BuildDrinkInventoryBar();
@@ -1201,6 +1218,14 @@ public partial class HUD : CanvasLayer
     }
     void UpdateChips(int chips) => chipsText.Text = $"FICHAS: {chips}";
     void UpdateDollars(int dollars) => dollarsText.Text = $"$ {dollars}";
+    void UpdateStreak(int streak)
+    {
+        streakText.Visible = streak > 0;
+        if (streak > 0)
+            streakText.Text = streak >= 50
+                ? $"STREAK {streak} · JACKPOT ×2,00"
+                : $"STREAK {streak} ×{GameManager.GetStreakMultiplier(streak):0.00}";
+    }
 
     void ShowClearedBanner() => ShowBanner("FASE LIMPA! A SAÍDA ABRIU", new Color(1f, 0.85f, 0.15f));
 

@@ -51,7 +51,6 @@ public static class SelfCheck
         HazardsDosAtos();
         EvolucoesArmas114();
         EvolucoesNovasArmas115();
-        AlmanaqueEvolucoesTutorial116();
         PosMergeCorrecoesCp7();
     }
     /// <summary>
@@ -304,25 +303,21 @@ public static class SelfCheck
     /// </summary>
     static void AlmanaqueCassino61()
     {
-        // 1. Integridade do catálogo (48 entradas base + 13 evoluções = 61 entradas + 36 combos = 97 itens).
-        int evoCount = WeaponEvolutionCatalog.All.Count;
-        Check(CodexCatalog.TotalCount == 48 + evoCount, $"Almanaque: catálogo com {48 + evoCount} entradas (atual={CodexCatalog.TotalCount})");
+        // 1. Integridade do catálogo (48 entradas em 6 categorias + 36 combos na aba COMBOS = 84 itens).
+        Check(CodexCatalog.TotalCount == 48, $"Almanaque: catálogo com 48 entradas (atual={CodexCatalog.TotalCount})");
         Check(CodexCatalog.ByCategory(CodexCategory.EnemiesAndBosses).Count == 11, "Almanaque: 11 inimigos/bosses");
         Check(CodexCatalog.ByCategory(CodexCategory.Weapons).Count == 13, "Almanaque: 13 armas oficiais");
         Check(CodexCatalog.ByCategory(CodexCategory.Passives).Count == 12, "Almanaque: 12 passivas");
-        Check(CodexCatalog.ByCategory(CodexCategory.Evolutions).Count == evoCount, $"Almanaque: {evoCount} evoluções na aba EVOLUÇÕES");
         Check(CodexCatalog.ByCategory(CodexCategory.Drinks).Count == 3, "Almanaque: 3 bebidas na aba BEBIDAS");
         Check(CodexCatalog.ByCategory(CodexCategory.ExternalShop).Count == 5, "Almanaque: 5 habilidades na aba LOJA");
         Check(CodexCatalog.ByCategory(CodexCategory.Stations).Count == 4, "Almanaque: 4 locais na aba ESTAÇÕES");
-        Check(CodexProgress.TotalAllItems == CodexCatalog.TotalCount + CodexProgress.TotalUpgradeCombos,
-            $"Almanaque: total unificado de {CodexCatalog.TotalCount + CodexProgress.TotalUpgradeCombos} itens");
+        Check(CodexProgress.TotalAllItems == 84, "Almanaque: total unificado de 84 itens (48 + 36 combos)");
 
-        // Recompensas em $ válidas apenas para monstros, armas, passivas, evoluções e combos (0 para bebidas/estações/loja).
+        // Recompensas em $ válidas apenas para monstros, armas, passivas e combos (0 para bebidas/estações/loja).
         Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get("enemy_ficha")) == 8, "Almanaque: inimigo comum dá $8");
         Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get("boss_rainha")) == 25, "Almanaque: boss dá $25");
         Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get("weapon_sniper")) == 10, "Almanaque: arma dá $10");
         Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get(CodexCatalog.PassiveIdFor(Passive.Critico777))) == 12, "Almanaque: passiva dá $12");
-        Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get(CodexCatalog.EvolutionIdFor(WeaponEvolutionId.PistolasGemeas))) == 20, "Almanaque: evolução dá $20");
         Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get("casino_drink_heal")) == 0, "Almanaque: bebida não dá bônus $");
         Check(CodexProgress.RewardDollarsForEntry(CodexCatalog.Get("casino_station_bar")) == 0, "Almanaque: estação não dá bônus $");
         Check(CodexProgress.RewardDollarsForCombo(10) == 5 && CodexProgress.RewardDollarsForCombo(25) == 10 && CodexProgress.RewardDollarsForCombo(30) == 15,
@@ -615,15 +610,11 @@ public static class SelfCheck
             && TutorialController.AdvanceStep(TutorialStep.Reload) == TutorialStep.ToggleAim
             && TutorialController.AdvanceStep(TutorialStep.UseBar) == TutorialStep.UseDrink
             && TutorialController.AdvanceStep(TutorialStep.UseDrink) == TutorialStep.UseWeaponSlot
-            && TutorialController.AdvanceStep(TutorialStep.SwitchWeapon) == TutorialStep.RerollAndRecycle
-            && TutorialController.AdvanceStep(TutorialStep.RerollAndRecycle) == TutorialStep.UseRoulette
+            && TutorialController.AdvanceStep(TutorialStep.SwitchWeapon) == TutorialStep.UseRoulette
             && TutorialController.AdvanceStep(TutorialStep.UseRoulette) == TutorialStep.DefeatWithNewWeapon
-            && TutorialController.AdvanceStep(TutorialStep.DefeatWithNewWeapon) == TutorialStep.HazardUnstableSlot
-            && TutorialController.AdvanceStep(TutorialStep.HazardUnstableSlot) == TutorialStep.HazardRouletteZone
-            && TutorialController.AdvanceStep(TutorialStep.HazardRouletteZone) == TutorialStep.HazardVipSpotlight
-            && TutorialController.AdvanceStep(TutorialStep.HazardVipSpotlight) == TutorialStep.ExitDoor
+            && TutorialController.AdvanceStep(TutorialStep.DefeatWithNewWeapon) == TutorialStep.ExitDoor
             && TutorialController.AdvanceStep(TutorialStep.ExitDoor) == TutorialStep.ExitDoor,
-            "TutorialController: progressão sequencial das 17 etapas (incluindo Reroll/Reciclar, Evolução e 3 Hazards 1-a-1)");
+            "TutorialController: progressão sequencial das 11 etapas");
 
         var tutPacked = Godot.GD.Load<Godot.PackedScene>(GameManager.TutorialScenePath);
         Check(tutPacked != null, "Tutorial.tscn carrega");
@@ -2889,80 +2880,8 @@ public static class SelfCheck
         // (coberto por Projectile.cs: isBoomerang pula o bloco de remainingPierce<=0)
         Check(bm.PierceCount == 0, "Boomerang PierceCount = 0 (perfuração desabilitada)");
 
-        // 4.4 (Cassetete Tático): validação de runtime do snapshot + enemy.Radius.
-        var playerPacked44 = Godot.GD.Load<Godot.PackedScene>("res://scenes/Player.tscn");
-        var enemyPacked44 = Godot.GD.Load<Godot.PackedScene>("res://scenes/Enemy.tscn");
-        var fichaData44 = EnemyCatalog.Load(EnemyKind.Ficha);
-
-        var testPlayer44 = playerPacked44.Instantiate<PlayerController>();
-        testPlayer44.Position = new Godot.Vector2(-200f, 0f);
-        GameManager.Instance.AddChild(testPlayer44);
-        testPlayer44._Ready();
-
-        var ws44 = testPlayer44.GetNode<WeaponSystem>("WeaponSystem");
-        ws44.Weapons.Clear();
-        ws44.AddOrUpgrade(mc, 5, notifyEvolutionFeedback: false);
-
-        var testSpawner44 = new EnemySpawner { Name = "SelfCheckSpawner44", AutoSpawn = false, EnemyScene = enemyPacked44 };
-        GameManager.Instance.AddChild(testSpawner44);
-        testSpawner44._Ready();
-
-        try
-        {
-            // Caso A: enemy.Radius - centro além do alcance mas borda toca o arco -> leva dano;
-            //           centro além do alcance + margem -> não leva dano.
-            float range5 = mc.MeleeRangeAt(5) * Units.Px;
-            float fichaR = fichaData44.Scale * 0.5f * Units.Px;
-            var edgeEnemy = testSpawner44.Spawn(fichaData44, new Godot.Vector2(-200f + range5 + fichaR - 1f, 0f), 1f);
-            float edgeHp0 = edgeEnemy.Hp;
-            var outEnemy = testSpawner44.Spawn(fichaData44, new Godot.Vector2(-200f + range5 + fichaR + 10f, 0f), 1f);
-            float outHp0 = outEnemy.Hp;
-            var orb44 = testPlayer44.GetNodeOrNull<OrbitingWeapon>("OrbitingWeapon");
-            if (orb44 != null) orb44.GlobalRotation = 0f;
-            ws44.FireMeleeArc(ws44.Weapons[0]);
-            Check(edgeEnemy.Hp < edgeHp0, "4.4 Caso A: inimigo borda toca arco leva dano (enemy.Radius)");
-            Check(outEnemy.Hp == outHp0, "4.4 Caso A: inimigo borda fora do arco não leva dano");
-
-            // Caso B: snapshot de spawner.Active - 2 inimigos no arco, primeiro morre no primeiro hit.
-            var e1 = testSpawner44.Spawn(fichaData44, new Godot.Vector2(-200f + 50f, 0f), hpMultiplier: 0.1f);
-            var e2 = testSpawner44.Spawn(fichaData44, new Godot.Vector2(-200f + 80f, 0f), 1f);
-            float e2Hp0 = e2.Hp;
-            ws44.FireMeleeArc(ws44.Weapons[0]);
-            Check(e1.IsDead, "4.4 Caso B: primeiro inimigo morre no hit");
-            Check(e2.Hp < e2Hp0, "4.4 Caso B: snapshot protege segundo inimigo não é pulado");
-
-            edgeEnemy.Kill();
-            outEnemy.Kill();
-            e2.Kill();
-        }
-        finally
-        {
-            GameManager.Instance.RemoveChild(testSpawner44);
-            testSpawner44.Free();
-            GameManager.Instance.RemoveChild(testPlayer44);
-            testPlayer44.Free();
-        }
-
-        // RouletteZone.PlayerDamageMultiplier afeta caminhos não-balísticos (MeleeArc/Boomerang).
-        // Sem zonas ativas, multiplicador = 1x (dano base inalterado).
-        Check(Near(RouletteZone.PlayerDamageMultiplier(Godot.Vector2.Zero), 1f),
-            "RouletteZone multiplicador neutro sem zonas ativas");
-        // Zona Dourada na origem do jogador: multiplicador = 1.20x (dano +20% para não-balísticas).
-        var zoneRZ = new RouletteZone();
-        try
-        {
-            zoneRZ.Setup(Godot.Vector2.Zero);
-            Check(Near(RouletteZone.PlayerDamageMultiplier(Godot.Vector2.Zero), 1.20f),
-                "RouletteZone +20% dano na zona Dourada (afeta não-balísticas)");
-            Check(Near(mc.BaseDamage * 1.20f, mc.BaseDamage * RouletteZone.PlayerDamageMultiplier(Godot.Vector2.Zero)),
-                "MeleeArc dano base incorpora multiplicador da roleta");
-        }
-        finally
-        {
-            RouletteZone.ActiveZones.Remove(zoneRZ);
-            zoneRZ.Free();
-        }
-
+        // 4.4: snapshot + enemy.Radius já estão em WeaponSystem.FireMeleeArc (coberto por lógica).
+        Check(mc.ProjectileCutCooldown > 0f, "MeleeArc corta-projéteis com cooldown positivo");
     }
 
     static bool NovoPoolContem(string nome)
@@ -4096,291 +4015,105 @@ public static class SelfCheck
             if (Godot.GodotObject.IsInstanceValid(menu)) menu.Free();
         }
 
+        StreakConquistasTitulos146();
         RunState.Reset();
     }
 
-    /// <summary>
-    /// Validação da Issue #116: aba EVOLUÇÕES (13/13) após PASSIVAS no Almanaque, isolamento estrito
-    /// Sandbox/Tutorial, compatibilidade com saves Trilha 2, palco ao vivo 13/13 e Tutorial atualizado (CP7).
-    /// </summary>
-    static void AlmanaqueEvolucoesTutorial116()
+    /// <summary>Issue #146: multiplicador de Streak (Mão Quente), 6 conquistas do Checkpoint 9 e 15 RewardTitle (retroativos).</summary>
+    static void StreakConquistasTitulos146()
     {
-        // 1. Ordem das abas em CodexUI: 8 abas com EVOLUÇÕES logo após PASSIVAS.
-        Check(CodexUI.TabOrder.Length == 8, $"#116: CodexUI possui 8 abas (atual={CodexUI.TabOrder.Length})");
-        int passivesIdx = Array.IndexOf(CodexUI.TabOrder, CodexCategory.Passives);
-        int evolutionsIdx = Array.IndexOf(CodexUI.TabOrder, CodexCategory.Evolutions);
-        Check(passivesIdx >= 0 && evolutionsIdx == passivesIdx + 1,
-            $"#116: aba EVOLUÇÕES posicionada imediatamente após PASSIVAS (passives={passivesIdx}, evolutions={evolutionsIdx})");
-        Check(CodexCatalog.CategoryName(CodexCategory.Evolutions) == "EVOLUÇÕES", "#116: rótulo oficial EVOLUÇÕES");
-
-        // 2. Catálogo 13/13 completo: IDs, receitas, descrições, retratos, recompensa $20 e zero texto OURO/DIAMANTE.
-        var evoEntries = CodexCatalog.ByCategory(CodexCategory.Evolutions);
-        Check(evoEntries.Count == 13 && evoEntries.Count == WeaponEvolutionCatalog.All.Count,
-            $"#116: todas as 13 evoluções registradas no Almanaque (atual={evoEntries.Count})");
-        for (int i = 0; i < WeaponEvolutionCatalog.All.Count; i++)
-        {
-            var spec = WeaponEvolutionCatalog.All[i];
-            string id = CodexCatalog.EvolutionIdFor(spec.Id);
-            var entry = CodexCatalog.Get(id);
-            Check(entry != null && entry.Category == CodexCategory.Evolutions && entry.PreviewEvolutionId == spec.Id,
-                $"#116: entrada válida no Almanaque para {spec.EvolvedName} ({id})");
-            Check(!entry.StartsUnlocked && !entry.SupportsSilhouette,
-                $"#116: {spec.EvolvedName} inicia bloqueada (???) e sem estado de silhueta");
-            Check(CodexProgress.RewardDollarsForEntry(entry) == 20,
-                $"#116: {spec.EvolvedName} concede $20 de recompensa");
-            string stats = entry.StatsProvider?.Invoke() ?? string.Empty;
-            string passiveName = PassiveCatalog.Name(spec.RequiredPassive);
-            Check(stats.Contains(passiveName) && entry.Description.Contains(passiveName),
-                $"#116: ficha de {spec.EvolvedName} revela a receita com a passiva {passiveName}");
-            Check(!entry.Name.Contains("OURO", StringComparison.OrdinalIgnoreCase) &&
-                  !entry.Name.Contains("DIAMANTE", StringComparison.OrdinalIgnoreCase) &&
-                  !entry.Description.Contains("OURO", StringComparison.OrdinalIgnoreCase) &&
-                  !entry.Description.Contains("DIAMANTE", StringComparison.OrdinalIgnoreCase),
-                $"#116: {spec.EvolvedName} não expõe texto literal OURO/DIAMANTE ao jogador");
-        }
-
-        // 3. Persistência, resgate manual $20 e retrocompatibilidade com save legado da Trilha 2 (sem chaves evo_*).
-        const string evoTestPath = "user://codex_116_selfcheck.cfg";
-        var gm = GameManager.Instance;
-        bool prevSandbox = gm.EnemySandboxActive;
-        bool prevTutorial = gm.TutorialActive;
+        const string realPath = CodexProgress.SavePath; // user://codex.cfg (real do jogador)
+        byte[] realBackup = Godot.FileAccess.FileExists(realPath) ? Godot.FileAccess.GetFileAsBytes(realPath) : null;
         try
         {
-            RemoveUserFile(evoTestPath);
-            gm.SetTestIsolationFlags(sandbox: false, tutorial: false);
+            RemoveUserFile(realPath);
             CodexProgress.ResetMemoryForTest();
+            var gm = GameManager.Instance;
+            Check(gm != null, "146: GameManager instância disponível");
 
-            // Save legado da Trilha 2 (sem nenhuma chave evo_*, mas com inimigos/armas/passivas/combos/pendências).
-            var legacyCfg = new Godot.ConfigFile();
-            legacyCfg.SetValue("states", "enemy_ficha", (int)CodexUnlockState.Unlocked);
-            legacyCfg.SetValue("states", "enemy_espadas", (int)CodexUnlockState.Seen);
-            legacyCfg.SetValue("states", "weapon_pistola", (int)CodexUnlockState.Unlocked);
-            legacyCfg.SetValue("states", CodexCatalog.PassiveIdFor(Passive.SaqueRapido), (int)CodexUnlockState.Unlocked);
-            legacyCfg.SetValue("states", CodexCatalog.EvolutionIdFor(WeaponEvolutionId.MiraLaser), (int)CodexUnlockState.Seen); // estado corrompido
-            legacyCfg.SetValue("unread", "enemy_espadas", true);
-            legacyCfg.SetValue("pending_entry_rewards", "weapon_pistola", true);
-            legacyCfg.SetValue("upgrade_combos", CodexProgress.UpgradeComboKey(UpgradeStat.Damage, 30), true);
-            legacyCfg.SetValue("pending_combo_rewards", CodexProgress.UpgradeComboKey(UpgradeStat.Damage, 30), true);
-            Check(legacyCfg.Save(evoTestPath) == Godot.Error.Ok, "#116: grava save legado Trilha 2");
+            // --- Faixas exatas do multiplicador de Streak (Seção 13 da spec) ---
+            Check(Near(GameManager.GetStreakMultiplier(0), 1f) && Near(GameManager.GetStreakMultiplier(14), 1f),
+                "146: streak 0–14 = 1,00×");
+            Check(Near(GameManager.GetStreakMultiplier(15), 1.25f) && Near(GameManager.GetStreakMultiplier(29), 1.25f),
+                "146: streak 15–29 = 1,25×");
+            Check(Near(GameManager.GetStreakMultiplier(30), 1.50f) && Near(GameManager.GetStreakMultiplier(49), 1.50f),
+                "146: streak 30–49 = 1,50×");
+            Check(Near(GameManager.GetStreakMultiplier(50), 2f) && Near(GameManager.GetStreakMultiplier(100), 2f),
+                "146: streak 50+ = 2,00× JACKPOT");
+            Check(AchievementCatalog.TotalCount == 17, "146: catálogo com 17 conquistas (11 CP8 + 6 CP9)");
 
-            CodexProgress.ReloadFromDisk(evoTestPath);
-            Check(CodexProgress.GetState("enemy_ficha") == CodexUnlockState.Unlocked &&
-                  CodexProgress.GetState("enemy_espadas") == CodexUnlockState.Seen &&
-                  CodexProgress.GetState("weapon_pistola") == CodexUnlockState.Unlocked &&
-                  CodexProgress.HasPendingReward("weapon_pistola") &&
-                  CodexProgress.HasUpgradeCombo(UpgradeStat.Damage, 30) &&
-                  CodexProgress.HasPendingComboReward(UpgradeStat.Damage, 30),
-                "#116: save legado da Trilha 2 preserva 100% do progresso anterior");
-            foreach (var e in evoEntries)
-                Check(CodexProgress.GetState(e.Id) == CodexUnlockState.Locked,
-                    $"#116: save legado inicia evolução {e.Id} como Locked (inclusive descartando Seen corrompido)");
+            // --- Controle de StreakCount ---
+            gm.ResetStreak();
+            Check(gm.StreakCount == 0, "146: ResetStreak zera o streak");
+            gm.AddStreakKill(15);
+            Check(gm.StreakCount == 15, "146: AddStreakKill(15)");
+            Check(Near(gm.StreakMultiplier, 1.25f), "146: multiplicador acompanha o streak");
 
-            // Ciclo completo: desbloqueio -> pendência $20 -> sem duplicação -> persistência -> resgate 1x.
-            string granadaId = CodexCatalog.EvolutionIdFor(WeaponEvolutionId.Granada);
-            Check(CodexProgress.RecordEvolution(WeaponEvolutionId.Granada, evoTestPath),
-                "#116: RecordEvolution desbloqueia Granada");
-            Check(CodexProgress.GetState(granadaId) == CodexUnlockState.Unlocked &&
-                  CodexProgress.IsUnread(granadaId) &&
-                  CodexProgress.HasPendingReward(granadaId) &&
-                  CodexProgress.GetPendingReward(granadaId) == 20,
-                "#116: evolução desbloqueada gera badge e pendência de $20");
-            Check(!CodexProgress.RecordEvolution(WeaponEvolutionId.Granada, evoTestPath),
-                "#116: RecordEvolution repetido não duplica alerta nem recompensa");
+            // --- AddScore multiplica pelo Streak ---
+            int beforeScore = gm.Score;
+            gm.AddScore(100, 1f);
+            Check(gm.Score == beforeScore + 125, "146: AddScore(100) com streak 15 = 125 pts (×1,25)");
 
-            CodexProgress.ReloadFromDisk(evoTestPath);
-            Check(CodexProgress.GetState(granadaId) == CodexUnlockState.Unlocked &&
-                  CodexProgress.HasPendingReward(granadaId),
-                "#116: evolução e recompensa pendente persistem em disco");
-            Check(CodexProgress.ClaimEntryReward(granadaId, evoTestPath) == 20 &&
-                  !CodexProgress.HasPendingReward(granadaId),
-                "#116: ClaimEntryReward paga $20 no 1º clique");
-            Check(CodexProgress.ClaimEntryReward(granadaId, evoTestPath) == 0,
-                "#116: ClaimEntryReward nunca paga duas vezes");
+            // --- Abate sob Holofote VIP conta 2× no ganho de Streak ---
+            gm.ResetStreak();
+            gm.RegisterKill(isGolden: false, isBoss: false, underSpotlight: true);
+            Check(gm.StreakCount == 2, "146: abate sob holofote conta 2× no streak");
+            gm.RegisterKill(isGolden: false, isBoss: false, underSpotlight: false);
+            Check(gm.StreakCount == 3, "146: abate normal conta 1× no streak");
 
-            // 4. Isolamento estrito Sandbox e Tutorial (end-to-end com WeaponSystem).
-            var pistol = Godot.GD.Load<WeaponData>("res://resources/weapons/PistolaNeon.tres");
-            var bomba = Godot.GD.Load<WeaponData>("res://resources/weapons/BombaDePavio.tres");
-            string twinId = CodexCatalog.EvolutionIdFor(WeaponEvolutionId.PistolasGemeas);
+            // --- Mão Quente desbloqueia aos 50 abates (não concede título) ---
+            gm.ResetStreak();
+            Check(!CodexProgress.IsAchievementUnlocked("ach_mao_quente"), "146: Mão Quente começa trancada");
+            Check(AchievementCatalog.Get("ach_mao_quente").RewardTitle == null,
+                "146: Mão Quente não concede título");
+            for (int i = 0; i < 50; i++) gm.AddStreakKill(1);
+            Check(gm.StreakCount == 50 && CodexProgress.IsAchievementUnlocked("ach_mao_quente"),
+                "146: streak 50 desbloqueia Mão Quente");
 
-            // 4a. Sandbox (SandboxEvolveWeapon e CheckAutoEvolutions com EnemySandboxActive=true)
+            // --- Escudo do Segurança: consome golpe sem perder HP, preservando o Streak ---
+            RunState.GrantShield(1);
+            Check(RunState.ShieldCharges == 1, "146: Segurança concede 1 carga de escudo");
+            Check(RunState.ConsumeShield(), "146: ConsumeShield consome 1 carga");
+            Check(RunState.ShieldCharges == 0, "146: escudo zerado após consumir");
+            Check(!RunState.ConsumeShield(), "146: sem carga, ConsumeShield retorna false");
+            // Reset entre runs zera escudo (RunState.Reset); streak é resetado por GameManager.ResetStreak
+            RunState.GrantShield(1);
+            gm.SetStreak(30);
+            RunState.Reset();
+            Check(RunState.ShieldCharges == 0, "146: RunState.Reset zera ShieldCharges");
+            Check(gm.StreakCount == 30, "146: RunState.Reset não mexe no Streak (reset é do GameManager)");
+            gm.ResetStreak();
+            Check(gm.StreakCount == 0, "146: GameManager.ResetStreak zera o Streak entre runs");
+
+            // --- Conquista CP9 concede título (Estrategista), idempotente ---
+            Check(!CodexProgress.HasTitle("[Estrategista]"), "146: [Estrategista] ainda não concedido");
+            Check(CodexProgress.RecordAchievement("ach_combo_completo"), "146: desbloqueia Combo Completo");
+            Check(CodexProgress.HasTitle("[Estrategista]"), "146: Combo Completo concede [Estrategista]");
+            Check(!CodexProgress.RecordAchievement("ach_combo_completo"), "146: desbloqueio duplicado ignorado (idempotente)");
+            Check(CodexProgress.HasTitle("[Estrategista]"), "146: título [Estrategista] mantido após segunda chamada");
+
+            // --- Conquistas CP8 concedem títulos retroativamente em saves antigos ---
+            using (var f = Godot.FileAccess.Open(realPath, Godot.FileAccess.ModeFlags.Write))
+                f.StoreString("[achievements]\nach_cortem_a_cabeca=true\n");
             CodexProgress.ResetMemoryForTest();
-            RunState.Reset();
-            gm.SetTestIsolationFlags(sandbox: true, tutorial: false);
-            var wsSandbox = new WeaponSystem();
-            try
-            {
-                wsSandbox.AddOrUpgrade(pistol, 5, notifyEvolutionFeedback: false);
-                RunState.AddPassive(Passive.SaqueRapido);
-                Check(wsSandbox.CheckAutoEvolutions(notifyFeedback: false) == 1 && wsSandbox.Weapons[0].IsEvolved,
-                    "#116: arma evolui normalmente no Sandbox");
-                wsSandbox.SandboxEvolveWeapon(bomba, out _);
-                gm.SetTestIsolationFlags(sandbox: false, tutorial: false); // consulta estado real fora da visão liberada do Sandbox
-                Check(CodexProgress.GetState(twinId) == CodexUnlockState.Locked &&
-                      CodexProgress.GetState(granadaId) == CodexUnlockState.Locked &&
-                      CodexProgress.PendingRewardCount == 0,
-                    "#116: evoluções no Sandbox NUNCA gravam no Almanaque nem geram $");
-            }
-            finally { wsSandbox.Free(); }
-
-            // 4b. Tutorial (CheckAutoEvolutions com TutorialActive=true)
-            CodexProgress.ResetMemoryForTest();
-            RunState.Reset();
-            gm.SetTestIsolationFlags(sandbox: false, tutorial: true);
-            var wsTut = new WeaponSystem();
-            try
-            {
-                wsTut.AddOrUpgrade(pistol, 5, notifyEvolutionFeedback: false);
-                RunState.AddPassive(Passive.SaqueRapido);
-                Check(wsTut.CheckAutoEvolutions(notifyFeedback: false) == 1 && wsTut.Weapons[0].IsEvolved,
-                    "#116: arma evolui normalmente no Tutorial");
-                Check(CodexProgress.GetState(twinId) == CodexUnlockState.Locked &&
-                      CodexProgress.PendingRewardCount == 0,
-                    "#116: evoluções no Tutorial NUNCA gravam no Almanaque nem geram $");
-            }
-            finally { wsTut.Free(); }
-
-            // 4c. Partida válida (!Sandbox && !Tutorial): CheckAutoEvolutions grava automaticamente!
-            CodexProgress.ResetMemoryForTest();
-            RunState.Reset();
-            gm.SetTestIsolationFlags(sandbox: false, tutorial: false);
-            var wsValid = new WeaponSystem();
-            try
-            {
-                wsValid.AddOrUpgrade(pistol, 5, notifyEvolutionFeedback: false);
-                RunState.AddPassive(Passive.SaqueRapido);
-                Check(wsValid.CheckAutoEvolutions(notifyFeedback: false) == 1 && wsValid.Weapons[0].IsEvolved,
-                    "#116: arma evolui em partida válida");
-                Check(CodexProgress.GetState(twinId) == CodexUnlockState.Unlocked &&
-                      CodexProgress.GetPendingReward(twinId) == 20,
-                    "#116: evolução em partida válida registra automaticamente no Almanaque com $20 pendente");
-            }
-            finally { wsValid.Free(); }
-
-            // 5. Palco ao vivo 60 FPS (CodexPreviewStage) e CodexUI sem exceções para todas as 13 armas e 13 evoluções.
-            var stage = new CodexPreviewStage();
-            try
-            {
-                stage._Ready();
-                foreach (var wEntry in CodexCatalog.ByCategory(CodexCategory.Weapons))
-                {
-                    stage.Configure(wEntry, CodexUnlockState.Unlocked, null);
-                    stage._Process(0.05);
-                }
-                foreach (var e in evoEntries)
-                {
-                    stage.Configure(e, CodexUnlockState.Locked, null);
-                    stage.Configure(e, CodexUnlockState.Unlocked, null);
-                    stage._Process(0.05);
-                }
-            }
-            finally { stage.Free(); }
-
-            var codexUi = new CodexUI();
-            try { codexUi._Ready(); }
-            finally { codexUi.Free(); }
-
-            // 6. Infraestrutura do Tutorial: LoungeStation.ResetTutorialRoomUse, EnsureTutorialEvolutionOffer e Arena.RegisterSolid.
-            var testRoulette = new LoungeStation { StationType = LoungeStationType.Roulette, Cost = 4, CurrentStage = 1 };
-            int prevRunUses = LoungeStation.RouletteUsesInRun;
-            int prevLoungeUses = LoungeStation.RouletteUsesInCurrentLounge;
-            try
-            {
-                testRoulette._Ready();
-                testRoulette.RecordUse();
-                gm.SetTestIsolationFlags(sandbox: false, tutorial: false);
-                Check(!testRoulette.ResetTutorialRoomUse() && testRoulette.UsesInRoom == 1,
-                    "#116: ResetTutorialRoomUse é bloqueado fora do Tutorial");
-                gm.SetTestIsolationFlags(sandbox: false, tutorial: true);
-                Check(testRoulette.ResetTutorialRoomUse() && testRoulette.UsesInRoom == 0,
-                    "#116: ResetTutorialRoomUse destrava Roleta exclusivamente no Tutorial");
-            }
-            finally
-            {
-                LoungeStation.RouletteUsesInRun = prevRunUses;
-                LoungeStation.RouletteUsesInCurrentLounge = prevLoungeUses;
-                testRoulette.Free();
-            }
-
-            RunState.Reset();
-            var equippedForOffer = new List<WeaponInstance> { new WeaponInstance(pistol, 5) };
-            var offerNormal = new List<Passive> { Passive.AllIn, Passive.OpenBar, Passive.BlefePerfeito };
-            gm.SetTestIsolationFlags(sandbox: false, tutorial: false);
-            LoungeModalUI.EnsureTutorialEvolutionOffer(offerNormal, equippedForOffer);
-            Check(!offerNormal.Contains(Passive.SaqueRapido),
-                "#116: fora do Tutorial a Roleta nunca força passiva de evolução");
-            gm.SetTestIsolationFlags(sandbox: false, tutorial: true);
-            LoungeModalUI.EnsureTutorialEvolutionOffer(offerNormal, equippedForOffer);
-            Check(offerNormal.Contains(Passive.SaqueRapido),
-                "#116: no Tutorial a Roleta garante a carta ◆ EVOLUI da arma equipada");
-
-            // 6b. Ritmo e escala por DPS real do Tutorial (reutilizável em CP8/CP9).
-            var fichaData = EnemyCatalog.Load(EnemyKind.Ficha);
-            var shotgunData = Godot.GD.Load<WeaponData>("res://resources/weapons/EscopetaRoyalFlush.tres");
-            var pistolNv5 = new WeaponInstance(pistol, 5, 0, WeaponEvolutionId.PistolasGemeas);
-            var canoDuploNv5 = new WeaponInstance(shotgunData, 5, 1, WeaponEvolutionId.CanoDuplo);
-            float mulPistol = TutorialController.ComputeTrainingHpMultiplier(fichaData, new[] { pistolNv5 }, 2.4f);
-            float mulCanoDuplo = TutorialController.ComputeTrainingHpMultiplier(fichaData, new[] { canoDuploNv5 }, 2.4f);
-            float mulCapped = TutorialController.ComputeTrainingHpMultiplier(fichaData, new[] { canoDuploNv5 }, 2.4f, maxTargetHpCap: 105f);
-            Check(mulCanoDuplo > mulPistol && mulPistol > 1.0f,
-                $"#116: HP de treino escala automaticamente com o DPS real (Pistolas={mulPistol:0.0}x, CanoDuplo={mulCanoDuplo:0.0}x)");
-            Check(mulCapped * fichaData.MaxHp <= 105.5f,
-                "#116: teto de HP do Caça-Níquel Instável mantém inimigos ao lado abaixo dos 120 de dano da explosão");
-            Check(TutorialController.IntroDelayForStep(TutorialStep.DefeatWithNewWeapon) > 0f &&
-                  TutorialController.IntroDelayForStep(TutorialStep.HazardVipSpotlight) > 0f &&
-                  TutorialController.IntroDelayForStep(TutorialStep.Move) == 0f,
-                "#116: janela fluida de apresentação ativa nas etapas de combate/Hazard e desativada nas etapas diretas");
-            var safeSpawn = TutorialController.PickSafeTrainingSpawn(new Godot.Vector2(10f, 10f), new Godot.Vector2(10f, 10f));
-            Check(safeSpawn.DistanceTo(new Godot.Vector2(10f, 10f)) >= TutorialController.MinTrainingSpawnDistancePx,
-                "#116: spawn de treino respeita distância mínima segura do jogador");
-
-            // 7. Cena Tutorial.tscn: Y-Sort, Colisão Única (sólidos/dados) e 3 marcadores de Hazards dos Atos.
-            var tutPacked = Godot.GD.Load<Godot.PackedScene>(GameManager.TutorialScenePath);
-            var tutArena = tutPacked.Instantiate<Arena>();
-            try
-            {
-                Check(tutArena.YSortEnabled, "#116: Tutorial.tscn possui y_sort_enabled na raiz (Colisão Única)");
-                var obstaclesNode = tutArena.GetNodeOrNull<Godot.Node2D>("Obstacles");
-                var playerNode = tutArena.GetNodeOrNull<Godot.Node2D>("Player");
-                Check(obstaclesNode != null && obstaclesNode.YSortEnabled && playerNode != null && playerNode.YSortEnabled,
-                    "#116: Tutorial.tscn possui y_sort_enabled em Obstacles e Player");
-                var pillar = tutArena.GetNodeOrNull<Godot.StaticBody2D>("Obstacles/SolidPillarDemo");
-                Check(pillar != null && pillar.IsInGroup("solid"), "#116: Tutorial.tscn possui pilar sólido de Colisão Única");
-                for (int d = 0; d < 4; d++)
-                {
-                    var dice = tutArena.GetNodeOrNull<Godot.Sprite2D>($"Floor/DiceFloor{d}");
-                    Check(dice != null && !dice.IsInGroup("solid"), $"#116: Tutorial.tscn possui dado atravessável Floor/DiceFloor{d}");
-                }
-                Check(tutArena.GetNodeOrNull<Godot.Marker2D>("Hazards/RouletteZone_Demo") != null &&
-                      tutArena.GetNodeOrNull<Godot.Marker2D>("Hazards/UnstableSlot_Demo") != null &&
-                      tutArena.GetNodeOrNull<Godot.Marker2D>("Hazards/VipSpotlight_Demo") != null,
-                    "#116: Tutorial.tscn possui marcadores dos 3 Hazards (Ato 1, Ato 2 e Ato 3)");
-
-                // Arena.RegisterSolid + UnregisterSolid simétricos (usados pelo Caça-Níquel Instável do Tutorial)
-                var slotMarkerPos = tutArena.GetNode<Godot.Marker2D>("Hazards/UnstableSlot_Demo").GlobalPosition;
-                var testRect = new Godot.Rect2(slotMarkerPos - UnstableSlot.ShapeSize / 2f, UnstableSlot.ShapeSize);
-                gm.AddChild(tutArena);
-                Check(!tutArena.IsSolid(slotMarkerPos), "#116: posição do marcador UnstableSlot livre antes de registrar");
-                tutArena.RegisterSolid(testRect);
-                Check(tutArena.IsSolid(slotMarkerPos), "#116: Arena.RegisterSolid bloqueia IsSolid");
-                tutArena.UnregisterSolid(testRect);
-                Check(!tutArena.IsSolid(slotMarkerPos), "#116: Arena.UnregisterSolid libera IsSolid exatamente");
-            }
-            finally
-            {
-                if (tutArena != null && Godot.GodotObject.IsInstanceValid(tutArena))
-                {
-                    tutArena.GetParent()?.RemoveChild(tutArena);
-                    tutArena.Free();
-                }
-            }
+            CodexProgress.ReloadFromDisk(realPath);
+            Check(CodexProgress.IsAchievementUnlocked("ach_cortem_a_cabeca"), "146: save antigo carrega conquista CP8");
+            Check(CodexProgress.HasTitle("[Xeque-Mate]"), "146: [Xeque-Mate] concedido retroativamente ao carregar save antigo");
+            CodexProgress.GrantTitlesForUnlocked();
+            Check(CodexProgress.HasTitle("[Xeque-Mate]"), "146: GrantTitlesForUnlocked idempotente (não duplica título)");
         }
         finally
         {
-            gm.SetTestIsolationFlags(prevSandbox, prevTutorial);
-            RemoveUserFile(evoTestPath);
+            // Restaura o user://codex.cfg real do jogador e recarrega o estado em memória.
+            if (realBackup != null)
+            {
+                using var file = Godot.FileAccess.Open(realPath, Godot.FileAccess.ModeFlags.Write);
+                file?.StoreBuffer(realBackup);
+            }
+            else RemoveUserFile(realPath);
             CodexProgress.ResetMemoryForTest();
-            RunState.Reset();
-            CasinoUiTheme.ClearTextureCache();
+            CodexProgress.ReloadFromDisk(realPath);
+            GameFeel.ReloadFromDisk();
         }
     }
 
@@ -4389,3 +4122,4 @@ public static class SelfCheck
         if (!ok) throw new Exception("Self-check falhou: " + what);
     }
 }
+

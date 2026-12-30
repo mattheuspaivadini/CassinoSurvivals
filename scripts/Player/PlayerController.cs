@@ -130,6 +130,11 @@ public partial class PlayerController : RigidBody2D
 		if (!sprite.SpriteFrames.HasAnimation("idle") || sprite.SpriteFrames.GetFrameCount("idle") <= 0)
 			GD.PushWarning("[PlayerController] Nenhum frame de idle após aplicar CharacterData.");
 		PlayAnim("idle");
+
+		// Escudo de Bloqueio do Segurança (Ronda Blindada): absorve 1 golpe por fase,
+		// preservando o Streak (dano bloqueado pelo escudo não é dano direto ao HP).
+		if (characterId == "seguranca")
+			RunState.GrantShield(1);
 	}
 
 	public override void _ExitTree()
@@ -488,9 +493,13 @@ public partial class PlayerController : RigidBody2D
 			return;
 		}
 
+		// Escudo de Bloqueio (Segurança): absorve 1 golpe sem perder HP -> Streak preservado.
+		if (RunState.ConsumeShield()) return;
+
 		amount *= PassiveRules.ColdBloodDamageMultiplier(RunState.Has(Passive.SangueFrio), CurrentHp, MaxHp);
 		invulnTimer = InvulnerabilityDuration;
 		CurrentHp = Mathf.Max(0f, CurrentHp - amount);
+		GameManager.Instance?.ResetStreak(); // dano direto ao HP reseta o Streak
 		Flash(Colors.Red);
 		AudioManager.Instance?.PlayPlayerHurt();
 		GameFeel.Shake(Mathf.Clamp(amount * 0.4f, 4f, 14f), 0.18f);
