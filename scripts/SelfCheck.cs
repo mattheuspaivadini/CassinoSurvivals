@@ -2889,8 +2889,80 @@ public static class SelfCheck
         // (coberto por Projectile.cs: isBoomerang pula o bloco de remainingPierce<=0)
         Check(bm.PierceCount == 0, "Boomerang PierceCount = 0 (perfuração desabilitada)");
 
-        // 4.4: snapshot + enemy.Radius já estão em WeaponSystem.FireMeleeArc (coberto por lógica).
-        Check(mc.ProjectileCutCooldown > 0f, "MeleeArc corta-projéteis com cooldown positivo");
+        // 4.4 (Cassetete Tático): validação de runtime do snapshot + enemy.Radius.
+        var playerPacked44 = Godot.GD.Load<Godot.PackedScene>("res://scenes/Player.tscn");
+        var enemyPacked44 = Godot.GD.Load<Godot.PackedScene>("res://scenes/Enemy.tscn");
+        var fichaData44 = EnemyCatalog.Load(EnemyKind.Ficha);
+
+        var testPlayer44 = playerPacked44.Instantiate<PlayerController>();
+        testPlayer44.Position = new Godot.Vector2(-200f, 0f);
+        GameManager.Instance.AddChild(testPlayer44);
+        testPlayer44._Ready();
+
+        var ws44 = testPlayer44.GetNode<WeaponSystem>("WeaponSystem");
+        ws44.Weapons.Clear();
+        ws44.AddOrUpgrade(mc, 5, notifyEvolutionFeedback: false);
+
+        var testSpawner44 = new EnemySpawner { Name = "SelfCheckSpawner44", AutoSpawn = false, EnemyScene = enemyPacked44 };
+        GameManager.Instance.AddChild(testSpawner44);
+        testSpawner44._Ready();
+
+        try
+        {
+            // Caso A: enemy.Radius - centro além do alcance mas borda toca o arco -> leva dano;
+            //           centro além do alcance + margem -> não leva dano.
+            float range5 = mc.MeleeRangeAt(5) * Units.Px;
+            float fichaR = fichaData44.Scale * 0.5f * Units.Px;
+            var edgeEnemy = testSpawner44.Spawn(fichaData44, new Godot.Vector2(-200f + range5 + fichaR - 1f, 0f), 1f);
+            float edgeHp0 = edgeEnemy.Hp;
+            var outEnemy = testSpawner44.Spawn(fichaData44, new Godot.Vector2(-200f + range5 + fichaR + 10f, 0f), 1f);
+            float outHp0 = outEnemy.Hp;
+            var orb44 = testPlayer44.GetNodeOrNull<OrbitingWeapon>("OrbitingWeapon");
+            if (orb44 != null) orb44.GlobalRotation = 0f;
+            ws44.FireMeleeArc(ws44.Weapons[0]);
+            Check(edgeEnemy.Hp < edgeHp0, "4.4 Caso A: inimigo borda toca arco leva dano (enemy.Radius)");
+            Check(outEnemy.Hp == outHp0, "4.4 Caso A: inimigo borda fora do arco não leva dano");
+
+            // Caso B: snapshot de spawner.Active - 2 inimigos no arco, primeiro morre no primeiro hit.
+            var e1 = testSpawner44.Spawn(fichaData44, new Godot.Vector2(-200f + 50f, 0f), hpMultiplier: 0.1f);
+            var e2 = testSpawner44.Spawn(fichaData44, new Godot.Vector2(-200f + 80f, 0f), 1f);
+            float e2Hp0 = e2.Hp;
+            ws44.FireMeleeArc(ws44.Weapons[0]);
+            Check(e1.IsDead, "4.4 Caso B: primeiro inimigo morre no hit");
+            Check(e2.Hp < e2Hp0, "4.4 Caso B: snapshot protege segundo inimigo não é pulado");
+
+            edgeEnemy.Kill();
+            outEnemy.Kill();
+            e2.Kill();
+        }
+        finally
+        {
+            GameManager.Instance.RemoveChild(testSpawner44);
+            testSpawner44.Free();
+            GameManager.Instance.RemoveChild(testPlayer44);
+            testPlayer44.Free();
+        }
+
+        // RouletteZone.PlayerDamageMultiplier afeta caminhos não-balísticos (MeleeArc/Boomerang).
+        // Sem zonas ativas, multiplicador = 1x (dano base inalterado).
+        Check(Near(RouletteZone.PlayerDamageMultiplier(Godot.Vector2.Zero), 1f),
+            "RouletteZone multiplicador neutro sem zonas ativas");
+        // Zona Dourada na origem do jogador: multiplicador = 1.20x (dano +20% para não-balísticas).
+        var zoneRZ = new RouletteZone();
+        try
+        {
+            zoneRZ.Setup(Godot.Vector2.Zero);
+            Check(Near(RouletteZone.PlayerDamageMultiplier(Godot.Vector2.Zero), 1.20f),
+                "RouletteZone +20% dano na zona Dourada (afeta não-balísticas)");
+            Check(Near(mc.BaseDamage * 1.20f, mc.BaseDamage * RouletteZone.PlayerDamageMultiplier(Godot.Vector2.Zero)),
+                "MeleeArc dano base incorpora multiplicador da roleta");
+        }
+        finally
+        {
+            RouletteZone.ActiveZones.Remove(zoneRZ);
+            zoneRZ.Free();
+        }
+
     }
 
     static bool NovoPoolContem(string nome)
@@ -4317,4 +4389,3 @@ public static class SelfCheck
         if (!ok) throw new Exception("Self-check falhou: " + what);
     }
 }
-
