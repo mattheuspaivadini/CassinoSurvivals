@@ -147,6 +147,7 @@ public partial class WeaponSystem : Node
             var w = Weapons[i];
             if (!w.TryAutoEvolve(RunState.Has)) continue;
             evolvedCount++;
+            if (!isolated) CodexProgress.RecordEvolution(w.Evolution);
             WeaponEvolved?.Invoke(w, w.Evolution, isolated);
             if (notifyFeedback) ShowEvolutionFeedback(w);
         }

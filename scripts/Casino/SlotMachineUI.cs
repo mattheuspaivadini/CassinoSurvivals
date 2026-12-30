@@ -11,6 +11,10 @@ public partial class SlotMachineUI : CanvasLayer
     public static SlotMachineUI Instance { get; private set; }
     public static bool IsOpen => Instance != null && IsInstanceValid(Instance) && Instance.panel != null && Instance.panel.Visible;
 
+    /// <summary>Eventos leves observados pelo Tutorial (#116) para validar Reroll (+1 Ficha) e Reciclar (+1 Nível).</summary>
+    public event System.Action Rerolled;
+    public event System.Action<WeaponInstance> Recycled;
+
     /// <summary>Banco de armas sorteáveis.</summary>
     [Export] public Godot.Collections.Array<WeaponData> WeaponPool { get; set; }
     [Export] public WeaponSystem WeaponSystem { get; set; }
@@ -564,6 +568,7 @@ public partial class SlotMachineUI : CanvasLayer
         gm.SaveLoungeCheckpoint();
         RefreshChipsInfo();
         AudioManager.Instance?.PlaySelect();
+        Rerolled?.Invoke();
         Spin();
     }
 
@@ -609,6 +614,7 @@ public partial class SlotMachineUI : CanvasLayer
         WeaponSystem.AddOrUpgrade(target.Data, 1);
         GameManager.Instance?.SaveLoungeCheckpoint();
         AudioManager.Instance?.PlaySlotWin();
+        Recycled?.Invoke(target);
         string golden = target.Level >= WeaponInstance.MaxLevel ? " (ARMA DOURADA!)" : "";
         string shownName = wasEvolved ? target.DisplayName : target.Data.WeaponName;
         string evolvedSuffix = target.IsEvolved && !wasEvolved ? $" ★ EVOLUIU PARA {target.DisplayName.ToUpper()}!" : "";

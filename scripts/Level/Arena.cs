@@ -180,6 +180,21 @@ public partial class Arena : Node2D
     }
 
     /// <summary>
+    /// Registra dinamicamente um sólido criado após o _Ready (ex.: Caça-Níquel Instável sob demanda no Tutorial)
+    /// na lista de sólidos, grade de navegação e flow field. Simétrico a UnregisterSolid.
+    /// </summary>
+    public void RegisterSolid(Rect2 rect)
+    {
+        for (int i = 0; i < solids.Count; i++)
+            if (solids[i].Position == rect.Position && solids[i].Size == rect.Size) return;
+        solids.Add(rect);
+        if (Grid == null) return;
+        Grid = new ArenaGrid(Bounds, Units.Px, solids, Inflate * Units.Px);
+        flow = new FlowField(Grid);
+        lastPlayerCell = new Vector2I(int.MinValue, int.MinValue);
+    }
+
+    /// <summary>
     /// Remove um sólido liberado em jogo (Caça-Níquel Instável explodido, #117) e reconstrói a grade e
     /// o flow field: inimigos e projéteis voltam a atravessar o espaço da máquina.
     /// </summary>
@@ -188,6 +203,7 @@ public partial class Arena : Node2D
         int before = solids.Count;
         solids.RemoveAll(s => s.Position == rect.Position && s.Size == rect.Size);
         if (solids.Count == before) return;
+        if (Grid == null) return;
         Grid = new ArenaGrid(Bounds, Units.Px, solids, Inflate * Units.Px);
         flow = new FlowField(Grid);
         lastPlayerCell = new Vector2I(int.MinValue, int.MinValue); // força recomputar o flow field

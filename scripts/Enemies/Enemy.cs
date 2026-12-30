@@ -548,6 +548,14 @@ public partial class Enemy : RigidBody2D
     }
 
 
+    /// <summary>Disparado quando um inimigo é abatido pelo jogador sob um Holofote VIP (#117/#116).</summary>
+    public static event System.Action<Enemy> KilledUnderSpotlight;
+    /// <summary>Disparado quando um inimigo é abatido pelo jogador estando dentro de uma Zona de Roleta Dourada (#117/#116).</summary>
+    public static event System.Action<Enemy> KilledFromRouletteZone;
+
+    /// <summary>True enquanto o inimigo está sob pelo menos um Holofote VIP (#117/#116).</summary>
+    public bool IsIlluminated => spotlightCount > 0;
+
     /// <summary>Holofote VIP (#117): entrou na luz — inimigos iluminados ficam +15% mais rápidos e valem +50% nos abates.</summary>
     public void Illuminate() => spotlightCount++;
 
@@ -931,8 +939,11 @@ public partial class Enemy : RigidBody2D
             // ainda está sob a luz, zerar antes perderia o bônus.
             var killer = PlayerController.Instance;
             Godot.Vector2 killerPos = killer != null && IsInstanceValid(killer) ? killer.GlobalPosition : GlobalPosition;
-            float scoreMult = VipSpotlight.ScoreMultiplier(spotlightCount) * RouletteZone.PlayerScoreMultiplier(killerPos);
+            float rouletteScoreMult = RouletteZone.PlayerScoreMultiplier(killerPos);
+            float scoreMult = VipSpotlight.ScoreMultiplier(spotlightCount) * rouletteScoreMult;
             GameManager.Instance?.AddScore(Data.Points, scoreMult);
+            if (spotlightCount > 0) KilledUnderSpotlight?.Invoke(this);
+            if (rouletteScoreMult > 1.01f) KilledFromRouletteZone?.Invoke(this);
             GameManager.Instance?.AddDollars(Data.Dollars);
             DropManager.Instance?.RollDrops(Data, GlobalPosition);
 
