@@ -54,3 +54,6 @@ sons_modificados/
 .env.*
 !.env.example
 opencode.local.json
+
+# Rascunhos de áudio (staging de SFX, fora do versionamento)
+.sfx-staging/
