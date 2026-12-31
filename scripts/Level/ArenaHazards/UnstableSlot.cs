@@ -50,9 +50,11 @@ public partial class UnstableSlot : StaticBody2D
     public void TakeDamage(float amount)
     {
         if (exploded || amount <= 0f) return;
+        bool wasCritical = hp <= MaxHp / 4;
         hp -= Mathf.CeilToInt(amount);
         QueueRedraw(); // feedback visual de dano (barra de HP / flash crítico)
         if (hp <= 0) Explode();
+        else if (!wasCritical && hp <= MaxHp / 4) AudioManager.Instance?.PlayUnstableSlotAlert();
     }
 
     /// <summary>
@@ -98,7 +100,7 @@ public partial class UnstableSlot : StaticBody2D
         GameFeel.PulseRing(this, GlobalPosition, ExplosionRadiusPx, new Color(1f, 0.55f, 0.16f), 0.24f);
         GameFeel.WorldBurst(this, GlobalPosition, new Color(1f, 0.82f, 0.25f), 22, 300f);
         GameFeel.Shake(10f, 0.3f);
-        AudioManager.Instance?.PlayExplosion();
+        AudioManager.Instance?.PlayUnstableSlotExplosion();
 
         // Snapshot evita alterar a lista ativa do spawner durante a iteração (padrão do repo).
         var spawner = EnemySpawner.Instance;

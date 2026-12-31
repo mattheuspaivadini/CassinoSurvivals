@@ -40,6 +40,27 @@ public partial class AudioManager : Node
     [Export] public AudioStream Select { get; set; }
     [Export] public AudioStream EnterRoom { get; set; }
 
+    [ExportGroup("Checkpoint 7 (#122)")]
+    [Export] public AudioStream BombExplosion { get; set; }
+    [Export] public AudioStream MineBeep { get; set; }
+    [Export] public AudioStream MineExplosion { get; set; }
+    [Export] public AudioStream MolotovBreak { get; set; }
+    [Export] public AudioStream MolotovPuddleLoop { get; set; }
+    [Export] public AudioStream BagBounce { get; set; }
+    [Export] public AudioStream BatonCut { get; set; }
+    [Export] public AudioStream EvolutionJingle { get; set; }
+    /// <summary>Um clipe por evolução, na ordem de WeaponEvolutionId (índice = id - 1).</summary>
+    [Export] public Godot.Collections.Array<AudioStream> EvolutionSfx { get; set; } = new();
+    [Export] public AudioStream Reroll { get; set; }
+    [Export] public AudioStream Recycle { get; set; }
+    [Export] public AudioStream UnstableSlotAlert { get; set; }
+    [Export] public AudioStream UnstableSlotExplosion { get; set; }
+    /// <summary>Dura os 2s de RouletteZone.WarnSeconds: toca sem variação de pitch.</summary>
+    [Export] public AudioStream RouletteZoneWarn { get; set; }
+    [Export] public AudioStream RouletteZoneGolden { get; set; }
+    [Export] public AudioStream RouletteZoneInactive { get; set; }
+    [Export] public AudioStream SpotlightEnter { get; set; }
+
     [ExportGroup("Música")]
     /// <summary>Trilha de fundo em loop. Toca desde o início e não para no reload da cena.</summary>
     [Export] public AudioStream Music { get; set; }
@@ -62,6 +83,8 @@ public partial class AudioManager : Node
     [Export] public float MusicFade { get; set; } = 0.8f;
 
     AudioStreamPlayer source, music, slotSpin, queenCharge, kingFoots, bossIntro;
+    AudioStreamPlayer puddleLoop, houseDrinkLoop, magneticMineLoop;
+    readonly System.Collections.Generic.Dictionary<AudioStream, ulong> lastPlayedMsec = new();
 
     public const string MusicBus = "Music";
     public const string SfxBus = "SFX";
@@ -91,6 +114,9 @@ public partial class AudioManager : Node
         AddChild(kingFoots);
         bossIntro = new AudioStreamPlayer { Bus = SfxBus, Stream = BossSpawn };
         AddChild(bossIntro);
+        puddleLoop = AddLoop(MolotovPuddleLoop);
+        houseDrinkLoop = AddLoop(EvolutionClip(WeaponEvolutionId.DrinkDaCasa));
+        magneticMineLoop = AddLoop(EvolutionClip(WeaponEvolutionId.MinaMagnetica));
         StartMusic();
     }
 
@@ -286,16 +312,65 @@ public partial class AudioManager : Node
     /// <summary>Trilha principal: ao passar do fim do trecho, volta para o início dele.</summary>
     public override void _Process(double delta)
     {
+        UpdateWeaponLoops();
         if (music == null || !music.Playing || music.Stream != Music || MainLoopEnd <= 0f) return;
         if (music.GetPlaybackPosition() >= MainLoopEnd) music.Seek(MainLoopStart);
     }
 
-    void Play(AudioStream clip, float volumeDb = 0f)
+    AudioStreamPlayer AddLoop(AudioStream clip)
+    {
+        var player = new AudioStreamPlayer { Bus = SfxBus, Stream = clip };
+        AddChild(player);
+        return player;
+    }
+
+    /// <summary>
+    /// Poças e minas magnéticas: um loop por tipo, por mais que haja várias. Segue o estado do jogo a cada frame,
+    /// então pausa, troca de cena e fim de run silenciam sem depender de quem criou ou removeu o nó.
+    /// </summary>
+    void UpdateWeaponLoops()
+    {
+        var gm = GameManager.Instance;
+        bool running = gm != null && gm.State == GameState.Playing && !gm.IsSandboxEnemiesPaused && !GetTree().Paused;
+        SetLoop(puddleLoop, running && AllyPuddle.AnyActive(houseDrink: false));
+        SetLoop(houseDrinkLoop, running && AllyPuddle.AnyActive(houseDrink: true));
+        SetLoop(magneticMineLoop, running && Mine.AnyMagneticArmed);
+    }
+
+    static void SetLoop(AudioStreamPlayer player, bool on)
+    {
+        if (player == null || player.Stream == null || player.Playing == on) return;
+        if (on) player.Play();
+        else player.Stop();
+    }
+
+    /// <summary>Falso se o mesmo clipe tocou há menos de minMsec: mini-bombas e Zonas de Roleta disparam juntas no mesmo frame.</summary>
+    public bool TryReserve(AudioStream clip, ulong nowMsec, ulong minMsec = 50)
+    {
+        if (clip == null || (lastPlayedMsec.TryGetValue(clip, out ulong last) && nowMsec - last < minMsec)) return false;
+        lastPlayedMsec[clip] = nowMsec;
+        return true;
+    }
+
+    /// <summary>Efeito com intervalo mínimo por clipe e leve variação de pitch (±4%, como nos disparos).</summary>
+    void PlaySfx(AudioStream clip, float pitchJitter = 0.04f, ulong minMsec = 50)
+    {
+        if (!TryReserve(clip, Time.GetTicksMsec(), minMsec)) return;
+        Play(clip, pitch: 1f + (float)GD.RandRange(-pitchJitter, pitchJitter));
+    }
+
+    public AudioStream EvolutionClip(WeaponEvolutionId id)
+    {
+        int i = (int)id - 1;
+        return i >= 0 && i < EvolutionSfx.Count ? EvolutionSfx[i] : null;
+    }
+
+    void Play(AudioStream clip, float volumeDb = 0f, float pitch = 1f)
     {
         if (clip == null || source == null || source.Stream == null) return;
         if (!source.Playing) source.Play();
         if (source.GetStreamPlayback() is AudioStreamPlaybackPolyphonic poly)
-            poly.PlayStream(clip, volumeDb: volumeDb);
+            poly.PlayStream(clip, volumeDb: volumeDb, pitchScale: pitch);
     }
 
     public void PlayShoot() => Play(Shoot);
@@ -325,6 +400,22 @@ public partial class AudioManager : Node
     public void StartQueenCharge() => queenCharge?.Play();
     public void PlayQueenSpiral() { queenCharge?.Stop(); Play(QueenSpiral); }
     public void PlayQueenRelease() { queenCharge?.Stop(); Play(QueenRelease); }
+
+    public void PlayBombExplosion() => PlaySfx(BombExplosion);
+    public void PlayMineBeep() => PlaySfx(MineBeep);
+    public void PlayMineExplosion() => PlaySfx(MineExplosion);
+    public void PlayMolotovBreak() => PlaySfx(MolotovBreak);
+    public void PlayBagBounce() => PlaySfx(BagBounce);
+    public void PlayBatonCut() => PlaySfx(BatonCut);
+    public void PlayEvolutionJingle() => PlaySfx(EvolutionJingle, pitchJitter: 0f);
+    public void PlayEvolution(WeaponEvolutionId id) => PlaySfx(EvolutionClip(id));
+    public void PlayReroll() => PlaySfx(Reroll);
+    public void PlayRecycle() => PlaySfx(Recycle, pitchJitter: 0f);
+    public void PlayUnstableSlotAlert() => PlaySfx(UnstableSlotAlert);
+    public void PlayUnstableSlotExplosion() => PlaySfx(UnstableSlotExplosion);
+    public void PlayRouletteZoneWarn() => PlaySfx(RouletteZoneWarn, pitchJitter: 0f);
+    public void PlayRouletteZonePhase(bool golden) => PlaySfx(golden ? RouletteZoneGolden : RouletteZoneInactive, pitchJitter: 0f);
+    public void PlaySpotlightEnter() => PlaySfx(SpotlightEnter, minMsec: 250);
 
     /// <summary>Para loops/cargas contínuas de combate (Rei, Rainha) sem afetar música ou UI.</summary>
     public void StopCombatLoops()

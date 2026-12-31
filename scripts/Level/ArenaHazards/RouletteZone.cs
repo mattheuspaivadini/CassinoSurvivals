@@ -60,7 +60,11 @@ public partial class RouletteZone : Node2D
         var gm = GameManager.Instance;
         if (gm == null || gm.State != GameState.Playing) return;
         if (gm.IsSandboxEnemiesPaused) return; // pausa do Sandbox: congela ciclo e piscada
+        bool wasWarning = IsWarning;
+        Phase previous = phase;
         Advance((float)delta);
+        if (phase != previous) AudioManager.Instance?.PlayRouletteZonePhase(phase == Phase.Dourada);
+        else if (IsWarning && !wasWarning) AudioManager.Instance?.PlayRouletteZoneWarn();
         if (IsWarning) QueueRedraw(); // redesenha apenas durante a janela de aviso (últimos 2s)
     }
 

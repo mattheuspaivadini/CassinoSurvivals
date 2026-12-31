@@ -163,7 +163,8 @@ public partial class LobProjectile : Node2D
         }
 
         // Efeitos visuais / áudio (paleta fiel ao tema de cada arma + cassino).
-        AudioManager.Instance?.PlayExplosion();
+        if (leavePuddle) AudioManager.Instance?.PlayMolotovBreak();
+        else AudioManager.Instance?.PlayBombExplosion();
         bool isHouseDrink = evolution == WeaponEvolutionId.DrinkDaCasa;
         bool isGranada = evolution == WeaponEvolutionId.Granada;
         float effPuddleRadius = isHouseDrink ? WeaponEvolutionCatalog.HouseDrinkPuddleRadiusUnits : puddleRadius;
@@ -403,7 +404,7 @@ public partial class GranadaMiniBomb : Node2D
             }
         }
 
-        AudioManager.Instance?.PlayExplosion();
+        AudioManager.Instance?.PlayEvolution(WeaponEvolutionId.Granada);
         GameFeel.PulseRing(this, GlobalPosition, blastPx, new Color(1f, 0.76f, 0.22f), 0.18f);
         GameFeel.WorldBurst(this, GlobalPosition, new Color(1f, 0.48f, 0.16f), 14, 220f);
         GameFeel.WorldBurst(this, GlobalPosition, new Color(1f, 0.86f, 0.30f), 8, 175f);

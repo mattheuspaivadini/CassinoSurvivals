@@ -26,6 +26,8 @@ public partial class AllyPuddle : Node2D
     public float Dps => dps;
     public bool IsHouseDrink => isHouseDrink;
     public static int ActiveCount => ActivePuddles.Count;
+    /// <summary>Alguma poça do tipo pedido no chão (loops de chiado).</summary>
+    public static bool AnyActive(bool houseDrink) => ActivePuddles.Exists(p => p.isHouseDrink == houseDrink);
 
     /// <summary>True quando o ponto (com raio da entidade) está dentro de uma poça evoluída do Drink da Casa com linha livre.</summary>
     public static bool IsInsideHouseDrinkPuddle(Vector2 worldPos, float entityRadiusPx = 0f)

@@ -386,6 +386,7 @@ public partial class Projectile : Node2D
         boomerangSpinTimer = WeaponEvolutionCatalog.SpinningBagDurationSeconds;
         life += WeaponEvolutionCatalog.SpinningBagDurationSeconds;
         boomerangSpinVisualAngle = Rotation;
+        AudioManager.Instance?.PlayEvolution(WeaponEvolutionId.BolsaGiratoria);
         // 1º tick imediato (t = 0,00s) e próximos a cada 0,25s (t = 0,25s, 0,50s -> 3 ticks em 0,70s).
         ApplyBoomerangSpinTick();
         boomerangSpinTickTimer = WeaponEvolutionCatalog.SpinningBagTickIntervalSeconds;
@@ -442,6 +443,7 @@ public partial class Projectile : Node2D
         boomerangSpinning = false;
         returning = true;
         boomerangReturnElapsed = 0f;
+        AudioManager.Instance?.PlayBagBounce();
         velocity = -velocity;
         remainingPierce = Mathf.Max(0, remainingPierce);
         hitsLanded = 0;
@@ -619,6 +621,7 @@ public partial class Projectile : Node2D
             projectileScene: null,
             ignoreInitialEnemy: sourceEnemy,
             tintOverride: GameFeel.Gold);
+        AudioManager.Instance?.PlayEvolution(WeaponEvolutionId.TamborDaFortuna);
     }
 
     void TriggerM4IncendiaryDetonation(Vector2 origin, float detonateDamage)
@@ -626,6 +629,7 @@ public partial class Projectile : Node2D
         float radiusPx = WeaponEvolutionCatalog.M4IncendiaryDetonationRadiusUnits * Units.Px;
         GameFeel.PulseRing(this, origin, radiusPx, new Color(1f, 0.36f, 0.14f), 0.24f);
         GameFeel.WorldBurst(this, origin, new Color(1f, 0.48f, 0.16f), 18, 240f);
+        AudioManager.Instance?.PlayEvolution(WeaponEvolutionId.RajadaDeFogo);
 
         var spawner = EnemySpawner.Instance;
         if (spawner == null) return;

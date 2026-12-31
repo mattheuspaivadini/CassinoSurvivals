@@ -1,4 +1,4 @@
-[gd_scene load_steps=31 format=3]
+[gd_scene load_steps=60 format=3]
 
 [ext_resource type="Script" path="res://autoloads/AudioManager.cs" id="1_am"]
 [ext_resource type="AudioStream" path="res://assets/sounds/musica_tema.mp3" id="2_music"]
@@ -30,6 +30,35 @@
 [ext_resource type="AudioStream" path="res://assets/sounds/victory_song.mp3" id="28_victory"]
 [ext_resource type="AudioStream" path="res://assets/sounds/king_music.mp3" id="29_king"]
 [ext_resource type="AudioStream" path="res://assets/sounds/descanso.mp3" id="30_lounge"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/bomba_explosao.wav" id="31_bomba_explosao"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/ficha_mina_bip.wav" id="32_ficha_mina_bip"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/ficha_mina_detonacao.wav" id="33_ficha_mina_detonacao"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/molotov_vidro.wav" id="34_molotov_vidro"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/molotov_chiado_loop.wav" id="35_molotov_chiado_loop"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/bolsa_vip_quique.wav" id="36_bolsa_vip_quique"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/cassetete_corte.wav" id="37_cassetete_corte"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/evolucao_jingle.wav" id="38_evolucao_jingle"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/reroll.wav" id="39_reroll"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/reciclar_giro.wav" id="40_reciclar_giro"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/ato1_caca_niquel_alerta.wav" id="41_ato1_caca_niquel_alerta"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/ato1_caca_niquel_explosao.wav" id="42_ato1_caca_niquel_explosao"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/ato2_roleta_aviso.wav" id="43_ato2_roleta_aviso"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/ato2_roleta_dourada.wav" id="44_ato2_roleta_dourada"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/ato2_roleta_inativa.wav" id="45_ato2_roleta_inativa"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/ato3_holofote.wav" id="46_ato3_holofote"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/evo_pistolas_gemeas.wav" id="47_evo_pistolas_gemeas"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/evo_tambor_da_fortuna.wav" id="48_evo_tambor_da_fortuna"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/evo_cano_duplo.wav" id="49_evo_cano_duplo"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/evo_rajada_de_fogo.wav" id="50_evo_rajada_de_fogo"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/evo_tiro_pesado.wav" id="51_evo_tiro_pesado"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/evo_criometralhadora.wav" id="52_evo_criometralhadora"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/evo_bala_marcada.wav" id="53_evo_bala_marcada"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/evo_mira_laser.wav" id="54_evo_mira_laser"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/evo_granada.wav" id="55_evo_granada"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/evo_mina_magnetica_loop.wav" id="56_evo_mina_magnetica_loop"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/evo_drink_da_casa_loop.wav" id="57_evo_drink_da_casa_loop"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/evo_bolsa_giratoria.wav" id="58_evo_bolsa_giratoria"]
+[ext_resource type="AudioStream" path="res://assets/sounds/checkpoint7/evo_bastao_de_choque.wav" id="59_evo_bastao_de_choque"]
 
 [node name="AudioManager" type="Node"]
 script = ExtResource("1_am")
@@ -63,6 +92,23 @@ Pickup = ExtResource("13_item_pickup")
 Heal = ExtResource("14_healing")
 SlotWin = ExtResource("15_normal_victory")
 Drink = ExtResource("16_drink")
+BombExplosion = ExtResource("31_bomba_explosao")
+MineBeep = ExtResource("32_ficha_mina_bip")
+MineExplosion = ExtResource("33_ficha_mina_detonacao")
+MolotovBreak = ExtResource("34_molotov_vidro")
+MolotovPuddleLoop = ExtResource("35_molotov_chiado_loop")
+BagBounce = ExtResource("36_bolsa_vip_quique")
+BatonCut = ExtResource("37_cassetete_corte")
+EvolutionJingle = ExtResource("38_evolucao_jingle")
+Reroll = ExtResource("39_reroll")
+Recycle = ExtResource("40_reciclar_giro")
+UnstableSlotAlert = ExtResource("41_ato1_caca_niquel_alerta")
+UnstableSlotExplosion = ExtResource("42_ato1_caca_niquel_explosao")
+RouletteZoneWarn = ExtResource("43_ato2_roleta_aviso")
+RouletteZoneGolden = ExtResource("44_ato2_roleta_dourada")
+RouletteZoneInactive = ExtResource("45_ato2_roleta_inativa")
+SpotlightEnter = ExtResource("46_ato3_holofote")
+EvolutionSfx = Array[AudioStream]([ExtResource("47_evo_pistolas_gemeas"), ExtResource("48_evo_tambor_da_fortuna"), ExtResource("49_evo_cano_duplo"), ExtResource("50_evo_rajada_de_fogo"), ExtResource("51_evo_tiro_pesado"), ExtResource("52_evo_criometralhadora"), ExtResource("53_evo_bala_marcada"), ExtResource("54_evo_mira_laser"), ExtResource("55_evo_granada"), ExtResource("56_evo_mina_magnetica_loop"), ExtResource("57_evo_drink_da_casa_loop"), ExtResource("58_evo_bolsa_giratoria"), ExtResource("59_evo_bastao_de_choque")])
 
 [node name="Source" type="AudioStreamPlayer" parent="."]
 max_polyphony = 16

@@ -2988,6 +2988,25 @@ public static class SelfCheck
             Check(a.QueenMusic != null && a.KingMusic != null &&
                   a.BossTrack(BossKind.Rainha) == a.QueenMusic && a.BossTrack(BossKind.Rei) == a.KingMusic &&
                   a.BossTrack(BossKind.MaquinaCacaNiquel) == a.BossMusic, "#121: trilha certa por boss");
+
+            // #122: todo clipe do Checkpoint 7 atribuído e sem repetição (5 disparos + 16 avulsos + 13 evoluções = 34).
+            var clips = new List<Godot.AudioStream>
+            {
+                a.BombExplosion, a.MineBeep, a.MineExplosion, a.MolotovBreak, a.MolotovPuddleLoop, a.BagBounce, a.BatonCut,
+                a.EvolutionJingle, a.Reroll, a.Recycle, a.UnstableSlotAlert, a.UnstableSlotExplosion,
+                a.RouletteZoneWarn, a.RouletteZoneGolden, a.RouletteZoneInactive, a.SpotlightEnter,
+            };
+            foreach (var id in Enum.GetValues<WeaponEvolutionId>())
+                if (id != WeaponEvolutionId.None) clips.Add(a.EvolutionClip(id));
+            foreach (string arma in new[] { "BombaDePavio", "FichaMina", "CoquetelMolotov", "Boomerang", "MeleeArc" })
+                clips.Add(Godot.GD.Load<WeaponData>($"res://resources/weapons/{arma}.tres").FireSound);
+            Check(clips.Count == 34 && !clips.Contains(null) && new HashSet<Godot.AudioStream>(clips).Count == 34,
+                "#122: 34 SFX do Checkpoint 7 atribuídos e distintos");
+            foreach (var loop in new[] { a.MolotovPuddleLoop, a.EvolutionClip(WeaponEvolutionId.DrinkDaCasa), a.EvolutionClip(WeaponEvolutionId.MinaMagnetica) })
+                Check(loop is Godot.AudioStreamWav { LoopMode: Godot.AudioStreamWav.LoopModeEnum.Forward }, "#122: poças e ímã importados em loop");
+            Check(Math.Abs(a.RouletteZoneWarn.GetLength() - RouletteZone.WarnSeconds) < 0.05, "#122: aviso da Zona de Roleta dura a janela de aviso");
+            Check(a.TryReserve(a.BombExplosion, 1000) && !a.TryReserve(a.BombExplosion, 1000) && a.TryReserve(a.MineBeep, 1000) &&
+                  a.TryReserve(a.BombExplosion, 1050), "#122: o mesmo clipe não empilha no mesmo frame");
         }
         finally
         {
@@ -3916,11 +3935,11 @@ public static class SelfCheck
     {
         RunState.Reset();
 
-        // 1. UID de som do Cassetete Tático aponta corretamente para tiro_pistola.wav (não tiro_metralhadora.wav).
+        // 1. Cassetete Tático carrega o som próprio (#122), não um tiro emprestado.
         var meleeData = Godot.GD.Load<WeaponData>("res://resources/weapons/MeleeArc.tres");
         Check(meleeData != null && meleeData.FireSound != null &&
-              meleeData.FireSound.ResourcePath.EndsWith("tiro_pistola.wav", StringComparison.OrdinalIgnoreCase),
-            "Regressão #111: MeleeArc.tres carrega tiro_pistola.wav (UID válido)");
+              meleeData.FireSound.ResourcePath.EndsWith("cassetete_swing.wav", StringComparison.OrdinalIgnoreCase),
+            "Regressão #111/#122: MeleeArc.tres carrega cassetete_swing.wav");
 
         // 2. Bolsa VIP: pente sempre 1, Balas no Pente converte em vel/alcance e cooldown mínimo fixo de 1,05s.
         var boomData = Godot.GD.Load<WeaponData>("res://resources/weapons/Boomerang.tres");

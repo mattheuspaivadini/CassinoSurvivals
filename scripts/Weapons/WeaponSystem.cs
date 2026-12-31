@@ -160,7 +160,7 @@ public partial class WeaponSystem : Node
         if (!IsInsideTree() || w == null || !w.IsEvolved) return;
         Color accent = w.IsGolden ? WeaponEvolutionCatalog.DiamondGoldColor : WeaponEvolutionCatalog.DiamondBright;
         var prestige = w.IsGolden ? WeaponPrestigeTier.DiamondGold : WeaponPrestigeTier.Diamond;
-        AudioManager.Instance?.PlayJackpot();
+        AudioManager.Instance?.PlayEvolutionJingle();
         string prefix = w.IsGolden ? "★◆ EVOLUÇÃO!" : "◆ EVOLUÇÃO!";
         HUD.Instance?.ShowBanner($"{prefix} {w.Data.WeaponName} → {w.DisplayName}!", accent, 3.2f, prestige);
         if (GetParent() is Node2D owner && IsInstanceValid(owner))
@@ -679,6 +679,7 @@ public partial class WeaponSystem : Node
         {
             FireMiraLaser(w, player.GlobalPosition, muzzleBlocked ? player.GlobalPosition : muzzle, baseDir, critChance, extraBonus);
             PlayFireSound(d);
+            AudioManager.Instance?.PlayEvolution(evo);
             return;
         }
 
@@ -762,6 +763,8 @@ public partial class WeaponSystem : Node
         }
 
         PlayFireSound(d);
+        if (evo is WeaponEvolutionId.PistolasGemeas or WeaponEvolutionId.CanoDuplo or WeaponEvolutionId.TiroPesado)
+            AudioManager.Instance?.PlayEvolution(evo); // camada sobre o disparo; as demais soam no próprio efeito
     }
 
     #region #110 — Comportamentos explosivos/área
@@ -1135,13 +1138,20 @@ public partial class WeaponSystem : Node
                 ep.QueueFree();
                 cutAny = true;
             }
-            if (cutAny) projectileCutCooldown = d.ProjectileCutCooldown;
+            if (cutAny)
+            {
+                projectileCutCooldown = d.ProjectileCutCooldown;
+                AudioManager.Instance?.PlayBatonCut();
+            }
         }
 
         // 13. Bastão de Choque (#115): lança onda de choque frontal em linha reta até 4,5u (parando no 1º sólido)
         // causando 55% do dano do Cassetete Tático e contando 2x para Troco em Sangue (sem cortar projéteis).
         if (isShockBaton)
+        {
             FireShockBatonWave(origin, baseDir, damage * WeaponEvolutionCatalog.ShockBatonWaveDamageMultiplier, isCrit, meleeCritPopped);
+            AudioManager.Instance?.PlayEvolution(WeaponEvolutionId.BastaoDeChoque);
+        }
 
         PlayFireSound(d);
     }

@@ -567,7 +567,7 @@ public partial class SlotMachineUI : CanvasLayer
         if (gm == null || !gm.TrySpendChip()) return;
         gm.SaveLoungeCheckpoint();
         RefreshChipsInfo();
-        AudioManager.Instance?.PlaySelect();
+        AudioManager.Instance?.PlayReroll();
         Rerolled?.Invoke();
         Spin();
     }
@@ -613,7 +613,7 @@ public partial class SlotMachineUI : CanvasLayer
         SetButtons(false);
         WeaponSystem.AddOrUpgrade(target.Data, 1);
         GameManager.Instance?.SaveLoungeCheckpoint();
-        AudioManager.Instance?.PlaySlotWin();
+        AudioManager.Instance?.PlayRecycle();
         Recycled?.Invoke(target);
         string golden = target.Level >= WeaponInstance.MaxLevel ? " (ARMA DOURADA!)" : "";
         string shownName = wasEvolved ? target.DisplayName : target.Data.WeaponName;
