@@ -15,8 +15,6 @@ public partial class AudioManager : Node
     [Export] public AudioStream Heal { get; set; }
     [Export] public AudioStream SlotSpin { get; set; }
     [Export] public AudioStream SlotWin { get; set; }
-    /// <summary>Ganho da vitória comum: a gravação é ~11 dB mais baixa que a do jackpot.</summary>
-    [Export] public float SlotWinVolumeDb { get; set; } = 11f;
     [Export] public AudioStream Drink { get; set; }
     [Export] public float DrinkVolumeDb { get; set; } = 10f;
     [Export] public AudioStream Jackpot { get; set; }
@@ -102,16 +100,11 @@ public partial class AudioManager : Node
         // Polifônico: trocar o Stream de um player comum cortaria o efeito anterior.
         // 32 vozes: sem voz livre a Godot recusa o som em silêncio, e a explosão é pedida depois dos acertos.
         source.Stream = new AudioStreamPolyphonic { Polyphony = 32 };
-        // Cópia do clipe: o loop não pode vazar para o RouletteSpin, que usa o mesmo arquivo.
-        var spinClip = (AudioStream)SlotSpin?.Duplicate();
-        if (spinClip is AudioStreamMP3 spinMp3) spinMp3.Loop = true;
-        slotSpin = new AudioStreamPlayer { Bus = SfxBus, Stream = spinClip };
+        slotSpin = new AudioStreamPlayer { Bus = SfxBus, Stream = LoopCopy(SlotSpin) };
         AddChild(slotSpin);
         queenCharge = new AudioStreamPlayer { Bus = SfxBus, Stream = QueenCharge, ProcessMode = ProcessModeEnum.Pausable };
         AddChild(queenCharge);
-        var footsClip = (AudioStream)KingFoots?.Duplicate();
-        if (footsClip is AudioStreamMP3 footsMp3) footsMp3.Loop = true;
-        kingFoots = new AudioStreamPlayer { Bus = SfxBus, Stream = footsClip, ProcessMode = ProcessModeEnum.Pausable };
+        kingFoots = new AudioStreamPlayer { Bus = SfxBus, Stream = LoopCopy(KingFoots), ProcessMode = ProcessModeEnum.Pausable };
         AddChild(kingFoots);
         bossIntro = new AudioStreamPlayer { Bus = SfxBus, Stream = BossSpawn };
         AddChild(bossIntro);
@@ -321,6 +314,20 @@ public partial class AudioManager : Node
         if (music.GetPlaybackPosition() >= MainLoopEnd) music.Seek(MainLoopStart);
     }
 
+    /// <summary>Cópia em loop: o original segue tocando uma vez só (SlotSpin e RouletteSpin usam o mesmo arquivo).</summary>
+    public static AudioStream LoopCopy(AudioStream clip)
+    {
+        var copy = (AudioStream)clip?.Duplicate();
+        if (copy is AudioStreamMP3 mp3) mp3.Loop = true;
+        else if (copy is AudioStreamWav wav)
+        {
+            wav.LoopMode = AudioStreamWav.LoopModeEnum.Forward;
+            wav.LoopBegin = 0;
+            wav.LoopEnd = Mathf.RoundToInt(wav.GetLength() * wav.MixRate); // em amostras; 0 não repetiria nada
+        }
+        return copy;
+    }
+
     AudioStreamPlayer AddLoop(AudioStream clip)
     {
         var player = new AudioStreamPlayer { Bus = SfxBus, Stream = clip };
@@ -383,20 +390,20 @@ public partial class AudioManager : Node
     }
 
     public void PlayShoot() => Play(Shoot);
-    public void PlayEnemyHit() => PlaySfx(EnemyHit, pitchJitter: 0f);
-    public void PlayEnemyDeath() => PlaySfx(EnemyDeath, pitchJitter: 0f);
+    public void PlayEnemyHit() => PlaySfx(EnemyHit);
+    public void PlayEnemyDeath() => PlaySfx(EnemyDeath);
     public void PlayPlayerHurt() => Play(PlayerHurt);
     public void PlayPickup() => Play(Pickup);
     public void PlayHeal() => Play(Heal);
     public void StartSlotSpin() => slotSpin?.Play();
     public void StopSlotSpin() => slotSpin?.Stop();
-    public void PlaySlotWin() => Play(SlotWin, SlotWinVolumeDb);
+    public void PlaySlotWin() => Play(SlotWin);
     public void PlayDrink() => Play(Drink, DrinkVolumeDb);
     public void PlayJackpot() => Play(Jackpot);
     public void PlayBossSpawn() => Play(BossSpawn);
     public void PlayGameOver() { StopMusic(); Play(GameOver); }
     public void PlayVictory() { StopMusic(); Play(Victory); }
-    public void PlayExplosion() => PlaySfx(Explosion, pitchJitter: 0f);
+    public void PlayExplosion() => PlaySfx(Explosion);
     public void PlayWeaponReload() => Play(WeaponReload);
     public void PlayDodgeRoll() => Play(DodgeRoll);
     public void PlayRouletteSpin() => Play(RouletteSpin);

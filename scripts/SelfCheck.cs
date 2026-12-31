@@ -3008,6 +3008,25 @@ public static class SelfCheck
             Check(a.TryReserve(a.BombExplosion, 1000) && !a.TryReserve(a.BombExplosion, 1000) && a.TryReserve(a.MineBeep, 1000) &&
                   a.TryReserve(a.BombExplosion, 1050), "#122: o mesmo clipe não empilha no mesmo frame");
             Check(!Mine.AnyMagneticPulling, "#122: sem mina puxando, o ímã fica mudo");
+
+            // #181: SFX antigos, reformulados ou mantidos, todos atribuídos; só repetem clipe os que já dividiam o mesmo som.
+            var antigos = new List<Godot.AudioStream>
+            {
+                a.EnemyHit, a.EnemyDeath, a.EnemyCharge, a.PlayerHurt, a.DodgeRoll, a.Explosion, a.WeaponReload,
+                a.QueenCharge, a.QueenRelease, a.QueenSpiral, a.KingFoots, a.KingStop, a.SlotSpin, a.SlotWin, a.Jackpot,
+                a.Select, a.Pickup, a.Heal, a.Drink, a.EnterRoom, a.StageClear,
+            };
+            foreach (string arma in new[] { "M4Tatica", "EscopetaRoyalFlush" })
+                antigos.Add(Godot.GD.Load<WeaponData>($"res://resources/weapons/{arma}.tres").FireSound);
+            Check(!antigos.Contains(null) && new HashSet<Godot.AudioStream>(antigos).Count == 23, "#181: 23 SFX antigos atribuídos e distintos");
+            Check(antigos.TrueForAll(c => c.GetLength() is > 0.1 and < 3), "#181: SFX antigos com duração de efeito");
+            foreach (string arma in new[] { "AK47Cassino", "SMGViceCity" })
+                Check(Godot.GD.Load<WeaponData>($"res://resources/weapons/{arma}.tres").FireSound == antigos[21], $"#181: {arma} usa o disparo automático");
+            Check(a.RouletteSpin is Godot.AudioStreamWav { LoopMode: Godot.AudioStreamWav.LoopModeEnum.Disabled }, "#181: giro da Mesa de Roleta toca uma vez só");
+            foreach (var clip in new[] { a.SlotSpin, a.KingFoots })
+                Check(AudioManager.LoopCopy(clip) is Godot.AudioStreamWav { LoopMode: Godot.AudioStreamWav.LoopModeEnum.Forward, LoopBegin: 0 } loop &&
+                      Math.Abs(loop.LoopEnd - clip.GetLength() * loop.MixRate) < 1, "#181: giro e passos do Rei repetem o clipe inteiro");
+            Check(a.RouletteSpin is Godot.AudioStreamWav { LoopMode: Godot.AudioStreamWav.LoopModeEnum.Disabled }, "#181: a cópia em loop não altera o original");
         }
         finally
         {
