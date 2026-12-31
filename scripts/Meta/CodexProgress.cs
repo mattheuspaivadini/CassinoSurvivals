@@ -19,6 +19,10 @@ public static class CodexProgress
     public static event Action Changed;
     /// <summary>Disparado ao descobrir/desbloquear algo (título, desbloqueio completo, bônus $ pendente para resgate).</summary>
     public static event Action<string, bool, int> DiscoveryNotified;
+    /// <summary>Disparado ao desbloquear uma conquista nova (issue #130) para o toast visual e áudio dedicado.</summary>
+    public static event Action<AchievementDef> AchievementUnlocked;
+    /// <summary>Disparado ao concluir uma das 3 missões acumulativas de desbloqueio gratuito de personagem (#125/#130).</summary>
+    public static event Action<CharacterUnlockMissionDef> CharacterUnlockMissionCompleted;
 
     static readonly Dictionary<string, CodexUnlockState> states = new Dictionary<string, CodexUnlockState>(StringComparer.Ordinal);
     static readonly HashSet<string> unread = new HashSet<string>(StringComparer.Ordinal);
@@ -27,16 +31,26 @@ public static class CodexProgress
     static readonly HashSet<string> pendingComboRewards = new HashSet<string>(StringComparer.Ordinal);
     static bool loaded;
 
-    // ---------- Conquistas & Títulos de Perfil (issue #146, Checkpoint 9) ----------
+    // ---------- Conquistas, Progresso, Contadores (#130/#125) & Títulos de Perfil (#146) ----------
     static readonly HashSet<string> unlockedAchievements = new HashSet<string>(StringComparer.Ordinal);
+    static readonly HashSet<string> pendingAchievementRewards = new HashSet<string>(StringComparer.Ordinal);
+    static readonly Dictionary<string, int> achievementProgress = new Dictionary<string, int>(StringComparer.Ordinal);
+    static readonly HashSet<string> herdeiraItems = new HashSet<string>(StringComparer.Ordinal);
+    static readonly Dictionary<string, int> globalCounters = new Dictionary<string, int>(StringComparer.Ordinal);
+    static readonly HashSet<string> completedUnlockMissions = new HashSet<string>(StringComparer.Ordinal);
     /// <summary>Títulos de perfil já concedidos (idempotente: nunca duplica o mesmo título).</summary>
     static readonly HashSet<string> grantedTitles = new HashSet<string>(StringComparer.Ordinal);
 
-    /// <summary>Travas de gravação: Sandbox, Tutorial e GodMode nunca registram conquistas nem títulos.</summary>
+    /// <summary>Regra pura de isolamento para conquistas/contadores: Sandbox, Tutorial e GodMode nunca gravam.</summary>
+    public static bool CanRecordAchievementFor(bool enemySandboxActive, bool tutorialActive, bool debugGodMode) =>
+        !enemySandboxActive && !tutorialActive && !debugGodMode;
+
+    /// <summary>Travas de gravação: Sandbox, Tutorial e GodMode nunca registram conquistas, contadores nem títulos.</summary>
     public static bool CanRecordAchievement =>
-        !(GameManager.Instance?.EnemySandboxActive == true)
-        && !(GameManager.Instance?.TutorialActive == true)
-        && !(PlayerController.Instance?.DebugGodMode == true);
+        CanRecordAchievementFor(
+            GameManager.Instance?.EnemySandboxActive == true,
+            GameManager.Instance?.TutorialActive == true,
+            PlayerController.Instance?.DebugGodMode == true);
 
     public static readonly int[] UpgradeComboPercents = { 5, 10, 15, 20, 25, 30 };
     public const int TotalUpgradeCombos = 36;
@@ -338,7 +352,25 @@ public static class CodexProgress
         return true;
     }
 
-    // ---------- Conquistas ----------
+    // ---------- Conquistas, Progresso, Vouchers, Lore & Contadores (#130/#125/#146) ----------
+
+    public readonly struct AchievementClaimResult
+    {
+        public readonly bool Claimed;
+        public readonly int DollarsGranted;
+        public readonly VoucherKind VoucherGranted;
+        public readonly int ConvertedVoucherToDollars;
+        public readonly string LoreChapterId;
+
+        public AchievementClaimResult(bool claimed, int dollarsGranted, VoucherKind voucherGranted, int convertedVoucherToDollars, string loreChapterId)
+        {
+            Claimed = claimed;
+            DollarsGranted = dollarsGranted;
+            VoucherGranted = voucherGranted;
+            ConvertedVoucherToDollars = convertedVoucherToDollars;
+            LoreChapterId = loreChapterId;
+        }
+    }
 
     public static bool IsAchievementUnlocked(string id)
     {
@@ -347,28 +379,279 @@ public static class CodexProgress
         return unlockedAchievements.Contains(id);
     }
 
-    /// <summary>Registra o desbloqueio de uma conquista e concede seu título (se houver). Idempotente.</summary>
+    public static int AchievementUnlockedCount(string checkpoint = null)
+    {
+        EnsureLoaded();
+        int count = 0;
+        var list = AchievementCatalog.All;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var a = list[i];
+            if (checkpoint != null && a.Checkpoint != checkpoint) continue;
+            if (unlockedAchievements.Contains(a.Id)) count++;
+        }
+        return count;
+    }
+
+    public static bool HasPendingAchievementReward(string id)
+    {
+        if (IsSandboxUnlockedView || string.IsNullOrEmpty(id)) return false;
+        EnsureLoaded();
+        return pendingAchievementRewards.Contains(id);
+    }
+
+    public static int PendingAchievementRewardCount
+    {
+        get
+        {
+            if (IsSandboxUnlockedView) return 0;
+            EnsureLoaded();
+            return pendingAchievementRewards.Count;
+        }
+    }
+
+    public static int PendingAchievementRewardDollars
+    {
+        get
+        {
+            if (IsSandboxUnlockedView) return 0;
+            EnsureLoaded();
+            int total = 0;
+            foreach (string id in pendingAchievementRewards)
+                total += AchievementCatalog.Get(id)?.RewardDollars ?? 0;
+            return total;
+        }
+    }
+
+    public static int PendingAchievementRewardVouchers
+    {
+        get
+        {
+            if (IsSandboxUnlockedView) return 0;
+            EnsureLoaded();
+            int total = 0;
+            foreach (string id in pendingAchievementRewards)
+                if ((AchievementCatalog.Get(id)?.RewardVoucher ?? VoucherKind.None) != VoucherKind.None) total++;
+            return total;
+        }
+    }
+
+    /// <summary>Registra o desbloqueio de uma conquista, marca recompensa pendente (se houver) e concede título (se houver). Idempotente.</summary>
     public static bool RecordAchievement(string id, string path = null)
     {
         if (string.IsNullOrEmpty(id) || !CanRecordAchievement) return false;
+        var def = AchievementCatalog.Get(id);
+        if (def == null) return false;
         EnsureLoaded();
         if (!unlockedAchievements.Add(id)) return false; // já desbloqueado: não recompensa duas vezes
 
-        var def = AchievementCatalog.Get(id);
-        if (def != null && !string.IsNullOrEmpty(def.RewardTitle))
+        if (def.HasClaimableReward)
+            pendingAchievementRewards.Add(id);
+        if (def.ProgressTarget > 1 && id != "ach_herdeira")
+            achievementProgress[id] = def.ProgressTarget;
+        if (!string.IsNullOrEmpty(def.RewardTitle))
             grantedTitles.Add(def.RewardTitle); // Set: idempotente
-        // A recompensa em $ da conquista é resgatada pelo Almanaque (CodexUI), não auto-bancada aqui.
 
         Save(path);
         Changed?.Invoke();
-        string label = def?.Name ?? id;
-        DiscoveryNotified?.Invoke(label, true, def?.RewardDollars ?? 0);
+        AchievementUnlocked?.Invoke(def);
         return true;
     }
 
+    /// <summary>
+    /// Resgata manualmente a recompensa de uma conquista desbloqueada ($ e/ou Voucher, convertendo automaticamente
+    /// Voucher em $300 caso todos os upgrades elegíveis já estejam no máximo). Idempotente e bloqueado no Sandbox.
+    /// </summary>
+    public static AchievementClaimResult ClaimAchievementReward(string id, string codexPath = null, string metaPath = null)
+    {
+        if (IsSandboxUnlockedView || string.IsNullOrEmpty(id))
+            return default;
+        var def = AchievementCatalog.Get(id);
+        if (def == null) return default;
+        EnsureLoaded();
+        if (!pendingAchievementRewards.Remove(id))
+            return default;
+
+        int dollarsGranted = 0;
+        VoucherKind voucherGranted = VoucherKind.None;
+        int convertedVoucherDollars = 0;
+
+        bool canTouchMeta = metaPath != null || (codexPath == null && !SuppressDefaultDiskSave);
+        if (def.RewardDollars > 0)
+        {
+            dollarsGranted = def.RewardDollars;
+            if (canTouchMeta) MetaProgress.BankTo(dollarsGranted, metaPath);
+        }
+
+        if (def.RewardVoucher != VoucherKind.None)
+        {
+            if (canTouchMeta)
+            {
+                if (MetaProgress.GrantVoucherOrConvert(def.RewardVoucher, out int converted, metaPath))
+                    voucherGranted = def.RewardVoucher;
+                else
+                    convertedVoucherDollars = converted;
+            }
+            else
+            {
+                if (MetaProgress.HasEligibleUpgradeForVoucher(def.RewardVoucher))
+                    voucherGranted = def.RewardVoucher;
+                else
+                    convertedVoucherDollars = MetaProgress.VoucherConversionDollars;
+            }
+        }
+
+        Save(codexPath);
+        Changed?.Invoke();
+        return new AchievementClaimResult(true, dollarsGranted, voucherGranted, convertedVoucherDollars, def.UnlockLoreChapterId);
+    }
+
+    /// <summary>Progresso atual de uma conquista (ex.: X/22 em Herdeira, X/150 em Dose Letal, X/100 em Linha de Frente).</summary>
+    public static int GetAchievementProgress(string id)
+    {
+        var def = AchievementCatalog.Get(id);
+        if (def == null) return 0;
+        EnsureLoaded();
+        if (unlockedAchievements.Contains(id)) return def.ProgressTarget;
+        if (id == "ach_herdeira") return Math.Min(herdeiraItems.Count, def.ProgressTarget);
+        if (def.ProgressTarget <= 1) return 0;
+        return achievementProgress.TryGetValue(id, out int v) ? Math.Clamp(v, 0, def.ProgressTarget) : 0;
+    }
+
+    /// <summary>Incrementa progresso cumulativo de uma conquista (ex.: Dose Letal, Linha de Frente) e desbloqueia ao atingir a meta.</summary>
+    public static int AddAchievementProgress(string id, int delta, string path = null)
+    {
+        var def = AchievementCatalog.Get(id);
+        if (def == null || delta <= 0 || !CanRecordAchievement) return GetAchievementProgress(id);
+        EnsureLoaded();
+        if (unlockedAchievements.Contains(id)) return def.ProgressTarget;
+
+        int current = achievementProgress.TryGetValue(id, out int v) ? v : 0;
+        int next = Math.Min(def.ProgressTarget, current + delta);
+        if (next == current) return current;
+        achievementProgress[id] = next;
+
+        if (next >= def.ProgressTarget)
+        {
+            RecordAchievement(id, path);
+        }
+        else
+        {
+            Save(path);
+            Changed?.Invoke();
+        }
+        return next;
+    }
+
+    /// <summary>Registra um item único (arma ou passiva) comprado com a Patricinha para a conquista Herdeira (X/22).</summary>
+    public static int RecordHerdeiraItem(string itemId, string path = null)
+    {
+        if (string.IsNullOrEmpty(itemId) || !CanRecordAchievement) return GetAchievementProgress("ach_herdeira");
+        EnsureLoaded();
+        if (unlockedAchievements.Contains("ach_herdeira")) return AchievementCatalog.HerdeiraTarget;
+        if (!herdeiraItems.Add(itemId)) return Math.Min(herdeiraItems.Count, AchievementCatalog.HerdeiraTarget);
+
+        int count = Math.Min(herdeiraItems.Count, AchievementCatalog.HerdeiraTarget);
+        if (count >= AchievementCatalog.HerdeiraTarget)
+        {
+            RecordAchievement("ach_herdeira", path);
+        }
+        else
+        {
+            Save(path);
+            Changed?.Invoke();
+        }
+        return count;
+    }
+
+    public static IReadOnlyCollection<string> HerdeiraItems
+    {
+        get
+        {
+            EnsureLoaded();
+            return herdeiraItems;
+        }
+    }
+
+    // ---------- Contadores globais e 3 missões de desbloqueio gratuito (#125/#130) ----------
+
+    public static int GetGlobalCounter(string metricKey)
+    {
+        if (string.IsNullOrEmpty(metricKey)) return 0;
+        EnsureLoaded();
+        return globalCounters.TryGetValue(metricKey, out int v) ? Math.Max(0, v) : 0;
+    }
+
+    public static int AddGlobalCounter(string metricKey, int delta, string path = null)
+    {
+        if (string.IsNullOrEmpty(metricKey) || delta <= 0 || !CanRecordAchievement)
+            return GetGlobalCounter(metricKey);
+        EnsureLoaded();
+        int next = GetGlobalCounter(metricKey) + delta;
+        globalCounters[metricKey] = next;
+
+        CharacterUnlockMissionDef newlyCompleted = null;
+        var missions = AchievementCatalog.UnlockMissions;
+        for (int i = 0; i < missions.Count; i++)
+        {
+            var m = missions[i];
+            if (m.MetricKey == metricKey && next >= m.Target && completedUnlockMissions.Add(m.Id))
+            {
+                newlyCompleted = m;
+                break;
+            }
+        }
+
+        Save(path);
+        Changed?.Invoke();
+        if (newlyCompleted != null) CharacterUnlockMissionCompleted?.Invoke(newlyCompleted);
+        return next;
+    }
+
+    /// <summary>True quando a missão gratuita de desbloqueio foi concluída (aceita missionId ou characterId).</summary>
+    public static bool IsCharacterUnlockMissionCompleted(string missionIdOrCharacterId)
+    {
+        if (string.IsNullOrEmpty(missionIdOrCharacterId)) return false;
+        EnsureLoaded();
+        if (completedUnlockMissions.Contains(missionIdOrCharacterId)) return true;
+        var byChar = AchievementCatalog.GetUnlockMissionForCharacter(missionIdOrCharacterId);
+        return byChar != null && completedUnlockMissions.Contains(byChar.Id);
+    }
+
+    public static (int Current, int Target, bool Completed) GetCharacterUnlockMissionProgress(string characterId)
+    {
+        var m = AchievementCatalog.GetUnlockMissionForCharacter(characterId);
+        if (m == null) return (0, 0, true);
+        EnsureLoaded();
+        bool done = completedUnlockMissions.Contains(m.Id);
+        int cur = done ? m.Target : Math.Min(GetGlobalCounter(m.MetricKey), m.Target);
+        return (cur, m.Target, done);
+    }
+
+    /// <summary>
+    /// Informa se um capítulo de Lore (dos 16 definidos em #125) está desbloqueado para leitura na aba Personagens &amp; Lore (#131).
+    /// No Sandbox retorna true apenas para consulta, sem gravar progresso.
+    /// </summary>
+    public static bool IsLoreChapterUnlocked(string loreChapterId, bool characterUnlocked = false)
+    {
+        if (string.IsNullOrEmpty(loreChapterId)) return false;
+        if (IsSandboxUnlockedView) return true;
+        if (loreChapterId == "lore_dicehead_1") return true;
+        if (loreChapterId == "lore_barman_1") return characterUnlocked || IsCharacterUnlockMissionCompleted("barman");
+        if (loreChapterId == "lore_patricinha_1") return characterUnlocked || IsCharacterUnlockMissionCompleted("patricinha");
+        if (loreChapterId == "lore_seguranca_1") return characterUnlocked || IsCharacterUnlockMissionCompleted("seguranca");
+
+        var ach = AchievementCatalog.GetByLoreChapter(loreChapterId);
+        return ach != null && IsAchievementUnlocked(ach.Id);
+    }
+
     /// <summary>Títulos de perfil já concedidos (para o jogador equipar no Perfil).</summary>
-    public static bool HasTitle(string title) =>
-        !string.IsNullOrEmpty(title) && grantedTitles.Contains(title);
+    public static bool HasTitle(string title)
+    {
+        if (string.IsNullOrEmpty(title)) return false;
+        EnsureLoaded();
+        return grantedTitles.Contains(title);
+    }
 
     public static IReadOnlyCollection<string> GrantedTitles
     {
@@ -430,6 +713,11 @@ public static class CodexProgress
         pendingEntryRewards.Clear();
         pendingComboRewards.Clear();
         unlockedAchievements.Clear();
+        pendingAchievementRewards.Clear();
+        achievementProgress.Clear();
+        herdeiraItems.Clear();
+        globalCounters.Clear();
+        completedUnlockMissions.Clear();
         grantedTitles.Clear();
         loaded = true;
     }
@@ -442,6 +730,11 @@ public static class CodexProgress
         pendingEntryRewards.Clear();
         pendingComboRewards.Clear();
         unlockedAchievements.Clear();
+        pendingAchievementRewards.Clear();
+        achievementProgress.Clear();
+        herdeiraItems.Clear();
+        globalCounters.Clear();
+        completedUnlockMissions.Clear();
         grantedTitles.Clear();
         loaded = true;
         LoadFrom(path ?? SavePath);
@@ -454,6 +747,7 @@ public static class CodexProgress
         if (loaded) return;
         loaded = true;
         LoadFrom(SavePath);
+        GrantTitlesForUnlocked();
     }
 
     static int ReadInt(ConfigFile cfg, string section, string key, int fallback = 0)
@@ -526,6 +820,53 @@ public static class CodexProgress
                     if (ReadBool(cfg, "achievements", id, false) && AchievementCatalog.Get(id) != null)
                         unlockedAchievements.Add(id);
             }
+            if (cfg.HasSection("pending_achievement_rewards"))
+            {
+                foreach (string id in cfg.GetSectionKeys("pending_achievement_rewards"))
+                {
+                    var def = AchievementCatalog.Get(id);
+                    if (def != null && def.HasClaimableReward && unlockedAchievements.Contains(id) &&
+                        ReadBool(cfg, "pending_achievement_rewards", id, false))
+                    {
+                        pendingAchievementRewards.Add(id);
+                    }
+                }
+            }
+            if (cfg.HasSection("achievement_progress"))
+            {
+                foreach (string id in cfg.GetSectionKeys("achievement_progress"))
+                {
+                    var def = AchievementCatalog.Get(id);
+                    if (def == null || def.ProgressTarget <= 1) continue;
+                    int val = Math.Clamp(ReadInt(cfg, "achievement_progress", id, 0), 0, def.ProgressTarget);
+                    if (val > 0) achievementProgress[id] = val;
+                }
+            }
+            if (cfg.HasSection("herdeira_items"))
+            {
+                foreach (string itemId in cfg.GetSectionKeys("herdeira_items"))
+                    if (ReadBool(cfg, "herdeira_items", itemId, false) && !string.IsNullOrEmpty(itemId))
+                        herdeiraItems.Add(itemId);
+            }
+            if (cfg.HasSection("counters"))
+            {
+                foreach (string key in cfg.GetSectionKeys("counters"))
+                {
+                    int val = Math.Max(0, ReadInt(cfg, "counters", key, 0));
+                    if (val > 0) globalCounters[key] = val;
+                }
+            }
+            if (cfg.HasSection("unlock_missions"))
+            {
+                foreach (string id in cfg.GetSectionKeys("unlock_missions"))
+                    if (ReadBool(cfg, "unlock_missions", id, false) && AchievementCatalog.GetUnlockMission(id) != null)
+                        completedUnlockMissions.Add(id);
+            }
+            // Sincroniza missões já atingidas caso um save traga contadores >= alvo sem a flag.
+            var missions = AchievementCatalog.UnlockMissions;
+            for (int i = 0; i < missions.Count; i++)
+                if (globalCounters.TryGetValue(missions[i].MetricKey, out int cv) && cv >= missions[i].Target)
+                    completedUnlockMissions.Add(missions[i].Id);
             if (cfg.HasSection("granted_titles"))
             {
                 foreach (string title in cfg.GetSectionKeys("granted_titles"))
@@ -541,6 +882,13 @@ public static class CodexProgress
             unlockedUpgradeCombos.Clear();
             pendingEntryRewards.Clear();
             pendingComboRewards.Clear();
+            unlockedAchievements.Clear();
+            pendingAchievementRewards.Clear();
+            achievementProgress.Clear();
+            herdeiraItems.Clear();
+            globalCounters.Clear();
+            completedUnlockMissions.Clear();
+            grantedTitles.Clear();
         }
     }
 
@@ -561,6 +909,16 @@ public static class CodexProgress
             cfg.SetValue("pending_combo_rewards", combo, true);
         foreach (var id in unlockedAchievements)
             cfg.SetValue("achievements", id, true);
+        foreach (var id in pendingAchievementRewards)
+            cfg.SetValue("pending_achievement_rewards", id, true);
+        foreach (var kv in achievementProgress)
+            cfg.SetValue("achievement_progress", kv.Key, kv.Value);
+        foreach (var itemId in herdeiraItems)
+            cfg.SetValue("herdeira_items", itemId, true);
+        foreach (var kv in globalCounters)
+            cfg.SetValue("counters", kv.Key, kv.Value);
+        foreach (var id in completedUnlockMissions)
+            cfg.SetValue("unlock_missions", id, true);
         foreach (var title in grantedTitles)
             cfg.SetValue("granted_titles", title, true);
         return cfg.Save(file) == Error.Ok;

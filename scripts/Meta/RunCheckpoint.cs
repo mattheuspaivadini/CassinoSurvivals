@@ -45,6 +45,9 @@ public sealed class RunCheckpointData
     public int CommonKills;
     public int GoldenKills;
     public int BossKills;
+    /// <summary>Contadores efêmeros da run para conquistas (#130: Clientes Satisfeitos e Reciclagem).</summary>
+    public int RunDrinksUsed;
+    public int RunRecycleCount;
 }
 
 /// <summary>
@@ -100,6 +103,8 @@ public static class RunCheckpoint
                 CommonKills = Math.Max(0, (int)cfg.GetValue("checkpoint", "common_kills", 0)),
                 GoldenKills = Math.Max(0, (int)cfg.GetValue("checkpoint", "golden_kills", 0)),
                 BossKills = Math.Max(0, (int)cfg.GetValue("checkpoint", "boss_kills", 0)),
+                RunDrinksUsed = Math.Max(0, (int)cfg.GetValue("checkpoint", "run_drinks_used", 0)),
+                RunRecycleCount = Math.Max(0, (int)cfg.GetValue("checkpoint", "run_recycle_count", 0)),
                 CharacterId = (string)cfg.GetValue("checkpoint", "character_id", "dicehead"),
             };
 
@@ -176,6 +181,8 @@ public static class RunCheckpoint
             cfg.SetValue("checkpoint", "common_kills", Math.Max(0, data.CommonKills));
             cfg.SetValue("checkpoint", "golden_kills", Math.Max(0, data.GoldenKills));
             cfg.SetValue("checkpoint", "boss_kills", Math.Max(0, data.BossKills));
+            cfg.SetValue("checkpoint", "run_drinks_used", Math.Max(0, data.RunDrinksUsed));
+            cfg.SetValue("checkpoint", "run_recycle_count", Math.Max(0, data.RunRecycleCount));
             cfg.SetValue("checkpoint", "character_id", string.IsNullOrEmpty(data.CharacterId) ? "dicehead" : data.CharacterId);
 
             var paths = new List<string>(data.Weapons.Count);
