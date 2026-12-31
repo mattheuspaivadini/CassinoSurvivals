@@ -19,8 +19,8 @@ public partial class Mine : Node2D
     public bool IsExploded => exploded;
     public float PullRadiusUnits => isMagnetic ? WeaponEvolutionCatalog.MagneticMinePullRadiusUnits : 0f;
     public static int ActiveCount => ActiveMines.Count;
-    /// <summary>Alguma mina magnética puxando inimigos (loop do ímã).</summary>
-    public static bool AnyMagneticArmed => ActiveMines.Exists(m => m.isMagnetic && m.armed);
+    /// <summary>Alguma mina magnética puxando um inimigo agora (loop do ímã): armada sem alvo, fica muda.</summary>
+    public static bool AnyMagneticPulling => ActiveMines.Exists(m => m.pulledOffsets.Count > 0);
     /// <summary>O bip avisa quando o inimigo chega ao dobro do raio de gatilho (só som, sem efeito na detonação).</summary>
     const float BeepRadiusMultiplier = 2f;
 

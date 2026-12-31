@@ -83,7 +83,7 @@ public partial class AudioManager : Node
     [Export] public float MusicFade { get; set; } = 0.8f;
 
     AudioStreamPlayer source, music, slotSpin, queenCharge, kingFoots, bossIntro;
-    AudioStreamPlayer puddleLoop, houseDrinkLoop, magneticMineLoop;
+    AudioStreamPlayer puddleLoop, houseDrinkLoop, magneticMineLoop, rouletteWarn;
     readonly System.Collections.Generic.Dictionary<AudioStream, ulong> lastPlayedMsec = new();
 
     public const string MusicBus = "Music";
@@ -100,7 +100,8 @@ public partial class AudioManager : Node
         source = GetNode<AudioStreamPlayer>("Source");
         source.Bus = SfxBus;
         // Polifônico: trocar o Stream de um player comum cortaria o efeito anterior.
-        source.Stream = new AudioStreamPolyphonic { Polyphony = 16 };
+        // 32 vozes: sem voz livre a Godot recusa o som em silêncio, e a explosão é pedida depois dos acertos.
+        source.Stream = new AudioStreamPolyphonic { Polyphony = 32 };
         // Cópia do clipe: o loop não pode vazar para o RouletteSpin, que usa o mesmo arquivo.
         var spinClip = (AudioStream)SlotSpin?.Duplicate();
         if (spinClip is AudioStreamMP3 spinMp3) spinMp3.Loop = true;
@@ -117,6 +118,9 @@ public partial class AudioManager : Node
         puddleLoop = AddLoop(MolotovPuddleLoop);
         houseDrinkLoop = AddLoop(EvolutionClip(WeaponEvolutionId.DrinkDaCasa));
         magneticMineLoop = AddLoop(EvolutionClip(WeaponEvolutionId.MinaMagnetica));
+        // Player próprio: o aviso pausa junto com o ciclo da zona (UpdateWeaponLoops), senão terminaria antes da troca.
+        rouletteWarn = new AudioStreamPlayer { Bus = SfxBus, Stream = RouletteZoneWarn };
+        AddChild(rouletteWarn);
         StartMusic();
     }
 
@@ -334,8 +338,13 @@ public partial class AudioManager : Node
         bool running = gm != null && gm.State == GameState.Playing && !gm.IsSandboxEnemiesPaused && !GetTree().Paused;
         SetLoop(puddleLoop, running && AllyPuddle.AnyActive(houseDrink: false));
         SetLoop(houseDrinkLoop, running && AllyPuddle.AnyActive(houseDrink: true));
-        SetLoop(magneticMineLoop, running && Mine.AnyMagneticArmed);
+        SetLoop(magneticMineLoop, running && Mine.AnyMagneticPulling);
+        rouletteWarn.StreamPaused = GetTree().Paused || (gm != null && gm.IsSandboxEnemiesPaused);
+        if (!RouletteZonesAudible) rouletteWarn.Stop();
     }
+
+    /// <summary>As zonas seguem alternando depois da fase concluída, mas em silêncio.</summary>
+    static bool RouletteZonesAudible => RouletteZone.ActiveZones.Count > 0 && HordeDirector.Instance?.IsCleared != true;
 
     static void SetLoop(AudioStreamPlayer player, bool on)
     {
@@ -374,8 +383,8 @@ public partial class AudioManager : Node
     }
 
     public void PlayShoot() => Play(Shoot);
-    public void PlayEnemyHit() => Play(EnemyHit);
-    public void PlayEnemyDeath() => Play(EnemyDeath);
+    public void PlayEnemyHit() => PlaySfx(EnemyHit, pitchJitter: 0f);
+    public void PlayEnemyDeath() => PlaySfx(EnemyDeath, pitchJitter: 0f);
     public void PlayPlayerHurt() => Play(PlayerHurt);
     public void PlayPickup() => Play(Pickup);
     public void PlayHeal() => Play(Heal);
@@ -387,7 +396,7 @@ public partial class AudioManager : Node
     public void PlayBossSpawn() => Play(BossSpawn);
     public void PlayGameOver() { StopMusic(); Play(GameOver); }
     public void PlayVictory() { StopMusic(); Play(Victory); }
-    public void PlayExplosion() => Play(Explosion);
+    public void PlayExplosion() => PlaySfx(Explosion, pitchJitter: 0f);
     public void PlayWeaponReload() => Play(WeaponReload);
     public void PlayDodgeRoll() => Play(DodgeRoll);
     public void PlayRouletteSpin() => Play(RouletteSpin);
@@ -413,9 +422,15 @@ public partial class AudioManager : Node
     public void PlayRecycle() => PlaySfx(Recycle, pitchJitter: 0f);
     public void PlayUnstableSlotAlert() => PlaySfx(UnstableSlotAlert);
     public void PlayUnstableSlotExplosion() => PlaySfx(UnstableSlotExplosion);
-    public void PlayRouletteZoneWarn() => PlaySfx(RouletteZoneWarn, pitchJitter: 0f);
-    public void PlayRouletteZonePhase(bool golden) => PlaySfx(golden ? RouletteZoneGolden : RouletteZoneInactive, pitchJitter: 0f);
-    public void PlaySpotlightEnter() => PlaySfx(SpotlightEnter, minMsec: 250);
+    public void PlayRouletteZoneWarn()
+    {
+        if (RouletteZonesAudible && !rouletteWarn.Playing) rouletteWarn.Play(); // as zonas do Ato 2 avisam juntas
+    }
+    public void PlayRouletteZonePhase(bool golden)
+    {
+        if (RouletteZonesAudible) PlaySfx(golden ? RouletteZoneGolden : RouletteZoneInactive, pitchJitter: 0f);
+    }
+    public void PlaySpotlightEnter() => PlaySfx(SpotlightEnter, minMsec: 1500);
 
     /// <summary>Para loops/cargas contínuas de combate (Rei, Rainha) sem afetar música ou UI.</summary>
     public void StopCombatLoops()

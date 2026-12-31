@@ -3007,6 +3007,7 @@ public static class SelfCheck
             Check(Math.Abs(a.RouletteZoneWarn.GetLength() - RouletteZone.WarnSeconds) < 0.05, "#122: aviso da Zona de Roleta dura a janela de aviso");
             Check(a.TryReserve(a.BombExplosion, 1000) && !a.TryReserve(a.BombExplosion, 1000) && a.TryReserve(a.MineBeep, 1000) &&
                   a.TryReserve(a.BombExplosion, 1050), "#122: o mesmo clipe não empilha no mesmo frame");
+            Check(!Mine.AnyMagneticPulling, "#122: sem mina puxando, o ímã fica mudo");
         }
         finally
         {

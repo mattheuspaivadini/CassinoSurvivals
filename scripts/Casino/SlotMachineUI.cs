@@ -455,7 +455,10 @@ public partial class SlotMachineUI : CanvasLayer
         return eligible;
     }
 
-    async void Spin()
+    /// <summary>Atraso do loop da roleta no Reroll: o loop é ~7 dB mais alto e encobriria o clique.</summary>
+    const float RerollSpinSoundDelay = 0.25f;
+
+    async void Spin(float spinSoundDelay = 0f)
     {
         phase = ModalPhase.Spinning;
         spinButton.Visible = false;
@@ -465,7 +468,7 @@ public partial class SlotMachineUI : CanvasLayer
         declineButton.Visible = true;
         SetButtons(false);
         resultText.Text = "Girando...";
-        AudioManager.Instance?.StartSlotSpin();
+        bool spinSoundStarted = false;
 
         var eligiblePool = BuildEligiblePool();
         var weights = BuildPoolWeights(eligiblePool);
@@ -475,6 +478,11 @@ public partial class SlotMachineUI : CanvasLayer
 
         for (float t = 0f; t < SpinDuration; t += SpinTick)
         {
+            if (!spinSoundStarted && t >= spinSoundDelay)
+            {
+                spinSoundStarted = true;
+                AudioManager.Instance?.StartSlotSpin();
+            }
             for (int i = 0; i < 3; i++) ShowReel(i, RandomWeapon(eligiblePool));
             var tree = GetTree();
             if (tree == null) return;
@@ -569,7 +577,7 @@ public partial class SlotMachineUI : CanvasLayer
         RefreshChipsInfo();
         AudioManager.Instance?.PlayReroll();
         Rerolled?.Invoke();
-        Spin();
+        Spin(RerollSpinSoundDelay);
     }
 
     void OnRecyclePressed()
@@ -613,7 +621,7 @@ public partial class SlotMachineUI : CanvasLayer
         SetButtons(false);
         WeaponSystem.AddOrUpgrade(target.Data, 1);
         GameManager.Instance?.SaveLoungeCheckpoint();
-        AudioManager.Instance?.PlayRecycle();
+        if (target.IsEvolved == wasEvolved) AudioManager.Instance?.PlayRecycle(); // ao evoluir, só o jingle toca
         Recycled?.Invoke(target);
         string golden = target.Level >= WeaponInstance.MaxLevel ? " (ARMA DOURADA!)" : "";
         string shownName = wasEvolved ? target.DisplayName : target.Data.WeaponName;
