@@ -9,7 +9,7 @@ public partial class Mine : Node2D
 
     float elapsed, armTime = 0.35f;
     float damage, blastRadius, triggerRadius, slowDuration, slowMultiplier = 0.75f;
-    bool isCritical, isMagnetic, armed, exploded;
+    bool isCritical, isMagnetic, armed, exploded, beeped;
     Vector2 throwOffset;
     const float ThrowVisualDuration = 0.14f;
     readonly List<Vector2> pulledOffsets = new List<Vector2>(8);
@@ -19,6 +19,10 @@ public partial class Mine : Node2D
     public bool IsExploded => exploded;
     public float PullRadiusUnits => isMagnetic ? WeaponEvolutionCatalog.MagneticMinePullRadiusUnits : 0f;
     public static int ActiveCount => ActiveMines.Count;
+    /// <summary>Alguma mina magnética puxando um inimigo agora (loop do ímã): armada sem alvo, fica muda.</summary>
+    public static bool AnyMagneticPulling => ActiveMines.Exists(m => m.pulledOffsets.Count > 0);
+    /// <summary>O bip avisa quando o inimigo chega ao dobro do raio de gatilho (só som, sem efeito na detonação).</summary>
+    const float BeepRadiusMultiplier = 2f;
 
     public void Setup(Vector2 pos, float dmg, float blastRadius, float triggerRadius, float slowDuration,
         bool isCrit = false, bool isMagnetic = false, Vector2? throwOrigin = null, float slowMultiplier = 0.75f)
@@ -72,14 +76,23 @@ public partial class Mine : Node2D
         if (spawner != null)
         {
             float trigPx = triggerRadius * Units.Px;
+            float beepPx = trigPx * BeepRadiusMultiplier;
+            bool enemyNear = false;
             foreach (var e in spawner.Active)
             {
                 if (e == null || !IsInstanceValid(e) || e.IsDead) continue;
-                if ((e.GlobalPosition - GlobalPosition).LengthSquared() <= trigPx * trigPx)
+                float enemyDistSq = (e.GlobalPosition - GlobalPosition).LengthSquared();
+                if (enemyDistSq <= trigPx * trigPx)
                 {
                     Detonate();
                     return;
                 }
+                if (enemyDistSq <= beepPx * beepPx) enemyNear = true;
+            }
+            if (enemyNear && !beeped)
+            {
+                beeped = true;
+                AudioManager.Instance?.PlayMineBeep();
             }
 
             // 10. Mina Magnética (#115): puxão contínuo em 3,0u para inimigos comuns com ShotClear livre
@@ -160,7 +173,7 @@ public partial class Mine : Node2D
             }
         }
 
-        AudioManager.Instance?.PlayExplosion();
+        AudioManager.Instance?.PlayMineExplosion();
         Color ringCol = isMagnetic ? new Color(1f, 0.78f, 0.24f) : new Color(1f, 0.50f, 0.14f);
         GameFeel.PulseRing(this, GlobalPosition, blastRadius * Units.Px, ringCol, 0.22f);
         GameFeel.WorldBurst(this, GlobalPosition, new Color(1f, 0.46f, 0.16f), 26, 320f);

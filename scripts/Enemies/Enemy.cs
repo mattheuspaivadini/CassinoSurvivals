@@ -557,7 +557,10 @@ public partial class Enemy : RigidBody2D
     public bool IsIlluminated => spotlightCount > 0;
 
     /// <summary>Holofote VIP (#117): entrou na luz — inimigos iluminados ficam +15% mais rápidos e valem +50% nos abates.</summary>
-    public void Illuminate() => spotlightCount++;
+    public void Illuminate()
+    {
+        if (spotlightCount++ == 0) AudioManager.Instance?.PlaySpotlightEnter();
+    }
 
     /// <summary>Holofote VIP (#117): saiu da luz (clampa em 0 para não desequilibrar contadores entre holofotes).</summary>
     public void Dim() => spotlightCount = Mathf.Max(0, spotlightCount - 1);
@@ -628,6 +631,7 @@ public partial class Enemy : RigidBody2D
         {
             GameFeel.PulseRing(this, GlobalPosition, VisualRadius * 1.25f, WeaponEvolutionCatalog.DiamondColor, 0.24f);
             GameFeel.WorldBurst(this, GlobalPosition, WeaponEvolutionCatalog.DiamondBright, 14, 180f);
+            AudioManager.Instance?.PlayEvolution(WeaponEvolutionId.Criometralhadora);
         }
         RedrawVisuals();
         return true;
@@ -637,6 +641,7 @@ public partial class Enemy : RigidBody2D
     public void ApplyHouseMark(float duration = WeaponEvolutionCatalog.VipRifleMarkDuration)
     {
         if (dead) return;
+        if (!IsHouseMarked) AudioManager.Instance?.PlayEvolution(WeaponEvolutionId.BalaMarcada); // renovar a marca não repete o som
         houseMarkTimer = Mathf.Max(houseMarkTimer, duration);
         RedrawVisuals();
     }
