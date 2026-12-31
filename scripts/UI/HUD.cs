@@ -122,20 +122,8 @@ public partial class HUD : CanvasLayer
         AddChild(dollarsText);
         gm.DollarsChanged += UpdateDollars;
         UpdateDollars(gm.RunDollars);
-        // Label de Streak ao lado da pontuação (só aparece quando ativo, não polui o layout).
-        float streakTopY = gm.IsHardcoreMode ? 36f : 16f;
-        streakText = new Label { Name = "Streak", MouseFilter = Control.MouseFilterEnum.Ignore };
-        streakText.AddThemeFontSizeOverride("font_size", 17);
-        streakText.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
-        streakText.AddThemeColorOverride("font_color", new Color(1f, 0.9f, 0.35f));
-        streakText.AddThemeColorOverride("font_outline_color", Colors.Black);
-        streakText.AddThemeConstantOverride("outline_size", 4);
-        streakText.AnchorLeft = 1f; streakText.AnchorRight = 1f;
-        streakText.AnchorTop = 0f; streakText.AnchorBottom = 0f;
-        streakText.OffsetLeft = -660f; streakText.OffsetRight = -434f;
-        streakText.OffsetTop = streakTopY; streakText.OffsetBottom = streakTopY + 30f;
-        streakText.HorizontalAlignment = HorizontalAlignment.Right;
-        streakText.Visible = false;
+        // Label de Streak dentro da pílula do topo direito (posicionado em StyleTopHudBar, sem invadir timerText).
+        streakText = new Label { Name = "Streak", MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
         AddChild(streakText);
         PlayerController.Instance.HpChanged += UpdateHp;
         if (Horde != null)
@@ -216,6 +204,20 @@ public partial class HUD : CanvasLayer
         scoreText.OffsetLeft = -420f;
         PositionTopRightLabel(chipsText, topY + 32f, 22, new Color(1f, 0.88f, 0.28f));
         PositionTopRightLabel(dollarsText, topY + 64f, 22, new Color(0.50f, 1f, 0.58f));
+        if (streakText != null)
+        {
+            // Fica dentro da pílula direita, alinhado à esquerda na linha de "$", com 263px livres e zero colisão com timerText.
+            streakText.AnchorLeft = 1f; streakText.AnchorRight = 1f;
+            streakText.AnchorTop = 0f; streakText.AnchorBottom = 0f;
+            streakText.OffsetLeft = -418f; streakText.OffsetRight = -155f;
+            streakText.OffsetTop = topY + 66f; streakText.OffsetBottom = topY + 96f;
+            streakText.HorizontalAlignment = HorizontalAlignment.Left;
+            streakText.VerticalAlignment = VerticalAlignment.Center;
+            streakText.AddThemeFontSizeOverride("font_size", 15);
+            streakText.AddThemeFontOverride("font", CasinoUiTheme.HeavyFont);
+            streakText.AddThemeColorOverride("font_color", new Color(1f, 0.92f, 0.45f));
+            ApplyHudOutline(streakText, 4);
+        }
         ApplyHudOutline(hpText, 4);
     }
 
@@ -1221,11 +1223,19 @@ public partial class HUD : CanvasLayer
     void UpdateDollars(int dollars) => dollarsText.Text = $"$ {dollars}";
     void UpdateStreak(int streak)
     {
+        if (streakText == null || !IsInstanceValid(streakText)) return;
         streakText.Visible = streak > 0;
         if (streak > 0)
+        {
             streakText.Text = streak >= 50
-                ? $"STREAK {streak} · JACKPOT ×2,00"
-                : $"STREAK {streak} ×{GameManager.GetStreakMultiplier(streak):0.00}";
+                ? $"STREAK {streak} · JACKPOT ×2"
+                : $"STREAK {streak} · ×{GameManager.GetStreakMultiplier(streak):0.00}";
+            streakText.AddThemeColorOverride("font_color",
+                streak >= 50 ? new Color(1f, 0.88f, 0.22f)
+                : streak >= 30 ? new Color(1f, 0.62f, 0.22f)
+                : streak >= 15 ? CasinoUiTheme.Cyan
+                : new Color(1f, 0.92f, 0.45f));
+        }
     }
 
     void ShowClearedBanner() => ShowBanner("FASE LIMPA! A SAÍDA ABRIU", new Color(1f, 0.85f, 0.15f));

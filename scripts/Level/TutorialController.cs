@@ -145,7 +145,7 @@ public partial class TutorialController : Node
         "Mova-se e observe a Colisão Única [WASD]",
         "Faça 1 Dash para esquivar [Espaço]",
         "Derrote a Fichona e o Troco",
-        "Domine o Streak (Mão Quente): abates seguidos sem dano direto à vida dão bônus de pontos",
+        "Domine o Streak (Mão Quente): 2 abates seguidos",
         "Recarregue sua arma manualmente [R]",
         "Alterne a Mira Automática / Manual [T]",
         "Derrote o Elite Dourado e pegue as Fichas",
@@ -580,7 +580,8 @@ public partial class TutorialController : Node
         else if (Step == TutorialStep.Streak)
         {
             streakKills = 0;
-            HUD.Instance?.ShowBanner("STREAK EM JOGO!\nABATE OS INIMIGOS SEGUIDOS SEM LEVAR DANO DIRETO À VIDA", CasinoUiTheme.Cyan, 3.0f);
+            gm?.ResetStreak();
+            HUD.Instance?.ShowBanner("STREAK EM JOGO!\nABATA OS INIMIGOS SEGUIDOS SEM LEVAR DANO DIRETO À VIDA", CasinoUiTheme.Cyan, 3.0f);
         }
         else if (Step == TutorialStep.ToggleAim)
             initialAutoAim = AimSettings.Auto;
@@ -763,10 +764,11 @@ public partial class TutorialController : Node
         var spawner = EnemySpawner.Instance;
         if (spawner == null || FichaType == null) return;
         Vector2 pPos = player != null && IsInstanceValid(player) ? player.GlobalPosition : Vector2.Zero;
+        float hpMul = ComputeTrainingHpMultiplier(FichaType, CurrentPlayerWeapons(), targetSecondsToKill: 1.4f, minMultiplier: 1.0f, maxMultiplier: 4.0f);
         for (int i = 0; i < RequiredStreakKills; i++)
         {
             Vector2 spawnPos = PickSafeTrainingSpawn(new Vector2(-140f + 140f * i, -140f), pPos);
-            spawner.Spawn(CreateTrainingEnemy(FichaType), spawnPos, hpMultiplier: 1.0f, isExtra: false, damageMultiplier: 0.50f);
+            spawner.Spawn(CreateTrainingEnemy(FichaType), spawnPos, hpMultiplier: hpMul, isExtra: false, damageMultiplier: 0.50f);
             GameFeel.PulseRing(spawner, spawnPos, 64f, CasinoUiTheme.Cyan, 0.28f);
         }
     }
