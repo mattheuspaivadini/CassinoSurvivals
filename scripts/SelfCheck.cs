@@ -53,6 +53,7 @@ public static class SelfCheck
         EvolucoesNovasArmas115();
         AlmanaqueEvolucoesTutorial116();
         PosMergeCorrecoesCp7();
+        ConquistasVouchers130();
     }
     /// <summary>
     /// Hazards interativos dos 3 Atos (#117): constantes exatas da spec, ciclo da Zona de Roleta,
@@ -4164,7 +4165,8 @@ public static class SelfCheck
                 "146: streak 30–49 = 1,50×");
             Check(Near(GameManager.GetStreakMultiplier(50), 2f) && Near(GameManager.GetStreakMultiplier(100), 2f),
                 "146: streak 50+ = 2,00× JACKPOT");
-            Check(AchievementCatalog.TotalCount == 17, "146: catálogo com 17 conquistas (11 CP8 + 6 CP9)");
+            Check(AchievementCatalog.Checkpoint8Count == 21 && AchievementCatalog.Checkpoint9Count == 6 && AchievementCatalog.TotalCount == 27,
+                "146/#130: catálogo com 27 conquistas (21 CP8 + 6 CP9)");
 
             // --- Integridade das 11 entradas CP8 no catálogo (sem textos errados, segredos, $ e [Hardcore ★]) ---
             Check(AchievementCatalog.Get("ach_sem_rede_seguranca")?.RewardTitle == "[Hardcore ★]",
@@ -4578,6 +4580,497 @@ public static class SelfCheck
             CodexProgress.ResetMemoryForTest();
             RunState.Reset();
             CasinoUiTheme.ClearTextureCache();
+        }
+    }
+
+    /// <summary>
+    /// Validação completa da Issue #130 (Fase 1): 21 Conquistas do Checkpoint 8 (+ 6 CP9 preservadas),
+    /// resgate manual idempotente, Vouchers da Loja com conversão automática em $300, 3 contadores #125,
+    /// isolamento estrito Sandbox/Tutorial/GodMode, RunCheckpoint e retrocompatibilidade com saves da Trilha 2.
+    /// </summary>
+    static void ConquistasVouchers130()
+    {
+        const string codexPath = "user://codex_130_selfcheck.cfg";
+        const string metaPath = "user://meta_130_selfcheck.cfg";
+        const string ckptPath = "user://run_save_130_selfcheck.cfg";
+
+        var gm = GameManager.Instance;
+        bool prevSandbox = gm.EnemySandboxActive;
+        bool prevTutorial = gm.TutorialActive;
+        string prevCharId = gm.SelectedCharacterId;
+        bool prevHardcore = MetaProgress.HardcoreRun;
+
+        try
+        {
+            RemoveUserFile(codexPath);
+            RemoveUserFile(metaPath);
+            RemoveUserFile(ckptPath);
+            gm.SetTestIsolationFlags(sandbox: false, tutorial: false);
+            gm.SelectedCharacterId = "dicehead";
+            MetaProgress.HardcoreRun = false;
+            CodexProgress.ResetMemoryForTest();
+            MetaProgress.ResetMemoryForTest();
+            RunState.Reset();
+            AchievementEngine.ResetRunState();
+
+            // 1. Integridade do catálogo: 21 CP8 (6 + 8 + 7) + 6 CP9 = 27 total, 15 RewardTitle, 12 Lore IDs e 3 missões #125.
+            Check(AchievementCatalog.Checkpoint8Count == 21 && AchievementCatalog.Checkpoint9Count == 6 && AchievementCatalog.TotalCount == 27,
+                "#130: catálogo possui 21 conquistas CP8 + 6 CP9 = 27 total");
+            Check(AchievementCatalog.ByCategory(AchievementCategory.CombatAndMastery, "8").Count == 6,
+                "#130: 6 conquistas CP8 em Combate & Maestria");
+            Check(AchievementCatalog.ByCategory(AchievementCategory.CharacterAndLore, "8").Count == 8,
+                "#130: 8 conquistas CP8 em Personagem & Lore");
+            var cp8Secrets = AchievementCatalog.ByCategory(AchievementCategory.Secret, "8");
+            Check(cp8Secrets.Count == 7 && cp8Secrets.TrueForAll(a => a.IsSecret),
+                "#130: 7 conquistas Secretas CP8 marcadas com IsSecret");
+            int titleCount = 0;
+            foreach (var def in AchievementCatalog.All)
+            {
+                if (!string.IsNullOrEmpty(def.RewardTitle)) titleCount++;
+                Check(!def.Name.Contains("OURO", StringComparison.OrdinalIgnoreCase) &&
+                      !def.Name.Contains("DIAMANTE", StringComparison.OrdinalIgnoreCase) &&
+                      !def.Description.Contains("OURO", StringComparison.OrdinalIgnoreCase) &&
+                      !def.Description.Contains("DIAMANTE", StringComparison.OrdinalIgnoreCase),
+                    $"#130: {def.Id} sem texto literal OURO/DIAMANTE");
+            }
+            Check(titleCount == 15, $"#130: preserva exatamente os 15 RewardTitle do #146 (atual={titleCount})");
+            Check(AchievementCatalog.Get("ach_sobrevivente_after_hours")?.RewardVoucher == VoucherKind.General,
+                "#130: Sobrevivente do After-Hours (CP9) possui VoucherKind.General");
+
+            // Conferência cruzada dos 12 IDs de Lore vinculados ao CP8 com data/lore_and_shop_economy.json (#125).
+            string loreJson = Godot.FileAccess.FileExists("res://data/lore_and_shop_economy.json")
+                ? Godot.FileAccess.GetFileAsString("res://data/lore_and_shop_economy.json")
+                : string.Empty;
+            Check(!string.IsNullOrEmpty(loreJson), "#130: data/lore_and_shop_economy.json carregado");
+            string[] expectedLoreIds =
+            {
+                "lore_dicehead_2", "lore_dicehead_3", "lore_dicehead_4",
+                "lore_barman_2", "lore_barman_3", "lore_barman_4",
+                "lore_patricinha_2", "lore_patricinha_3", "lore_patricinha_4",
+                "lore_seguranca_2", "lore_seguranca_3", "lore_seguranca_4",
+            };
+            foreach (string loreId in expectedLoreIds)
+            {
+                var linked = AchievementCatalog.GetByLoreChapter(loreId);
+                Check(linked != null && linked.Checkpoint == "8" && loreJson.Contains($"\"{loreId}\""),
+                    $"#130: Lore {loreId} vinculada à conquista CP8 e presente no JSON da #125");
+            }
+            Check(AchievementCatalog.UnlockMissions.Count == 3, "#130: 3 missões de desbloqueio gratuito da #125");
+            Check(CodexCatalog.TotalCount == 61 && CodexProgress.TotalAllItems == 97,
+                "#130: contadores do Almanaque preservados sem regressão (61/97)");
+
+            // 2. Gatilhos das 21 Conquistas do CP8 (casos positivos e negativos).
+            var rainha = EnemyCatalog.LoadBoss(BossKind.Rainha);
+            var rei = EnemyCatalog.LoadBoss(BossKind.Rei);
+            var maquina = EnemyCatalog.LoadBoss(BossKind.MaquinaCacaNiquel);
+            var ficha = EnemyCatalog.Load(EnemyKind.Ficha);
+            var pistol = Godot.GD.Load<WeaponData>("res://resources/weapons/PistolaNeon.tres");
+            var shotgun = Godot.GD.Load<WeaponData>("res://resources/weapons/EscopetaRoyalFlush.tres");
+            var nv2Weapons = new[] { new WeaponInstance(pistol, 2), new WeaponInstance(shotgun, 1) };
+            var nv3Weapons = new[] { new WeaponInstance(pistol, 3), new WeaponInstance(shotgun, 2) };
+            var goldenWeapons = new[] { new WeaponInstance(pistol, 10), new WeaponInstance(shotgun, 10) };
+
+            // 2.1 Alquimista do Cassino
+            AchievementEngine.OnWeaponEvolved(WeaponEvolutionId.None, codexPath);
+            Check(!CodexProgress.IsAchievementUnlocked("ach_alquimista_do_cassino"), "#130: None não desbloqueia Alquimista");
+            AchievementEngine.OnWeaponEvolved(WeaponEvolutionId.PistolasGemeas, codexPath);
+            Check(CodexProgress.IsAchievementUnlocked("ach_alquimista_do_cassino") &&
+                  CodexProgress.HasPendingAchievementReward("ach_alquimista_do_cassino"),
+                "#130: 1ª evolução desbloqueia Alquimista do Cassino com $150 pendente");
+
+            // 2.2 Cortem a Cabeça! + 2.5 Intocável (negativo com dano real -> positivo sem dano real)
+            AchievementEngine.OnBossSpawned(BossKind.Rainha, nv2Weapons);
+            AchievementEngine.OnPlayerTookRealDamage();
+            AchievementEngine.OnEnemyKilled(rainha, EnemyDamageSource.OtherWeapon, 80f, 100f, "dicehead", nv2Weapons, codexPath);
+            Check(CodexProgress.IsAchievementUnlocked("ach_cortem_a_cabeca") && CodexProgress.HasTitle("[Xeque-Mate]"),
+                "#130: abater A Rainha desbloqueia Cortem a Cabeça! + [Xeque-Mate]");
+            Check(!CodexProgress.IsAchievementUnlocked("ach_intocavel"),
+                "#130: sofrer dano real na luta contra boss impede Intocável");
+
+            AchievementEngine.OnBossSpawned(BossKind.Rainha, nv2Weapons);
+            AchievementEngine.OnEnemyKilled(rainha, EnemyDamageSource.OtherWeapon, 100f, 100f, "dicehead", nv2Weapons, codexPath);
+            Check(CodexProgress.IsAchievementUnlocked("ach_intocavel") && CodexProgress.HasTitle("[Intocável]"),
+                "#130: abater boss sem dano real desbloqueia Intocável + [Intocável]");
+
+            // 2.3 Plataforma Nova + 2.14 Quebrando a Banca + 2.19 Com a Cara e a Coragem
+            AchievementEngine.OnBossSpawned(BossKind.Rei, nv3Weapons);
+            AchievementEngine.OnEnemyKilled(rei, EnemyDamageSource.OtherWeapon, 10f, 100f, "dicehead", nv3Weapons, codexPath);
+            Check(CodexProgress.IsAchievementUnlocked("ach_plataforma_nova") &&
+                  !CodexProgress.IsAchievementUnlocked("ach_quebrando_a_banca") &&
+                  !CodexProgress.IsAchievementUnlocked("ach_cara_e_a_coragem"),
+                "#130: Rei Tigre com dicehead/Nv3 libera Plataforma Nova, mas bloqueia Quebrando a Banca e Cara e Coragem");
+
+            AchievementEngine.OnBossSpawned(BossKind.Rei, nv3Weapons);
+            AchievementEngine.OnEnemyKilled(rei, EnemyDamageSource.OtherWeapon, 20f, 100f, "seguranca", nv3Weapons, codexPath);
+            Check(!CodexProgress.IsAchievementUnlocked("ach_quebrando_a_banca"),
+                "#130: exatamente 20% de HP (não < 20%) não libera Quebrando a Banca");
+
+            AchievementEngine.OnBossSpawned(BossKind.Rei, nv2Weapons);
+            AchievementEngine.OnEnemyKilled(rei, EnemyDamageSource.OtherWeapon, 19.5f, 100f, "seguranca", nv2Weapons, codexPath);
+            Check(CodexProgress.IsAchievementUnlocked("ach_quebrando_a_banca") &&
+                  CodexProgress.IsLoreChapterUnlocked("lore_seguranca_3") &&
+                  CodexProgress.IsAchievementUnlocked("ach_cara_e_a_coragem") &&
+                  CodexProgress.HasTitle("[Gigante]"),
+                "#130: Rei Tigre com Segurança <20% HP e armas Nv <=2 libera Quebrando a Banca e Com a Cara e a Coragem");
+
+            // 2.4 Fora de Serviço + 2.15 A Casa Sempre Vence + 2.18 Manutenção Preventiva
+            AchievementEngine.OnBossSpawned(BossKind.MaquinaCacaNiquel, nv2Weapons);
+            AchievementEngine.OnBossDamaged(maquina, EnemyDamageSource.MeleeArc);
+            AchievementEngine.OnBossDamaged(maquina, EnemyDamageSource.OtherWeapon);
+            AchievementEngine.OnEnemyKilled(maquina, EnemyDamageSource.MeleeArc, 100f, 100f, "barman", nv2Weapons, codexPath);
+            Check(CodexProgress.IsAchievementUnlocked("ach_fora_de_servico") &&
+                  !CodexProgress.IsAchievementUnlocked("ach_casa_sempre_vence") &&
+                  !CodexProgress.IsAchievementUnlocked("ach_manutencao_preventiva"),
+                "#130: dano de outra arma invalida Manutenção Preventiva e Barman não libera A Casa Sempre Vence");
+
+            AchievementEngine.OnBossSpawned(BossKind.MaquinaCacaNiquel, nv2Weapons);
+            AchievementEngine.OnBossDamaged(maquina, EnemyDamageSource.MeleeArc);
+            AchievementEngine.OnBossDamaged(maquina, EnemyDamageSource.MolotovPuddle);
+            AchievementEngine.OnEnemyKilled(maquina, EnemyDamageSource.MeleeArc, 100f, 100f, "seguranca", nv2Weapons, codexPath);
+            Check(!CodexProgress.IsAchievementUnlocked("ach_manutencao_preventiva"),
+                "#130: dano de poça de Molotov também invalida Manutenção Preventiva");
+
+            AchievementEngine.OnBossSpawned(BossKind.MaquinaCacaNiquel, nv2Weapons);
+            AchievementEngine.OnBossDamaged(maquina, EnemyDamageSource.MeleeArc);
+            AchievementEngine.OnBossDamaged(maquina, EnemyDamageSource.PassiveOrHazard);
+            AchievementEngine.OnEnemyKilled(maquina, EnemyDamageSource.MeleeArc, 100f, 100f, "dicehead", nv2Weapons, codexPath);
+            Check(CodexProgress.IsAchievementUnlocked("ach_casa_sempre_vence") &&
+                  CodexProgress.HasTitle("[Carta na Manga]") &&
+                  CodexProgress.IsAchievementUnlocked("ach_manutencao_preventiva") &&
+                  CodexProgress.HasTitle("[Pau pra Toda Obra]"),
+                "#130: Máquina derrotada apenas com MeleeArc (e Dicehead) libera A Casa Sempre Vence e Manutenção Preventiva");
+
+            // 2.7 Primeira Aposta + 2.8 Rodada Dupla
+            AchievementEngine.OnStageCleared(5, "barman", codexPath);
+            Check(!CodexProgress.IsAchievementUnlocked("ach_primeira_aposta"), "#130: Barman no Ato 1 não libera Primeira Aposta");
+            AchievementEngine.OnStageCleared(5, "dicehead", codexPath);
+            AchievementEngine.OnStageCleared(10, "dicehead", codexPath);
+            Check(CodexProgress.IsAchievementUnlocked("ach_primeira_aposta") &&
+                  CodexProgress.IsLoreChapterUnlocked("lore_dicehead_2") &&
+                  CodexProgress.IsAchievementUnlocked("ach_rodada_dupla") &&
+                  CodexProgress.IsLoreChapterUnlocked("lore_dicehead_3"),
+                "#130: Ato 1 e Ato 2 com Dicehead liberam Primeira Aposta e Rodada Dupla + Lore");
+
+            // 2.9 Dose Letal (150 abates por poça com Barman)
+            AchievementEngine.OnEnemyKilled(ficha, EnemyDamageSource.MolotovPuddle, 100f, 100f, "dicehead", nv2Weapons, codexPath);
+            AchievementEngine.OnEnemyKilled(ficha, EnemyDamageSource.OtherWeapon, 100f, 100f, "barman", nv2Weapons, codexPath);
+            Check(CodexProgress.GetAchievementProgress("ach_dose_letal") == 0,
+                "#130: Dose Letal ignora outro personagem e dano fora da poça");
+            for (int i = 0; i < 149; i++)
+                AchievementEngine.OnEnemyKilled(ficha, EnemyDamageSource.MolotovPuddle, 100f, 100f, "barman", nv2Weapons, codexPath);
+            Check(CodexProgress.GetAchievementProgress("ach_dose_letal") == 149 && !CodexProgress.IsAchievementUnlocked("ach_dose_letal"),
+                "#130: Dose Letal em 149/150 ainda bloqueada");
+            AchievementEngine.OnEnemyKilled(ficha, EnemyDamageSource.MolotovPuddle, 100f, 100f, "barman", nv2Weapons, codexPath);
+            Check(CodexProgress.IsAchievementUnlocked("ach_dose_letal") && CodexProgress.IsLoreChapterUnlocked("lore_barman_2"),
+                "#130: Dose Letal desbloqueia exatamente no 150º abate por poça");
+
+            // 2.16 Alcoolizado (Barman + Open Bar + Cura com Dano e Velocidade ativos) + contagem de bebidas para Clientes Satisfeitos
+            AchievementEngine.ResetRunState();
+            AchievementEngine.OnDrinkConsumed(DrinkType.Heal, damageActiveBefore: true, speedActiveBefore: false, "barman", hasOpenBar: true, codexPath);
+            AchievementEngine.OnDrinkConsumed(DrinkType.Heal, damageActiveBefore: true, speedActiveBefore: true, "barman", hasOpenBar: false, codexPath);
+            AchievementEngine.OnDrinkConsumed(DrinkType.Heal, damageActiveBefore: true, speedActiveBefore: true, "dicehead", hasOpenBar: true, codexPath);
+            AchievementEngine.OnDrinkConsumed(DrinkType.Damage, damageActiveBefore: true, speedActiveBefore: true, "barman", hasOpenBar: true, codexPath);
+            Check(!CodexProgress.IsAchievementUnlocked("ach_alcoolizado"), "#130: Alcoolizado exige Barman + Open Bar + Cura com Dano e Velocidade");
+            AchievementEngine.OnDrinkConsumed(DrinkType.Heal, damageActiveBefore: true, speedActiveBefore: true, "barman", hasOpenBar: true, codexPath);
+            Check(CodexProgress.IsAchievementUnlocked("ach_alcoolizado") &&
+                  CodexProgress.HasTitle("[Ressaca]") &&
+                  !CodexProgress.HasPendingAchievementReward("ach_alcoolizado") &&
+                  CodexProgress.IsLoreChapterUnlocked("lore_barman_4"),
+                "#130: Alcoolizado desbloqueia Lore e título sem gerar recompensa pendente fantasma");
+
+            // 2.6 Sem Rede de Segurança + 2.10 Clientes Satisfeitos + 2.21 Full Metal Jackpot
+            for (int d = AchievementEngine.RunDrinksUsed; d < 9; d++)
+                AchievementEngine.OnDrinkConsumed(DrinkType.Speed, false, false, "barman", hasOpenBar: false, codexPath);
+            Check(AchievementEngine.RunDrinksUsed == 9, "#130: RunDrinksUsed contabiliza 9 bebidas");
+            AchievementEngine.OnRunVictory(stage: 14, isHardcore: true, "barman", weapons: nv2Weapons, codexPath: codexPath);
+            AchievementEngine.OnRunVictory(stage: 15, isHardcore: false, "barman", weapons: new[] { new WeaponInstance(pistol, 10), new WeaponInstance(shotgun, 9) }, codexPath: codexPath);
+            Check(!CodexProgress.IsAchievementUnlocked("ach_sem_rede_seguranca") &&
+                  !CodexProgress.IsAchievementUnlocked("ach_clientes_satisfeitos") &&
+                  !CodexProgress.IsAchievementUnlocked("ach_full_metal_jackpot"),
+                "#130: valida negativas de Hardcore F15, 10 bebidas e 2 armas Douradas (Nv 10)");
+
+            AchievementEngine.OnDrinkConsumed(DrinkType.Speed, false, false, "barman", hasOpenBar: false, codexPath);
+            Check(AchievementEngine.RunDrinksUsed == 10, "#130: 10ª bebida registrada na run");
+            AchievementEngine.OnRunVictory(stage: 15, isHardcore: true, "barman", weapons: goldenWeapons, codexPath: codexPath);
+            Check(CodexProgress.IsAchievementUnlocked("ach_sem_rede_seguranca") &&
+                  CodexProgress.IsAchievementUnlocked("ach_clientes_satisfeitos") &&
+                  CodexProgress.IsAchievementUnlocked("ach_full_metal_jackpot"),
+                "#130: Vitória Hardcore F15 com Barman (10 bebidas) e 2 Armas Douradas libera as 3 conquistas");
+            Check(AchievementEngine.HasTwoGoldenWeapons(null, new[] { ("a", 10), ("b", 10) }) &&
+                  !AchievementEngine.HasTwoGoldenWeapons(null, new[] { ("a", 10), ("b", 9) }),
+                "#130: HasTwoGoldenWeapons suporta fallback de SavedWeapons");
+
+            // 2.11 Troco em Dobro (Patricinha 600 $ na run)
+            AchievementEngine.OnRunDollarsChanged(599, "patricinha", codexPath);
+            AchievementEngine.OnRunDollarsChanged(600, "dicehead", codexPath);
+            Check(!CodexProgress.IsAchievementUnlocked("ach_troco_em_dobro"), "#130: Troco em Dobro exige Patricinha e >= $600");
+            AchievementEngine.OnRunDollarsChanged(600, "patricinha", codexPath);
+            Check(CodexProgress.IsAchievementUnlocked("ach_troco_em_dobro") && CodexProgress.IsLoreChapterUnlocked("lore_patricinha_2"),
+                "#130: Troco em Dobro desbloqueia aos $600 com Patricinha");
+
+            // 2.12 Herdeira (22 itens distintos comprados com Patricinha, deduplicando repetições)
+            AchievementEngine.OnWeaponPurchased(pistol, "dicehead", codexPath);
+            Check(CodexProgress.GetAchievementProgress("ach_herdeira") == 0, "#130: Herdeira ignora compras de outros personagens");
+            AchievementEngine.OnWeaponPurchased(pistol, "patricinha", codexPath);
+            AchievementEngine.OnWeaponPurchased(pistol, "patricinha", codexPath);
+            Check(CodexProgress.GetAchievementProgress("ach_herdeira") == 1, "#130: Herdeira deduplica a mesma arma comprada 2x");
+            for (int p = 0; p < PassiveCatalog.Count; p++)
+                AchievementEngine.OnPassivePurchased((Passive)p, "patricinha", codexPath);
+            Check(CodexProgress.GetAchievementProgress("ach_herdeira") == 13 && !CodexProgress.IsAchievementUnlocked("ach_herdeira"),
+                "#130: 1 arma + 12 passivas = 13/22 em Herdeira");
+            int addedWeapons = 0;
+            foreach (string wp in WeaponSystem.OfficialWeaponPaths)
+            {
+                var wd = Godot.GD.Load<WeaponData>(wp);
+                if (wd == null || CodexCatalog.WeaponIdFor(wd) == CodexCatalog.WeaponIdFor(pistol)) continue;
+                AchievementEngine.OnWeaponPurchased(wd, "patricinha", codexPath);
+                addedWeapons++;
+                if (addedWeapons == 9) break;
+            }
+            Check(CodexProgress.GetAchievementProgress("ach_herdeira") == 22 &&
+                  CodexProgress.IsAchievementUnlocked("ach_herdeira") &&
+                  CodexProgress.IsLoreChapterUnlocked("lore_patricinha_3"),
+                "#130: Herdeira desbloqueia exatamente ao atingir 22 itens distintos comprados");
+
+            // 2.13 Linha de Frente (100 projéteis cortados com Segurança)
+            AchievementEngine.OnProjectilesCut(50, "dicehead", codexPath);
+            Check(CodexProgress.GetAchievementProgress("ach_linha_de_frente") == 0, "#130: Linha de Frente ignora outro personagem");
+            AchievementEngine.OnProjectilesCut(99, "seguranca", codexPath);
+            Check(CodexProgress.GetAchievementProgress("ach_linha_de_frente") == 99 && !CodexProgress.IsAchievementUnlocked("ach_linha_de_frente"),
+                "#130: Linha de Frente em 99/100 ainda bloqueada");
+            AchievementEngine.OnProjectilesCut(1, "seguranca", codexPath);
+            Check(CodexProgress.IsAchievementUnlocked("ach_linha_de_frente") && CodexProgress.IsLoreChapterUnlocked("lore_seguranca_2"),
+                "#130: Linha de Frente desbloqueia ao cortar o 100º projétil");
+
+            // 2.17 Cartão Black (contrato pronto para #128)
+            Check(!AchievementEngine.EvaluateShopMaxLevels(true, false, codexPath) &&
+                  !AchievementEngine.EvaluateShopMaxLevels(false, true, codexPath),
+                "#130: Cartão Black exige Camada 1 E Passiva Exclusiva no Nv 5");
+            Check(AchievementEngine.EvaluateShopMaxLevels(true, true, codexPath) &&
+                  CodexProgress.IsAchievementUnlocked("ach_cartao_black") &&
+                  CodexProgress.HasTitle("[Pay to Win]"),
+                "#130: Cartão Black desbloqueia quando ambas as camadas atingem Nv 5");
+
+            // 2.20 Reciclagem (3x na mesma run)
+            AchievementEngine.ResetRunState();
+            AchievementEngine.OnWeaponSlotRecycled(codexPath);
+            AchievementEngine.OnWeaponSlotRecycled(codexPath);
+            Check(AchievementEngine.RunRecycleCount == 2 && !CodexProgress.IsAchievementUnlocked("ach_reciclagem"),
+                "#130: Reciclagem não desbloqueia com 2 usos");
+            AchievementEngine.OnWeaponSlotRecycled(codexPath);
+            Check(CodexProgress.IsAchievementUnlocked("ach_reciclagem"), "#130: Reciclagem desbloqueia no 3º uso da run");
+
+            // Confirma 21/21 CP8 desbloqueadas e ZERO badge fantasma em CodexProgress.UnreadCount antes da #131!
+            Check(CodexProgress.AchievementUnlockedCount("8") == 21,
+                $"#130: todas as 21 conquistas CP8 desbloqueadas (atual={CodexProgress.AchievementUnlockedCount("8")})");
+            Check(CodexProgress.UnreadCount == 0,
+                $"#130: conquistas não geram badge fantasma em CodexProgress.UnreadCount antes da #131 (atual={CodexProgress.UnreadCount})");
+
+            // 3. Resgate manual idempotente, Vouchers da Loja e conversão automática em $300.
+            Check(!CodexProgress.HasPendingAchievementReward("ach_manutencao_preventiva"),
+                "#130: conquista só-Lore não gera pendência de resgate");
+            var claimCash = CodexProgress.ClaimAchievementReward("ach_alquimista_do_cassino", codexPath, metaPath);
+            Check(claimCash.Claimed && claimCash.DollarsGranted == 150 && MetaProgress.Dollars == 150 &&
+                  !CodexProgress.HasPendingAchievementReward("ach_alquimista_do_cassino"),
+                "#130: ClaimAchievementReward paga $150 no 1º resgate");
+            var claimCashAgain = CodexProgress.ClaimAchievementReward("ach_alquimista_do_cassino", codexPath, metaPath);
+            Check(!claimCashAgain.Claimed && MetaProgress.Dollars == 150,
+                "#130: resgate duplicado é idempotente e nunca paga 2x");
+
+            // Voucher Geral + compra gratuita via Voucher (sem gastar $ e sem contar em shop_dollars_spent_total)
+            int shopSpentBefore = CodexProgress.GetGlobalCounter("shop_dollars_spent_total");
+            var claimVoucher = CodexProgress.ClaimAchievementReward("ach_intocavel", codexPath, metaPath);
+            Check(claimVoucher.Claimed && claimVoucher.VoucherGranted == VoucherKind.General &&
+                  claimVoucher.ConvertedVoucherToDollars == 0 && MetaProgress.GeneralVouchers == 1,
+                "#130: Intocável resgata 1 Voucher Grátis na Loja");
+            Check(MetaProgress.TryBuyWithVoucher(MetaProgress.Upgrade.Vigor, metaPath) &&
+                  MetaProgress.Level(MetaProgress.Upgrade.Vigor) == 1 &&
+                  MetaProgress.GeneralVouchers == 0 &&
+                  MetaProgress.Dollars == 150 &&
+                  CodexProgress.GetGlobalCounter("shop_dollars_spent_total") == shopSpentBefore,
+                "#130: TryBuyWithVoucher sobe upgrade sem gastar $ nem incrementar shop_dollars_spent_total");
+
+            // Conversão automática em $300 quando todos os upgrades elegíveis estão no máximo (Camada 1 maxed + Resolver #128)
+            MetaProgress.BankTo(20000, metaPath);
+            int dollarsBeforeMax = MetaProgress.Dollars;
+            foreach (var u in new[] { MetaProgress.Upgrade.Vigor, MetaProgress.Upgrade.Arsenal, MetaProgress.Upgrade.Imortalidade, MetaProgress.Upgrade.Sorte })
+            {
+                while (MetaProgress.Level(u) < MetaProgress.MaxLevel)
+                {
+                    MetaProgress.GrantVoucherOrConvert(VoucherKind.General, out _, metaPath);
+                    MetaProgress.TryBuyWithVoucher(u, metaPath);
+                }
+            }
+            Check(!MetaProgress.HasEligibleUpgradeForVoucher(VoucherKind.General),
+                "#130: com os 4 globais no Nv 5, Voucher Geral não tem mais upgrade elegível");
+            var claimConverted = CodexProgress.ClaimAchievementReward("ach_clientes_satisfeitos", codexPath, metaPath);
+            Check(claimConverted.Claimed && claimConverted.VoucherGranted == VoucherKind.None &&
+                  claimConverted.ConvertedVoucherToDollars == MetaProgress.VoucherConversionDollars &&
+                  MetaProgress.Dollars == dollarsBeforeMax + MetaProgress.VoucherConversionDollars,
+                "#130: Voucher Geral converte automaticamente em +$300 quando upgrades globais estão no máximo");
+
+            // Gancho extensível VoucherEligibilityResolver (#128) + ConvertExcessVouchersIfMaxed
+            var claimPassiveVoucher = CodexProgress.ClaimAchievementReward("ach_casa_sempre_vence", codexPath, metaPath);
+            Check(claimPassiveVoucher.Claimed && claimPassiveVoucher.VoucherGranted == VoucherKind.CharacterPassive &&
+                  MetaProgress.CharacterPassiveVouchers == 1,
+                "#130: sem resolver da #128, Voucher de Passiva de Personagem é preservado no saldo");
+            int dollarsBeforeExcess = MetaProgress.Dollars;
+            MetaProgress.VoucherEligibilityResolver = _ => false;
+            int convertedExcess = MetaProgress.ConvertExcessVouchersIfMaxed(metaPath);
+            Check(convertedExcess == MetaProgress.VoucherConversionDollars &&
+                  MetaProgress.CharacterPassiveVouchers == 0 &&
+                  MetaProgress.Dollars == dollarsBeforeExcess + MetaProgress.VoucherConversionDollars,
+                "#130: ConvertExcessVouchersIfMaxed converte Voucher retido em +$300 quando resolver indica tudo maximizado");
+            var claimPassiveConverted = CodexProgress.ClaimAchievementReward("ach_cartao_black", codexPath, metaPath);
+            Check(claimPassiveConverted.Claimed && claimPassiveConverted.ConvertedVoucherToDollars == MetaProgress.VoucherConversionDollars,
+                "#130: ClaimAchievementReward respeita VoucherEligibilityResolver e converte em +$300");
+            MetaProgress.VoucherEligibilityResolver = null;
+
+            // CP9 também registra pendência real de resgate (#130 corrige pendência do #146)
+            Check(CodexProgress.RecordAchievement("ach_sobrevivente_after_hours", codexPath) &&
+                  CodexProgress.HasPendingAchievementReward("ach_sobrevivente_after_hours"),
+                "#130: conquista CP9 com Voucher gera pendência real de resgate");
+            var claimCp9 = CodexProgress.ClaimAchievementReward("ach_sobrevivente_after_hours", codexPath, metaPath);
+            Check(claimCp9.Claimed && claimCp9.ConvertedVoucherToDollars == MetaProgress.VoucherConversionDollars,
+                "#130: resgate de conquista CP9 credita Voucher ou converte em +$300");
+
+            // Persistência em disco de codex.cfg e meta.cfg
+            int savedDollars = MetaProgress.Dollars;
+            CodexProgress.ReloadFromDisk(codexPath);
+            MetaProgress.LoadForTest(metaPath);
+            Check(CodexProgress.AchievementUnlockedCount("8") == 21 &&
+                  CodexProgress.GetAchievementProgress("ach_herdeira") == 22 &&
+                  MetaProgress.Dollars == savedDollars,
+                "#130: reload do disco preserva conquistas, progresso e saldo/vouchers");
+
+            // 4. Contadores persistentes de desbloqueio gratuito da #125 + evento CharacterUnlockMissionCompleted.
+            int missionEvents = 0;
+            Action<CharacterUnlockMissionDef> onMission = _ => missionEvents++;
+            CodexProgress.CharacterUnlockMissionCompleted += onMission;
+            try
+            {
+                for (int i = 0; i < 49; i++) AchievementEngine.OnDrinkBought(codexPath);
+                Check(!CodexProgress.IsCharacterUnlockMissionCompleted("barman") && missionEvents == 0,
+                    "#130: 49 bebidas ainda não concluem Cliente Recorrente");
+                AchievementEngine.OnDrinkBought(codexPath);
+                AchievementEngine.OnDrinkBought(codexPath); // extra não dispara evento de novo
+                Check(CodexProgress.IsCharacterUnlockMissionCompleted("barman") &&
+                      CodexProgress.IsLoreChapterUnlocked("lore_barman_1") && missionEvents == 1,
+                    "#130: 50 bebidas concluem Cliente Recorrente (Barman) exatamente 1x e liberam lore_barman_1");
+
+                AchievementEngine.OnShopDollarsSpent(2999, codexPath);
+                Check(!CodexProgress.IsCharacterUnlockMissionCompleted("patricinha"),
+                    "#130: $2999 ainda não concluem Cartão Sem Limite");
+                AchievementEngine.OnShopDollarsSpent(1, codexPath);
+                Check(CodexProgress.IsCharacterUnlockMissionCompleted("patricinha") && missionEvents == 2,
+                    "#130: $3000 gastos concluem Cartão Sem Limite (Patricinha)");
+
+                int remainingKills = Math.Max(0, 3000 - CodexProgress.GetGlobalCounter("enemies_killed_total"));
+                if (remainingKills > 0) CodexProgress.AddGlobalCounter("enemies_killed_total", remainingKills, codexPath);
+                Check(CodexProgress.IsCharacterUnlockMissionCompleted("seguranca") && missionEvents == 3,
+                    "#130: 3000 abates concluem Hora Extra (Segurança)");
+            }
+            finally
+            {
+                CodexProgress.CharacterUnlockMissionCompleted -= onMission;
+            }
+
+            // 5. Isolamento estrito: Sandbox, Tutorial e GodMode NUNCA gravam conquistas, contadores ou Vouchers.
+            Check(CodexProgress.CanRecordAchievementFor(false, false, false) &&
+                  !CodexProgress.CanRecordAchievementFor(true, false, false) &&
+                  !CodexProgress.CanRecordAchievementFor(false, true, false) &&
+                  !CodexProgress.CanRecordAchievementFor(false, false, true),
+                "#130: CanRecordAchievementFor bloqueia Sandbox, Tutorial e GodMode");
+
+            CodexProgress.ResetMemoryForTest();
+            MetaProgress.ResetMemoryForTest();
+            AchievementEngine.ResetRunState();
+            foreach (var (sb, tut) in new[] { (true, false), (false, true) })
+            {
+                gm.SetTestIsolationFlags(sandbox: sb, tutorial: tut);
+                AchievementEngine.OnWeaponEvolved(WeaponEvolutionId.PistolasGemeas, codexPath);
+                AchievementEngine.OnEnemyKilled(rainha, EnemyDamageSource.MolotovPuddle, 5f, 100f, "barman", nv2Weapons, codexPath);
+                AchievementEngine.OnDrinkBought(codexPath);
+                AchievementEngine.OnShopDollarsSpent(5000, codexPath);
+                AchievementEngine.OnProjectilesCut(200, "seguranca", codexPath);
+                AchievementEngine.OnWeaponSlotRecycled(codexPath);
+                AchievementEngine.OnRunDollarsChanged(999, "patricinha", codexPath);
+                AchievementEngine.OnRunVictory(15, true, "barman", goldenWeapons, codexPath: codexPath);
+            }
+            gm.SetTestIsolationFlags(sandbox: false, tutorial: false);
+            Check(CodexProgress.AchievementUnlockedCount() == 0 &&
+                  CodexProgress.GetGlobalCounter("drinks_bought_total") == 0 &&
+                  CodexProgress.GetGlobalCounter("shop_dollars_spent_total") == 0 &&
+                  CodexProgress.GetGlobalCounter("enemies_killed_total") == 0 &&
+                  MetaProgress.TotalVouchers == 0,
+                "#130: Sandbox e Tutorial não gravam conquistas, contadores nem Vouchers");
+
+            // Preview visual do AchievementToastOverlay nunca altera save real e ClearPreviews limpa só previews.
+            var previewOverlay = new AchievementToastOverlay();
+            gm.AddChild(previewOverlay);
+            try
+            {
+                previewOverlay.ShowPreviewAchievement(AchievementCatalog.Get("ach_alquimista_do_cassino"));
+                previewOverlay.ShowPreviewVoucher(VoucherKind.General, convertedToDollars: true);
+                previewOverlay.ShowPreviewUnlockMission(AchievementCatalog.GetUnlockMission("unlock_barman_cliente_recorrente"));
+                previewOverlay.ShowClaimedVoucher(VoucherKind.General, convertedDollars: 0);
+                Check(previewOverlay.QueuedCount == 4 && CodexProgress.AchievementUnlockedCount() == 0 && MetaProgress.TotalVouchers == 0,
+                    "#130: AchievementToastOverlay enfileira previews sem gravar nada em disco ou memória de save");
+                previewOverlay.ClearPreviews();
+                Check(previewOverlay.QueuedCount == 1,
+                    "#130: ClearPreviews descarta apenas previews do Sandbox e preserva toasts reais na fila");
+            }
+            finally
+            {
+                if (Godot.GodotObject.IsInstanceValid(previewOverlay))
+                {
+                    previewOverlay.GetParent()?.RemoveChild(previewOverlay);
+                    previewOverlay.Free();
+                }
+            }
+
+            // 6. RunCheckpoint (RunDrinksUsed / RunRecycleCount) + migração limpa de saves legados da Trilha 2.
+            var ckptData = new RunCheckpointData { CurrentStage = 8, RunDrinksUsed = 7, RunRecycleCount = 2 };
+            Check(RunCheckpoint.Save(ckptData, ckptPath), "#130: RunCheckpoint grava RunDrinksUsed e RunRecycleCount");
+            var ckptLoaded = RunCheckpoint.Load(ckptPath);
+            Check(ckptLoaded != null && ckptLoaded.RunDrinksUsed == 7 && ckptLoaded.RunRecycleCount == 2,
+                "#130: RunCheckpoint restaura RunDrinksUsed e RunRecycleCount");
+            AchievementEngine.RestoreFromCheckpoint(ckptLoaded.RunDrinksUsed, ckptLoaded.RunRecycleCount);
+            Check(AchievementEngine.RunDrinksUsed == 7 && AchievementEngine.RunRecycleCount == 2,
+                "#130: AchievementEngine.RestoreFromCheckpoint restaura contadores da run");
+
+            // Save legado Trilha 2 sem seções novas de #130 (codex.cfg, meta.cfg e run_save.cfg).
+            var legacyMeta = new Godot.ConfigFile();
+            legacyMeta.SetValue("meta", "dollars", 420);
+            legacyMeta.SetValue("upgrades", "Vigor", 2);
+            legacyMeta.Save(metaPath);
+            MetaProgress.LoadForTest(metaPath);
+            Check(MetaProgress.Dollars == 420 && MetaProgress.Level(MetaProgress.Upgrade.Vigor) == 2 &&
+                  MetaProgress.GeneralVouchers == 0 && MetaProgress.CharacterPassiveVouchers == 0,
+                "#130: save legado Trilha 2 de meta.cfg carrega $ e upgrades preservados com Vouchers = 0");
+
+            var legacyCkpt = new Godot.ConfigFile();
+            legacyCkpt.SetValue("checkpoint", "version", RunCheckpointData.CurrentVersion);
+            legacyCkpt.SetValue("checkpoint", "stage", 4);
+            legacyCkpt.Save(ckptPath);
+            var legacyCkptLoaded = RunCheckpoint.Load(ckptPath);
+            Check(legacyCkptLoaded != null && legacyCkptLoaded.RunDrinksUsed == 0 && legacyCkptLoaded.RunRecycleCount == 0,
+                "#130: save legado Trilha 2 de run_save.cfg faz fallback seguro (0) para bebidas e reciclagens");
+        }
+        finally
+        {
+            MetaProgress.VoucherEligibilityResolver = null;
+            MetaProgress.HardcoreRun = prevHardcore;
+            gm.SetTestIsolationFlags(prevSandbox, prevTutorial);
+            gm.SelectedCharacterId = prevCharId;
+            RemoveUserFile(codexPath);
+            RemoveUserFile(metaPath);
+            RemoveUserFile(ckptPath);
+            CodexProgress.ResetMemoryForTest();
+            CodexProgress.ReloadFromDisk();
+            MetaProgress.ResetMemoryForTest();
+            RunState.Reset();
+            AchievementEngine.ResetRunState();
         }
     }
 
