@@ -142,7 +142,7 @@ public partial class LobProjectile : Node2D
             foreach (var v in victims)
             {
                 if (!IsInstanceValid(v) || v.IsDead) continue;
-                float applied = v.TakeDamage(damage, isCrit: isCritical);
+                float applied = v.TakeDamage(damage, isCrit: isCritical, source: EnemyDamageSource.OtherWeapon);
                 if (applied > 0f)
                 {
                     if (isCritical)
@@ -385,7 +385,7 @@ public partial class GranadaMiniBomb : Node2D
             foreach (var v in victims)
             {
                 if (!IsInstanceValid(v) || v.IsDead) continue;
-                float applied = v.TakeDamage(damage, isCrit: isCritical);
+                float applied = v.TakeDamage(damage, isCrit: isCritical, source: EnemyDamageSource.OtherWeapon);
                 if (applied > 0f)
                 {
                     if (isCritical)

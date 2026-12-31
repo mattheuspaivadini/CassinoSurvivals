@@ -137,6 +137,7 @@ public partial class GameManager : Node
             finally { EnemyCatalog.ClearCache(); }
             return;
         }
+        AddChild(new AchievementToastOverlay { Name = "AchievementToastOverlay" });
         if (HasEnemySandboxFlag(args) && !args.Contains("--nosandbox"))
             CallDeferred(nameof(StartEnemySandbox));
     }
@@ -205,6 +206,7 @@ public partial class GameManager : Node
     {
         if (amount <= 0 || State == GameState.GameOver || State == GameState.Victory) return;
         RunDollars += amount;
+        AchievementEngine.OnRunDollarsChanged(RunDollars);
         EmitSignal(SignalName.DollarsChanged, RunDollars);
     }
 
@@ -359,6 +361,9 @@ public partial class GameManager : Node
             HardcoreDollarBonus = IsHardcoreMode ? Mathf.RoundToInt(RunDollars * HardcoreDollarBonusFraction) : 0;
             RunDollars += HardcoreDollarBonus;
             MetaProgress.Bank(RunDollars);
+            AchievementEngine.OnRunDollarsChanged(RunDollars);
+            if (s == GameState.Victory)
+                AchievementEngine.OnRunVictory(CurrentStage, IsHardcoreMode);
         }
         EmitSignal(SignalName.StateChanged, (int)State);
         return true;
@@ -392,6 +397,8 @@ public partial class GameManager : Node
         LoungeStation.RouletteUsesInRun = 0;
         LoungeStation.RouletteUsesInCurrentLounge = 0;
         RunState.Reset();
+        AchievementEngine.ResetRunState();
+        AchievementToastOverlay.Instance?.ClearPreviews();
         // Issue #126: equipa a arma inicial do personagem selecionado antes de carregar a cena.
         var charData = GD.Load<CharacterData>($"res://resources/characters/{SelectedCharacterId}.tres");
         if (charData != null && !string.IsNullOrEmpty(charData.StarterWeaponPath))
@@ -428,6 +435,8 @@ public partial class GameManager : Node
         LoungeStation.RouletteUsesInRun = 0;
         LoungeStation.RouletteUsesInCurrentLounge = 0;
         RunState.Reset();
+        AchievementEngine.ResetRunState();
+        AchievementToastOverlay.Instance?.ClearPreviews();
         EmitSignal(SignalName.ScoreChanged, Score);
         EmitSignal(SignalName.ChipsChanged, Chips);
         EmitSignal(SignalName.DollarsChanged, RunDollars);
@@ -475,6 +484,7 @@ public partial class GameManager : Node
         LoungeStation.RouletteUsesInRun = 0;
         LoungeStation.RouletteUsesInCurrentLounge = 0;
         RunState.Reset();
+        AchievementEngine.ResetRunState();
         TransitionTo(CampaignRules.BossScenePath);
     }
 
@@ -520,6 +530,8 @@ public partial class GameManager : Node
         LoungeStation.RouletteUsesInRun = 0;
         LoungeStation.RouletteUsesInCurrentLounge = 0;
         RunState.Reset();
+        AchievementEngine.ResetRunState();
+        AchievementToastOverlay.Instance?.ClearPreviews();
         SelectedCharacterId = "dicehead";
         TransitionTo(MainMenuScenePath);
     }
@@ -613,6 +625,8 @@ public partial class GameManager : Node
             CommonKills = CommonKills,
             GoldenKills = GoldenKills,
             BossKills = BossKills,
+            RunDrinksUsed = AchievementEngine.RunDrinksUsed,
+            RunRecycleCount = AchievementEngine.RunRecycleCount,
         };
 
         foreach (UpgradeStat stat in Enum.GetValues(typeof(UpgradeStat)))
@@ -671,6 +685,7 @@ public partial class GameManager : Node
         LoungeStation.RouletteUsesInRun = data.RouletteUsesInRun;
         LoungeStation.RouletteUsesInCurrentLounge = InLounge ? data.RouletteUsesInRoom : 0;
         RunState.Restore(data);
+        AchievementEngine.RestoreFromCheckpoint(data.RunDrinksUsed, data.RunRecycleCount);
         SelectedCharacterId = data.CharacterId;
 
         EmitSignal(SignalName.ScoreChanged, Score);
@@ -783,6 +798,7 @@ public partial class GameManager : Node
             CommonKills = GoldenKills = BossKills = 0;
             Elapsed = 0f;
             RunState.Reset();
+            AchievementEngine.ResetRunState();
             CancelBossIntro();
             bossFanfarePlayed = false;
             AudioManager.Instance?.PlayMainMusic();

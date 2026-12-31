@@ -279,7 +279,7 @@ public partial class Projectile : Node2D
                 float burnBeforeHit = wasBurningBeforeHit ? enemy.BurnRemainingDamage : 0f;
                 Vector2 hitPos = enemy.GlobalPosition;
 
-                float applied = enemy.TakeDamage(damage, isCrit: isCritical);
+                float applied = enemy.TakeDamage(damage, isCrit: isCritical, source: EnemyDamageSource.OtherWeapon);
                 if (applied > 0f)
                 {
                     if (isCritical)
@@ -418,7 +418,7 @@ public partial class Projectile : Node2D
         {
             var v = victims[i];
             if (!IsInstanceValid(v) || v.IsDead) continue;
-            float applied = v.TakeDamage(tickDamage, isCrit: isCritical, forceFlash: true);
+            float applied = v.TakeDamage(tickDamage, isCrit: isCritical, forceFlash: true, source: EnemyDamageSource.OtherWeapon);
             if (applied <= 0f) continue;
 
             if (isCritical)
@@ -648,7 +648,7 @@ public partial class Projectile : Node2D
         {
             var v = victims[i];
             if (IsInstanceValid(v) && !v.IsDead)
-                v.TakeDamage(detonateDamage, isCrit: false, fromDot: false, forceFlash: true);
+                v.TakeDamage(detonateDamage, isCrit: false, fromDot: false, forceFlash: true, source: EnemyDamageSource.OtherWeapon);
         }
     }
 
