@@ -34,9 +34,9 @@ public static class CodexProgress
 
     /// <summary>Travas de gravação: Sandbox, Tutorial e GodMode nunca registram conquistas nem títulos.</summary>
     public static bool CanRecordAchievement =>
-        !GameManager.Instance?.EnemySandboxActive == true
-        && !GameManager.Instance?.TutorialActive == true
-        && PlayerController.Instance?.DebugGodMode != true;
+        !(GameManager.Instance?.EnemySandboxActive == true)
+        && !(GameManager.Instance?.TutorialActive == true)
+        && !(PlayerController.Instance?.DebugGodMode == true);
 
     public static readonly int[] UpgradeComboPercents = { 5, 10, 15, 20, 25, 30 };
     public const int TotalUpgradeCombos = 36;

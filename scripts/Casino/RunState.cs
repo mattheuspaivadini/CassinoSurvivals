@@ -83,6 +83,7 @@ public static class RunState
         passives.Clear();
         SavedWeapons.Clear();
         SavedWeaponEvolutions.Clear();
+        ShieldCharges = 0;
 
         if (data == null)
         {

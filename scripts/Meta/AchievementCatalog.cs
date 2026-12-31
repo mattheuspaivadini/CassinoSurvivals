@@ -43,42 +43,42 @@ public static class AchievementCatalog
     {
         var list = new List<AchievementDef>(17);
 
-        // ---------- Checkpoint 8 (títulos concedidos retroativamente a saves já concluídos) ----------
+        // ---------- Checkpoint 8 (11 conquistas com título retroativo — motor completo das 21 na issue #130) ----------
         list.Add(new AchievementDef
         {
             Id = "ach_cortem_a_cabeca",
             Name = "Cortem a Cabeça!",
-            Description = "Derrote o primeiro chefe da campanha sem levar dano direto à vida.",
+            Description = "Vença A Rainha.",
             Checkpoint = "8",
             RewardTitle = "[Xeque-Mate]",
-            RewardDollars = 0,
+            RewardDollars = 100,
             IsSecret = false,
         });
         list.Add(new AchievementDef
         {
             Id = "ach_plataforma_nova",
             Name = "Plataforma Nova",
-            Description = "Desbloqueie o Tigrinho como personagem jogável.",
+            Description = "Vença o Rei Tigre.",
             Checkpoint = "8",
             RewardTitle = "[Tigrinho Não Dá Prejuízo]",
-            RewardDollars = 0,
+            RewardDollars = 150,
             IsSecret = false,
         });
         list.Add(new AchievementDef
         {
             Id = "ach_fora_de_servico",
             Name = "Fora de Serviço",
-            Description = "Venda todas as armas de uma run sem reequipar nenhuma.",
+            Description = "Vença a Máquina Caça-Níquel.",
             Checkpoint = "8",
             RewardTitle = "[Sem Troco]",
-            RewardDollars = 0,
+            RewardDollars = 200,
             IsSecret = false,
         });
         list.Add(new AchievementDef
         {
             Id = "ach_intocavel",
             Name = "Intocável",
-            Description = "Complete uma fase sem sofrer dano direto à vida (escudo e blefre não contam).",
+            Description = "Derrote qualquer Chefe de Ato sem sofrer dano.",
             Checkpoint = "8",
             RewardTitle = "[Intocável]",
             RewardDollars = 0,
@@ -88,17 +88,17 @@ public static class AchievementCatalog
         {
             Id = "ach_sem_rede_seguranca",
             Name = "Sem Rede de Segurança",
-            Description = "Vença uma campanha no Modo Hardcore.",
+            Description = "Vença a Fase 15 no Modo Hardcore.",
             Checkpoint = "8",
-            RewardTitle = "[Hardcore ?]",
-            RewardDollars = 0,
+            RewardTitle = "[Hardcore ★]",
+            RewardDollars = 400,
             IsSecret = false,
         });
         list.Add(new AchievementDef
         {
             Id = "ach_clientes_satisfeitos",
             Name = "Clientes Satisfeitos",
-            Description = "Compre 50 bebidas no Balcão do Bar (acumulado entre runs).",
+            Description = "Complete a Fase 15 com o Barman tendo usado 10+ bebidas na run.",
             Checkpoint = "8",
             RewardTitle = "[Mestre do Bar]",
             RewardDollars = 0,
@@ -108,51 +108,51 @@ public static class AchievementCatalog
         {
             Id = "ach_casa_sempre_vence",
             Name = "A Casa Sempre Vence",
-            Description = "Gaste 3.000 $ na Loja de Personagens.",
+            Description = "Vença a Máquina Caça-Níquel usando o Dicehead.",
             Checkpoint = "8",
             RewardTitle = "[Carta na Manga]",
             RewardDollars = 0,
-            IsSecret = false,
+            IsSecret = true,
         });
         list.Add(new AchievementDef
         {
             Id = "ach_alcoolizado",
             Name = "Alcoolizado",
-            Description = "Ative simultaneamente as três bebidas guardadas no inventário.",
+            Description = "Com o Barman equipado + passiva Open Bar, consuma Cura enquanto Dano e Velocidade estiverem ativos.",
             Checkpoint = "8",
             RewardTitle = "[Ressaca]",
             RewardDollars = 0,
-            IsSecret = false,
+            IsSecret = true,
         });
         list.Add(new AchievementDef
         {
             Id = "ach_cartao_black",
             Name = "Cartão Black",
-            Description = "Desbloqueie a Patricinha como personagem jogável.",
+            Description = "Obtenha todas as Passivas Globais da Loja e a Passiva Exclusiva de um personagem no nível máximo (Nv 5).",
             Checkpoint = "8",
             RewardTitle = "[Pay to Win]",
             RewardDollars = 0,
-            IsSecret = false,
+            IsSecret = true,
         });
         list.Add(new AchievementDef
         {
             Id = "ach_manutencao_preventiva",
             Name = "Manutenção Preventiva",
-            Description = "Quebre o Escudo de Bloqueio 10 vezes em uma mesma run.",
+            Description = "Vença a Máquina Caça-Níquel causando dano apenas com o Cassetete Tático.",
             Checkpoint = "8",
             RewardTitle = "[Pau pra Toda Obra]",
             RewardDollars = 0,
-            IsSecret = false,
+            IsSecret = true,
         });
         list.Add(new AchievementDef
         {
             Id = "ach_cara_e_a_coragem",
             Name = "Com a Cara e a Coragem",
-            Description = "Derrote o Rei Tigre carregando armas de Nv ≤ 2.",
+            Description = "Enfrente e vença o Rei Tigre carregando armas de Nv ≤ 2.",
             Checkpoint = "8",
             RewardTitle = "[Gigante]",
             RewardDollars = 0,
-            IsSecret = false,
+            IsSecret = true,
         });
 
         // ---------- Checkpoint 9 ----------

@@ -4144,14 +4144,16 @@ public static class SelfCheck
     /// <summary>Issue #146: multiplicador de Streak (Mão Quente), 6 conquistas do Checkpoint 9 e 15 RewardTitle (retroativos).</summary>
     static void StreakConquistasTitulos146()
     {
-        const string realPath = CodexProgress.SavePath; // user://codex.cfg (real do jogador)
-        byte[] realBackup = Godot.FileAccess.FileExists(realPath) ? Godot.FileAccess.GetFileAsBytes(realPath) : null;
+        const string testPath = "user://codex_146_selfcheck.cfg";
+        var gm = GameManager.Instance;
+        bool prevSandbox = gm?.EnemySandboxActive == true;
+        bool prevTutorial = gm?.TutorialActive == true;
         try
         {
-            RemoveUserFile(realPath);
+            RemoveUserFile(testPath);
             CodexProgress.ResetMemoryForTest();
-            var gm = GameManager.Instance;
             Check(gm != null, "146: GameManager instância disponível");
+            gm.SetTestIsolationFlags(sandbox: false, tutorial: false);
 
             // --- Faixas exatas do multiplicador de Streak (Seção 13 da spec) ---
             Check(Near(GameManager.GetStreakMultiplier(0), 1f) && Near(GameManager.GetStreakMultiplier(14), 1f),
@@ -4163,6 +4165,33 @@ public static class SelfCheck
             Check(Near(GameManager.GetStreakMultiplier(50), 2f) && Near(GameManager.GetStreakMultiplier(100), 2f),
                 "146: streak 50+ = 2,00× JACKPOT");
             Check(AchievementCatalog.TotalCount == 17, "146: catálogo com 17 conquistas (11 CP8 + 6 CP9)");
+
+            // --- Integridade das 11 entradas CP8 no catálogo (sem textos errados, segredos, $ e [Hardcore ★]) ---
+            Check(AchievementCatalog.Get("ach_sem_rede_seguranca")?.RewardTitle == "[Hardcore ★]",
+                "146: Sem Rede de Segurança concede título [Hardcore ★] (UTF-8 íntegro)");
+            Check(AchievementCatalog.Get("ach_cortem_a_cabeca")?.RewardDollars == 100
+                && AchievementCatalog.Get("ach_plataforma_nova")?.RewardDollars == 150
+                && AchievementCatalog.Get("ach_fora_de_servico")?.RewardDollars == 200
+                && AchievementCatalog.Get("ach_sem_rede_seguranca")?.RewardDollars == 400,
+                "146: recompensas em $ das conquistas CP8 fiéis à especificação");
+            foreach (string secretId in new[]
+            {
+                "ach_casa_sempre_vence", "ach_alcoolizado", "ach_cartao_black",
+                "ach_manutencao_preventiva", "ach_cara_e_a_coragem"
+            })
+            {
+                Check(AchievementCatalog.Get(secretId)?.IsSecret == true,
+                    $"146: conquista secreta {secretId} marcada como IsSecret");
+            }
+            foreach (var def in AchievementCatalog.All)
+            {
+                Check(def.RewardTitle == null || !def.RewardTitle.Contains('?'),
+                    $"146: título sem caractere corrompido ({def.Id})");
+                Check(!def.Description.Contains("Tigrinho", StringComparison.OrdinalIgnoreCase)
+                    && !def.Description.Contains("blefre", StringComparison.OrdinalIgnoreCase)
+                    && !def.Description.Contains("Venda todas", StringComparison.OrdinalIgnoreCase),
+                    $"146: descrição de {def.Id} livre de textos incorretos");
+            }
 
             // --- Controle de StreakCount ---
             gm.ResetStreak();
@@ -4183,11 +4212,35 @@ public static class SelfCheck
             gm.RegisterKill(isGolden: false, isBoss: false, underSpotlight: false);
             Check(gm.StreakCount == 3, "146: abate normal conta 1× no streak");
 
-            // --- Mão Quente desbloqueia aos 50 abates (não concede título) ---
+            // --- Tutorial: Streak sobe no HUD para ensino prático, mas NUNCA grava conquista ---
+            gm.SetTestIsolationFlags(sandbox: false, tutorial: true);
+            gm.ResetStreak();
+            Check(!CodexProgress.CanRecordAchievement, "146: Tutorial bloqueia CanRecordAchievement");
+            for (int i = 0; i < 55; i++)
+                gm.RegisterKill(isGolden: false, isBoss: false, underSpotlight: false);
+            Check(gm.StreakCount == 55, "146: Tutorial exibe incremento de Streak no HUD");
+            Check(!CodexProgress.IsAchievementUnlocked("ach_mao_quente"),
+                "146: Tutorial NUNCA desbloqueia Mão Quente mesmo atingindo 50+");
+
+            // --- Sandbox: bloqueia gravação de conquistas e Streak por RegisterKill ---
+            gm.SetTestIsolationFlags(sandbox: true, tutorial: false);
+            gm.ResetStreak();
+            Check(!CodexProgress.CanRecordAchievement, "146: Sandbox bloqueia CanRecordAchievement");
+            gm.RegisterKill(isGolden: false, isBoss: false, underSpotlight: false);
+            Check(gm.StreakCount == 0 && !CodexProgress.RecordAchievement("ach_combo_completo", testPath),
+                "146: Sandbox não altera Streak em RegisterKill nem grava conquistas");
+            gm.SetTestIsolationFlags(sandbox: false, tutorial: false);
+            Check(CodexProgress.CanRecordAchievement, "146: partida válida libera CanRecordAchievement");
+
+            // --- Mão Quente desbloqueia aos 50 abates em partida válida (não concede título) ---
             gm.ResetStreak();
             Check(!CodexProgress.IsAchievementUnlocked("ach_mao_quente"), "146: Mão Quente começa trancada");
             Check(AchievementCatalog.Get("ach_mao_quente").RewardTitle == null,
                 "146: Mão Quente não concede título");
+            gm.AddStreakKill(50, allowAchievement: false);
+            Check(gm.StreakCount == 50 && !CodexProgress.IsAchievementUnlocked("ach_mao_quente"),
+                "146: AddStreakKill(..., allowAchievement: false) não dispara conquista");
+            gm.ResetStreak();
             for (int i = 0; i < 50; i++) gm.AddStreakKill(1);
             Check(gm.StreakCount == 50 && CodexProgress.IsAchievementUnlocked("ach_mao_quente"),
                 "146: streak 50 desbloqueia Mão Quente");
@@ -4198,43 +4251,46 @@ public static class SelfCheck
             Check(RunState.ConsumeShield(), "146: ConsumeShield consome 1 carga");
             Check(RunState.ShieldCharges == 0, "146: escudo zerado após consumir");
             Check(!RunState.ConsumeShield(), "146: sem carga, ConsumeShield retorna false");
-            // Reset entre runs zera escudo (RunState.Reset); streak é resetado por GameManager.ResetStreak
+            // Reset e Restore entre runs zeram escudo; streak é resetado por GameManager.ResetStreak
             RunState.GrantShield(1);
             gm.SetStreak(30);
             RunState.Reset();
             Check(RunState.ShieldCharges == 0, "146: RunState.Reset zera ShieldCharges");
             Check(gm.StreakCount == 30, "146: RunState.Reset não mexe no Streak (reset é do GameManager)");
+            RunState.GrantShield(2);
+            RunState.Restore(null);
+            Check(RunState.ShieldCharges == 0, "146: RunState.Restore(null) zera ShieldCharges");
+            RunState.GrantShield(2);
+            RunState.Restore(new RunCheckpointData());
+            Check(RunState.ShieldCharges == 0, "146: RunState.Restore(checkpoint) zera ShieldCharges sem vazar entre runs");
             gm.ResetStreak();
             Check(gm.StreakCount == 0, "146: GameManager.ResetStreak zera o Streak entre runs");
 
             // --- Conquista CP9 concede título (Estrategista), idempotente ---
             Check(!CodexProgress.HasTitle("[Estrategista]"), "146: [Estrategista] ainda não concedido");
-            Check(CodexProgress.RecordAchievement("ach_combo_completo"), "146: desbloqueia Combo Completo");
+            Check(CodexProgress.RecordAchievement("ach_combo_completo", testPath), "146: desbloqueia Combo Completo");
             Check(CodexProgress.HasTitle("[Estrategista]"), "146: Combo Completo concede [Estrategista]");
-            Check(!CodexProgress.RecordAchievement("ach_combo_completo"), "146: desbloqueio duplicado ignorado (idempotente)");
+            Check(!CodexProgress.RecordAchievement("ach_combo_completo", testPath), "146: desbloqueio duplicado ignorado (idempotente)");
             Check(CodexProgress.HasTitle("[Estrategista]"), "146: título [Estrategista] mantido após segunda chamada");
 
-            // --- Conquistas CP8 concedem títulos retroativamente em saves antigos ---
-            using (var f = Godot.FileAccess.Open(realPath, Godot.FileAccess.ModeFlags.Write))
-                f.StoreString("[achievements]\nach_cortem_a_cabeca=true\n");
+            // --- Conquistas CP8 concedem títulos retroativamente em saves antigos (arquivo isolado) ---
+            using (var f = Godot.FileAccess.Open(testPath, Godot.FileAccess.ModeFlags.Write))
+                f.StoreString("[achievements]\nach_cortem_a_cabeca=true\nach_sem_rede_seguranca=true\n");
             CodexProgress.ResetMemoryForTest();
-            CodexProgress.ReloadFromDisk(realPath);
+            CodexProgress.ReloadFromDisk(testPath);
             Check(CodexProgress.IsAchievementUnlocked("ach_cortem_a_cabeca"), "146: save antigo carrega conquista CP8");
             Check(CodexProgress.HasTitle("[Xeque-Mate]"), "146: [Xeque-Mate] concedido retroativamente ao carregar save antigo");
+            Check(CodexProgress.HasTitle("[Hardcore ★]"), "146: [Hardcore ★] concedido retroativamente ao carregar save antigo");
             CodexProgress.GrantTitlesForUnlocked();
             Check(CodexProgress.HasTitle("[Xeque-Mate]"), "146: GrantTitlesForUnlocked idempotente (não duplica título)");
         }
         finally
         {
-            // Restaura o user://codex.cfg real do jogador e recarrega o estado em memória.
-            if (realBackup != null)
-            {
-                using var file = Godot.FileAccess.Open(realPath, Godot.FileAccess.ModeFlags.Write);
-                file?.StoreBuffer(realBackup);
-            }
-            else RemoveUserFile(realPath);
+            gm?.SetTestIsolationFlags(prevSandbox, prevTutorial);
+            gm?.ResetStreak();
+            RemoveUserFile(testPath);
             CodexProgress.ResetMemoryForTest();
-            CodexProgress.ReloadFromDisk(realPath);
+            CodexProgress.ReloadFromDisk();
             GameFeel.ReloadFromDisk();
         }
     }

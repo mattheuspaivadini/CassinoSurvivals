@@ -214,28 +214,6 @@ public partial class EnemySandboxUI : CanvasLayer
         chipsRow.AddChild(MakeButton("+10 FICHAS", () => GiveChips(10), UiTone.Gold, 13));
         chipsRow.AddChild(MakeButton("+50 FICHAS", () => GiveChips(50), UiTone.Gold, 13));
 
-        // Controle direto de Streak (apenas Sandbox: não grava conquista nem título).
-        var streakRow = new HBoxContainer();
-        streakRow.AddThemeConstantOverride("separation", 6);
-        col.AddChild(streakRow);
-        streakRow.AddChild(MakeSectionHeader("STREAK / MÃO QUENTE"));
-        streakLabel = MakeLabel("STREAK: 0  ×1,00", 13, CasinoUiTheme.TextPrimary);
-        streakLabel.HorizontalAlignment = HorizontalAlignment.Center;
-        streakLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        streakRow.AddChild(streakLabel);
-        var streakBtnRow = new HBoxContainer();
-        streakBtnRow.AddThemeConstantOverride("separation", 5);
-        col.AddChild(streakBtnRow);
-        streakBtnRow.AddChild(MakeSmallButton("STREAK 0", () => SetStreak(0), UiTone.Slate));
-        streakBtnRow.AddChild(MakeSmallButton("STREAK 15", () => SetStreak(15), UiTone.Slate));
-        streakBtnRow.AddChild(MakeSmallButton("STREAK 30", () => SetStreak(30), UiTone.Slate));
-        streakBtnRow.AddChild(MakeSmallButton("STREAK 50", () => SetStreak(50), UiTone.Gold));
-
-        // Preview de títulos de perfil concedidos (somente leitura, não grava).
-        titlesLabel = MakeLabel("TÍTULOS: —", 11, CasinoUiTheme.TextSecondary);
-        titlesLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        col.AddChild(titlesLabel);
-
         var tabRow = new GridContainer { Columns = 3 };
         tabRow.AddThemeConstantOverride("h_separation", 5);
         tabRow.AddThemeConstantOverride("v_separation", 5);
@@ -449,6 +427,37 @@ public partial class EnemySandboxUI : CanvasLayer
                 SetStatus($"Bebida: {DrinkRules.Name(captured)}");
             }, UiTone.Purple, 26));
         }
+
+        // Card compacto de Streak e Títulos (apenas Sandbox: não grava conquista nem título).
+        var streakCard = new PanelContainer();
+        CasinoUiTheme.StyleCard(streakCard, CasinoUiTheme.Gold, new Color(0.10f, 0.06f, 0.16f, 0.92f), padH: 8, padV: 7, radius: 9);
+        page.AddChild(streakCard);
+
+        var streakCol = new VBoxContainer();
+        streakCol.AddThemeConstantOverride("separation", 5);
+        streakCard.AddChild(streakCol);
+
+        var streakHeaderRow = new HBoxContainer();
+        streakHeaderRow.AddThemeConstantOverride("separation", 6);
+        streakCol.AddChild(streakHeaderRow);
+        streakHeaderRow.AddChild(MakeSectionHeader("STREAK / MÃO QUENTE"));
+        streakLabel = MakeLabel("0  ·  ×1,00", 12, CasinoUiTheme.TextPrimary);
+        streakLabel.HorizontalAlignment = HorizontalAlignment.Right;
+        streakLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        streakHeaderRow.AddChild(streakLabel);
+
+        var streakBtnGrid = new GridContainer { Columns = 2 };
+        streakBtnGrid.AddThemeConstantOverride("h_separation", 5);
+        streakBtnGrid.AddThemeConstantOverride("v_separation", 4);
+        streakCol.AddChild(streakBtnGrid);
+        streakBtnGrid.AddChild(MakeCompactButton("0 (×1,00)", () => SetStreak(0), UiTone.Slate));
+        streakBtnGrid.AddChild(MakeCompactButton("15 (×1,25)", () => SetStreak(15), UiTone.Cyan));
+        streakBtnGrid.AddChild(MakeCompactButton("30 (×1,50)", () => SetStreak(30), UiTone.Purple));
+        streakBtnGrid.AddChild(MakeCompactButton("50 · JACKPOT (×2,00)", () => SetStreak(50), UiTone.Gold));
+
+        titlesLabel = MakeLabel("TÍTULOS: —", 11, CasinoUiTheme.TextSecondary);
+        titlesLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        streakCol.AddChild(titlesLabel);
     }
 
     void BuildRoomsPage(VBoxContainer page)
@@ -1068,7 +1077,7 @@ public partial class EnemySandboxUI : CanvasLayer
     {
         var gm = GameManager.Instance;
         if (gm == null || streakLabel == null) return;
-        streakLabel.Text = $"STREAK: {gm.StreakCount}  ×{gm.StreakMultiplier:0.00}";
+        streakLabel.Text = $"{gm.StreakCount}  ·  ×{gm.StreakMultiplier:0.00}";
 
         // Preview de títulos de perfil já concedidos (somente leitura).
         var sb = new System.Text.StringBuilder();

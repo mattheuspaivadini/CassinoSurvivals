@@ -216,22 +216,25 @@ public partial class GameManager : Node
         if (isBoss) BossKills++;
         else if (isGolden) GoldenKills++;
         else CommonKills++;
-        // Streak "Mão Quente": abates consecutivos sem dano direto ao HP.
-        if (!TutorialActive && !EnemySandboxActive)
+        // Streak "Mão Quente": sobe também no Tutorial para feedback visual no HUD, mas nunca grava conquistas no Tutorial/Sandbox.
+        if (!EnemySandboxActive)
         {
             StreakCount += underSpotlight ? 2 : 1;
-            if (StreakCount >= 50)
+            if (!TutorialActive && StreakCount >= 50)
                 CodexProgress.RecordAchievement("ach_mao_quente");
             EmitSignal(SignalName.StreakChanged, StreakCount);
         }
     }
 
-    /// <summary>Aumenta o Streak manualmente (ex.: Sandbox). Não grava conquista nem título.</summary>
-    public void AddStreakKill(int amount = 1)
+    /// <summary>
+    /// Incrementa o Streak em partida válida (ignorado no Sandbox/Tutorial).
+    /// Quando <paramref name="allowAchievement"/> é true, verifica o marco de 50 abates (Mão Quente).
+    /// </summary>
+    public void AddStreakKill(int amount = 1, bool allowAchievement = true)
     {
-        if (TutorialActive || EnemySandboxActive) return;
+        if (amount <= 0 || TutorialActive || EnemySandboxActive) return;
         StreakCount += amount;
-        if (StreakCount >= 50)
+        if (allowAchievement && StreakCount >= 50)
             CodexProgress.RecordAchievement("ach_mao_quente");
         EmitSignal(SignalName.StreakChanged, StreakCount);
     }
