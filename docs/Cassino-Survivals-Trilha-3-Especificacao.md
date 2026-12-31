@@ -125,7 +125,7 @@ Ao atingir **Nv 5 (ou superior)** em uma arma equipada enquanto possui a **Passi
 - **Peso Suave na Roleta:** Passivas que fecham evolução com armas equipadas recebem **`+25%`** de peso relativo no sorteio da Roleta.
 - **Permanência na Arma Equipada:** Uma vez que a arma equipada evolui no Nv 5+, a Evolução fica **permanente naquela instância na sua mão** — o jogador pode substituir a passiva na Roleta mais tarde sem perder a evolução da arma que está carregando.
 - **Troca de Arma:** A evolução pertence à arma equipada, não à run inteira. Se o jogador descartar uma arma evoluída (ex.: Escopeta por Sniper) e comprar outra Escopeta fases depois, ela só evolui novamente se o jogador **ainda possuir a passiva correspondente** (*Efeito Dominó*) e estiver no **Nv 5+**.
-- **Registro no Almanaque (`CodexCatalog` / `CodexProgress`):** Todas as **13 Evoluções** devem ser adicionadas em uma nova aba **Evoluções** dentro do Almanaque. Cada entrada começa oculta como `???` e é desbloqueada automaticamente na primeira vez que o jogador ativa aquela evolução em partida válida (bloqueado no Sandbox e Tutorial), revelando a receita (`Arma Base + Passiva`), o efeito mecânico e concedendo recompensa inicial em `$` seguindo o padrão atual do Almanaque.
+- **Registro no Almanaque (`CodexCatalog` / `CodexProgress`):** Todas as **13 Evoluções** devem ser adicionadas em uma nova aba **Evoluções** (posicionada logo após **Passivas**) dentro do Almanaque. Cada entrada começa oculta como `???` e é desbloqueada automaticamente na primeira vez que o jogador ativa aquela evolução em partida válida (bloqueado no Sandbox e Tutorial), revelando a receita (`Arma Base + Passiva`), o efeito mecânico e concedendo recompensa inicial de `20 $` seguindo o padrão atual do Almanaque.
 
 ### Catálogo Completo das 13 Evoluções
 
@@ -204,12 +204,20 @@ Para evitar a frustração de comprar um personagem novo e sentir que voltou ao 
 
 Aproveitando a base pronta em `CodexProgress.cs` (salvamento persistente, badge de notificação, evento `DiscoveryNotified`, resgate manual de recompensas e bloqueio automático no Sandbox/Tutorial), o Almanaque ganha **2 novas abas no Checkpoint 8**: **Conquistas** e **Personagens & Lore** (somando-se à aba **Evoluções** adicionada no Checkpoint 7).
 
-### Regras de Exibição e Recompensas
+### Regras de Exibição, Avaliação, Recompensas e Isolamento
 
 - **Conquistas Normais:** Exibem título e objetivo desde o início para dar metas claras.
 - **Conquistas Secretas:** Exibem apenas `???` até serem desbloqueadas em combate.
-- **Voucher Grátis da Loja:** Permite comprar `1` nível de upgrade elegível na Loja de Personagens sem gastar `$` (quando especificado *Voucher de Passiva de Personagem*, vale para a Camada 2). Caso todos os upgrades elegíveis já estejam no máximo, converte automaticamente em `300 $`.
+- **Toast, Resgate Manual e Lore:** Ao desbloquear uma conquista em partida válida, um banner/toast animado (com fila ordenada, sem sobreposição) notifica o jogador. Recompensas em `$` e Vouchers ficam pendentes para **resgate manual** na aba *Conquistas* do Almanaque (idempotente); conquistas que concedem apenas capítulo de Lore (*Alcoolizado* e *Manutenção Preventiva*) liberam a Lore de imediato sem gerar pendência vazia.
+- **Voucher Grátis da Loja:** Permite comprar `1` nível de upgrade elegível na Loja de Personagens sem gastar `$` (quando especificado *Voucher de Passiva de Personagem*, vale para a Camada 2). Compras via Voucher **não** descontam `$` nem incrementam a missão *Cartão Sem Limite* (`3.000 $` gastos na Loja). Caso todos os upgrades elegíveis já estejam no máximo (no resgate ou após maximizar a Loja), cada Voucher excedente converte-se automaticamente em `300 $`.
+- **Isolamento de Save Real e Persistência da Run:** **Modo Sandbox**, **Fase 0 (Tutorial)** e **God Mode** nunca registram conquistas, progresso cumulativo, Vouchers nem contadores de desbloqueio gratuito (`#125`); o Sandbox oferece aba própria (*Conquistas*) apenas para preview visual/sonoro simulado. Contadores de conquista por run (bebidas usadas em *Clientes Satisfeitos* e reciclagens em *Reciclagem*) são preservados no checkpoint (`CONTINUAR`).
 - **Títulos de Perfil:** Serão integrados às conquistas no **Checkpoint 9**, junto ao sistema de Nickname e Ranking.
+- **Critérios Exatos de Avaliação (Anti-Ambiguidade):**
+  - *Intocável:* avalia apenas **dano real ao HP** durante a luta contra o Chefe (bloqueios pelo *Escudo do Segurança* e esquiva imune de *Blefe Perfeito* não anulam; ativar *Imortalidade* conta como dano).
+  - *Dose Letal (`X/150`):* conta abates causados pela poça do *Coquetel Molotov* ou *Drink da Casa* (incluindo o `1,0s` de dano residual) com o **Barman**.
+  - *Troco em Dobro:* verifica a meta de `600 $` tanto durante a run quanto após o *Cash Out* final (conversão de fichas e bônus de pontos).
+  - *Quebrando a Banca:* avalia `HP < 20%` no momento exato do abate do Rei Tigre, **antes** de qualquer cura pós-abate (como *Troco em Sangue*).
+  - *Manutenção Preventiva:* permite apenas dano do *Cassetete Tático* / *Bastão de Choque* (e efeitos passivos indiretos como *Efeito Dominó* ou *Mão Quente*); qualquer dano causado ao chefe por outra arma (incluindo poça de Coquetel Molotov) invalida a conquista.
 
 ### Catálogo do Checkpoint 8 (21 Conquistas)
 
@@ -226,7 +234,7 @@ Aproveitando a base pronta em `CodexProgress.cs` (salvamento persistente, badge 
 | **Personagem & Lore** | *Dose Letal* | Visível | Elimine `150` inimigos com poças de **Coquetel Molotov** usando o **Barman**. | `150 $` + Lore Barman |
 | **Personagem & Lore** | *Clientes Satisfeitos* | Visível | Complete a Fase 15 com o **Barman** tendo usado `10+` bebidas na run. | `1 Voucher` + Lore Barman |
 | **Personagem & Lore** | *Troco em Dobro* | Visível | Junte `600 $` em uma única run jogando com a **Patricinha**. | `180 $` + Lore Patricinha |
-| **Personagem & Lore** | *Herdeira* | Visível | Compre todas as passivas e armas jogando com a **Patricinha** *(barra de progresso `X/22` exibida no topo do card)*. | `1 Voucher` + Lore Patricinha |
+| **Personagem & Lore** | *Herdeira* | Visível | Compre todas as passivas e armas jogando com a **Patricinha** *(contabiliza `22` itens distintos comprados cumulativamente entre runs — armas confirmadas no Caça-Níquel + passivas escolhidas na Roleta, sem contar a Bolsa VIP inicial gratuita; barra de progresso `X/22` exibida no topo do card, evitando softlock se outros personagens ainda estiverem bloqueados)*. | `1 Voucher` + Lore Patricinha |
 | **Personagem & Lore** | *Linha de Frente* | Visível | Corte `100` projéteis inimigos com o **Cassetete Tático** usando o **Segurança**. | `180 $` + Lore Segurança |
 | **Personagem & Lore** | *Quebrando a Banca* | Visível | Vença o **Rei Tigre** com menos de `20%` de HP usando o **Segurança**. | `200 $` + Lore Segurança |
 | **Secreta** | *A Casa Sempre Vence* | `???` | Vença a **Máquina Caça-Níquel** usando o **Dicehead**. | `1 Voucher de Passiva de Personagem` + Lore Dicehead |
@@ -235,7 +243,7 @@ Aproveitando a base pronta em `CodexProgress.cs` (salvamento persistente, badge 
 | **Secreta** | *Manutenção Preventiva* | `???` | Vença a **Máquina Caça-Níquel** causando dano **apenas com o Cassetete Tático**. | Lore Segurança |
 | **Secreta** | *Com a Cara e a Coragem* | `???` | Enfrente e vença o **Rei Tigre** carregando armas de **Nv ≤ 2**. | `1 Voucher Grátis` |
 | **Secreta** | *Reciclagem* | `???` | Use o botão *Reciclar Giro* `3×` na mesma run. | `100 $` |
-| **Secreta** | *Full Metal Jackpot* | `???` | Termine uma run com **2 Armas Douradas (Nv 10)** equipadas ao mesmo tempo. | `300 $` |
+| **Secreta** | *Full Metal Jackpot* | `???` | Termine uma run com **Vitória** carregando **2 Armas Douradas (Nv 10)** equipadas ao mesmo tempo *(evita exploit de derrota proposital após chegar ao Nv 10)*. | `300 $` |
 
 ---
 
