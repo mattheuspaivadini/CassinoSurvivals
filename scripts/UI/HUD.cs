@@ -845,6 +845,7 @@ public partial class HUD : CanvasLayer
             gm.ScoreChanged -= UpdateScore;
             gm.ChipsChanged -= UpdateChips;
             gm.DollarsChanged -= UpdateDollars;
+            gm.StreakChanged -= UpdateStreak;
         }
         texCache.Clear();
     }
