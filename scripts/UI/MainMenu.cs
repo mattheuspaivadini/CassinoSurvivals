@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using Godot;
 
 /// <summary>
@@ -29,6 +30,7 @@ public partial class MainMenu : Control
     Label characterSelectionHint;
     Button characterConfirmBtn;
     readonly Dictionary<string, Button> characterCards = new Dictionary<string, Button>();
+    readonly Dictionary<string, Label> characterPassiveLabels = new Dictionary<string, Label>();
     bool hardcoreSelection;
 
     public override void _Ready()
@@ -169,7 +171,7 @@ public partial class MainMenu : Control
 
     /// <summary>Tela de seleção de personagem (issue #126): exibe os 4 personagens com estado de
     /// desbloqueio, arma inicial e resumo da passiva. Navegação por teclado/mouse preservada.</summary>
-    Control BuildCharacterSelectionPage()
+    Control BuildCharacterSelectionPage(bool hardcore = false)
     {
         var col = Page(-650f, 650f, -405f, 405f, CasinoUiTheme.Gold);
         col.AddThemeConstantOverride("separation", 12);
@@ -201,7 +203,7 @@ public partial class MainMenu : Control
 
         foreach (var data in allCharacters)
         {
-            var card = BuildCharacterCard(data);
+            var card = BuildCharacterCard(data, hardcore);
             grid.AddChild(card);
         }
 
@@ -223,7 +225,7 @@ public partial class MainMenu : Control
         return col;
     }
 
-    Button BuildCharacterCard(CharacterData data)
+    Button BuildCharacterCard(CharacterData data, bool hardcore = false)
     {
         var card = new Button
         {
@@ -239,7 +241,7 @@ public partial class MainMenu : Control
 
         var box = new VBoxContainer
         {
-            Alignment = BoxContainer.AlignmentMode.Center,
+            Alignment = BoxContainer.AlignmentMode.Begin,
             MouseFilter = MouseFilterEnum.Ignore,
         };
         box.SetAnchorsPreset(LayoutPreset.FullRect);
@@ -298,10 +300,11 @@ public partial class MainMenu : Control
         // Passiva
         var passiveLbl = new Label
         {
-            Text = $"{data.PassiveName} — {data.PassiveSummary}",
+            Text = data.GetPassiveDisplayText(hardcore),
             HorizontalAlignment = HorizontalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             MouseFilter = MouseFilterEnum.Ignore,
+            CustomMinimumSize = new Vector2(0f, 50f),
         };
         passiveLbl.AddThemeFontSizeOverride("font_size", 12);
         passiveLbl.AddThemeColorOverride("font_color", CasinoUiTheme.TextPrimary);
@@ -318,13 +321,14 @@ public partial class MainMenu : Control
         }
         else
         {
-            unlockLbl.Text = $"BLOQUEADO — {data.UnlockCostDollars} $";
+            unlockLbl.Text = $"BLOQUEADO — {data.UnlockCostDollars.ToString("N0", CultureInfo.GetCultureInfo("pt-BR"))} $";
             unlockLbl.AddThemeColorOverride("font_color", CasinoUiTheme.Crimson);
         }
         box.AddChild(unlockLbl);
 
         card.Pressed += () => SelectCharacter(data, card);
         characterCards[data.Id] = card;
+        characterPassiveLabels[data.Id] = passiveLbl;
         return card;
     }
 
@@ -392,14 +396,19 @@ public partial class MainMenu : Control
             selectedCharacter = allCharacters.Find(c => c.IsUnlocked) ?? allCharacters.Find(c => c.IsStarter) ?? allCharacters[0];
         if (characterSelectionTitle != null)
         {
-            characterSelectionTitle.Text = hardcore ? "PERSONAGEM · HARDCORE ★" : "PERSONAGEM";
+            characterSelectionTitle.Text = hardcore ? "★ PERSONAGEM · HARDCORE ★" : "PERSONAGEM";
             characterSelectionTitle.AddThemeColorOverride("font_color", hardcore ? CasinoUiTheme.Crimson : CasinoUiTheme.Gold);
         }
         if (characterSelectionHint != null)
         {
             characterSelectionHint.Text = hardcore
-                ? "Modo Hardcore: sem ajuda da Loja Externa. Escolha um personagem desbloqueado para iniciar na Fase 1."
+                ? "Modo Hardcore: sem ajuda da Loja Externa e Passiva Exclusiva travada no Nv\u00a01. Escolha um personagem desbloqueado para iniciar na Fase 1."
                 : "Escolha o personagem para a próxima run. Cada um começa com sua arma inicial.";
+        }
+        foreach (var data in allCharacters)
+        {
+            if (characterPassiveLabels.TryGetValue(data.Id, out var passiveLbl))
+                passiveLbl.Text = data.GetPassiveDisplayText(hardcore);
         }
         if (characterCards.TryGetValue(selectedCharacter.Id, out var selectedCard))
             UpdateCardSelection(selectedCard);
@@ -478,7 +487,7 @@ public partial class MainMenu : Control
 
         var subtitle = new Label
         {
-            Text = "Desafio raiz: vença o Cassino sem nenhuma ajuda da Loja Externa!",
+            Text = "Desafio raiz: vença o Cassino sem nenhuma ajuda da Loja Externa e com a Passiva Exclusiva travada no Nv\u00a01!",
             HorizontalAlignment = HorizontalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
@@ -506,7 +515,7 @@ public partial class MainMenu : Control
         row.AddThemeConstantOverride("separation", 24);
         col.AddChild(row);
 
-        var backBtn = MakeButton("VOLTAR", () => { if (hardcoreModal != null) { hardcoreModal.Visible = false; SetCodexBadgeVisible(true); } }, UiTone.Slate, fontSize: 22, height: 56f);
+        var backBtn = MakeButton("VOLTAR (ESC)", () => { if (hardcoreModal != null) { hardcoreModal.Visible = false; SetCodexBadgeVisible(true); } }, UiTone.Slate, fontSize: 22, height: 56f);
         backBtn.CustomMinimumSize = new Vector2(240f, 56f);
         row.AddChild(backBtn);
 

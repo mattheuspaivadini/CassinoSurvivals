@@ -1989,7 +1989,7 @@ public static class SelfCheck
             var passiveSummaries = new Dictionary<string, string>
             {
                 { "dicehead", "Reroll grátis por Ato/Sala" },
-                { "barman", "Bebidas duram mais" },
+                { "barman", "eficiência nas bebidas" },
                 { "patricinha", "1ª bebida grátis no Bar" },
                 { "seguranca", "Escudo de Bloqueio" },
             };
@@ -2016,6 +2016,42 @@ public static class SelfCheck
             var legacyLoaded = RunCheckpoint.Load(path);
             Check(legacyLoaded != null && legacyLoaded.CharacterId == "dicehead",
                 "Checkpoint: save legado sem character_id cai em fallback dicehead");
+
+            // Verificação do GetPassiveDisplayText nos 4 personagens.
+            foreach (string id in new[] { "dicehead", "barman", "patricinha", "seguranca" })
+            {
+                var cd = Godot.GD.Load<CharacterData>($"res://resources/characters/{id}.tres");
+                // Normal: contém PassiveSummary e não contém "(Nv 1)"
+                string normalText = cd.GetPassiveDisplayText(false);
+                Check(normalText.Contains(cd.PassiveSummary),
+                    $"Personagem: {id} modo Normal: GetPassiveDisplayText(false) contém PassiveSummary");
+                Check(!normalText.Contains("(Nv\u00a01)"),
+                    $"Personagem: {id} modo Normal: GetPassiveDisplayText(false) não deve conter '(Nv\\u00a01)'");
+                // Hardcore: contém "(Nv 1)", não repete PassiveName e não traz benefícios de Nv 2‑5
+                string hardcoreText = cd.GetPassiveDisplayText(true);
+                Check(hardcoreText.Contains("(Nv\u00a01)"),
+                    $"Personagem: {id} modo Hardcore: GetPassiveDisplayText(true) deve conter '(Nv\\u00a01)'");
+                Check(!hardcoreText.Contains("(Nv\u00a01) (Nv\u00a01)"),
+                    $"Personagem: {id} modo Hardcore: GetPassiveDisplayText(true) não deve repetir '(Nv\\u00a01)' duas vezes");
+                Check(!hardcoreText.Contains("Ato/Sala"),
+                    $"Personagem: {id} modo Hardcore: não deve conter benefícios de Nv 2–5 ('Ato/Sala')");
+                Check(!hardcoreText.Contains("35s"),
+                    $"Personagem: {id} modo Hardcore: não deve conter benefícios de Nv 2–5 ('35s')");
+                Check(!hardcoreText.Contains("1ª bebida"),
+                    $"Personagem: {id} modo Hardcore: não deve conter benefícios de Nv 2–5 ('1ª bebida')");
+                Check(!hardcoreText.Contains("pulso"),
+                    $"Personagem: {id} modo Hardcore: não deve conter benefícios de Nv 2–5 ('pulso')");
+                Check(!hardcoreText.Contains("regenera"),
+                    $"Personagem: {id} modo Hardcore: não deve conter benefícios de Nv 2–5 ('regenera')");
+                int firstName = hardcoreText.IndexOf(cd.PassiveName, System.StringComparison.Ordinal);
+                Check(firstName >= 0 && hardcoreText.IndexOf(cd.PassiveName, firstName + cd.PassiveName.Length, System.StringComparison.Ordinal) < 0,
+                    $"Personagem: {id} modo Hardcore: não deve repetir PassiveName");
+                Check(!normalText.Contains("\\u00a0") && !hardcoreText.Contains("\\u00a0"),
+                    $"Personagem: {id}: não deve conter escape literal \\u00a0");
+                // Nenhum dos dois textos deve conter espaço fininho inseparável U+202F
+                Check(!normalText.Contains("\u202f"), $"Personagem: {id} modo Normal: não deve conter '\\u202f'");
+                Check(!hardcoreText.Contains("\u202f"), $"Personagem: {id} modo Hardcore: não deve conter '\\u202f'");
+            }
 
             // Issue #126: character_id é persistido e restaurado no checkpoint.
             var charData = new RunCheckpointData { CurrentStage = 2, CharacterId = "barman" };

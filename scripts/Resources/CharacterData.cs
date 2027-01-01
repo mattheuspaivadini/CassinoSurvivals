@@ -29,4 +29,21 @@ public partial class CharacterData : Resource
 
     /// <summary>Personagem disponível para seleção na tela inicial. Gancho para #128: consultar MetaProgress/loja.</summary>
     public bool IsUnlocked => IsStarter;
+
+    /// <summary>Retorna o texto da passiva adequado ao modo (Normal/Hardcore).</summary>
+    public string GetPassiveDisplayText(bool hardcore)
+    {
+        if (!hardcore)
+            return $"{PassiveName} — {PassiveSummary}";
+
+        string hardcoreSummary = Id switch
+        {
+            "dicehead" => "1 Reroll grátis por Ato no Caça-Níquel de Armas ou Roleta.",
+            "barman" => "+15% eficiência nas bebidas (Cura, Dano e Velocidade).",
+            "patricinha" => "+10% $ extra em drops e bônus de sala.",
+            "seguranca" => "1 Escudo de Bloqueio por fase (absorve 1 golpe sem perder HP).",
+            _ => PassiveSummary,
+        };
+        return $"{PassiveName} (Nv\u00a01) — {hardcoreSummary}";
+    }
 }
