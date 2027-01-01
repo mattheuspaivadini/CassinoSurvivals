@@ -210,6 +210,9 @@ public static class RunState
     /// <summary>Efeito completo de beber (Bar ou drop): cura imediata ou inicia o buff.</summary>
     public static void Consume(DrinkType t)
     {
+        bool damageActiveBefore = IsActive(DrinkType.Damage);
+        bool speedActiveBefore = IsActive(DrinkType.Speed);
+        AchievementEngine.OnDrinkConsumed(t, damageActiveBefore, speedActiveBefore);
         AudioManager.Instance?.PlayDrink();
         if (t == DrinkType.Heal)
         {

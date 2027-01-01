@@ -429,6 +429,7 @@ public partial class LoungeModalUI : CanvasLayer
         }
         if (!station.TryPay()) return;
         RunState.StoreDrink(t);
+        AchievementEngine.OnDrinkBought();
         GameManager.Instance?.SaveLoungeCheckpoint();
         ShowBar();
         result.Text = $"{DrinkRules.Name(t)} guardada! Pressione [{DrinkKeyLabel(t)}] em combate para usar.";
@@ -617,6 +618,7 @@ public partial class LoungeModalUI : CanvasLayer
             wasEvolved[wIdx] = ws.Weapons[wIdx].IsEvolved;
 
         RunState.AddPassive(p);
+        AchievementEngine.OnPassivePurchased(p);
         GameManager.Instance?.SaveLoungeCheckpoint();
 
         List<string> evolvedNames = null;

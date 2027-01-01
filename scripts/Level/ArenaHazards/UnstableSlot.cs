@@ -116,7 +116,7 @@ public partial class UnstableSlot : StaticBody2D
             for (int i = 0; i < victims.Count; i++)
             {
                 var v = victims[i];
-                if (IsInstanceValid(v) && !v.IsDead) v.TakeDamage(ExplosionDamage);
+                if (IsInstanceValid(v) && !v.IsDead) v.TakeDamage(ExplosionDamage, source: EnemyDamageSource.PassiveOrHazard);
             }
         }
 

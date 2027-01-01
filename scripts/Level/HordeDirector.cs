@@ -343,6 +343,7 @@ public partial class HordeDirector : Node
     void StartRound(int round)
     {
         Round = round;
+        AchievementEngine.ResetBossFightTracking();
         stageSpec = CampaignRules.ForStage(round);
         spec = DifficultyRules.Apply(RoundRules.For(round));
         EnemySpeedMultiplier = DifficultyRules.SpeedScale(round);
@@ -483,6 +484,7 @@ public partial class HordeDirector : Node
         var boss = EnemySpawner.Instance.Spawn(data, spawnPos, 1f, damageMultiplier: spec.DamageMultiplier);
         boss.SetEntry(entryTarget);
         roundSpawned++;
+        if (!sandboxStageMode) AchievementEngine.OnBossSpawned(stageSpec.Boss);
         EnemySpawner.Instance.AnnounceBoss(stageSpec.Boss);
     }
 
@@ -548,6 +550,7 @@ public partial class HordeDirector : Node
                 HUD.Instance?.ShowBanner($"FASE {Round} CONCLUÍDA (SANDBOX)\nVOCÊ PERMANECE NO MAPA", CasinoUiTheme.Emerald, 3.5f);
                 return;
             }
+            AchievementEngine.OnStageCleared(Round);
             Exit?.Open();
             EmitSignal(SignalName.Cleared);
             return;

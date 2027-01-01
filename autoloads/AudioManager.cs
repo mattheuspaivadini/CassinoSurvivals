@@ -59,6 +59,12 @@ public partial class AudioManager : Node
     [Export] public AudioStream RouletteZoneInactive { get; set; }
     [Export] public AudioStream SpotlightEnter { get; set; }
 
+    [ExportGroup("Checkpoint 8 (#135)")]
+    /// <summary>Jingle dedicado de Conquista Desbloqueada (#135); usa Jackpot como fallback enquanto vazio.</summary>
+    [Export] public AudioStream AchievementUnlock { get; set; }
+    /// <summary>SFX dedicado de resgate/conversão de Voucher (#135); usa SlotWin como fallback enquanto vazio.</summary>
+    [Export] public AudioStream VoucherClaim { get; set; }
+
     [ExportGroup("Música")]
     /// <summary>Trilha de fundo em loop. Toca desde o início e não para no reload da cena.</summary>
     [Export] public AudioStream Music { get; set; }
@@ -438,6 +444,8 @@ public partial class AudioManager : Node
         if (RouletteZonesAudible) PlaySfx(golden ? RouletteZoneGolden : RouletteZoneInactive, pitchJitter: 0f);
     }
     public void PlaySpotlightEnter() => PlaySfx(SpotlightEnter, minMsec: 1500);
+    public void PlayAchievementUnlock() => PlaySfx(AchievementUnlock ?? Jackpot, pitchJitter: 0f);
+    public void PlayVoucherClaim() => PlaySfx(VoucherClaim ?? SlotWin, pitchJitter: 0f);
 
     /// <summary>Para loops/cargas contínuas de combate (Rei, Rainha) sem afetar música ou UI.</summary>
     public void StopCombatLoops()

@@ -100,6 +100,8 @@ public partial class Enemy : RigidBody2D
     int spotlightCount;
     /// <summary>O inimigo está sob ao menos um Holofote VIP (abate conta 2× no ganho de Streak).</summary>
     public bool IsUnderSpotlight => spotlightCount > 0;
+    /// <summary>Origem do último golpe que aplicou dano real (usado por conquistas como Dose Letal, #130).</summary>
+    EnemyDamageSource lastDamageSource = EnemyDamageSource.Unknown;
 
     public override void _Ready()
     {
@@ -587,7 +589,7 @@ public partial class Enemy : RigidBody2D
     {
         if (dead || damage <= 0f) return false;
         if (!puddleResidual.TryPuddleTick(tickInterval)) return false;
-        TakeDamage(damage, fromDot: true);
+        TakeDamage(damage, fromDot: true, source: EnemyDamageSource.MolotovPuddle);
         return true;
     }
 
@@ -748,14 +750,14 @@ public partial class Enemy : RigidBody2D
             {
                 statusVisualTimer += dt;
                 float burnDmg = burn.Tick(dt);
-                if (burnDmg > 0f) TakeDamage(burnDmg, fromDot: true);
+                if (burnDmg > 0f) TakeDamage(burnDmg, fromDot: true, source: EnemyDamageSource.PassiveOrHazard);
                 if (dead) return;
                 RedrawVisuals();
             }
             float puddleDot = puddleResidual.Advance(dt);
             if (puddleDot > 0f)
             {
-                TakeDamage(puddleDot, fromDot: true);
+                TakeDamage(puddleDot, fromDot: true, source: EnemyDamageSource.MolotovPuddle);
                 if (dead) return;
                 QueueRedraw();
             }
@@ -872,7 +874,7 @@ public partial class Enemy : RigidBody2D
     public static bool ShouldDrawGoldenHpBar(bool isDead, EnemyData data, float currentHp, float maxHp) =>
         ShouldDrawHpBar(isDead, data, currentHp, maxHp) && data.IsGolden;
 
-    public float TakeDamage(float amount, bool isCrit = false, bool fromDot = false, bool allowDomino = true, bool forceFlash = false, int bloodChangeKillWeight = 1)
+    public float TakeDamage(float amount, bool isCrit = false, bool fromDot = false, bool allowDomino = true, bool forceFlash = false, int bloodChangeKillWeight = 1, EnemyDamageSource source = EnemyDamageSource.Unknown)
     {
         if (dead || hp <= 0f) return 0f;
         if (houseMarkTimer > 0f) amount *= WeaponEvolutionCatalog.VipRifleMarkDamageMultiplier;
@@ -885,6 +887,9 @@ public partial class Enemy : RigidBody2D
             return 0f;
         }
         hp -= amount;
+        lastDamageSource = source;
+        if (Data != null && Data.IsBoss)
+            AchievementEngine.OnBossDamaged(Data, source);
         // Flash vermelho imediato e curto (~65ms) com micro-cooldown para piscar limpo mesmo sob metralhadora.
         if (forceFlash || flashCooldown <= 0f)
         {
@@ -937,13 +942,18 @@ public partial class Enemy : RigidBody2D
 
         if (killedByPlayer)
         {
+            var killer = PlayerController.Instance;
+            bool validKiller = killer != null && IsInstanceValid(killer);
+            float killerHpBeforeHeal = validKiller ? killer.CurrentHp : 0f;
+            float killerMaxHp = validKiller ? killer.MaxHp : 0f;
+
             GameManager.Instance?.RegisterKill(Data.IsGolden, Data.IsBoss, IsUnderSpotlight);
             CodexProgress.RecordEnemyKill(Data);
+            AchievementEngine.OnEnemyKilled(Data, lastDamageSource, killerHpBeforeHeal, killerMaxHp);
             // Bônus de pontos contextuais (#117): abate sob Holofote VIP (+50%) e/ou dentro de uma Zona
             // de Roleta Dourada (+25%). Lê spotlightCount antes de qualquer limpeza — o inimigo morrendo
             // ainda está sob a luz, zerar antes perderia o bônus.
-            var killer = PlayerController.Instance;
-            Godot.Vector2 killerPos = killer != null && IsInstanceValid(killer) ? killer.GlobalPosition : GlobalPosition;
+            Godot.Vector2 killerPos = validKiller ? killer.GlobalPosition : GlobalPosition;
             float rouletteScoreMult = RouletteZone.PlayerScoreMultiplier(killerPos);
             float scoreMult = VipSpotlight.ScoreMultiplier(spotlightCount) * rouletteScoreMult;
             GameManager.Instance?.AddScore(Data.Points, scoreMult);
@@ -1067,7 +1077,7 @@ public partial class Enemy : RigidBody2D
         for (int i = 0; i < victims.Count; i++)
         {
             var v = victims[i];
-            if (IsInstanceValid(v) && !v.IsDead) v.TakeDamage(dmg, allowDomino: false);
+            if (IsInstanceValid(v) && !v.IsDead) v.TakeDamage(dmg, allowDomino: false, source: EnemyDamageSource.PassiveOrHazard);
         }
     }
 

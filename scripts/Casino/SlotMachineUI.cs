@@ -538,6 +538,7 @@ public partial class SlotMachineUI : CanvasLayer
         int before = owned ? existing.Level : 0;
         int addLevels = owned ? levels : WeaponSystem.NewWeaponLevel(levels, CurrentStage);
         WeaponSystem.AddOrUpgrade(chosen, addLevels);
+        AchievementEngine.OnWeaponPurchased(chosen);
         GameManager.Instance?.SaveLoungeCheckpoint();
 
         var after = WeaponSystem.Find(chosen);
@@ -620,6 +621,7 @@ public partial class SlotMachineUI : CanvasLayer
         bool wasEvolved = target.IsEvolved;
         SetButtons(false);
         WeaponSystem.AddOrUpgrade(target.Data, 1);
+        AchievementEngine.OnWeaponSlotRecycled();
         GameManager.Instance?.SaveLoungeCheckpoint();
         if (target.IsEvolved == wasEvolved) AudioManager.Instance?.PlayRecycle(); // ao evoluir, só o jingle toca
         Recycled?.Invoke(target);
@@ -670,6 +672,7 @@ public partial class SlotMachineUI : CanvasLayer
         replaceBox.Visible = false;
 
         WeaponSystem.ReplaceSlot(slotIndex, w, levels, inheritLevel: true, stage: CurrentStage);
+        AchievementEngine.OnWeaponPurchased(w);
         var installed = slotIndex < WeaponSystem.Weapons.Count ? WeaponSystem.Weapons[slotIndex] : null;
         int finalLevel = installed != null ? installed.Level : levels;
         string evolvedSuffix = installed != null && installed.IsEvolved ? $" ★ EVOLUIU PARA {installed.DisplayName.ToUpper()}!" : "";

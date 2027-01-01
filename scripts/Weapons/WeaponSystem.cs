@@ -147,7 +147,11 @@ public partial class WeaponSystem : Node
             var w = Weapons[i];
             if (!w.TryAutoEvolve(RunState.Has)) continue;
             evolvedCount++;
-            if (!isolated) CodexProgress.RecordEvolution(w.Evolution);
+            if (!isolated)
+            {
+                CodexProgress.RecordEvolution(w.Evolution);
+                AchievementEngine.OnWeaponEvolved(w.Evolution);
+            }
             WeaponEvolved?.Invoke(w, w.Evolution, isolated);
             if (notifyFeedback) ShowEvolutionFeedback(w);
         }
@@ -895,7 +899,7 @@ public partial class WeaponSystem : Node
         {
             var enemy = victims[i];
             if (!IsInstanceValid(enemy) || enemy.IsDead) continue;
-            float applied = enemy.TakeDamage(waveDamage, isCrit: false);
+            float applied = enemy.TakeDamage(waveDamage, isCrit: false, source: EnemyDamageSource.OtherWeapon);
             if (applied <= 0f || !IsInstanceValid(enemy) || enemy.IsDead) continue;
             if (RunState.Has(Passive.GeloNoCopo)) enemy.ApplySlow();
             if (RunState.Has(Passive.MaoQuente)) enemy.ApplyBurn(applied);
@@ -953,7 +957,7 @@ public partial class WeaponSystem : Node
 
             float dmg = baseShotDamage * WeaponEvolutionCatalog.MiraLaserDamageMultiplier(hitOrder++);
             Vector2 hitPos = enemy.GlobalPosition;
-            float applied = enemy.TakeDamage(dmg, isCrit: isCrit, forceFlash: true);
+            float applied = enemy.TakeDamage(dmg, isCrit: isCrit, forceFlash: true, source: EnemyDamageSource.OtherWeapon);
             if (applied <= 0f) continue;
 
             GameFeel.WorldBurst(this, hitPos, new Color(1f, 0.24f, 0.22f), 8, 185f);
@@ -1103,7 +1107,7 @@ public partial class WeaponSystem : Node
                 // ShotClear (Colisão Única): golpe não atravessa sólidos.
                 if (arena != null && !arena.ShotClear(origin, enemy.GlobalPosition)) continue;
 
-                float applied = enemy.TakeDamage(damage, isCrit: isCrit, bloodChangeKillWeight: killWeight);
+                float applied = enemy.TakeDamage(damage, isCrit: isCrit, bloodChangeKillWeight: killWeight, source: EnemyDamageSource.MeleeArc);
                 if (applied > 0f)
                 {
                     if (isCrit)
@@ -1127,21 +1131,22 @@ public partial class WeaponSystem : Node
         // Corta-projéteis: ESTRITAMENTE restrito ao arco corpo a corpo (3,1u–3,82u) — nunca atua na onda frontal do Bastão de Choque.
         if (projectileCutCooldown <= 0f)
         {
-            bool cutAny = false;
+            int cutCount = 0;
             foreach (Node child in GetTree().CurrentScene.GetChildren())
             {
-                if (child is not EnemyProjectile ep || !IsInstanceValid(ep)) continue;
+                if (child is not EnemyProjectile ep || !IsInstanceValid(ep) || ep.IsQueuedForDeletion()) continue;
                 Vector2 toProj = ep.GlobalPosition - origin;
                 if (toProj.LengthSquared() > rangePx * rangePx) continue;
                 if (Mathf.Abs(baseDir.AngleTo(toProj)) > halfAngle) continue;
                 if (arena != null && !arena.ShotClear(origin, ep.GlobalPosition)) continue;
                 ep.QueueFree();
-                cutAny = true;
+                cutCount++;
             }
-            if (cutAny)
+            if (cutCount > 0)
             {
                 projectileCutCooldown = d.ProjectileCutCooldown;
                 AudioManager.Instance?.PlayBatonCut();
+                AchievementEngine.OnProjectilesCut(cutCount);
             }
         }
 
@@ -1183,7 +1188,8 @@ public partial class WeaponSystem : Node
                 waveDamage,
                 isCrit: isCrit,
                 forceFlash: true,
-                bloodChangeKillWeight: WeaponEvolutionCatalog.ShockBatonBloodChangeKillWeight);
+                bloodChangeKillWeight: WeaponEvolutionCatalog.ShockBatonBloodChangeKillWeight,
+                source: EnemyDamageSource.MeleeArc);
             if (applied <= 0f) continue;
 
             if (isCrit && (alreadyCritPopped == null || !alreadyCritPopped.Contains(enemy)))
