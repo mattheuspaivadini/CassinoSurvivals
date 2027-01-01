@@ -955,16 +955,22 @@ public partial class Enemy : RigidBody2D
             // ainda está sob a luz, zerar antes perderia o bônus.
             Godot.Vector2 killerPos = validKiller ? killer.GlobalPosition : GlobalPosition;
             float rouletteScoreMult = RouletteZone.PlayerScoreMultiplier(killerPos);
-            float scoreMult = VipSpotlight.ScoreMultiplier(spotlightCount) * rouletteScoreMult;
+            float charScoreMult = (GameManager.Instance != null && GameManager.Instance.CampaignActive &&
+                                   !GameManager.Instance.TutorialActive && !GameManager.Instance.EnemySandboxActive)
+                ? ExclusivePassiveRules.KillScoreMultiplierFor(GameManager.Instance.SelectedCharacterId, MetaProgress.HardcoreRun)
+                : 1f;
+            float scoreMult = VipSpotlight.ScoreMultiplier(spotlightCount) * rouletteScoreMult * charScoreMult;
             GameManager.Instance?.AddScore(Data.Points, scoreMult);
             if (spotlightCount > 0) KilledUnderSpotlight?.Invoke(this);
             if (rouletteScoreMult > 1.01f) KilledFromRouletteZone?.Invoke(this);
             GameManager.Instance?.AddDollars(Data.Dollars);
             DropManager.Instance?.RollDrops(Data, GlobalPosition);
 
-            // Drink da Casa (#115): abates de inimigos comuns dentro da poça têm +5% chance de dropar bebida (teto 1/8s).
-            if (!Data.IsBoss && AllyPuddle.IsInsideHouseDrinkPuddle(GlobalPosition, Radius) &&
-                RunState.TryRollHouseDrinkBonusDrop(Data.IsBoss))
+            // Drink da Casa (#115) e Mixologia Nv 5 (#127): máx. 1 bebida extra por abate dentro da poça.
+            if (!Data.IsBoss && RunState.TryRollPuddleBonusDrink(
+                    Data.IsBoss,
+                    AllyPuddle.IsInsideHouseDrinkPuddle(GlobalPosition, Radius),
+                    AllyPuddle.IsInsideAnyPuddle(GlobalPosition, Radius)))
             {
                 Vector2 bonusPos = GlobalPosition + new Vector2(18f, -12f);
                 if (Arena.Instance != null && Arena.Instance.IsSolid(bonusPos)) bonusPos = GlobalPosition;

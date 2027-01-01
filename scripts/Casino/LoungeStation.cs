@@ -137,6 +137,7 @@ public partial class LoungeStation : Node2D
     public bool CanInteract(int currentChips)
     {
         if (IsRemoved || NoPassivesLeft || BarInventoryFull) return false;
+        if (StationType == LoungeStationType.Bar && RunState.HasPatricinhaFreeBar()) return true;
         if (SandboxIgnoresLimits) return currentChips >= Cost;
         int usesInRun = StationType == LoungeStationType.Roulette ? RouletteUsesInRun : 0;
         int runLimit = MaxUsesPerRun > 0 ? MaxUsesPerRun : LoungeRules.RouletteDefaultRunLimit;
@@ -188,6 +189,17 @@ public partial class LoungeStation : Node2D
         return true;
     }
 
+    /// <summary>Consome a 1ª compra grátis do Balcão do Bar da Patricinha (Nv 3+) e salva checkpoint sem cobrar ficha.</summary>
+    public bool TryPayFree()
+    {
+        if (StationType != LoungeStationType.Bar || IsRemoved || NoPassivesLeft || BarInventoryFull) return false;
+        var gm = GameManager.Instance;
+        if (gm == null || !RunState.TryConsumePatricinhaFreeBar()) return false;
+        RecordUse();
+        gm.SaveLoungeCheckpoint();
+        return true;
+    }
+
     int GetAvailabilityState(GameManager gm, out string text)
     {
         if (NoPassivesLeft)
@@ -210,6 +222,11 @@ public partial class LoungeStation : Node2D
         {
             text = $"USADA NESTA SALA ({UsesInRoom}/{MaxUsesPerRoom})";
             return 3;
+        }
+        if (StationType == LoungeStationType.Bar && RunState.HasPatricinhaFreeBar())
+        {
+            text = "[E] USAR (GRÁTIS)";
+            return 1;
         }
         if (gm.Chips < Cost)
         {

@@ -337,7 +337,16 @@ public partial class SlotMachineUI : CanvasLayer
     int CurrentStage => GameManager.Instance != null && GameManager.Instance.CampaignActive ? GameManager.Instance.CurrentStage : 1;
     public const int RerollCost = 1;
 
-    bool CanAffordReroll() => GameManager.Instance != null && GameManager.Instance.Chips >= RerollCost;
+    bool CanAffordReroll() =>
+        RunState.HasDiceheadFreeReroll() || (GameManager.Instance != null && GameManager.Instance.Chips >= RerollCost);
+
+    void UpdateRerollButtonLabel()
+    {
+        if (rerollButton == null) return;
+        rerollButton.Text = RunState.HasDiceheadFreeReroll()
+            ? "REROLL (GRÁTIS)"
+            : $"REROLL ({RerollCost} FICHA)";
+    }
 
     bool CanRecycleAnyWeapon()
     {
@@ -473,7 +482,8 @@ public partial class SlotMachineUI : CanvasLayer
         var eligiblePool = BuildEligiblePool();
         var weights = BuildPoolWeights(eligiblePool);
         // Sorte (Tabela A) decide o tier ANTES da animação; os rolos só exibem o resultado.
-        int tier = LuckTables.RollWeaponTier(MetaProgress.LuckLevel, RunState.Rng);
+        int effectiveLuck = ExclusivePassiveRules.EffectiveLuckLevel(MetaProgress.LuckLevel, GameManager.Instance?.SelectedCharacterId, MetaProgress.HardcoreRun);
+        int tier = LuckTables.RollWeaponTier(effectiveLuck, RunState.Rng);
         reels = WeaponSlotRoll.BuildReels(eligiblePool, tier, RunState.Rng, weights);
 
         for (float t = 0f; t < SpinDuration; t += SpinTick)
@@ -573,7 +583,10 @@ public partial class SlotMachineUI : CanvasLayer
     {
         if (phase != ModalPhase.Choosing) return;
         var gm = GameManager.Instance;
-        if (gm == null || !gm.TrySpendChip()) return;
+        if (gm == null) return;
+        bool usedFree = RunState.TryConsumeDiceheadFreeReroll();
+        if (!usedFree && !gm.TrySpendChip()) return;
+        UpdateRerollButtonLabel();
         gm.SaveLoungeCheckpoint();
         RefreshChipsInfo();
         AudioManager.Instance?.PlayReroll();
@@ -887,6 +900,7 @@ public partial class SlotMachineUI : CanvasLayer
     {
         for (int i = 0; i < 3; i++)
             buttons[i].Disabled = !on;
+        UpdateRerollButtonLabel();
         rerollButton.Disabled = !on || !CanAffordReroll();
         recycleButton.Disabled = !on || !CanRecycleAnyWeapon();
         declineButton.Disabled = !on;

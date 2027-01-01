@@ -43,12 +43,148 @@ public static class RunState
     /// <summary>Imortalidade (Loja Externa): verdadeiro após reviver 1x na partida atual.</summary>
     public static bool ReviveUsed { get; set; }
     /// <summary>Escudo de Bloqueio (Segurança): absorve golpes sem perder HP, preservando o Streak.</summary>
+    static int diceheadLastAct = -1;
+    static int diceheadActRerollsUsed;
+    static int diceheadRoomRerollsUsed;
+    static bool patricinhaFreeBarUsedInRoom;
+    static float shieldRegenElapsed;
+
+    public static float ShieldRegenElapsed => shieldRegenElapsed;
+    public static void ResetShieldRegenTimer() => shieldRegenElapsed = 0f;
+
     public static int ShieldCharges { get; private set; }
-    public static void GrantShield(int charges = 1) => ShieldCharges = charges;
+    public static void GrantShield(int charges = 1)
+    {
+        ShieldCharges = charges;
+        if (charges > 0) shieldRegenElapsed = 0f;
+    }
     public static bool ConsumeShield()
     {
-        if (ShieldCharges > 0) { ShieldCharges--; return true; }
-        return false;
+        if (ShieldCharges <= 0) return false;
+        ShieldCharges--;
+        if (ShieldCharges == 0) shieldRegenElapsed = 0f;
+        return true;
+    }
+
+    static string ActiveCharacterId => GameManager.Instance?.SelectedCharacterId ?? ExclusivePassiveRules.DiceheadId;
+    static int ActivePassiveLevel(string characterId) =>
+        ExclusivePassiveRules.EffectiveLevel(characterId, MetaProgress.HardcoreRun);
+
+    static bool IsCampaignPassiveActive(bool? campaignOverride = null)
+    {
+        if (campaignOverride.HasValue) return campaignOverride.Value;
+        var gm = GameManager.Instance;
+        return gm != null && gm.CampaignActive && !gm.TutorialActive && !gm.EnemySandboxActive;
+    }
+
+    static int CurrentAct(int? actOverride = null)
+    {
+        if (actOverride.HasValue) return Math.Max(1, actOverride.Value);
+        var gm = GameManager.Instance;
+        int stage = gm != null ? Math.Max(1, gm.CurrentStage) : 1;
+        return CampaignRules.ForStage(stage).Act;
+    }
+
+    static void ResetExclusiveCounters()
+    {
+        diceheadLastAct = -1;
+        diceheadActRerollsUsed = 0;
+        diceheadRoomRerollsUsed = 0;
+        patricinhaFreeBarUsedInRoom = false;
+        shieldRegenElapsed = 0f;
+    }
+
+    /// <summary>Zera os benefícios por Sala de Descanso das passivas exclusivas (#127).</summary>
+    public static void ResetExclusiveRoomCounters()
+    {
+        diceheadRoomRerollsUsed = 0;
+        patricinhaFreeBarUsedInRoom = false;
+    }
+
+    static void SyncDiceheadAct(int act)
+    {
+        if (diceheadLastAct == act) return;
+        diceheadLastAct = act;
+        diceheadActRerollsUsed = 0;
+    }
+
+    public static int DiceheadFreeRerollsRemaining(int? actOverride = null, bool? campaignOverride = null)
+    {
+        if (!IsCampaignPassiveActive(campaignOverride) || !ExclusivePassiveRules.IsDicehead(ActiveCharacterId))
+            return 0;
+        int lvl = ActivePassiveLevel(ExclusivePassiveRules.DiceheadId);
+        int perAct = ExclusivePassiveRules.DiceheadActRerollsFor(lvl);
+        if (perAct > 0)
+        {
+            int act = CurrentAct(actOverride);
+            int used = diceheadLastAct == act ? diceheadActRerollsUsed : 0;
+            return Math.Max(0, perAct - used);
+        }
+        int perRoom = ExclusivePassiveRules.DiceheadRoomRerollsFor(lvl);
+        return Math.Max(0, perRoom - diceheadRoomRerollsUsed);
+    }
+
+    public static bool HasDiceheadFreeReroll(int? actOverride = null, bool? campaignOverride = null) =>
+        DiceheadFreeRerollsRemaining(actOverride, campaignOverride) > 0;
+
+    public static bool TryConsumeDiceheadFreeReroll(int? actOverride = null, bool? campaignOverride = null)
+    {
+        if (!IsCampaignPassiveActive(campaignOverride) || !ExclusivePassiveRules.IsDicehead(ActiveCharacterId))
+            return false;
+        int lvl = ActivePassiveLevel(ExclusivePassiveRules.DiceheadId);
+        int perAct = ExclusivePassiveRules.DiceheadActRerollsFor(lvl);
+        if (perAct > 0)
+        {
+            int act = CurrentAct(actOverride);
+            SyncDiceheadAct(act);
+            if (diceheadActRerollsUsed >= perAct) return false;
+            diceheadActRerollsUsed++;
+            return true;
+        }
+        int perRoom = ExclusivePassiveRules.DiceheadRoomRerollsFor(lvl);
+        if (diceheadRoomRerollsUsed >= perRoom) return false;
+        diceheadRoomRerollsUsed++;
+        return true;
+    }
+
+    public static bool TryRollDiceheadFreeUpgrade(Random rng = null, float? fixedRoll = null, bool? campaignOverride = null)
+    {
+        if (!IsCampaignPassiveActive(campaignOverride)) return false;
+        return ExclusivePassiveRules.RollDiceheadFreeUpgrade(ActiveCharacterId, MetaProgress.HardcoreRun, rng, fixedRoll);
+    }
+
+    public static bool HasPatricinhaFreeBar(bool? campaignOverride = null) =>
+        IsCampaignPassiveActive(campaignOverride)
+        && !patricinhaFreeBarUsedInRoom
+        && ExclusivePassiveRules.PatricinhaHasFreeBar(ActiveCharacterId, MetaProgress.HardcoreRun);
+
+    public static bool TryConsumePatricinhaFreeBar(bool? campaignOverride = null)
+    {
+        if (!HasPatricinhaFreeBar(campaignOverride)) return false;
+        patricinhaFreeBarUsedInRoom = true;
+        return true;
+    }
+
+    public static bool CanAdvanceShieldRegen()
+    {
+        var gm = GameManager.Instance;
+        if (gm == null || !gm.CampaignActive || gm.TutorialActive || gm.EnemySandboxActive) return false;
+        if (gm.InLounge || gm.State != GameState.Playing || gm.IsSandboxEnemiesPaused) return false;
+        return gm.GetTree()?.Paused != true && ShieldCharges == 0;
+    }
+
+    public static bool StepShieldRegen(float dt)
+    {
+        if (ShieldCharges > 0 || !ExclusivePassiveRules.IsSeguranca(ActiveCharacterId))
+        {
+            shieldRegenElapsed = 0f;
+            return false;
+        }
+        int lvl = ActivePassiveLevel(ExclusivePassiveRules.SegurancaId);
+        ExclusivePassiveRules.AdvanceShieldRegen(ref shieldRegenElapsed, ShieldCharges, lvl, dt, out bool regenerated);
+        if (!regenerated) return false;
+        ShieldCharges = 1;
+        return true;
     }
 
     public static void Reset()
@@ -67,6 +203,7 @@ public static class RunState
         HouseDrinkDropCooldownLeft = 0f;
         ReviveUsed = false;
         ShieldCharges = 0;
+        ResetExclusiveCounters();
         Changed?.Invoke();
     }
 
@@ -84,6 +221,7 @@ public static class RunState
         SavedWeapons.Clear();
         SavedWeaponEvolutions.Clear();
         ShieldCharges = 0;
+        ResetExclusiveCounters();
 
         if (data == null)
         {
@@ -152,7 +290,15 @@ public static class RunState
 
     // ---------- Bebidas ----------
 
-    public static float Efficiency => DrinkRules.Efficiency(MetaProgress.BarmanLevel, passives.Contains(Passive.OpenBar));
+    public static float Efficiency =>
+        ExclusivePassiveRules.IsBarman(ActiveCharacterId)
+            ? ExclusivePassiveRules.BarmanEfficiency(ActivePassiveLevel(ExclusivePassiveRules.BarmanId), passives.Contains(Passive.OpenBar))
+            : DrinkRules.Efficiency(MetaProgress.BarmanLevel, passives.Contains(Passive.OpenBar));
+
+    public static float ActiveDrinkDuration =>
+        ExclusivePassiveRules.IsBarman(ActiveCharacterId)
+            ? ExclusivePassiveRules.BarmanDrinkDuration(ActivePassiveLevel(ExclusivePassiveRules.BarmanId))
+            : DrinkRules.Duration;
 
     public static float TimeLeft(DrinkType t) => drinkTimers[(int)t];
     public static bool IsActive(DrinkType t) => drinkTimers[(int)t] > 0f;
@@ -168,10 +314,9 @@ public static class RunState
         return true;
     }
 
-    /// <summary>Open Bar: sorteia 1 bebida aleatória que ainda não esteja guardada ao entrar em nova fase.</summary>
-    public static DrinkType? GrantRandomOpenBarDrink()
+    /// <summary>Sorteia e guarda 1 bebida aleatória que ainda não esteja no inventário [Z/X/C].</summary>
+    public static DrinkType? GrantRandomMissingDrink()
     {
-        if (!Has(Passive.OpenBar)) return null;
         Span<DrinkType> missing = stackalloc DrinkType[DrinkRules.Count];
         int count = 0;
         for (int i = 0; i < DrinkRules.Count; i++)
@@ -184,6 +329,10 @@ public static class RunState
         StoreDrink(chosen);
         return chosen;
     }
+
+    /// <summary>Open Bar: sorteia 1 bebida aleatória que ainda não esteja guardada ao entrar em nova fase.</summary>
+    public static DrinkType? GrantRandomOpenBarDrink() =>
+        Has(Passive.OpenBar) ? GrantRandomMissingDrink() : null;
 
     /// <summary>Consome uma bebida guardada no inventário; retorna false se vazia ou se Cura com HP cheio.</summary>
     public static bool UseStoredDrink(DrinkType t)
@@ -201,10 +350,10 @@ public static class RunState
         return true;
     }
 
-    /// <summary>Bebidas com duração: tipos diferentes acumulam; a mesma só reinicia os 30s.</summary>
+    /// <summary>Bebidas com duração: tipos diferentes acumulam; a mesma só reinicia a duração (30s ou 35s no Barman Nv 4+).</summary>
     public static void StartDrink(DrinkType t)
     {
-        if (DrinkRules.IsTimed(t)) drinkTimers[(int)t] = DrinkRules.Duration;
+        if (DrinkRules.IsTimed(t)) drinkTimers[(int)t] = ActiveDrinkDuration;
     }
 
     /// <summary>Efeito completo de beber (Bar ou drop): cura imediata ou inicia o buff.</summary>
@@ -235,6 +384,8 @@ public static class RunState
             PerfectBluffCooldownLeft = Math.Max(0f, PerfectBluffCooldownLeft - dt);
         if (HouseDrinkDropCooldownLeft > 0f)
             HouseDrinkDropCooldownLeft = Math.Max(0f, HouseDrinkDropCooldownLeft - dt);
+        if (tickDrinks && CanAdvanceShieldRegen())
+            StepShieldRegen(dt);
     }
 
     /// <summary>
@@ -248,6 +399,37 @@ public static class RunState
         if (roll >= WeaponEvolutionCatalog.HouseDrinkBonusDropChance) return false;
         HouseDrinkDropCooldownLeft = WeaponEvolutionCatalog.HouseDrinkBonusDropCooldownSeconds;
         return true;
+    }
+
+    /// <summary>
+    /// Mixologia Nv 5 (#127): +5% de chance de dropar bebida em abates de inimigos comuns dentro
+    /// de qualquer poça do Coquetel Molotov (nunca em Bosses, Tutorial ou Sandbox).
+    /// </summary>
+    public static bool TryRollBarmanPuddleBonusDrop(bool isBoss, Random rng = null, float? fixedRoll = null, bool? campaignOverride = null)
+    {
+        if (isBoss || !IsCampaignPassiveActive(campaignOverride)) return false;
+        float chance = ExclusivePassiveRules.BarmanPuddleDrinkDropChance(ActiveCharacterId, MetaProgress.HardcoreRun);
+        if (chance <= 0f) return false;
+        float roll = fixedRoll ?? (float)(rng ?? Rng).NextDouble();
+        return roll < chance;
+    }
+
+    /// <summary>
+    /// Avalia Drink da Casa (#115) e Mixologia Nv 5 (#127) garantindo no máximo 1 bebida extra por abate.
+    /// </summary>
+    public static bool TryRollPuddleBonusDrink(
+        bool isBoss,
+        bool inHouseDrinkPuddle,
+        bool inAnyPuddle,
+        Random rng = null,
+        float? houseRoll = null,
+        float? barmanRoll = null,
+        bool? campaignOverride = null)
+    {
+        if (isBoss) return false;
+        bool houseHit = inHouseDrinkPuddle && TryRollHouseDrinkBonusDrop(isBoss, rng, houseRoll);
+        if (houseHit) return true;
+        return inAnyPuddle && TryRollBarmanPuddleBonusDrop(isBoss, rng, barmanRoll, campaignOverride);
     }
 
     // ---------- Melhorias (Caça-níquel de Melhorias) ----------

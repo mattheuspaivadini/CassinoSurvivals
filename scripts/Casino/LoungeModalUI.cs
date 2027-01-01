@@ -401,7 +401,8 @@ public partial class LoungeModalUI : CanvasLayer
     {
         actionButton.Visible = false;
         float eff = RunState.Efficiency;
-        body.Text = $"Guarde até 1 bebida de cada para usar quando quiser ([Z] Cura · [X] Dano · [C] Vel.).\n{ChipsLine}";
+        string freeNote = RunState.HasPatricinhaFreeBar() ? "\nCartão Black: 1ª compra desta sala é GRÁTIS!" : "";
+        body.Text = $"Guarde até 1 bebida de cada para usar quando quiser ([Z] Cura · [X] Dano · [C] Vel.).\n{ChipsLine}{freeNote}";
         SetOptions(DrinkRules.Count, true);
         bool canPay = GameManager.Instance != null && station.CanInteract(GameManager.Instance.Chips);
         for (int i = 0; i < DrinkRules.Count; i++)
@@ -409,7 +410,7 @@ public partial class LoungeModalUI : CanvasLayer
             var t = (DrinkType)i;
             bool alreadyStored = RunState.HasStoredDrink(t);
             string header = DrinkRules.IsTimed(t)
-                ? $"{DrinkRules.Name(t)} [{DrinkKeyLabel(t)}] · {DrinkRules.Duration:0}s"
+                ? $"{DrinkRules.Name(t)} [{DrinkKeyLabel(t)}] · {RunState.ActiveDrinkDuration:0}s"
                 : $"{DrinkRules.Name(t)} [{DrinkKeyLabel(t)}]";
             string stateTag = alreadyStored
                 ? "\nGUARDADA"
@@ -427,12 +428,15 @@ public partial class LoungeModalUI : CanvasLayer
             result.Text = $"Você já tem {DrinkRules.Name(t)} guardada [{DrinkKeyLabel(t)}]!";
             return;
         }
-        if (!station.TryPay()) return;
+        bool usedFree = station.TryPayFree();
+        if (!usedFree && !station.TryPay()) return;
         RunState.StoreDrink(t);
         AchievementEngine.OnDrinkBought();
         GameManager.Instance?.SaveLoungeCheckpoint();
         ShowBar();
-        result.Text = $"{DrinkRules.Name(t)} guardada! Pressione [{DrinkKeyLabel(t)}] em combate para usar.";
+        result.Text = usedFree
+            ? $"{DrinkRules.Name(t)} guardada GRÁTIS (Cartão Black)! Pressione [{DrinkKeyLabel(t)}] em combate para usar."
+            : $"{DrinkRules.Name(t)} guardada! Pressione [{DrinkKeyLabel(t)}] em combate para usar.";
     }
 
     // ---------- Caça-níquel de Melhorias ----------
@@ -452,6 +456,7 @@ public partial class LoungeModalUI : CanvasLayer
     async void SpinUpgrade()
     {
         if (!station.TryPay()) return;
+        int paidCost = station.Cost;
         busy = true;
         actionButton.Disabled = closeButton.Disabled = true;
         result.Text = "Girando...";
@@ -460,7 +465,8 @@ public partial class LoungeModalUI : CanvasLayer
         // Sorte (Tabela B) decide o valor antes da animação.
         var ws = PlayerController.Instance?.GetNodeOrNull<WeaponSystem>("WeaponSystem");
         int slotCount = ws != null && IsInstanceValid(ws) ? Mathf.Max(1, ws.Weapons.Count) : 1;
-        var roll = UpgradeRoll.Roll(MetaProgress.LuckLevel, RunState.Rng, slotCount, RunState.IsStatAtCap);
+        int effectiveLuck = ExclusivePassiveRules.EffectiveLuckLevel(MetaProgress.LuckLevel, GameManager.Instance?.SelectedCharacterId, MetaProgress.HardcoreRun);
+        var roll = UpgradeRoll.Roll(effectiveLuck, RunState.Rng, slotCount, RunState.IsStatAtCap);
 
         for (float t = 0f; t < SpinDuration; t += SpinTick)
         {
@@ -476,6 +482,9 @@ public partial class LoungeModalUI : CanvasLayer
 
         ShowUpgradeReels(roll.Target, roll.Stat, roll.Percent);
         AudioManager.Instance?.StopSlotSpin();
+        bool refunded = RunState.TryRollDiceheadFreeUpgrade();
+        if (refunded)
+            GameManager.Instance?.AddChips(paidCost);
         RunState.ApplyUpgrade(roll);
         CodexProgress.RecordUpgradeCombo(roll);
         GameManager.Instance?.SaveLoungeCheckpoint();
@@ -497,6 +506,11 @@ public partial class LoungeModalUI : CanvasLayer
         string pctLabel = Mathf.Abs(effectivePct - Mathf.Round(effectivePct)) < 0.05f ? $"{effectivePct:0}" : $"{effectivePct:0.#}";
         string scaleNote = UpgradeRoll.IsScaledStat(roll.Stat) ? $" ({roll.Percent}% × 0,75)" : string.Empty;
         result.Text = $"{UpgradeRoll.TargetName(roll.Target)}: {verb}{pctLabel}% {FormatUpgradeStatName(roll.Stat)}{scaleNote} (permanente na run)";
+        if (refunded)
+        {
+            string fichaWord = paidCost == 1 ? "FICHA" : "FICHAS";
+            result.Text += $"\nMÃO DA CASA: +{paidCost} {fichaWord} (GRÁTIS)!";
+        }
         body.Text = $"3 rolos: QUEM? · O QUÊ? · QUANTO? (5% a 30%)\n{ChipsLine}";
         busy = false;
         closeButton.Disabled = false;

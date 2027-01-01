@@ -205,6 +205,8 @@ public partial class GameManager : Node
     public void AddDollars(int amount)
     {
         if (amount <= 0 || State == GameState.GameOver || State == GameState.Victory) return;
+        if (CampaignActive && !TutorialActive && !EnemySandboxActive)
+            amount = ExclusivePassiveRules.ApplyPatricinhaDollars(amount, SelectedCharacterId, MetaProgress.HardcoreRun);
         RunDollars += amount;
         AchievementEngine.OnRunDollarsChanged(RunDollars);
         EmitSignal(SignalName.DollarsChanged, RunDollars);
@@ -406,6 +408,12 @@ public partial class GameManager : Node
             RunState.SavedWeapons.Clear();
             RunState.SavedWeapons.Add((charData.StarterWeaponPath, 1));
         }
+        // Issue #127: Barman Nv 3+ inicia a run de campanha com 1 bebida aleatória em [Z/X/C].
+        if (CampaignActive && !TutorialActive && !EnemySandboxActive &&
+            ExclusivePassiveRules.BarmanStartsWithDrink(SelectedCharacterId, MetaProgress.HardcoreRun))
+        {
+            RunState.GrantRandomMissingDrink();
+        }
         string target = showCutscene
             ? CutsceneScenePath
             : CampaignRules.ForStage(1).ScenePath;
@@ -573,6 +581,7 @@ public partial class GameManager : Node
         }
         InLounge = true;
         LoungeStation.RouletteUsesInCurrentLounge = 0;
+        RunState.ResetExclusiveRoomCounters();
         SaveLoungeCheckpoint(); // checkpoint consolidado ao entrar na Sala de Descanso
         TransitionTo(LoungeScenePath);
     }

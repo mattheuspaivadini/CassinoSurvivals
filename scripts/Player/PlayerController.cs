@@ -494,13 +494,23 @@ public partial class PlayerController : RigidBody2D
 		}
 
 		// Escudo de Bloqueio (Segurança): absorve 1 golpe sem perder HP -> Streak preservado.
-		if (RunState.ConsumeShield()) return;
+		if (RunState.ConsumeShield())
+		{
+			string charId = GameManager.Instance?.SelectedCharacterId ?? ExclusivePassiveRules.DiceheadId;
+			bool shouldPulse = ExclusivePassiveRules.IsSeguranca(charId)
+				&& RunState.ShieldCharges == 0
+				&& ExclusivePassiveRules.SegurancaHasBreakPulse(ExclusivePassiveRules.EffectiveLevel(ExclusivePassiveRules.SegurancaId, MetaProgress.HardcoreRun));
+			if (shouldPulse) TriggerSecurityShieldPulse();
+			else GameFeel.FloatingText(this, GlobalPosition + new Vector2(0f, -24f), "BLOQUEADO!", GameFeel.Cyan);
+			return;
+		}
 
 		amount *= PassiveRules.ColdBloodDamageMultiplier(RunState.Has(Passive.SangueFrio), CurrentHp, MaxHp);
 		invulnTimer = InvulnerabilityDuration;
 		CurrentHp = Mathf.Max(0f, CurrentHp - amount);
 		GameManager.Instance?.ResetStreak(); // dano direto ao HP reseta o Streak
 		AchievementEngine.OnPlayerTookRealDamage();
+		RunState.ResetShieldRegenTimer();
 		Flash(Colors.Red);
 		AudioManager.Instance?.PlayPlayerHurt();
 		GameFeel.Shake(Mathf.Clamp(amount * 0.4f, 4f, 14f), 0.18f);
@@ -522,6 +532,27 @@ public partial class PlayerController : RigidBody2D
 		float radiusPx = PassiveRules.FlipTableRadiusUnits * Units.Px;
 		GameFeel.PulseRing(this, GlobalPosition, radiusPx, GameFeel.Neon, 0.28f);
 		GameFeel.WorldBurst(this, GlobalPosition, GameFeel.Neon, 24, 340f);
+		EnemyProjectile.ClearInRadius(GlobalPosition, radiusPx);
+
+		var spawner = EnemySpawner.Instance;
+		if (spawner == null) return;
+		foreach (var enemy in spawner.Active)
+		{
+			if (enemy.IsDead || !IsInstanceValid(enemy)) continue;
+			Vector2 delta = enemy.GlobalPosition - GlobalPosition;
+			float reach = radiusPx + enemy.Radius;
+			if (delta.LengthSquared() > reach * reach) continue;
+			Vector2 dir = delta.LengthSquared() > 1f ? delta.Normalized() : Vector2.Right;
+			enemy.ApplyKnockback(dir, PassiveRules.FlipTableKnockbackSpeedPx, ignoreMass: true);
+		}
+	}
+
+	void TriggerSecurityShieldPulse()
+	{
+		float radiusPx = ExclusivePassiveRules.SegurancaBreakPulseRadiusUnits * Units.Px;
+		GameFeel.PulseRing(this, GlobalPosition, radiusPx, GameFeel.Cyan, 0.28f);
+		GameFeel.WorldBurst(this, GlobalPosition, GameFeel.Cyan, 18, 260f);
+		GameFeel.FloatingText(this, GlobalPosition + new Vector2(0f, -24f), "ESCUDO QUEBROU!", GameFeel.Cyan);
 		EnemyProjectile.ClearInRadius(GlobalPosition, radiusPx);
 
 		var spawner = EnemySpawner.Instance;
