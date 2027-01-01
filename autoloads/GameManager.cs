@@ -11,6 +11,11 @@ public partial class GameManager : Node
     public const string MainMenuScenePath = "res://scenes/MainMenu.tscn";
     public const string LoungeScenePath = "res://scenes/levels/SalaDescanso.tscn";
     public const string TutorialScenePath = "res://scenes/levels/Tutorial.tscn";
+    public const string ChallengeScenePath = "res://scenes/levels/SalaDesafio.tscn";
+    public const string VipClandestineScenePath = "res://scenes/levels/SalaVipClandestina.tscn";
+
+    public static bool IsLoungeScenePath(string path) =>
+        path == LoungeScenePath || path == VipClandestineScenePath;
 
     public static GameManager Instance { get; private set; }
 
@@ -503,7 +508,7 @@ public partial class GameManager : Node
         if (!EnemySandboxActive || transitioning) return;
         RunState.SavePlayerBuild();
         SandboxStageToRun = stageToRun;
-        InLounge = scenePath == LoungeScenePath;
+        InLounge = IsLoungeScenePath(scenePath);
         TransitionTo(scenePath);
     }
 
@@ -720,7 +725,7 @@ public partial class GameManager : Node
         AudioManager.Instance?.StopCombatLoops();
         CancelBossIntro();
         bossFanfarePlayed = false;
-        if (path == LoungeScenePath || path == MainMenuScenePath) AudioManager.Instance?.PlayLoungeMusic();
+        if (IsLoungeScenePath(path) || path == MainMenuScenePath) AudioManager.Instance?.PlayLoungeMusic();
         else if (path != CutsceneScenePath) AudioManager.Instance?.PlayMainMusic();
         bool pausedDestination = path == MainMenuScenePath || path == CutsceneScenePath;
         if (transitionRect == null || !IsInsideTree())

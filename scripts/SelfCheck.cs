@@ -5081,8 +5081,14 @@ public static class SelfCheck
     /// </summary>
     static void SalaDesafioESalaVipClandestina137()
     {
+        // 0. Helpers de rota para Sandbox e música/HUD das novas salas
+        Check(GameManager.IsLoungeScenePath(GameManager.LoungeScenePath), "#137: IsLoungeScenePath reconhece SalaDescanso");
+        Check(GameManager.IsLoungeScenePath(GameManager.VipClandestineScenePath), "#137: IsLoungeScenePath reconhece SalaVipClandestina");
+        Check(!GameManager.IsLoungeScenePath(GameManager.ChallengeScenePath), "#137: SalaDesafio não é tratada como Sala de Descanso");
+        Check(!GameManager.IsLoungeScenePath(GameManager.MainMenuScenePath), "#137: MainMenu não é tratado como Sala de Descanso");
+
         // 1. SalaDesafio.tscn
-        var desafioPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/levels/SalaDesafio.tscn");
+        var desafioPacked = Godot.GD.Load<Godot.PackedScene>(GameManager.ChallengeScenePath);
         Check(desafioPacked != null, "#137: SalaDesafio.tscn carrega");
         var desafioRoot = desafioPacked.Instantiate<Arena>();
         try
@@ -5173,7 +5179,7 @@ public static class SelfCheck
         }
 
         // 2. SalaVipClandestina.tscn
-        var vipPacked = Godot.GD.Load<Godot.PackedScene>("res://scenes/levels/SalaVipClandestina.tscn");
+        var vipPacked = Godot.GD.Load<Godot.PackedScene>(GameManager.VipClandestineScenePath);
         Check(vipPacked != null, "#137: SalaVipClandestina.tscn carrega");
         var vipRoot = vipPacked.Instantiate<Arena>();
         try

@@ -491,6 +491,8 @@ public partial class EnemySandboxUI : CanvasLayer
         }
         page.AddChild(MakeButton("Arena do Boss (Livre)", () => GoToRoom(CampaignRules.BossScenePath), UiTone.Purple, 13));
         page.AddChild(MakeButton("Sala de Descanso", () => GoToRoom(GameManager.LoungeScenePath), UiTone.Emerald, 13));
+        page.AddChild(MakeButton("Sala de Desafio (Livre)", () => GoToRoom(GameManager.ChallengeScenePath), UiTone.Crimson, 13));
+        page.AddChild(MakeButton("Sala VIP Clandestina", () => GoToRoom(GameManager.VipClandestineScenePath), UiTone.Gold, 13));
 
         page.AddChild(MakeSectionHeader("RECURSOS (PARA AS ESTAÇÕES DA SALA)"));
         var row = new HBoxContainer();

@@ -109,7 +109,7 @@ public partial class HUD : CanvasLayer
 
         var gm = GameManager.Instance;
         var sceneRoot = GetTree().CurrentScene;
-        if (gm.EnemySandboxActive && sceneRoot?.SceneFilePath == GameManager.LoungeScenePath)
+        if (gm.EnemySandboxActive && GameManager.IsLoungeScenePath(sceneRoot?.SceneFilePath))
             sceneRoot.CallDeferred(Node.MethodName.AddChild, new EnemySandboxUI { Name = "EnemySandboxUI" });
         gm.ScoreChanged += UpdateScore;
         gm.ChipsChanged += UpdateChips;
@@ -1176,6 +1176,12 @@ public partial class HUD : CanvasLayer
         }
         if (!hasSpawner)
         {
+            bool isVipClandestine = GetTree()?.CurrentScene?.SceneFilePath == GameManager.VipClandestineScenePath;
+            if (isVipClandestine)
+            {
+                timerText.Text = "SALA VIP CLANDESTINA  |  SAÍDA SUPERIOR ABERTA";
+                return;
+            }
             timerText.Text = gm != null && gm.CampaignActive && gm.CurrentStage == 14
                 ? "SALA DE DESCANSO — MÁQUINAS SUMIRAM! SIGA PARA O BOSS FINAL"
                 : gm != null && gm.CampaignActive
