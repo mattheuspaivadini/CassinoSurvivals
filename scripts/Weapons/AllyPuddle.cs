@@ -29,14 +29,22 @@ public partial class AllyPuddle : Node2D
     /// <summary>Alguma poça do tipo pedido no chão (loops de chiado).</summary>
     public static bool AnyActive(bool houseDrink) => ActivePuddles.Exists(p => p.isHouseDrink == houseDrink);
 
+    /// <summary>True quando o ponto (com raio da entidade) está dentro de qualquer poça aliada do Molotov com linha livre.</summary>
+    public static bool IsInsideAnyPuddle(Vector2 worldPos, float entityRadiusPx = 0f) =>
+        IsInsidePuddle(worldPos, entityRadiusPx, houseDrinkOnly: false);
+
     /// <summary>True quando o ponto (com raio da entidade) está dentro de uma poça evoluída do Drink da Casa com linha livre.</summary>
-    public static bool IsInsideHouseDrinkPuddle(Vector2 worldPos, float entityRadiusPx = 0f)
+    public static bool IsInsideHouseDrinkPuddle(Vector2 worldPos, float entityRadiusPx = 0f) =>
+        IsInsidePuddle(worldPos, entityRadiusPx, houseDrinkOnly: true);
+
+    static bool IsInsidePuddle(Vector2 worldPos, float entityRadiusPx, bool houseDrinkOnly)
     {
         var arena = Arena.Instance;
         for (int i = 0; i < ActivePuddles.Count; i++)
         {
             var p = ActivePuddles[i];
-            if (p == null || !IsInstanceValid(p) || !p.isHouseDrink) continue;
+            if (p == null || !IsInstanceValid(p)) continue;
+            if (houseDrinkOnly && !p.isHouseDrink) continue;
             float reach = p.radiusPx + entityRadiusPx;
             if ((worldPos - p.GlobalPosition).LengthSquared() <= reach * reach
                 && (arena == null || arena.ShotClear(p.GlobalPosition, worldPos)))

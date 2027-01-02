@@ -4175,7 +4175,184 @@ public static class SelfCheck
         }
 
         StreakConquistasTitulos146();
+        PassivasExclusivas127();
         RunState.Reset();
+    }
+
+    /// <summary>Issue #127: núcleo desacoplado das 4 Passivas Exclusivas (Nv 1-5, valores TOTAIS e trava Hardcore).</summary>
+    static void PassivasExclusivas127()
+    {
+        var gm = GameManager.Instance;
+        string prevChar = gm.SelectedCharacterId;
+        bool prevHardcore = MetaProgress.HardcoreRun;
+        var prevResolver = ExclusivePassiveRules.LevelResolver;
+
+        try
+        {
+            MetaProgress.HardcoreRun = false;
+            ExclusivePassiveRules.ResetMemoryForTest();
+            Check(ExclusivePassiveRules.MaxLuckLevel == MetaProgress.MaxLevel,
+                "127: MaxLuckLevel sincronizado com MetaProgress.MaxLevel");
+
+            // Resolver null => Nv 1; clamp 0 => 1, 9 => 5
+            Check(ExclusivePassiveRules.EffectiveLevel("dicehead", false) == 1, "127: resolver null => Nv 1");
+            ExclusivePassiveRules.LevelResolver = _ => 0;
+            Check(ExclusivePassiveRules.EffectiveLevel("barman", false) == 1, "127: clamp inferior 0 => 1");
+            ExclusivePassiveRules.LevelResolver = _ => 9;
+            Check(ExclusivePassiveRules.EffectiveLevel("seguranca", false) == 5, "127: clamp superior 9 => 5");
+
+            // Trava Hardcore => Nv 1 mesmo com resolver devolvendo 5
+            ExclusivePassiveRules.LevelResolver = _ => 5;
+            foreach (var id in new[] { "dicehead", "barman", "patricinha", "seguranca" })
+                Check(ExclusivePassiveRules.EffectiveLevel(id, true) == 1, $"127: Hardcore trava {id} no Nv 1");
+            Check(ExclusivePassiveRules.DiceheadFreeUpgradeChance("dicehead", true) == 0f, "127: Hardcore sem upgrade grátis Dicehead");
+            Check(!ExclusivePassiveRules.BarmanStartsWithDrink("barman", true), "127: Hardcore sem bebida inicial Barman");
+            Check(Near(ExclusivePassiveRules.BarmanPuddleDrinkDropChance("barman", true), 0f), "127: Hardcore sem drop na poça Barman");
+            Check(!ExclusivePassiveRules.PatricinhaHasFreeBar("patricinha", true), "127: Hardcore sem Bar grátis Patricinha");
+            Check(ExclusivePassiveRules.EffectiveLuckLevel(0, "patricinha", true) == 0, "127: Hardcore sem +1 Sorte Patricinha");
+            Check(Near(ExclusivePassiveRules.SegurancaRegenSeconds("seguranca", true), 0f), "127: Hardcore sem regen Escudo Segurança");
+            Check(Near(ExclusivePassiveRules.MeleePushMultiplierFor("seguranca", true), 1f), "127: Hardcore sem empurrão extra Segurança");
+            Check(!ExclusivePassiveRules.SegurancaHasBreakPulse("seguranca", true), "127: Hardcore sem pulso Nv 5 Segurança");
+
+            // Tabelas totais (não cumulativas) Nv 1..5
+            int[] dAct = { 1, 2, 3, 0, 0 };
+            int[] dRoom = { 0, 0, 0, 1, 1 };
+            float[] dFree = { 0f, 0f, 0f, 0f, 0.15f };
+            float[] bEff = { 0.15f, 0.25f, 0.35f, 0.45f, 0.55f };
+            float[] bDur = { 30f, 30f, 30f, 35f, 35f };
+            double[] pDol = { 0.10, 0.15, 0.20, 0.25, 0.30 };
+            float[] pPts = { 0f, 0.10f, 0.10f, 0.15f, 0.15f };
+            float[] sRegen = { 0f, 45f, 38f, 30f, 30f };
+            float[] sPush = { 0f, 0.10f, 0.18f, 0.25f, 0.25f };
+            for (int lv = 1; lv <= 5; lv++)
+            {
+                int idx = lv - 1;
+                Check(ExclusivePassiveRules.DiceheadActRerollsFor(lv) == dAct[idx], $"127: Dicehead Nv {lv} Act");
+                Check(ExclusivePassiveRules.DiceheadRoomRerollsFor(lv) == dRoom[idx], $"127: Dicehead Nv {lv} Room");
+                Check(Near(ExclusivePassiveRules.DiceheadFreeUpgradeChance(lv), dFree[idx]), $"127: Dicehead Nv {lv} FreeUpg");
+                Check(Near(ExclusivePassiveRules.BarmanEfficiencyBonus(lv), bEff[idx]), $"127: Barman Nv {lv} Eff");
+                Check(Near(ExclusivePassiveRules.BarmanDrinkDuration(lv), bDur[idx]), $"127: Barman Nv {lv} Dur");
+                Check(ExclusivePassiveRules.BarmanStartsWithDrink(lv) == (lv >= 3), $"127: Barman Nv {lv} StartDrink");
+                Check(Near(ExclusivePassiveRules.BarmanPuddleDrinkDropChance(lv), lv >= 5 ? 0.05f : 0f), $"127: Barman Nv {lv} Puddle");
+                Check(Math.Abs(ExclusivePassiveRules.PatricinhaDollarBonus(lv) - pDol[idx]) < 1e-9, $"127: Patricinha Nv {lv} $");
+                Check(Near(ExclusivePassiveRules.PatricinhaKillScoreBonus(lv), pPts[idx]), $"127: Patricinha Nv {lv} Pts");
+                Check(ExclusivePassiveRules.PatricinhaHasFreeBar(lv) == (lv >= 3), $"127: Patricinha Nv {lv} FreeBar");
+                Check(ExclusivePassiveRules.PatricinhaLuckBonus(lv) == (lv >= 5 ? 1 : 0), $"127: Patricinha Nv {lv} Luck");
+                Check(Near(ExclusivePassiveRules.SegurancaRegenSeconds(lv), sRegen[idx]), $"127: Segurança Nv {lv} Regen");
+                Check(Near(ExclusivePassiveRules.SegurancaMeleePushBonus(lv), sPush[idx]), $"127: Segurança Nv {lv} Push");
+                Check(ExclusivePassiveRules.SegurancaHasBreakPulse(lv) == (lv >= 5), $"127: Segurança Nv {lv} Pulse");
+            }
+            Check(Near(ExclusivePassiveRules.SegurancaBreakPulseRadiusUnits, 2.5f), "127: pulso Segurança = 2.5u");
+
+            // Dicehead: consumo por Ato, troca de Ato, consumo por Sala, reset e chance Nv 5
+            RunState.Reset();
+            gm.SelectedCharacterId = "dicehead";
+            ExclusivePassiveRules.LevelResolver = _ => 2;
+            Check(RunState.TryConsumeDiceheadFreeReroll(actOverride: 1, campaignOverride: true), "127: Dicehead Nv 2 Ato 1 (1/2)");
+            Check(RunState.TryConsumeDiceheadFreeReroll(actOverride: 1, campaignOverride: true), "127: Dicehead Nv 2 Ato 1 (2/2)");
+            Check(!RunState.TryConsumeDiceheadFreeReroll(actOverride: 1, campaignOverride: true), "127: Dicehead Nv 2 Ato 1 esgotado");
+            Check(RunState.HasDiceheadFreeReroll(actOverride: 2, campaignOverride: true), "127: Dicehead Nv 2 renova no Ato 2");
+            Check(!RunState.HasDiceheadFreeReroll(actOverride: 2, campaignOverride: false), "127: Dicehead bloqueado fora da campanha");
+            ExclusivePassiveRules.LevelResolver = _ => 5;
+            Check(RunState.TryConsumeDiceheadFreeReroll(actOverride: 2, campaignOverride: true), "127: Dicehead Nv 5 Sala (1/1)");
+            Check(!RunState.TryConsumeDiceheadFreeReroll(actOverride: 2, campaignOverride: true), "127: Dicehead Nv 5 Sala esgotado");
+            RunState.ResetExclusiveRoomCounters();
+            Check(RunState.HasDiceheadFreeReroll(actOverride: 2, campaignOverride: true), "127: ResetExclusiveRoomCounters renova Sala");
+            Check(RunState.TryRollDiceheadFreeUpgrade(fixedRoll: 0.149f, campaignOverride: true), "127: Dicehead Nv 5 upgrade grátis acerta < 0.15");
+            Check(!RunState.TryRollDiceheadFreeUpgrade(fixedRoll: 0.15f, campaignOverride: true), "127: Dicehead Nv 5 upgrade grátis falha >= 0.15");
+            RunState.Restore(null);
+            Check(RunState.HasDiceheadFreeReroll(actOverride: 2, campaignOverride: true), "127: Restore zera contadores Dicehead");
+
+            // Barman: coexistência legada, eficiência total, duração 35s, bebida inicial e drop único na poça
+            RunState.Reset();
+            gm.SelectedCharacterId = "dicehead";
+            Check(Near(DrinkRules.Efficiency(0, false), 1f) && Near(DrinkRules.Efficiency(5, true), 1.9f),
+                "127: DrinkRules.Efficiency legado preservado");
+            Check(Near(RunState.ActiveDrinkDuration, 30f), "127: não-Barman mantém duração 30s");
+            gm.SelectedCharacterId = "barman";
+            ExclusivePassiveRules.LevelResolver = _ => 4;
+            Check(Near(RunState.Efficiency, 1.45f), "127: Barman Nv 4 eficiência total = 1.45 (sem somar legado)");
+            RunState.AddPassive(Passive.OpenBar);
+            Check(Near(RunState.Efficiency, 1.95f), "127: Barman Nv 4 + Open Bar = 1.95");
+            RunState.StartDrink(DrinkType.Damage);
+            Check(Near(RunState.TimeLeft(DrinkType.Damage), 35f), "127: Barman Nv 4 bebida dura 35s");
+            Check(!RunState.TryRollPuddleBonusDrink(false, false, true, barmanRoll: 0f, campaignOverride: true),
+                "127: Barman Nv 4 ainda não tem drop na poça");
+            ExclusivePassiveRules.LevelResolver = _ => 5;
+            RunState.Reset();
+            int got = 0;
+            for (int i = 0; i < 3; i++)
+                if (RunState.GrantRandomMissingDrink().HasValue) got++;
+            Check(got == 3 && !RunState.GrantRandomMissingDrink().HasValue, "127: GrantRandomMissingDrink preenche 3 slots e para");
+            Check(!RunState.TryRollPuddleBonusDrink(true, true, true, houseRoll: 0f, barmanRoll: 0f, campaignOverride: true),
+                "127: Boss nunca dropa bebida bônus na poça");
+            Check(RunState.TryRollPuddleBonusDrink(false, true, true, houseRoll: 0f, barmanRoll: 0f, campaignOverride: true),
+                "127: Drink da Casa + Mixologia Nv 5 disparam no máx. 1 bebida");
+            Check(RunState.TryRollPuddleBonusDrink(false, true, true, houseRoll: 0f, barmanRoll: 0.049f, campaignOverride: true),
+                "127: Mixologia Nv 5 cobre poça mesmo com Drink da Casa em recarga");
+            Check(!RunState.TryRollPuddleBonusDrink(false, false, true, barmanRoll: 0.05f, campaignOverride: true),
+                "127: Mixologia Nv 5 falha em roll >= 0.05");
+
+            // Patricinha: $ com Ceil exato, pontos, sorte clampada e Bar grátis 1x por sala
+            RunState.Reset();
+            gm.SelectedCharacterId = "patricinha";
+            ExclusivePassiveRules.LevelResolver = _ => 1;
+            Check(ExclusivePassiveRules.ApplyPatricinhaDollars(10, "patricinha", false) == 11, "127: Patricinha Nv 1 Ceil(10*1.10)=11");
+            Check(ExclusivePassiveRules.ApplyPatricinhaDollars(5, "patricinha", false) == 6, "127: Patricinha Nv 1 Ceil(5*1.10)=6");
+            Check(ExclusivePassiveRules.ApplyPatricinhaDollars(0, "patricinha", false) == 0, "127: Patricinha $ zero segue zero");
+            ExclusivePassiveRules.LevelResolver = _ => 2;
+            Check(ExclusivePassiveRules.ApplyPatricinhaDollars(10, "patricinha", false) == 12, "127: Patricinha Nv 2 Ceil(10*1.15)=12");
+            Check(Near(ExclusivePassiveRules.KillScoreMultiplierFor("patricinha", false), 1.10f), "127: Patricinha Nv 2 pontos +10%");
+            Check(!RunState.HasPatricinhaFreeBar(campaignOverride: true), "127: Patricinha Nv 2 sem Bar grátis");
+            ExclusivePassiveRules.LevelResolver = _ => 3;
+            Check(RunState.HasPatricinhaFreeBar(campaignOverride: true), "127: Patricinha Nv 3 Bar grátis disponível");
+            Check(!RunState.HasPatricinhaFreeBar(campaignOverride: false), "127: Patricinha Bar grátis bloqueado fora da campanha");
+            Check(RunState.TryConsumePatricinhaFreeBar(campaignOverride: true), "127: Patricinha Nv 3 consome 1ª compra grátis");
+            Check(!RunState.TryConsumePatricinhaFreeBar(campaignOverride: true), "127: Patricinha Nv 3 2ª compra não é grátis");
+            RunState.ResetExclusiveRoomCounters();
+            Check(RunState.HasPatricinhaFreeBar(campaignOverride: true), "127: ResetExclusiveRoomCounters renova Bar grátis");
+            ExclusivePassiveRules.LevelResolver = _ => 5;
+            Check(ExclusivePassiveRules.ApplyPatricinhaDollars(10, "patricinha", false) == 13, "127: Patricinha Nv 5 Ceil(10*1.30)=13");
+            Check(Near(ExclusivePassiveRules.KillScoreMultiplierFor("patricinha", false), 1.15f), "127: Patricinha Nv 5 pontos +15%");
+            Check(ExclusivePassiveRules.EffectiveLuckLevel(4, "patricinha", false) == 5, "127: Patricinha Nv 5 Sorte 4=>5");
+            Check(ExclusivePassiveRules.EffectiveLuckLevel(5, "patricinha", false) == 5, "127: Patricinha Nv 5 Sorte clampada em 5");
+
+            // Segurança: regen Nv 1-5, reset por dano real, empurrão e pulso Nv 5
+            RunState.Reset();
+            gm.SelectedCharacterId = "seguranca";
+            float elapsed = 0f;
+            ExclusivePassiveRules.AdvanceShieldRegen(ref elapsed, 0, 1, 999f, out bool r1);
+            Check(!r1, "127: Segurança Nv 1 não regenera Escudo");
+            ExclusivePassiveRules.AdvanceShieldRegen(ref elapsed, 0, 2, 44.9f, out bool r2a);
+            ExclusivePassiveRules.AdvanceShieldRegen(ref elapsed, 0, 2, 0.1f, out bool r2b);
+            Check(!r2a && r2b, "127: Segurança Nv 2 regenera em 45s");
+            elapsed = 0f;
+            ExclusivePassiveRules.AdvanceShieldRegen(ref elapsed, 0, 3, 38f, out bool r3);
+            Check(r3, "127: Segurança Nv 3 regenera em 38s");
+            ExclusivePassiveRules.LevelResolver = _ => 4;
+            RunState.GrantShield(1);
+            Check(RunState.ConsumeShield() && RunState.ShieldCharges == 0, "127: Segurança consome Escudo");
+            Check(!RunState.StepShieldRegen(20f) && RunState.ShieldCharges == 0, "127: Segurança Nv 4 não regenera aos 20s");
+            RunState.ResetShieldRegenTimer();
+            Check(Near(RunState.ShieldRegenElapsed, 0f), "127: dano real zera progresso de regen do Escudo");
+            Check(!RunState.StepShieldRegen(29.5f) && RunState.StepShieldRegen(0.5f) && RunState.ShieldCharges == 1,
+                "127: Segurança Nv 4 regenera exatamente em 30s");
+            Check(!RunState.StepShieldRegen(100f) && RunState.ShieldCharges == 1,
+                "127: Escudo nunca acumula acima de 1 carga");
+            Check(Near(ExclusivePassiveRules.MeleePushMultiplierFor("seguranca", false), 1.25f),
+                "127: Segurança Nv 4 empurrão melee = 1.25");
+            ExclusivePassiveRules.LevelResolver = _ => 5;
+            Check(Near(ExclusivePassiveRules.MeleePushMultiplierFor("seguranca", false), 1.25f) &&
+                  ExclusivePassiveRules.SegurancaHasBreakPulse("seguranca", false),
+                "127: Segurança Nv 5 mantém 25% empurrão e ativa pulso 2.5u");
+        }
+        finally
+        {
+            ExclusivePassiveRules.LevelResolver = prevResolver;
+            MetaProgress.HardcoreRun = prevHardcore;
+            gm.SelectedCharacterId = prevChar;
+            RunState.Reset();
+        }
     }
 
     /// <summary>Issue #146: multiplicador de Streak (Mão Quente), 6 conquistas do Checkpoint 9 e 15 RewardTitle (retroativos).</summary>

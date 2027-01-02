@@ -1118,7 +1118,8 @@ public partial class WeaponSystem : Node
                         meleeCritPopped?.Add(enemy);
                     }
                     // Empurrão firme (respeita Paus/Bosses via ApplyKnockback).
-                    enemy.ApplyKnockback(toEnemy.Normalized(), d.MeleePushSpeedPx, ignoreMass: true);
+                    float meleePush = d.MeleePushSpeedPx * ExclusivePassiveRules.MeleePushMultiplierFor(GameManager.Instance?.SelectedCharacterId, MetaProgress.HardcoreRun);
+                    enemy.ApplyKnockback(toEnemy.Normalized(), meleePush, ignoreMass: true);
                     if (IsInstanceValid(enemy) && !enemy.IsDead)
                     {
                         if (RunState.Has(Passive.GeloNoCopo)) enemy.ApplySlow();
