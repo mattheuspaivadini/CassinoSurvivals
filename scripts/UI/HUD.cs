@@ -1212,7 +1212,7 @@ public partial class HUD : CanvasLayer
     void UpdateScore(int score)
     {
         var gm = GameManager.Instance;
-        if (gm == null || gm.TutorialActive || gm.EnemySandboxActive)
+        if (gm == null || gm.TutorialActive)
         {
             scoreText.Text = $"PONTOS: {score}";
             return;

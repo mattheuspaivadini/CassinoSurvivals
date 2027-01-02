@@ -32,6 +32,9 @@ public partial class DropManager : Node
     [Export] public float PointsScale { get; set; } = 0.42f;
     [Export] public int PointsAmount { get; set; } = 50;
 
+    public const int DollarsAmount = 10;
+    static readonly Color DollarsColor = new Color(0.45f, 1f, 0.55f);
+
     [ExportGroup("Bebida")]
     /// <summary>Se vazio, usa o sprite da cura tingido com a cor da bebida.</summary>
     [Export] public Texture2D DrinkSprite { get; set; }
@@ -148,7 +151,7 @@ public partial class DropManager : Node
         else if (!data.IsBoss && r - data.PointsDropChance < drinkChance) Spawn(DropType.Drink, pos);
     }
 
-    public void Spawn(DropType type, Vector2 pos)
+    public void Spawn(DropType type, Vector2 pos, DrinkType? fixedDrink = null)
     {
         EnsureDropVisuals();
         var d = DropScene.Instantiate<Drop>();
@@ -165,10 +168,13 @@ public partial class DropManager : Node
                 else d.Setup(type, HealAmount, pos, HealSprite, HealColor, HealScale);
                 break;
             case DropType.Drink:
-                int drink = RunState.Rng.Next(DrinkRules.Count);
+                int drink = fixedDrink.HasValue ? (int)fixedDrink.Value : RunState.Rng.Next(DrinkRules.Count);
                 var frames = drinkFrames[drink];
                 if (frames != null) d.SetupAnimated(type, drink, pos, frames, Colors.White, DrinkScale);
                 else d.Setup(type, drink, pos, DrinkSprite ?? HealSprite, DrinkColors[drink], DrinkScale);
+                break;
+            case DropType.Dollars:
+                d.Setup(type, DollarsAmount, pos, ChipCustomSprite ?? ChipSprite, DollarsColor, ChipScale);
                 break;
             default:
                 if (PointsCustomSprite != null) d.Setup(type, PointsAmount, pos, PointsCustomSprite, Colors.White, PointsScale);

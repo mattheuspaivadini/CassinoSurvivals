@@ -263,6 +263,15 @@ public partial class WeaponSystem : Node
         return true;
     }
 
+    /// <summary>Sandbox: descarta as armas atuais e volta às iniciais no Nv 1.</summary>
+    public void SandboxResetWeapons()
+    {
+        if (StartingWeapons == null || StartingWeapons.Count == 0) return;
+        Weapons.Clear();
+        Selected = 0;
+        foreach (var w in StartingWeapons) AddOrUpgrade(w, 1, notifyEvolutionFeedback: false);
+    }
+
     public WeaponInstance Find(WeaponData data)
     {
         for (int i = 0; i < Weapons.Count; i++)

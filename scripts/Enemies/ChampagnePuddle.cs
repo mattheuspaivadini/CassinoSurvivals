@@ -11,6 +11,7 @@ public partial class ChampagnePuddle : Node2D
     const float FadeOutWindow = 0.8f;
 
     float radiusPx;
+    public float RadiusPx => radiusPx;
     float damagePerTick;
     float duration;
     float elapsed;

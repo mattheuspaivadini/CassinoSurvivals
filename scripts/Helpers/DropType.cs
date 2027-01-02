@@ -1,1 +1,1 @@
-public enum DropType { Chip, Heal, Points, Drink }
+public enum DropType { Chip, Heal, Points, Drink, Dollars }

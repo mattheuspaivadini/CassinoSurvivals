@@ -562,6 +562,25 @@ public partial class PlayerController : RigidBody2D
 		EmitSignal(SignalName.HpChanged, CurrentHp, MaxHp);
 	}
 
+	/// <summary>Sandbox: define o HP direto, sem dano nem morte, para testar passivas por faixa de vida.</summary>
+	public void DebugSetHp(float hp)
+	{
+		if (CurrentHp <= 0f) return;
+		CurrentHp = Mathf.Clamp(hp, 1f, MaxHp);
+		EmitSignal(SignalName.HpChanged, CurrentHp, MaxHp);
+	}
+
+	/// <summary>Sandbox: aplica um golpe real ignorando God Mode e i-frames.
+	/// Escudo, passivas e Imortalidade reagem como no combate.</summary>
+	public void DebugForceHit(float amount)
+	{
+		bool godMode = DebugGodMode;
+		DebugGodMode = false;
+		invulnTimer = 0f;
+		TakeDamage(amount);
+		DebugGodMode = godMode;
+	}
+
 	void Flash(Color c)
 	{
 		sprite.Modulate = c;
