@@ -54,6 +54,7 @@ public static class SelfCheck
         AlmanaqueEvolucoesTutorial116();
         PosMergeCorrecoesCp7();
         ConquistasVouchers130();
+        SalaDesafioESalaVipClandestina137();
     }
     /// <summary>
     /// Hazards interativos dos 3 Atos (#117): constantes exatas da spec, ciclo da Zona de Roleta,
@@ -5284,6 +5285,268 @@ public static class SelfCheck
             MetaProgress.ResetMemoryForTest();
             RunState.Reset();
             AchievementEngine.ResetRunState();
+        }
+    }
+
+    /// <summary>
+    /// Validação estrutural, Colisão Única, vãos e navegabilidade das novas arenas da Issue #137:
+    /// SalaDesafio.tscn e SalaVipClandestina.tscn.
+    /// </summary>
+    static void SalaDesafioESalaVipClandestina137()
+    {
+        // 0. Helpers de rota para Sandbox e música/HUD das novas salas
+        Check(GameManager.IsLoungeScenePath(GameManager.LoungeScenePath), "#137: IsLoungeScenePath reconhece SalaDescanso");
+        Check(GameManager.IsLoungeScenePath(GameManager.VipClandestineScenePath), "#137: IsLoungeScenePath reconhece SalaVipClandestina");
+        Check(!GameManager.IsLoungeScenePath(GameManager.ChallengeScenePath), "#137: SalaDesafio não é tratada como Sala de Descanso");
+        Check(!GameManager.IsLoungeScenePath(GameManager.MainMenuScenePath), "#137: MainMenu não é tratado como Sala de Descanso");
+
+        // 1. SalaDesafio.tscn
+        var desafioPacked = Godot.GD.Load<Godot.PackedScene>(GameManager.ChallengeScenePath);
+        Check(desafioPacked != null, "#137: SalaDesafio.tscn carrega");
+        var desafioRoot = desafioPacked.Instantiate<Arena>();
+        try
+        {
+            Check(desafioRoot != null && desafioRoot.YSortEnabled, "#137: SalaDesafio instancia como Arena com Y-Sort");
+            Check(!desafioRoot.IsBossArena && desafioRoot.HalfExtents == new Godot.Vector2(22f, 16f),
+                "#137: SalaDesafio usa HalfExtents (22, 16) e não é Arena de Boss");
+
+            var player = desafioRoot.GetNodeOrNull<Godot.Node2D>("Player");
+            var exit = desafioRoot.GetNodeOrNull<ExitDoor>("Exit");
+            var riskAnchor = desafioRoot.GetNodeOrNull<Godot.Marker2D>("RiskRouletteAnchor");
+            var bossSpawn = desafioRoot.GetNodeOrNull<Godot.Marker2D>("BossSpawn");
+            var atmo = desafioRoot.GetNodeOrNull<ChallengeRoomAtmosphere>("ChallengeAtmosphere");
+            var horde = desafioRoot.GetNodeOrNull<HordeDirector>("Managers/HordeDirector");
+            Check(player != null && exit != null && !exit.StartsOpen, "#137: SalaDesafio possui Player e Exit inicialmente fechada");
+            Check(riskAnchor != null && riskAnchor.Position == Godot.Vector2.Zero, "#137: SalaDesafio possui RiskRouletteAnchor em (0, 0)");
+            Check(bossSpawn != null && atmo != null, "#137: SalaDesafio possui BossSpawn e ChallengeAtmosphere");
+            Check(horde != null && horde.LowerDoors.Contains(1) && horde.LowerDoors.Contains(3)
+                && horde.LowerDoorDelay >= 2f && horde.LowerDoorDelay <= 3f,
+                "#137: SalaDesafio configura atraso inicial de 2s–3s nas portas inferiores (1, 3)");
+
+            var doorsRoot = desafioRoot.GetNodeOrNull("Doors");
+            Check(doorsRoot != null && doorsRoot.GetNodeOrNull("Entrance") != null,
+                "#137: SalaDesafio possui Entrance não-spawn em Doors");
+            var doors = new List<SpawnDoor>();
+            int leftDoors = 0, rightDoors = 0;
+            foreach (var child in doorsRoot.GetChildren())
+            {
+                if (child is SpawnDoor sd)
+                {
+                    doors.Add(sd);
+                    if (sd.Position.X < 0f) leftDoors++;
+                    else if (sd.Position.X > 0f) rightDoors++;
+                }
+            }
+            Check(doors.Count == 4 && leftDoors == 2 && rightDoors == 2,
+                $"#137: SalaDesafio possui 4 portas de spawn (2 esq / 2 dir; encontrados {doors.Count}: {leftDoors}/{rightDoors})");
+
+            // Sem estações interativas de caça-níquel na sala de combate
+            Check(desafioRoot.GetNodeOrNull("Canvas_SlotMachine") == null && !HasSlotInteractiveNodeRecursive(desafioRoot),
+                "#137: SalaDesafio não contém Canvas_SlotMachine, SlotMachine ou SlotMachineUI");
+
+            // Colisão Única: Obstacles (7) + WallProps (3) e zero colisão sob Floor/Decor
+            var desafioObstacles = desafioRoot.GetNode("Obstacles");
+            var desafioWallProps = desafioRoot.GetNode("WallProps");
+            var obsSolids = CollectObstacleSolids(desafioObstacles);
+            var wpSolids = CollectObstacleSolids(desafioWallProps);
+            Check(obsSolids.Count == 7, $"#137: SalaDesafio Obstacles tem 7 sólidos (FightRing + P1..P4 + Counter_W/E; atual={obsSolids.Count})");
+            Check(wpSolids.Count == 3, $"#137: SalaDesafio WallProps tem 3 sólidos (BrokenSlots_*; atual={wpSolids.Count})");
+            foreach (var req in new[] { "FightRing", "P1", "P2", "P3", "P4", "Counter_W", "Counter_E" })
+                Check(HasValidSolidRect(desafioObstacles.GetNodeOrNull(req)), $"#137: SalaDesafio Obstacles/{req} é solid com RectangleShape2D");
+            foreach (var req in new[] { "BrokenSlots_NE", "BrokenSlots_SW", "BrokenSlots_SE" })
+                Check(HasValidSolidRect(desafioWallProps.GetNodeOrNull(req)), $"#137: SalaDesafio WallProps/{req} é solid com RectangleShape2D");
+
+            var ringSprite = desafioObstacles.GetNodeOrNull<Godot.AnimatedSprite2D>("FightRing/Sprite");
+            Check(ringSprite?.SpriteFrames != null && ringSprite.SpriteFrames.HasAnimation("fight")
+                && ringSprite.SpriteFrames.GetFrameCount("fight") == 4,
+                "#137: SalaDesafio FightRing/Sprite tem animação 'fight' com 4 quadros");
+            for (int f = 0; f < 4; f++)
+                Check(ringSprite.SpriteFrames.GetFrameTexture("fight", f) != null,
+                    $"#137: SalaDesafio FightRing quadro {f} não-nulo");
+            for (int p = 1; p <= 4; p++)
+            {
+                var pSprite = desafioObstacles.GetNodeOrNull<Godot.Sprite2D>($"P{p}/Sprite");
+                Check(pSprite?.Texture != null, $"#137: SalaDesafio pilar P{p} tem textura não-nula");
+            }
+            CheckNoCollisionsInSubtree(desafioRoot.GetNode("Floor"), "SalaDesafio/Floor");
+            CheckNoCollisionsInSubtree(desafioRoot.GetNode("Decor"), "SalaDesafio/Decor");
+
+            // Vãos mínimos (>= 2.80u entre sólidos) e folga frontal das 4 portas (>= 3.0u)
+            var allDesafioSolids = new List<Godot.Rect2>(obsSolids.Count + wpSolids.Count);
+            allDesafioSolids.AddRange(obsSolids);
+            allDesafioSolids.AddRange(wpSolids);
+            ValidatePairwiseAndDoorClearance(allDesafioSolids, doors, CampaignRules.MinCorridorUnits, CampaignRules.MinDoorFrontClearUnits, "SalaDesafio");
+
+            // Navegação real via ArenaGrid + FlowField até saída, BossSpawn, portas e RiskRouletteAnchor
+            ValidateArenaNavigation(desafioRoot.HalfExtents, desafioRoot.Inflate, player.Position, exit.Position, doors, allDesafioSolids, bossSpawn.Position, "SalaDesafio");
+            var dHalf = desafioRoot.HalfExtents * Units.Px;
+            var dGrid = new ArenaGrid(new Godot.Rect2(-dHalf, dHalf * 2f), Units.Px, allDesafioSolids, desafioRoot.Inflate * Units.Px);
+            var dFlow = new FlowField(dGrid);
+            dFlow.Compute(dGrid.ToCell(player.Position));
+            Check(dFlow.DistanceAt(dGrid.ToCell(riskAnchor.Position)) >= 0,
+                "#137: SalaDesafio caminho livre até RiskRouletteAnchor");
+        }
+        finally
+        {
+            desafioRoot?.Free();
+        }
+
+        // 2. SalaVipClandestina.tscn
+        var vipPacked = Godot.GD.Load<Godot.PackedScene>(GameManager.VipClandestineScenePath);
+        Check(vipPacked != null, "#137: SalaVipClandestina.tscn carrega");
+        var vipRoot = vipPacked.Instantiate<Arena>();
+        try
+        {
+            Check(vipRoot != null && vipRoot.YSortEnabled && vipRoot.FixedCamera,
+                "#137: SalaVipClandestina instancia como Arena fixa com Y-Sort");
+            Check(vipRoot.HalfExtents == new Godot.Vector2(15f, 8.2f),
+                "#137: SalaVipClandestina usa HalfExtents (15, 8.2)");
+
+            var player = vipRoot.GetNodeOrNull<Godot.Node2D>("Player");
+            var entrance = vipRoot.GetNodeOrNull<Godot.Node2D>("Entrance");
+            var exit = vipRoot.GetNodeOrNull<ExitDoor>("Exit");
+            var decor = vipRoot.GetNodeOrNull<VipLoungeDecor>("VipDecor");
+            var slotUi = vipRoot.GetNodeOrNull<SlotMachineUI>("Canvas_SlotMachine");
+            Check(player != null && entrance != null && exit != null && exit.StartsOpen,
+                "#137: SalaVipClandestina possui Player, Entrance e Exit aberta");
+            Check(decor != null && slotUi != null,
+                "#137: SalaVipClandestina possui VipDecor e Canvas_SlotMachine");
+
+            var stations = vipRoot.GetNode("Stations");
+            var weaponStation = stations.GetNode<LoungeStation>("WeaponSlot");
+            var upgradeStation = stations.GetNode<LoungeStation>("UpgradeSlot");
+            var rouletteStation = stations.GetNode<LoungeStation>("Roulette");
+            var barStation = stations.GetNode<LoungeStation>("Bar");
+            var clandestineStation = stations.GetNodeOrNull<Godot.Node2D>("ClandestineTable");
+            var clandestinePrompt = clandestineStation?.GetNodeOrNull<Godot.Label>("Prompt");
+            Check(weaponStation.StationType == LoungeStationType.WeaponSlot && LoungeRules.GetCost(weaponStation.StationType, weaponStation.Cost) == 2,
+                "#137: SalaVipClandestina WeaponSlot configurada (2 fichas)");
+            Check(upgradeStation.StationType == LoungeStationType.UpgradeSlot && LoungeRules.GetCost(upgradeStation.StationType, upgradeStation.Cost) == 1,
+                "#137: SalaVipClandestina UpgradeSlot configurada (1 ficha)");
+            Check(rouletteStation.StationType == LoungeStationType.Roulette && rouletteStation.Cost >= 4 && rouletteStation.Cost <= 5
+                && rouletteStation.MaxUsesPerRoom == 1 && rouletteStation.MaxUsesPerRun >= 3 && rouletteStation.MaxUsesPerRun <= 4,
+                "#137: SalaVipClandestina Roulette configurada (4-5 fichas, 1/sala, 3-4/run)");
+            Check(barStation.StationType == LoungeStationType.Bar && LoungeRules.GetCost(barStation.StationType, barStation.Cost) == 1,
+                "#137: SalaVipClandestina Bar configurada (1 ficha)");
+            Check(clandestineStation != null && clandestinePrompt != null && !clandestinePrompt.Visible,
+                "#137: SalaVipClandestina ClandestineTable possui Prompt inicialmente oculto");
+
+            // Colisão Única: Obstacles (9) + WallProps (2) e zero colisão sob Floor
+            var vipObstacles = vipRoot.GetNode("Obstacles");
+            var vipWallProps = vipRoot.GetNode("WallProps");
+            var vipObsSolids = CollectObstacleSolids(vipObstacles);
+            var vipWpSolids = CollectObstacleSolids(vipWallProps);
+            Check(vipObsSolids.Count == 9, $"#137: SalaVipClandestina Obstacles tem 9 sólidos (4 sofás + 5 estações; atual={vipObsSolids.Count})");
+            Check(vipWpSolids.Count == 2, $"#137: SalaVipClandestina WallProps tem 2 sólidos (Palm_MidW/E; atual={vipWpSolids.Count})");
+            foreach (var req in new[] { "VipSofa_NW", "VipSofa_NE", "VipSofa_SW", "VipSofa_SE", "WeaponSlotObstacle", "ClandestineTableObstacle", "UpgradeSlotObstacle", "RouletteObstacle", "BarObstacle" })
+                Check(HasValidSolidRect(vipObstacles.GetNodeOrNull(req)), $"#137: SalaVipClandestina Obstacles/{req} é solid com RectangleShape2D");
+            foreach (var req in new[] { "Palm_MidW", "Palm_MidE" })
+            {
+                var pNode = vipWallProps.GetNodeOrNull(req);
+                Check(HasValidSolidRect(pNode) && pNode.GetNodeOrNull<Godot.Sprite2D>("Sprite")?.Texture != null,
+                    $"#137: SalaVipClandestina WallProps/{req} é solid com textura não-nula");
+            }
+            Check(vipObstacles.GetNodeOrNull<Godot.Sprite2D>("ClandestineTableObstacle/Sprite")?.Texture != null,
+                "#137: SalaVipClandestina ClandestineTableObstacle tem textura não-nula");
+            Check(vipObstacles.GetNodeOrNull<Godot.Sprite2D>("VipSofa_NW/Sprite")?.Texture != null,
+                "#137: SalaVipClandestina VipSofa_NW tem textura não-nula");
+            CheckNoCollisionsInSubtree(vipRoot.GetNode("Floor"), "SalaVipClandestina/Floor");
+
+            // Invariante de blockout da sala fixa VIP
+            bool vipLayoutOk = LoungeRules.ValidateBlockoutLayout(
+                vipRoot.HalfExtents,
+                player.Position / Units.Px,
+                exit.Position / Units.Px,
+                weaponStation.Position / Units.Px,
+                upgradeStation.Position / Units.Px,
+                rouletteStation.Position / Units.Px,
+                barStation.Position / Units.Px,
+                vipObsSolids,
+                out string vipLayoutErr);
+            Check(vipLayoutOk, $"#137: SalaVipClandestina blockout válido: {vipLayoutErr}");
+
+            // Navegação real via ArenaGrid + FlowField usando todos os 11 sólidos
+            var allVipSolids = new List<Godot.Rect2>(vipObsSolids.Count + vipWpSolids.Count);
+            allVipSolids.AddRange(vipObsSolids);
+            allVipSolids.AddRange(vipWpSolids);
+            var vHalf = vipRoot.HalfExtents * Units.Px;
+            var vGrid = new ArenaGrid(new Godot.Rect2(-vHalf, vHalf * 2f), Units.Px, allVipSolids, vipRoot.Inflate * Units.Px);
+            var vFlow = new FlowField(vGrid);
+            vFlow.Compute(vGrid.ToCell(player.Position));
+            Check(vFlow.DistanceAt(vGrid.ToCell(new Godot.Vector2(weaponStation.Position.X, weaponStation.Position.Y + 60f))) >= 0,
+                "#137: SalaVipClandestina caminho livre até WeaponSlot");
+            Check(vFlow.DistanceAt(vGrid.ToCell(new Godot.Vector2(upgradeStation.Position.X, upgradeStation.Position.Y + 60f))) >= 0,
+                "#137: SalaVipClandestina caminho livre até UpgradeSlot");
+            Check(vFlow.DistanceAt(vGrid.ToCell(new Godot.Vector2(rouletteStation.Position.X + 75f, rouletteStation.Position.Y))) >= 0,
+                "#137: SalaVipClandestina caminho livre até Roulette");
+            Check(vFlow.DistanceAt(vGrid.ToCell(new Godot.Vector2(barStation.Position.X - 95f, barStation.Position.Y))) >= 0,
+                "#137: SalaVipClandestina caminho livre até Bar");
+            Check(vFlow.DistanceAt(vGrid.ToCell(new Godot.Vector2(clandestineStation.Position.X, clandestineStation.Position.Y + 60f))) >= 0,
+                "#137: SalaVipClandestina caminho livre até ClandestineTable");
+            Check(vFlow.DistanceAt(vGrid.ToCell(new Godot.Vector2(exit.Position.X, exit.Position.Y + 60f))) >= 0,
+                "#137: SalaVipClandestina caminho livre até Exit");
+        }
+        finally
+        {
+            vipRoot?.Free();
+        }
+    }
+
+    static bool HasValidSolidRect(Godot.Node node)
+    {
+        if (node is not Godot.StaticBody2D sb || !sb.IsInGroup("solid")) return false;
+        var cs = sb.GetNodeOrNull<Godot.CollisionShape2D>("Shape");
+        return cs?.Shape is Godot.RectangleShape2D r && r.Size.X > 0f && r.Size.Y > 0f;
+    }
+
+    static bool HasSlotInteractiveNodeRecursive(Godot.Node node)
+    {
+        if (node is SlotMachine || node is SlotMachineUI) return true;
+        foreach (var child in node.GetChildren())
+            if (HasSlotInteractiveNodeRecursive(child)) return true;
+        return false;
+    }
+
+    static void CheckNoCollisionsInSubtree(Godot.Node root, string label)
+    {
+        foreach (var child in root.GetChildren())
+        {
+            Check(child is not Godot.CollisionObject2D && !child.IsInGroup("solid"),
+                $"#137: {label}/{child.Name} decorativo não deve ter colisão nem grupo solid");
+            CheckNoCollisionsInSubtree(child, $"{label}/{child.Name}");
+        }
+    }
+
+    static void ValidatePairwiseAndDoorClearance(
+        IReadOnlyList<Godot.Rect2> solidsPx,
+        IReadOnlyList<SpawnDoor> doors,
+        float minCorridorUnits,
+        float minDoorClearUnits,
+        string label)
+    {
+        float minGapPx = minCorridorUnits * Units.Px;
+        for (int i = 0; i < solidsPx.Count; i++)
+        {
+            for (int j = i + 1; j < solidsPx.Count; j++)
+            {
+                float dx = Godot.Mathf.Max(0f, Godot.Mathf.Max(solidsPx[i].Position.X - solidsPx[j].End.X, solidsPx[j].Position.X - solidsPx[i].End.X));
+                float dy = Godot.Mathf.Max(0f, Godot.Mathf.Max(solidsPx[i].Position.Y - solidsPx[j].End.Y, solidsPx[j].Position.Y - solidsPx[i].End.Y));
+                float dist = Godot.Mathf.Sqrt(dx * dx + dy * dy);
+                Check(dist >= minGapPx, $"#137: {label} vão insuficiente entre sólidos {i} e {j}: {dist / Units.Px:0.00}u < {minCorridorUnits:0.00}u");
+            }
+        }
+
+        float minDoorPx = minDoorClearUnits * Units.Px;
+        for (int d = 0; d < doors.Count; d++)
+        {
+            var p = doors[d].Position;
+            for (int s = 0; s < solidsPx.Count; s++)
+            {
+                float dx = Godot.Mathf.Max(0f, Godot.Mathf.Max(solidsPx[s].Position.X - p.X, p.X - solidsPx[s].End.X));
+                float dy = Godot.Mathf.Max(0f, Godot.Mathf.Max(solidsPx[s].Position.Y - p.Y, p.Y - solidsPx[s].End.Y));
+                float dist = Godot.Mathf.Sqrt(dx * dx + dy * dy);
+                Check(dist >= minDoorPx, $"#137: {label} sólido {s} bloqueia frente da porta {d + 1}: {dist / Units.Px:0.00}u < {minDoorClearUnits:0.00}u");
+            }
         }
     }
 

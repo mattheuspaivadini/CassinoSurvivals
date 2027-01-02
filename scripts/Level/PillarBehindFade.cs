@@ -11,8 +11,12 @@ public partial class PillarBehindFade : Sprite2D
 shader_type canvas_item;
 uniform float fade_alpha : hint_range(0.0, 1.0) = 1.0;
 uniform float base_start_uv : hint_range(0.0, 1.0) = 0.765;
+varying vec4 modulate_color;
+void vertex() {
+    modulate_color = COLOR;
+}
 void fragment() {
-    vec4 tex = texture(TEXTURE, UV);
+    vec4 tex = texture(TEXTURE, UV) * modulate_color;
     float a = mix(fade_alpha, 1.0, step(base_start_uv, UV.y));
     COLOR = vec4(tex.rgb, tex.a * a);
 }
