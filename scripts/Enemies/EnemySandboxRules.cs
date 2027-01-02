@@ -66,6 +66,13 @@ public static class EnemySandboxRules
         return golden ? EnemyData.CreateGoldenVariant(source) : source.CloneWithSharedFrames();
     }
 
+    /// <summary>Coraçãozinho invocado pela Carta de Copas, para spawn avulso.</summary>
+    public static EnemyData BuildHeartData()
+    {
+        var heart = EnemyCatalog.Load(EnemyKind.CartaCopas)?.SummonEnemy;
+        return heart == null ? null : EnemyData.CreateSummon(heart);
+    }
+
     /// <summary>Constrói o EnemyData do Boss já com HP, BossDpsCap e recompensas oficiais da fase.</summary>
     public static EnemyData BuildBossData(BossKind boss, out StageSpec stageSpec)
     {

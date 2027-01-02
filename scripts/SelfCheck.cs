@@ -54,6 +54,7 @@ public static class SelfCheck
         AlmanaqueEvolucoesTutorial116();
         PosMergeCorrecoesCp7();
         ConquistasVouchers130();
+        SandboxQol123();
     }
     /// <summary>
     /// Hazards interativos dos 3 Atos (#117): constantes exatas da spec, ciclo da Zona de Roleta,
@@ -5107,6 +5108,99 @@ public static class SelfCheck
             MetaProgress.ResetMemoryForTest();
             RunState.Reset();
             AchievementEngine.ResetRunState();
+        }
+    }
+
+    static void SandboxQol123()
+    {
+        var gm = GameManager.Instance;
+        bool prevSandbox = gm.EnemySandboxActive;
+        bool prevTutorial = gm.TutorialActive;
+        bool prevPaused = gm.State == GameState.Paused;
+        EnemySandboxUI ui = null;
+        PlayerController player = null;
+        Enemy boss = null;
+        try
+        {
+            RunState.Reset();
+            gm.SetPaused(false);
+            gm.SetTestIsolationFlags(sandbox: false, tutorial: false);
+            gm.SandboxOneHitKill = gm.SandboxHitboxOverlay = true;
+            Check(!gm.IsSandboxOneHitKillOn && !gm.IsSandboxHitboxOverlayOn, "#123: opções DEV nunca valem fora do Sandbox");
+            int scoreOutside = gm.Score;
+            gm.SandboxAddScore(1000);
+            Check(gm.Score == scoreOutside, "#123: SandboxAddScore não pontua fora do Sandbox");
+
+            var rainhaData = EnemySandboxRules.BuildBossData(BossKind.Rainha, out _);
+            boss = Godot.GD.Load<Godot.PackedScene>("res://scenes/Enemy.tscn").Instantiate<Enemy>();
+            gm.AddChild(boss);
+            boss.Init(rainhaData, 1f, 1f);
+            boss.TakeDamage(1f);
+            Check(!boss.IsDead && boss.Hp > rainhaData.MaxHp - 2f, "#123: One-Hit Kill não afeta a campanha");
+
+            gm.SetTestIsolationFlags(sandbox: true, tutorial: false);
+            int codexBefore = CodexProgress.AchievementUnlockedCount();
+            int bankBefore = MetaProgress.Dollars;
+            boss.TakeDamage(1f);
+            Check(boss.IsDead, "#123: One-Hit Kill derruba boss ignorando Trava de Fase e teto de DPS");
+            gm.SandboxOneHitKill = gm.SandboxHitboxOverlay = false;
+
+            gm.SetStreak(50);
+            int index = gm.ScoreMilestoneIndex, chips = gm.Chips;
+            int missing = GameManager.ScoreMilestoneAt(index) - gm.Score;
+            gm.SandboxAddScore(missing);
+            Check(gm.ScoreMilestoneIndex == index + 1 && gm.Chips == chips + 1 && gm.Score == GameManager.ScoreMilestoneAt(index),
+                "#123: ir ao próximo marco soma pontos exatos e concede 1 Ficha");
+            gm.ResetStreak();
+
+            var heart = EnemySandboxRules.BuildHeartData();
+            Check(heart != null && !heart.IsGolden && heart.Dollars == 0, "#123: Coraçãozinho avulso usa o invocado da Carta de Copas");
+
+            player = Godot.GD.Load<Godot.PackedScene>("res://scenes/Player.tscn").Instantiate<PlayerController>();
+            gm.AddChild(player);
+            player.DebugSetHp(0f);
+            Check(Near(player.CurrentHp, 1f), "#123: HP = 1 nunca mata o jogador");
+            player.DebugSetHp(player.MaxHp * 10f);
+            Check(Near(player.CurrentHp, player.MaxHp), "#123: DebugSetHp respeita o HP máximo");
+            player.DebugGodMode = true;
+            player.DebugForceHit(10f);
+            player.DebugForceHit(10f);
+            Check(Near(player.CurrentHp, player.MaxHp - 20f) && player.DebugGodMode,
+                "#123: Forçar Hit ignora God Mode e i-frames e preserva o God Mode");
+
+            var weapons = player.GetNode<WeaponSystem>("WeaponSystem");
+            weapons.AddOrUpgrade(Godot.GD.Load<WeaponData>("res://resources/weapons/SniperVip.tres"), 7);
+            weapons.SandboxResetWeapons();
+            Check(weapons.Weapons.Count == weapons.StartingWeapons.Count && weapons.Weapons.TrueForAll(w => w.Level == 1),
+                "#123: resetar build volta às armas iniciais no Nv 1");
+
+            ui = new EnemySandboxUI();
+            gm.AddChild(ui);
+            var titles = new HashSet<string>();
+            foreach (var tab in ui.Tabs)
+            {
+                Check(titles.Add(tab.Title) && tab.Page.GetChildCount() > 0, $"#123: aba {tab.Title} única e com conteúdo");
+                tab.Refresh();
+                tab.Tick();
+            }
+            foreach (string expected in new[] { "JOGADOR", "ARMAS", "INIMIGOS", "ARENAS", "ÁUDIO", "DEV" })
+                Check(titles.Contains(expected), $"#123: painel possui a aba {expected}");
+
+            Check(CodexProgress.AchievementUnlockedCount() == codexBefore && MetaProgress.Dollars == bankBefore,
+                "#123: ações do Sandbox não alteram conquistas nem saldo real");
+        }
+        finally
+        {
+            foreach (Godot.Node node in new Godot.Node[] { ui, player, boss })
+            {
+                if (node == null || !Godot.GodotObject.IsInstanceValid(node)) continue;
+                node.GetParent()?.RemoveChild(node);
+                node.Free();
+            }
+            gm.SandboxOneHitKill = gm.SandboxHitboxOverlay = false;
+            gm.SetTestIsolationFlags(prevSandbox, prevTutorial);
+            gm.SetPaused(prevPaused);
+            RunState.Reset();
         }
     }
 

@@ -101,6 +101,11 @@ public partial class GameManager : Node
     public bool IsSandboxEnemiesPaused => EnemySandboxActive && SandboxPauseEnemies;
     public bool IsSandboxWeaponsPaused => EnemySandboxActive && SandboxPauseWeapons;
 
+    public bool SandboxOneHitKill { get; set; }
+    public bool SandboxHitboxOverlay { get; set; }
+    public bool IsSandboxOneHitKillOn => EnemySandboxActive && SandboxOneHitKill;
+    public bool IsSandboxHitboxOverlayOn => EnemySandboxActive && SandboxHitboxOverlay;
+
     public void SetSandboxPause(bool enemies, bool weapons)
     {
         SandboxPauseEnemies = EnemySandboxActive && enemies;
@@ -172,9 +177,19 @@ public partial class GameManager : Node
         if (amount <= 0) return;
         // Bônus de contexto (#117: Zona de Roleta Dourada, Holofote VIP) + Multiplicador de Streak (#146).
         // Arredonda para cima, nunca abaixo do valor base.
-        int final = Mathf.CeilToInt(amount * multiplier * StreakMultiplier);
-        Score += final;
-        if (!TutorialActive && !EnemySandboxActive && State != GameState.GameOver && State != GameState.Victory)
+        ApplyScore(Mathf.CeilToInt(amount * multiplier * StreakMultiplier));
+    }
+
+    /// <summary>Sandbox: soma pontos exatos, sem multiplicador de Streak, concedendo os marcos cruzados.</summary>
+    public void SandboxAddScore(int points)
+    {
+        if (EnemySandboxActive && points > 0) ApplyScore(points);
+    }
+
+    void ApplyScore(int points)
+    {
+        Score += points;
+        if (!TutorialActive && State != GameState.GameOver && State != GameState.Victory)
         {
             while (ScoreBase >= ScoreMilestoneAt(ScoreMilestoneIndex))
             {
@@ -479,6 +494,7 @@ public partial class GameManager : Node
         TutorialActive = false;
         tutorialReturnToMenu = false;
         EnemySandboxActive = true;
+        SandboxOneHitKill = SandboxHitboxOverlay = false;
         SandboxStageToRun = 0;
         SandboxPauseEnemies = SandboxPauseWeapons = false;
         LoungeStation.RouletteUsesInRun = 0;

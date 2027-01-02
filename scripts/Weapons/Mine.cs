@@ -14,6 +14,7 @@ public partial class Mine : Node2D
     const float ThrowVisualDuration = 0.14f;
     readonly List<Vector2> pulledOffsets = new List<Vector2>(8);
 
+    public float TriggerRadiusPx => triggerRadius * Units.Px;
     public bool IsMagnetic => isMagnetic;
     public bool IsArmed => armed;
     public bool IsExploded => exploded;

@@ -39,6 +39,7 @@ public partial class Projectile : Node2D
     Node2D boomerangOwner;
     Vector2 initialBoomerangOrigin;
 
+    public float RadiusPx => radius;
     public bool IsBoomerang => isBoomerang;
     public bool IsBoomerangSpinning => isBoomerang && boomerangSpinning;
     public bool IsBoomerangReturning => isBoomerang && returning;

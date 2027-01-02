@@ -878,7 +878,8 @@ public partial class Enemy : RigidBody2D
     {
         if (dead || hp <= 0f) return 0f;
         if (houseMarkTimer > 0f) amount *= WeaponEvolutionCatalog.VipRifleMarkDamageMultiplier;
-        if (Brain != null) amount = Brain.FilterDamage(amount);
+        if (amount > 0f && GameManager.Instance?.IsSandboxOneHitKillOn == true) amount = hp;
+        else if (Brain != null) amount = Brain.FilterDamage(amount);
         if (amount <= 0f)
         {
             sprite.Modulate = new Color(1f, 0.85f, 0.3f); // invulnerável: brilho dourado em vez do flash

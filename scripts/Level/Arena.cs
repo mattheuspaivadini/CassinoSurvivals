@@ -27,6 +27,7 @@ public partial class Arena : Node2D
     public ArenaGrid Grid { get; private set; }
 
     readonly List<Rect2> solids = new List<Rect2>();
+    public IReadOnlyList<Rect2> Solids => solids;
     FlowField flow;
     Vector2I lastPlayerCell = new Vector2I(int.MinValue, int.MinValue);
 

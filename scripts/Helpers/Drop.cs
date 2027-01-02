@@ -192,6 +192,7 @@ public partial class Drop : Node2D
                 break;
             case DropType.Points: GameManager.Instance?.AddScore((int)value); break;
             case DropType.Drink: RunState.Consume((DrinkType)(int)value); break;
+            case DropType.Dollars: GameManager.Instance?.AddDollars((int)value); break;
         }
         float healed = player != null && IsInstanceValid(player) ? Mathf.Max(0f, player.CurrentHp - hpBefore) : 0f;
 
@@ -211,6 +212,7 @@ public partial class Drop : Node2D
         DropType.Chip => GameFeel.Gold,
         DropType.Heal => new Color(0.4f, 1f, 0.55f),
         DropType.Points => GameFeel.Cyan,
+        DropType.Dollars => new Color(0.5f, 1f, 0.58f),
         DropType.Drink => (DrinkType)(int)dropValue switch
         {
             DrinkType.Heal => new Color(1f, 0.55f, 0.8f),
@@ -225,6 +227,7 @@ public partial class Drop : Node2D
         DropType.Chip => Mathf.Max(1, (int)dropValue) == 1 ? "+1 FICHA" : $"+{(int)dropValue} FICHAS",
         DropType.Heal => $"+{Mathf.Max(1, Mathf.RoundToInt(actualHealed > 0f ? actualHealed : dropValue))} HP",
         DropType.Points => $"+{(int)dropValue} PTS",
+        DropType.Dollars => $"+${(int)dropValue}",
         DropType.Drink => (DrinkType)(int)dropValue switch
         {
             DrinkType.Heal => actualHealed > 0f ? $"+{Mathf.RoundToInt(actualHealed)} HP" : "BEBIDA CURA!",

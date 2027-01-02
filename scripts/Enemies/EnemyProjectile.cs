@@ -11,6 +11,7 @@ public partial class EnemyProjectile : Node2D
 
     Vector2 velocity;
     float damage, life, radius;
+    public float RadiusPx => radius;
     Color color;
     Texture2D texture;
     Rect2 region;
